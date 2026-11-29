@@ -26,7 +26,7 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
    assert.equal(await page.locator('.words-week-chart li').count(),7);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.screenshot({path:path.join(out,`overview-${width}.png`),fullPage:true});
-   await page.locator('.words-home-saved').focus();await page.keyboard.press('Enter');await wordsIdle();
+   await page.locator('.words-home-links a[href="/vocabulary/all"]').focus();await page.keyboard.press('Enter');await wordsIdle();
    assert.equal(await page.locator('.words-row').count(),30);assert.equal(await page.locator('.words-tab').count(),3);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
@@ -127,10 +127,14 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert(Math.abs(await checkTop()-typedTop)<1);
   await page.screenshot({path:path.join(out,'input-error-mobile.png'),fullPage:true});await page.setViewportSize({width:320,height:700});await page.evaluate(()=>document.documentElement.style.fontSize='200%');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.evaluate(()=>document.documentElement.style.fontSize='');
   await page.locator('#review-exit').click();await idle();assert.equal((await snapshot()).card,null);assert(!/Очки/.test(await page.locator('#review-totals').textContent()));await page.screenshot({path:path.join(out,'finish-mobile.png'),fullPage:true});
-  const guestPage=await browser.newPage();await guestPage.goto(`${base}/word-practice`);assert(await guestPage.locator('#word-practice-app').isVisible());await guestPage.close();await page.bringToFront();
+  const guestPage = await browser.newPage();
+  await guestPage.goto(base + '/word-practice');
+  assert.equal(new URL(guestPage.url()).pathname, '/account/login');
+  await guestPage.close();
+  await page.bringToFront();
   await page.goto(`${base}/vocabulary`);
   const masteredBefore=Number(await page.locator('.words-week-total').textContent());
-  await page.locator('.words-home-discover').click();
+  await page.locator('.words-home-links a[href="/vocabulary/available"]').click();
   await page.waitForSelector('.words-topic-card');await page.screenshot({path:path.join(out,'topics-mobile.png'),fullPage:true});
   const topics=await (await page.request.get(`${base}/api/v1/word-review/topics`)).json();
   const levels=JSON.parse(fs.readFileSync('IronLanguage.Web/Data/crosswords/levels.json','utf8'));
@@ -168,7 +172,7 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert((await saved(unknown,'learning')).some(word=>normalize(word.russian)===normalize(unknown.russian)));
   await page.goto(`${base}/vocabulary`);
   assert.equal(Number(await page.locator('.words-week-total').textContent()),masteredBefore+1);
-  await page.locator('.words-home-saved').click();await wordsIdle();const before=await page.locator('.words-row').first().getAttribute('data-word-id');await page.locator('.words-delete').first().click();await page.locator('#words-remove-confirm').click();await wordsIdle();await page.waitForFunction(()=>document.getElementById('words-status').textContent.includes('\u0443\u0434\u0430\u043b\u0435\u043d\u043e'),null,{polling:100});assert.notEqual(await page.locator('.words-row').first().getAttribute('data-word-id'),before);
+  await page.locator('.words-home-links a[href="/vocabulary/all"]').click();await wordsIdle();const before=await page.locator('.words-row').first().getAttribute('data-word-id');await page.locator('.words-delete').first().click();await page.locator('#words-remove-confirm').click();await wordsIdle();await page.waitForFunction(()=>document.getElementById('words-status').textContent.includes('\u0443\u0434\u0430\u043b\u0435\u043d\u043e'),null,{polling:100});assert.notEqual(await page.locator('.words-row').first().getAttribute('data-word-id'),before);
   assert.deepEqual(errors,[]);console.log('Review UX passed: 4 widths, AJAX filters/sort/pages/history, initial diagnosis, smooth flip midpoints, known/unknown branching, integrated pairs with mouse and keyboard, typed checks, no score counters, themes, CSRF and guest route.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
