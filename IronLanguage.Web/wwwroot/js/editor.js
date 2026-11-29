@@ -137,65 +137,91 @@
     const blank = document.getElementById('GrammarBlank');
     const correct = document.getElementById('GrammarCorrect');
     const preview = document.getElementById('grammar-word-preview');
-    const renderSentence = () => {
+    const controls = document.getElementById('grammar-blank-controls');
+    const needsAnswer = document.getElementById('grammar-blank-needs-answer');
+    const part = document.getElementById('grammar-blank-part');
+    const apply = document.getElementById('grammar-insert-blank');
+    const wordPattern = /[\p{L}\p{M}\p{N}]+(?:[-‑’'][\p{L}\p{M}\p{N}]+)*/gu;
+    let selected = null;
+    let restoredText = '';
+    let generated = null;
+
+    function renderSentence() {
       const sentence = prompt.value;
-      const marker = sentence.indexOf(blank.value);
-      const appendWords = (text, offset) => {
-        let end = 0;
-        for (const match of text.matchAll(/[\p{L}\p{M}\p{N}]+(?:[-‑’'][\p{L}\p{M}\p{N}]+)*/gu)) {
-          preview.append(text.slice(end, match.index));
-          end = match.index + match[0].length;
-          const word = document.createElement('button');
-          word.type = 'button';
-          word.className = 'word-tile';
-          word.textContent = match[0];
-          word.setAttribute('aria-label', 'Скрыть слово: ' + match[0]);
-          word.addEventListener('click', () => {
-            const start = offset + match.index;
-            const replacement = correct.value.trim();
-            prompt.setRangeText(blank.value, start, start + match[0].length, 'end');
-            if (marker >= 0) {
-              const previous = marker > start ? marker + blank.value.length - match[0].length : marker;
-              prompt.setRangeText(replacement, previous, previous + blank.value.length, 'preserve');
-            }
-            correct.value = match[0];
-            renderSentence();
-            correct.focus();
-          });
-          preview.append(word);
-        }
-        preview.append(text.slice(end));
-      };
+      const marker = blank.value ? sentence.indexOf(blank.value) : -1;
+      let replacement = correct.value.trim();
+      // В старых черновиках рядом с пользовательской меткой могла храниться полная форма.
+      if (marker >= 0 && blank.value !== '___' && generated !== sentence) {
+        const prefix = sentence.slice(0, marker).match(/[\p{L}\p{M}]+$/u)?.[0];
+        if (prefix && replacement.toLowerCase().startsWith(prefix.toLowerCase()) && replacement.length > prefix.length)
+          replacement = replacement.slice(prefix.length);
+      }
+      const canRestore = marker < 0 || !!replacement;
+      needsAnswer.hidden = canRestore;
+      apply.disabled = !canRestore;
+      restoredText = canRestore && marker >= 0
+        ? sentence.slice(0, marker) + replacement + sentence.slice(marker + blank.value.length)
+        : sentence;
+      selected = null;
+      controls.hidden = true;
       preview.replaceChildren();
-      preview.hidden = !sentence.trim();
-      if (marker < 0) {
-        appendWords(sentence, 0);
-        return;
+      preview.hidden = !restoredText.trim();
+      let end = 0;
+      for (const match of restoredText.matchAll(wordPattern)) {
+        const start = match.index;
+        const word = match[0];
+        const wordEnd = start + word.length;
+        preview.append(restoredText.slice(end, start));
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'word-tile';
+        button.setAttribute('aria-label', 'Выбрать слово: ' + word);
+        button.setAttribute('aria-pressed', 'false');
+        if (marker >= start && marker < wordEnd) {
+          button.append(word.slice(0, marker - start));
+          const placeholder = document.createElement('strong');
+          placeholder.className = 'editor-grammar-blank';
+          placeholder.textContent = '…';
+          button.append(placeholder, word.slice(marker - start + replacement.length));
+        } else {
+          button.textContent = word;
+        }
+        button.addEventListener('click', () => {
+          preview.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+          button.setAttribute('aria-pressed', 'true');
+          selected = { start, word };
+          const options = [new Option('Слово целиком — ' + word, '0')];
+          for (const letter of word.matchAll(/\p{L}\p{M}*/gu)) {
+            if (letter.index === 0) continue;
+            const ending = word.slice(letter.index);
+            options.push(new Option('Окончание — ' + ending, String(letter.index)));
+          }
+          part.replaceChildren(...options);
+          if (marker >= start && marker + replacement.length === wordEnd)
+            part.value = String(marker - start);
+          controls.hidden = false;
+          part.focus();
+        });
+        preview.append(button);
+        end = wordEnd;
       }
-      appendWords(sentence.slice(0, marker), 0);
-      const placeholder = document.createElement('strong');
-      placeholder.className = 'editor-grammar-blank';
-      placeholder.textContent = 'Пропуск';
-      preview.append(placeholder);
-      const after = marker + blank.value.length;
-      appendWords(sentence.slice(after), after);
-    };
+      preview.append(restoredText.slice(end));
+    }
+
     prompt.addEventListener('input', renderSentence);
-    renderSentence();
-    document.getElementById('grammar-insert-blank').addEventListener('click', () => {
-      const start = prompt.selectionStart, end = prompt.selectionEnd;
-      const selected = prompt.value.slice(start, end).trim();
-      const previous = prompt.value.indexOf(blank.value);
-      if (previous >= 0 && (previous < start || previous + blank.value.length > end)) {
-        prompt.focus();
-        prompt.setSelectionRange(previous, previous + blank.value.length);
-        return;
-      }
-      if (selected && selected !== blank.value && !correct.value) correct.value = selected;
-      prompt.setRangeText(blank.value, start, end, 'end');
+    correct.addEventListener('input', renderSentence);
+    apply.addEventListener('click', () => {
+      if (!selected || apply.disabled) return;
+      const { start, word } = selected;
+      const offset = Number(part.value);
+      blank.value = restoredText.includes('___') && blank.value ? blank.value : '___';
+      prompt.value = restoredText.slice(0, start + offset) + blank.value + restoredText.slice(start + word.length);
+      generated = prompt.value;
+      correct.value = word.slice(offset);
       renderSentence();
-      prompt.focus();
+      correct.focus();
     });
+    renderSentence();
   }
   markRequired();
 

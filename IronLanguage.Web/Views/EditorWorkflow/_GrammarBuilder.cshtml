@@ -4,18 +4,28 @@
     <span asp-validation-for="GrammarBlank" class="form-error"></span>
     <label class="editor-field">Предложение
         <textarea asp-for="GrammarPrompt" rows="3" maxlength="300" required data-ossetian></textarea>
-        <span class="field-help">Введите предложение целиком, затем нажмите на слово, которое нужно скрыть.</span>
+        <span class="field-help">Введите предложение целиком. Нажмите на слово ниже и выберите, какую часть скрыть.</span>
         <span asp-validation-for="GrammarPrompt" class="form-error"></span>
     </label>
     <div id="grammar-word-preview" class="editor-grammar-preview" role="group" aria-label="Выбор слова для пропуска" hidden></div>
-    <button type="button" id="grammar-insert-blank" class="button secondary">Вставить пропуск в выделенное место</button>
-    <label class="editor-field">Правильная форма слова
+    <p id="grammar-blank-needs-answer" class="field-help" hidden>Чтобы перенести существующий пропуск, сначала заполните правильный ответ.</p>
+    <div id="grammar-blank-controls" class="editor-grammar-controls" hidden>
+        <div class="editor-field">
+            <label for="grammar-blank-part">Какую часть скрыть</label>
+            <select id="grammar-blank-part"></select>
+        </div>
+        <button type="button" id="grammar-insert-blank" class="button secondary">Скрыть выбранную часть</button>
+    </div>
+    <label class="editor-field">Правильный ответ
         <input asp-for="GrammarCorrect" autocomplete="off" required maxlength="200" data-ossetian />
+        <span class="field-help">При пропуске окончания введите только скрытые буквы.</span>
         <span asp-validation-for="GrammarCorrect" class="form-error"></span>
     </label>
     <section class="editor-grammar-distractors" aria-labelledby="grammar-distractors-title">
-        <h2 id="grammar-distractors-title" class="editor-field-label">Отвлекающие формы</h2>
-        <p class="field-help">Ровно три формы с другими окончаниями. Порядок вариантов сайт перемешивает.</p>
+        <header>
+            <h2 id="grammar-distractors-title">Отвлекающие формы</h2>
+            <p class="field-help">Добавьте три других варианта. Если пропущено окончание, вводите только окончания. Порядок вариантов сайт перемешивает.</p>
+        </header>
         <label class="editor-field">Отвлекающая форма 1 <input asp-for="GrammarDistractor1" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor1" class="form-error"></span></label>
         <label class="editor-field">Отвлекающая форма 2 <input asp-for="GrammarDistractor2" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor2" class="form-error"></span></label>
         <label class="editor-field">Отвлекающая форма 3 <input asp-for="GrammarDistractor3" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor3" class="form-error"></span></label>

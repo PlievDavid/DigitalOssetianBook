@@ -31,6 +31,7 @@
 .editor-form textarea { resize: vertical; line-height: 1.5; }
 .editor-form input:focus, .editor-form textarea:focus, .editor-form select:focus, .editor-word-chooser input:focus { outline: 2px solid #425fcd; outline-offset: 1px; }
 .editor-form .form-error { display: block; font-size: 14px; font-weight: 400; }
+.editor-form :is(.form-error:empty, .validation-summary-valid) { display: none; }
 .field-help { display: block; margin: 0; color: #6c7b91; font-size: 13px; line-height: 1.45; font-weight: 400; }
 .editor-word-picker { display: grid; gap: 9px; }
 .editor-steps { display: grid; gap: 9px; }
@@ -50,15 +51,56 @@
 .editor-listening-option .editor-correct-option input, .editor-word-picker .editor-auto-link input { width: auto; min-height: 0; accent-color: var(--theme-green); }
 .editor-piece-options > summary { width: fit-content; min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 650; }
 .editor-piece-options > label, .editor-grammar-fields { display: grid; gap: 12px; min-width: 0; }
-#grammar-insert-blank { justify-self: start; }
-.editor-grammar-preview, #editor-piece-preview {
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--theme-sage);
+.editor-grammar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
 }
-.editor-grammar-preview { line-height: 3.2; white-space: pre-wrap; }
-.editor-grammar-preview .word-tile { display: inline-flex; vertical-align: middle; }
-.editor-grammar-blank { padding: 4px 8px; border-bottom: 2px solid currentColor; }
+.editor-grammar-controls > .editor-field { flex: 1 1 14rem; min-width: 0; }
+.editor-grammar-controls > button { flex: 0 0 auto; max-width: 100%; }
+#editor-piece-preview { padding: 12px; border-radius: 12px; background: var(--theme-sage); }
+.editor-grammar-preview {
+    padding: 8px 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    background: var(--theme-surface);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.editor-grammar-preview .word-tile {
+    display: inline-block;
+    max-width: 100%;
+    min-height: 44px;
+    margin-block: 3px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--theme-sage);
+    color: var(--theme-green);
+    line-height: 1.3;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+.editor-grammar-preview .word-tile:hover { border-color: var(--theme-green); }
+.editor-grammar-preview .word-tile:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
+.editor-grammar-preview .word-tile[aria-pressed="true"] { background: var(--theme-green); color: white; }
+.editor-grammar-blank {
+    display: inline-block;
+    min-width: 1.15em;
+    margin-inline: 2px;
+    border-bottom: 1px dashed currentColor;
+    text-align: center;
+}
+.editor-grammar-distractors {
+    display: grid;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--theme-border);
+}
+.editor-grammar-distractors > header { display: grid; gap: 4px; }
+.editor-grammar-distractors h2 { margin: 0; font-size: 1.125rem; line-height: 1.35; }
 .editor-form .editor-piece-options[open] > summary { margin-bottom: 12px; }
 .editor-page .editor-item-actions .editor-icon-button, .editor-icon-button {
     position: relative;

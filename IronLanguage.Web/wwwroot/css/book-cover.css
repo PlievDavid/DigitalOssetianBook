@@ -41,7 +41,6 @@
 .editor-reading-art-heading :is(h2, p) { margin: 0; }
 .editor-reading-art #editor-illustrations:empty { display: none; }
 .editor-page .editor-form .editor-reading-art > label { display: grid; gap: 8px; }
-.editor-page .editor-form :is(.form-error:empty, .validation-summary-valid) { display: none; }
 .editor-reading-art > :is(h2, p) { margin: 0; }
 .editor-page .editor-form .editor-image-field .editor-file-button { display: inline-flex; width: auto; }
 .editor-page .editor-form .editor-image-field .field-help { margin: 0; }

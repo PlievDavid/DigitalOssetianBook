@@ -238,12 +238,47 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         return image.naturalWidth === 200 && image.naturalHeight === 200;
       }), 'Предпросмотр не загрузил сохранённую обрезку');
       await page.goto(base + '/editor/new/grammar');
-      await page.locator('#GrammarPrompt').fill('Ӕз дзурын иронау');
-      await page.getByRole('button', { name: 'Скрыть слово: иронау' }).press('Enter');
-      check((await page.locator('#GrammarPrompt').inputValue()).endsWith('___')
-        && await page.locator('#GrammarCorrect').inputValue() === 'иронау', 'Кнопка не вставила пропуск и правильную форму');
-      await page.getByRole('button', { name: 'Скрыть слово: дзурын' }).press('Enter');
-      check((await page.locator('#GrammarPrompt').inputValue()) === 'Ӕз ___ иронау', 'Выбор другого слова не перенёс пропуск');
+      check(await page.locator('.validation-summary-valid').isHidden()
+        && await page.locator('.editor-form .form-error:empty:visible').count() === 0,
+        'Пустые области ошибок занимают место в форме');
+      const grammarPrompt = page.locator('#GrammarPrompt');
+      const grammarAnswer = page.locator('#GrammarCorrect');
+      const hidePart = page.getByRole('button', { name: 'Скрыть выбранную часть' });
+      await grammarPrompt.fill('Ӕз дзурын иронау.');
+      check(await page.locator('#grammar-word-preview .word-tile').first().evaluate(button => {
+        const height = button.getBoundingClientRect().height;
+        return height >= 44 && height <= 54;
+      }), 'Кнопки слов в предпросмотре потеряли компактную высоту');
+      check(await page.locator('.editor-grammar-distractors').evaluate(group => {
+        const [first, second] = group.querySelectorAll(':scope > label');
+        return second.getBoundingClientRect().top - first.getBoundingClientRect().bottom >= 12;
+      }), 'Между вариантами нет читаемого интервала');
+      await page.getByRole('button', { name: 'Выбрать слово: иронау' }).press('Enter');
+      await hidePart.press('Enter');
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ___.'
+        && await grammarAnswer.inputValue() === 'иронау', 'Выбор целого слова потерял знак препинания или ответ');
+      await page.locator('#GrammarBlank').evaluate(field => { field.value = '__'; });
+      await grammarPrompt.fill('Ӕз дзурын ирон__.');
+      await page.getByRole('button', { name: 'Выбрать слово: дзурын' }).press('Enter');
+      await hidePart.press('Enter');
+      check(await grammarPrompt.inputValue() === 'Ӕз ___ иронау.', 'Перенос пропуска повредил слово из старого черновика');
+      await page.setViewportSize({ width: 320, height: 678 });
+      await page.getByRole('button', { name: 'Выбрать слово: иронау' }).press('Enter');
+      const grammarPart = page.getByRole('combobox', { name: 'Какую часть скрыть', exact: true });
+      await grammarPart.selectOption({ label: 'Окончание — ау' });
+      check(await page.locator('#grammar-blank-controls').evaluate(element => element.scrollWidth <= element.clientWidth),
+        'Выбор окончания не помещается в узкую форму');
+      await hidePart.press('Enter');
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ирон___.'
+        && await grammarAnswer.inputValue() === 'ау', 'Выбор окончания потерял основу, точку или ответ');
+      await page.locator('#GrammarTitle').fill('Окончание для проверки');
+      for (const [index, variant] of ['ы', 'ыст', 'ӕй'].entries())
+        await page.locator('#GrammarDistractor' + (index + 1)).fill(variant);
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/grammar/*/preview');
+      check(await page.locator('.editor-preview-sentence').innerText() === 'Ӕз дзурын ирон___.'
+        && await page.getByText('ау — правильный', { exact: true }).isVisible(), 'Сохранённый предпросмотр потерял окончание');
+      await page.setViewportSize({ width: 1264, height: 844 });
       await page.goto(base + '/editor/new/book');
       await page.getByRole('button', { name: 'Добавить главу' }).click();
       check(await page.locator('#editor-chapters label').filter({ hasText: 'Название главы' })
