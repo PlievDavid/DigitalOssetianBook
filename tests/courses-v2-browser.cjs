@@ -43,6 +43,16 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.waitForURL('**/courses/teaching');
     check(await page.locator('#courses-workspace a.back-link[href="/profile"]').count() === 0, 'В преподавании осталась ссылка назад в профиль');
     await page.goto(base + '/editor#editor-archived');
+    const editorCss = await page.locator('link[href*="/css/editor.css"]').getAttribute('href');
+    const cssResponse = await page.request.get(base + editorCss, { headers: { 'Accept-Encoding': 'gzip' } });
+    check(cssResponse.ok() && (await cssResponse.text()).includes('.editor-choices { display: grid;'),
+      'Запрос стилей редактора с gzip вернул пустой или неполный файл');
+    for (const width of [320, 1264]) {
+      await page.setViewportSize({ width, height: 678 });
+      check(await page.locator('.editor-choices').evaluate(grid =>
+        getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
+        && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
+    }
     const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
     const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
     await deleteBook.waitFor();
@@ -90,6 +100,15 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     console.log('Archive deletion, native chart tooltip and delayed results passed.');
     {
       await page.goto(base + '/editor/new/translation');
+      for (const width of [320, 1264]) {
+        await page.setViewportSize({ width, height: 678 });
+        check(await page.locator('.editor-form').evaluate(form => {
+          const field = form.querySelector('#RussianPrompt');
+          return getComputedStyle(form).display === 'grid' && form.scrollWidth <= form.clientWidth
+            && getComputedStyle(field.closest('label')).display === 'grid'
+            && field.getBoundingClientRect().height >= 44;
+        }), 'Форма сборки фразы потеряла раскладку и размеры полей');
+      }
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
       await page.locator('#OssetianAnswer').fill('Ӕз дзурын иронау');
       check(!(await page.locator('.editor-piece-options').getAttribute('open')), 'Настройка вариантов раскрыта у нового задания');
