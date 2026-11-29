@@ -19,7 +19,8 @@
     </header>
     <form method="post" action="@action" enctype="multipart/form-data" class="editor-form">
         @Html.AntiForgeryToken()
-        <div asp-validation-summary="ModelOnly" class="form-error"></div>
+        <p class="field-help editor-required-note"><span class="editor-required" aria-hidden="true">*</span> Обязательные поля</p>
+        <div asp-validation-summary="All" class="form-error" role="alert"></div>
         @if (Model.Kind == "word")
         {
             <label>Осетинское слово <input asp-for="Ossetian" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="Ossetian" class="form-error"></span></label>
@@ -31,23 +32,43 @@
             @if (Model.Kind == "audio")
             {
                 <label>Перевод предложения <span class="field-help">Показывается ученику всегда, во время прохождения.</span><input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
-                <label>Правильное предложение <span class="field-help">По одному слову на строке, от 2 до 30 слов.</span><textarea asp-for="TokensText" rows="6" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
-                <div class="editor-steps"><span class="editor-field-label">Варианты ответа</span><p class="field-help">К каждому слову — два отвлекающих варианта. Ученик выбирает слово из трёх, порядок вариантов сайт перемешивает.</p><div id="editor-steps"></div><input asp-for="DistractorsText" type="hidden" /><span asp-validation-for="DistractorsText" class="form-error"></span></div>
+                <label>Правильное предложение <span class="field-help">Введите предложение целиком. Слова разделятся по пробелам.</span><textarea asp-for="TokensText" rows="2" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
+                <div class="editor-steps"><span class="editor-field-label">Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></span><p class="field-help">Подставляем похожие слова из словаря. Любой вариант можно заменить вручную.</p><div id="editor-steps"></div><input asp-for="DistractorsText" type="hidden" /><span asp-validation-for="DistractorsText" class="form-error"></span></div>
             }
             else
             {
                 <label>Фраза на русском <input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
                 <label>Фраза на осетинском <input asp-for="OssetianAnswer" required data-ossetian /><span asp-validation-for="OssetianAnswer" class="form-error"></span></label>
-                <label>Слова для сборки <span class="field-help">Каждое слово — с новой строки. Добавьте также отвлекающие слова, если нужно.</span><textarea asp-for="TokensText" rows="6" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
+                <details class="editor-piece-options" open="@(!string.IsNullOrWhiteSpace(Model.TokensText))">
+                    <summary>Настроить плитки</summary>
+                    <label>Слова для сборки
+                        <span class="field-help">Оставьте поле пустым, чтобы взять слова из фразы. Для своего набора перечислите все плитки через пробел.</span>
+                        <textarea asp-for="TokensText" rows="2" data-ossetian></textarea>
+                        <span asp-validation-for="TokensText" class="form-error"></span>
+                    </label>
+                </details>
             }
             <label>Пояснение после ответа <textarea asp-for="Explanation" rows="3"></textarea></label>
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><label class="editor-auto-link"><input asp-for="AutoLinkWords" /> Подбирать из словаря автоматически</label><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
         }
         else if (Model.Kind == "listening")
         {
             <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
-            <label>Четыре варианта ответа <span class="field-help">По одному варианту на строке. Порядок сохранится таким, как вы его укажете.</span><textarea asp-for="ListeningOptionsText" rows="5" required data-ossetian></textarea><span asp-validation-for="ListeningOptionsText" class="form-error"></span></label>
-            <label>Правильный вариант <span class="field-help">Выберите номер строки с верным ответом.</span><select asp-for="CorrectOption"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select><span asp-validation-for="CorrectOption" class="form-error"></span></label>
+            <fieldset class="editor-listening-options">
+                <legend>Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></legend>
+                <p class="field-help">Отметьте верный ответ. Варианты будут показаны в этом порядке.</p>
+                @for (var i = 0; i < 4; i++)
+                {
+                    var optionId = $"listening-option-{i + 1}";
+                    <div class="editor-listening-option">
+                        <label for="@optionId">Вариант @(i + 1)</label>
+                        <input id="@optionId" name="ListeningOptions[@i]" value="@Model.ListeningOptions.ElementAtOrDefault(i)" required maxlength="300" autocomplete="off" data-ossetian />
+                        <label class="editor-correct-option"><input type="radio" name="CorrectOption" value="@(i + 1)" checked="@(Model.CorrectOption == i + 1)" required aria-label="Вариант @(i + 1) — правильный" /> Верный</label>
+                    </div>
+                }
+                <span asp-validation-for="ListeningOptionsText" class="form-error"></span>
+                <span asp-validation-for="CorrectOption" class="form-error"></span>
+            </fieldset>
             <label>Текст записи <span class="field-help">Необязательно. Ученик увидит его только после ответа — для разбора.</span><textarea asp-for="Transcript" rows="6" maxlength="5000" data-ossetian></textarea><span asp-validation-for="Transcript" class="form-error"></span></label>
             <label>Пояснение после ответа <span class="field-help">Необязательно.</span><textarea asp-for="Explanation" rows="3" maxlength="1000"></textarea><span asp-validation-for="Explanation" class="form-error"></span></label>
         }
@@ -121,11 +142,11 @@
         {
             var audioRequired = Model.Kind is "audio" or "listening";
             <div class="editor-audio-field" id="editor-audio-studio">
-                <span class="editor-field-label">Осетинская запись @(audioRequired ? "(обязательно)" : "(необязательно)")</span>
+                <span class="editor-field-label">Осетинская запись @if (audioRequired) { <span class="editor-required" aria-label="Обязательно">*</span> } else { <span class="field-help">Необязательно</span> }</span>
                 <div class="editor-audio-actions">
                     <button type="button" class="button secondary" id="audio-record">Записать с микрофона</button>
                     <button type="button" class="button secondary" id="audio-stop" hidden>Остановить запись</button>
-                    <label class="editor-file-button" for="editor-audio">Выбрать файл</label>
+                    <label class="editor-file-button" for="editor-audio" id="audio-file-picker">Выбрать файл</label>
                     <input asp-for="Audio" id="editor-audio" type="file" accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav" class="editor-file-input" />
                 </div>
                 <span id="editor-file-name" class="field-help">@(Model.ExistingAudioPath is null ? "Файл не выбран" : "Текущая запись сохранена")</span>
@@ -133,7 +154,7 @@
                 <p id="audio-studio-status" class="field-help" role="status" aria-live="polite"></p>
                 @if (Model.ExistingAudioPath is null) { <audio id="editor-audio-preview" controls hidden></audio> }
                 else { <audio id="editor-audio-preview" controls src="@Model.ExistingAudioPath"></audio> }
-                <button type="button" class="button secondary" id="audio-edit" hidden>Обрезать запись</button>
+                <button type="button" class="button secondary audio-trim-toggle" id="audio-edit" aria-expanded="false" aria-controls="audio-trim" hidden>Обрезка <span class="field-help">Необязательно</span><span class="audio-trim-chevron" aria-hidden="true"></span></button>
                 <fieldset id="audio-trim" class="editor-audio-trim" aria-label="Обрезка аудио" hidden>
                     <p class="field-help audio-trim-hint">Перетащите края выделения, чтобы оставить нужный фрагмент.</p>
                     <div class="audio-waveform" id="audio-waveform">
@@ -145,8 +166,8 @@
                     </div>
                     <div id="audio-waveform-ruler" class="audio-waveform-ruler" aria-hidden="true"></div>
                     <div class="editor-audio-bounds">
-                        <label>Начало, сек.<input type="number" id="audio-trim-start" min="0" step="0.1" value="0" /></label>
-                        <label>Конец, сек.<input type="number" id="audio-trim-end" min="0.1" step="0.1" /></label>
+                        <label>Начало, сек.<input type="text" id="audio-trim-start" inputmode="decimal" value="0" /></label>
+                        <label>Конец, сек.<input type="text" id="audio-trim-end" inputmode="decimal" /></label>
                         <output id="audio-selection-duration" aria-live="off"></output>
                     </div>
                     <div class="editor-audio-actions">

@@ -1,5 +1,18 @@
 (() => {
-  const confirmation = document.querySelector(".editor-publish-form [name=confirmReviewed]");
+  const confirmation = document.getElementById("editor-review-confirmation");
   if (!confirmation) return;
-  window.addEventListener("pageshow", () => { confirmation.checked = false; });
+  const value = confirmation.form.elements.confirmReviewed;
+  const reset = () => {
+    confirmation.checked = false;
+    value.value = "false";
+  };
+  reset();
+  window.addEventListener("pageshow", reset);
+  confirmation.addEventListener("change", () => { value.value = String(confirmation.checked); });
+  confirmation.form.addEventListener("submit", event => {
+    if (confirmation.checked && value.value === "true") return;
+    event.preventDefault();
+    reset();
+    confirmation.reportValidity();
+  });
 })();

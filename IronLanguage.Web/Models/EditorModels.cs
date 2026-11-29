@@ -31,10 +31,12 @@ public sealed class EditorFormModel
     public string RussianPrompt { get; set; } = "";
     public string OssetianAnswer { get; set; } = "";
     public string TokensText { get; set; } = "";
+    public bool AutoLinkWords { get; set; } = true;
     public string AlternativesText { get; set; } = "";
     public string DistractorsText { get; set; } = "";
     public string ListeningOptionsText { get; set; } = "";
-    public int CorrectOption { get; set; } = 1;
+    public string[] ListeningOptions { get; set; } = [];
+    public int CorrectOption { get; set; }
     public string Transcript { get; set; } = "";
     public string Explanation { get; set; } = "";
     public string WordIdsCsv { get; set; } = "";
@@ -49,6 +51,7 @@ public sealed class EditorFormModel
     public string PairsText { get; set; } = "";
     public string PictureTitle { get; set; } = "";
     public string PicturePath { get; set; } = "";
+    public string? PictureCaption { get; set; }
     public string? ExistingPicturePath { get; set; }
     public IFormFile? PictureImage { get; set; }
     public string PictureWord { get; set; } = "";
@@ -82,14 +85,18 @@ public sealed class EditorFormModel
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            model.TokensText = string.Join('\n', p.Tokens); model.AlternativesText = string.Join('\n', p.Alternatives);
+            model.TokensText = kind == "audio" ? string.Join(' ', p.Tokens)
+                : p.Tokens.SequenceEqual(p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                    ? "" : string.Join('\n', p.Tokens);
+            model.AutoLinkWords = false;
+            model.AlternativesText = string.Join('\n', p.Alternatives);
             model.DistractorsText = string.Join('\n', (p.Distractors ?? []).Select(d => string.Join(" | ", d)));
             model.Explanation = p.Explanation; model.WordIdsCsv = string.Join(',', p.WordIds); model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind == "listening")
         {
             var p = JsonSerializer.Deserialize<ListeningMaterial>(json, options)!;
-            model.RussianPrompt = p.Question; model.ListeningOptionsText = string.Join('\n', p.Options);
+            model.RussianPrompt = p.Question; model.ListeningOptions = p.Options;
             model.CorrectOption = p.CorrectOption + 1; model.Transcript = p.Transcript;
             model.Explanation = p.Explanation; model.ExistingAudioPath = p.AudioPath;
         }
@@ -135,6 +142,7 @@ public sealed class EditorFormModel
         else if (kind == "picture")
         {
             var p = JsonSerializer.Deserialize<PictureMaterial>(json, options)!;
+            model.PictureCaption = p.Caption;
             model.PictureTitle = p.Title;
             model.PicturePath = p.PicturePath;
             model.ExistingPicturePath = p.PicturePath;

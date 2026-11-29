@@ -8,6 +8,12 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
+  const draftAudioFiles = new Set();
+  async function trackDraftAudio(page) {
+    const src = await page.locator('.editor-learner-preview audio').getAttribute('src');
+    if (/^\/media\/[a-f0-9]{32}\.wav$/.test(src) && src !== fixture.audioPath)
+      draftAudioFiles.add(path.resolve('IronLanguage.Web/wwwroot/media', path.basename(src)));
+  }
   const check = (value, message) => { assert(value, message); checks++; };
   const out = path.resolve('.run-local/course-v2-checks'); fs.mkdirSync(out, { recursive: true });
   const author = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -76,6 +82,69 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.locator('#progress-awards').waitFor();
     check(await page.locator('#progress-status').textContent() === '', 'Ошибка загрузки осталась после успешного повтора');
     console.log('Archive deletion, native chart tooltip and delayed results passed.');
+    {
+      await page.goto(base + '/editor/new/translation');
+      await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
+      await page.locator('#OssetianAnswer').fill('Ӕз дзурын иронау');
+      check(!(await page.locator('.editor-piece-options').getAttribute('open')), 'Настройка плиток раскрыта у нового задания');
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/translation/*/preview');
+      for (const word of ['Ӕз', 'дзурын', 'иронау'])
+        await page.locator('#exercise-tiles').getByRole('button', { name: word, exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Проверить ответ' }).click();
+      await page.locator('#exercise-result.is-correct').waitFor();
+      await page.getByRole('button', { name: 'Попробовать заново' }).click();
+      await page.locator('#exercise-tiles button').first().waitFor();
+      const confirmReview = page.locator('#editor-review-confirmation');
+      check(!await confirmReview.isChecked(), 'Подтверждение установлено при открытии');
+      await confirmReview.evaluate(input => { input.checked = true; });
+      await page.getByRole('button', { name: 'Опубликовать' }).click();
+      check(!await confirmReview.isChecked(), 'Одно состояние чекбокса не должно подтверждать публикацию');
+      await confirmReview.check();
+      await page.getByRole('button', { name: 'Опубликовать' }).click();
+      await page.getByRole('heading', { name: 'Доступ к упражнению' }).waitFor();
+      check(await page.locator('input[name="inCatalog"]').isChecked() && await page.locator('input[name="shared"]').isChecked(),
+        'Настройки доступа нового упражнения не включены');
+      await page.goto(base + '/editor/new/listening');
+      check(await page.locator('input[name="CorrectOption"]:checked').count() === 0, 'Правильный ответ заранее выбран');
+      const wave = await page.request.get(base + fixture.audioPath);
+      await page.locator('#editor-audio').setInputFiles({ name: 'draft.wav', mimeType: 'audio/wav', buffer: await wave.body() });
+      await page.locator('#audio-edit').click();
+      await page.locator('#audio-trim-start').fill('0,04');
+      check(await page.locator('#audio-trim-start').evaluate(field => field.validity.valid), 'Дробная секунда препятствует сохранению');
+      await page.locator('#RussianPrompt').fill('Какой вариант верный?');
+      for (const [index, answer] of ['Первый', 'Второй', 'Третий', 'Четвёртый'].entries())
+        await page.locator('#listening-option-' + (index + 1)).fill(answer);
+      await page.locator('input[name="CorrectOption"][value="2"]').check();
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/listening/*/preview');
+      await trackDraftAudio(page);
+      check(await page.getByText('Второй — верный ответ').count() === 1, 'Правильный вариант не сохранился');
+      await page.goto(base + '/editor/new/audio');
+      await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
+      await page.locator('#TokensText').fill('Ӕз дзурын иронау');
+      const audioRows = page.locator('.editor-step-row');
+      check(await audioRows.count() === 3, 'Отвлекающие варианты не разбились по словам');
+      for (const [index, words] of [['дзурын', 'иронау'], ['иронау', 'Ӕз'], ['Ӕз', 'дзурын']].entries())
+        for (const [variant, word] of words.entries())
+          await audioRows.nth(index).locator('input').nth(variant).fill(word);
+      for (const width of [320, 1264]) {
+        await page.setViewportSize({width, height: 844});
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Аудиопазл выходит за границы формы');
+      }
+      await page.locator('#editor-audio').setInputFiles({ name: 'puzzle.wav', mimeType: 'audio/wav', buffer: await wave.body() });
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/audio/*/preview');
+      await trackDraftAudio(page);
+      await page.goto(base + '/editor/new/grammar');
+      await page.locator('#GrammarPrompt').fill('Ӕз дзурын иронау');
+      await page.locator('#GrammarPrompt').evaluate(field => field.setSelectionRange(10, field.value.length));
+      await page.getByRole('button', { name: 'Вставить пропуск' }).press('Enter');
+      check((await page.locator('#GrammarPrompt').inputValue()).includes('___'), 'Кнопка не вставила пропуск');
+      await page.goto(base + '/editor/new/grouping');
+      check(await page.locator('#grouping-groups input').evaluateAll(inputs => inputs.every(input => input.value === '')),
+        'Конструктор навязывает названия групп');
+    }
     {
       const preview = '/editor/matching/' + fixture.previewMatchingId + '/preview';
       const startPreview = '/editor/preview/matching/' + fixture.previewMatchingId + '/sessions';
@@ -304,6 +373,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.waitForURL(url => url.pathname === '/editor/new/translation' && url.searchParams.get('lessonId') === lesson.id);
     await page.locator('#RussianPrompt').fill('Проверка возврата к уроку');
     await page.locator('#OssetianAnswer').fill('Ӕ ӕ');
+    await page.getByText('Настроить плитки', { exact: true }).click();
     await page.locator('#TokensText').fill('Ӕ\nӕ');
     await page.getByRole('button', { name: 'Сохранить черновик' }).click();
     await page.waitForURL(/\/editor\/translation\/.+\/preview/);
@@ -940,5 +1010,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     console.error('Состояние занятия:', await student.locator('#courses-workspace').innerText().catch(() => 'Страница недоступна'));
     await student.screenshot({ path: path.join(out, 'failure-student.png'), fullPage: true }).catch(() => {});
     throw e;
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+    for (const file of draftAudioFiles) fs.rmSync(file, { force: true });
+  }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

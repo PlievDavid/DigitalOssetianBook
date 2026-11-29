@@ -35,7 +35,7 @@ internal static class CoursePractice
 
     private static PictureService.PictureState Picture(EditorMaterial material, PictureMaterial payload) => new()
     {
-        MaterialId = material.Id, Version = material.Version, Title = payload.Title, PicturePath = payload.PicturePath,
+        MaterialId = material.Id, Version = material.Version, Title = payload.Title, PicturePath = payload.PicturePath, Caption = payload.Caption,
         Mode = payload.Mode, CorrectWord = payload.Word, WordIds = payload.WordIds ?? [],
         Options = payload.Mode == PictureScript.ChoiceMode ? PictureService.Shuffle([payload.Word, .. payload.Distractors]) : []
     };
@@ -63,7 +63,7 @@ internal static class CoursePractice
                 break;
             case "picture":
                 var picture = Read<PictureService.PictureState>(run.StateJson);
-                board = new { picturePath = media, picture.Mode, picture.Options, picture.Title, answered = run.Complete, correct = run.Complete,
+                board = new { picturePath = media, picture.Caption, picture.Mode, picture.Options, picture.Title, answered = run.Complete, correct = run.Complete,
                     correctWord = run.Complete ? picture.CorrectWord : null, words = run.Complete ? await Words(catalog, picture.WordIds, ct) : [] };
                 break;
             case "grammar":

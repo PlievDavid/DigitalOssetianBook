@@ -5,7 +5,7 @@ namespace IronLanguage.Web.Services;
 
 public sealed record PictureWord(Guid Id, string Ossetian, string Russian);
 public sealed record PictureSessionState(Guid SessionId, Guid MaterialId, int Version, string Title,
-    string PicturePath, string Mode, string[] Options, bool Answered, bool Correct, string? CorrectWord, PictureWord[] Words);
+    string PicturePath, string Mode, string[] Options, bool Answered, bool Correct, string? CorrectWord, PictureWord[] Words, string? Caption = null);
 public sealed record PictureCheckResult(bool Correct, string CorrectWord, bool Finished, string[]? Options, PictureWord[] Words);
 
 public sealed class PictureService(ICatalogRepository catalog, GuestLearningStore guests)
@@ -24,7 +24,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         var state = new PictureState
         {
             MaterialId = material.Id, Version = material.Version, Title = material.Title,
-            PicturePath = payload.PicturePath, Mode = payload.Mode,
+            PicturePath = payload.PicturePath, Mode = payload.Mode, Caption = payload.Caption,
             CorrectWord = payload.Word, Options = options,
             WordIds = payload.WordIds
         };
@@ -67,7 +67,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
             var options = state.Answered || state.Mode != PictureScript.ChoiceMode ? [] : state.Options;
             return new PictureSessionState(sessionId, state.MaterialId, state.Version, state.Title,
                 state.PicturePath, state.Mode, options, state.Answered, state.Correct,
-                state.Answered ? state.CorrectWord : null, words);
+                state.Answered ? state.CorrectWord : null, words, state.Caption);
         }
         finally { entry.Gate.Release(); }
     }
@@ -118,6 +118,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         public int Version { get; init; }
         public string Title { get; init; } = "";
         public string PicturePath { get; init; } = "";
+        public string? Caption { get; init; }
         public string Mode { get; init; } = PictureScript.ChoiceMode;
         public string CorrectWord { get; init; } = "";
         public string[] Options { get; init; } = [];

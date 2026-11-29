@@ -75,7 +75,7 @@
   const refreshGroupOptions = () => {
     root.querySelectorAll('select[data-group-select]').forEach(select => {
       [...select.options].forEach((option, index) => {
-        option.textContent = `${index + 1}. ${groupName(index)}`;
+        option.textContent = groupName(index);
       });
     });
   };
@@ -147,7 +147,7 @@
       groups.forEach((_, groupIndex) => {
         const option = document.createElement('option');
         option.value = String(groupIndex);
-        option.textContent = `${groupIndex + 1}. ${groupName(groupIndex)}`;
+        option.textContent = groupName(groupIndex);
         select.append(option);
       });
       select.value = String(word.group);

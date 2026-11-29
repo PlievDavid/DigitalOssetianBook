@@ -85,6 +85,9 @@
     answerWord.textContent = "";
     wordsBox.replaceChildren();
     setPlayImage(session.picturePath, session.title);
+    const caption = $("picture-caption");
+    caption.textContent = session.caption || "";
+    caption.hidden = !session.caption;
     const optionsBox = $("picture-options");
     const freeForm = $("picture-free-form");
     optionsBox.replaceChildren();

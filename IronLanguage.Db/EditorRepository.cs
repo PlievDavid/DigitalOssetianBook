@@ -19,7 +19,10 @@ public sealed record DialogueTurn(int LineNumber, string Kind, string[] Referenc
 public sealed record DialogueMaterial(string Title, string Dialect, int Level, DialogueCharacter[] Characters, DialogueLine[] Lines, DialogueTurn[] Turns);
     public sealed record MatchingPair(string Left, string Right);
     public sealed record MatchingMaterial(string Title, MatchingPair[] Pairs, string[] Distractors, Guid[] WordIds);
-    public sealed record PictureMaterial(string Title, string PicturePath, string Word, string Mode, string[] Distractors, Guid[] WordIds);
+    public sealed record PictureMaterial(string Title, string PicturePath, string Word, string Mode, string[] Distractors, Guid[] WordIds)
+    {
+        public string? Caption { get; init; }
+    }
     public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds);
 public sealed record GroupingWord(string Text, int Group);
 public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds);
@@ -275,6 +278,15 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         else if (kind == "grammar") (await db.Grammars.SingleAsync(x => x.Id == id, ct)).Published = true;
         else if (kind == "grouping") (await db.Groupings.SingleAsync(x => x.Id == id, ct)).Published = true;
         else (await db.Exercises.SingleAsync(x => x.Id == id, ct)).Published = true;
+        if (EfCourseMaterialRepository.Supports(kind))
+        {
+            var access = await db.CourseMaterialAccesses.SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id && x.OwnerId == editorId, ct);
+            if (access is not null)
+            {
+                access.InCatalog = true;
+                access.Shared = true;
+            }
+        }
         db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = 1, BaseVersion = 0,
             PayloadJson = material.PayloadJson, Published = true, EditorId = editorId, PublishedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct); return true;

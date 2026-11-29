@@ -52,6 +52,47 @@
   const byId = new Map(words.map(word => [word.id, word]));
   const wordKey = text => text.trim().replaceAll('æ', 'ӕ').replaceAll('Æ', 'Ӕ').replace(/\u0301/g, '').normalize('NFC').toLocaleLowerCase('ru');
 
+  const markRequired = () => {
+    formRoot.querySelectorAll('label').forEach(label => {
+      const field = label.control;
+      const required = field?.required && field.type !== 'radio' && !field.disabled;
+      const marker = label.querySelector(':scope > .editor-field-title > .editor-required');
+      if (marker) { marker.hidden = !required; return; }
+      if (!required) return;
+      const title = [...label.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      if (!title) return;
+      const heading = document.createElement('span');
+      heading.className = 'editor-field-title';
+      heading.textContent = title.textContent.trim();
+      const mark = document.createElement('span');
+      mark.className = 'editor-required';
+      mark.textContent = ' *';
+      mark.setAttribute('aria-hidden', 'true');
+      heading.append(mark);
+      title.replaceWith(heading);
+    });
+  };
+
+  if (kind === 'grammar') {
+    const prompt = document.getElementById('GrammarPrompt');
+    const blank = document.getElementById('GrammarBlank');
+    const correct = document.getElementById('GrammarCorrect');
+    document.getElementById('grammar-insert-blank').addEventListener('click', () => {
+      const start = prompt.selectionStart, end = prompt.selectionEnd;
+      const selected = prompt.value.slice(start, end).trim();
+      const previous = prompt.value.indexOf(blank.value);
+      if (previous >= 0 && (previous < start || previous + blank.value.length > end)) {
+        prompt.focus();
+        prompt.setSelectionRange(previous, previous + blank.value.length);
+        return;
+      }
+      if (selected && selected !== blank.value && !correct.value) correct.value = selected;
+      prompt.setRangeText(blank.value, start, end, 'end');
+      prompt.focus();
+    });
+  }
+  markRequired();
+
   if (kind === 'picture') {
     const section = document.getElementById('picture-editor');
     const mode = document.getElementById('picture-mode');
@@ -60,6 +101,8 @@
       document.getElementById('picture-distractors-block').hidden = free;
       document.getElementById('picture-mode-hint').hidden = !free;
       section.dataset.mode = mode.value;
+      section.querySelectorAll('#picture-distractors-block input').forEach(input => { input.disabled = free; input.required = !free; });
+      markRequired();
     };
     mode.addEventListener('change', updateMode); updateMode();
     const imageInput = document.getElementById('picture-image');
@@ -98,60 +141,122 @@
     });
   }
 
+  const splitWords = text => text.trim().split(/\s+/).filter(Boolean);
+  const dictionaryKey = text => wordKey(text).replace(/^[.,!?;:«»"()…]+|[.,!?;:«»"()…]+$/g, '');
   if (kind === 'audio' || kind === 'translation' || kind === 'matching' || kind === 'picture' || kind === 'grammar') {
     const search = document.getElementById('word-search'), results = document.getElementById('word-results');
     const selectedEl = document.getElementById('selected-words'), hidden = document.getElementById('WordIdsCsv');
     const selected = new Set((hidden.value || '').split(',').filter(Boolean));
+    const autoLink = document.getElementById('AutoLinkWords');
+    const phrase = autoLink && document.getElementById(kind === 'audio' ? 'TokensText' : 'OssetianAnswer');
     const render = () => {
+      const effective = new Set(selected);
+      if (autoLink?.checked) {
+        const keys = new Set(splitWords(phrase.value).map(dictionaryKey).filter(Boolean));
+        words.filter(word => keys.has(dictionaryKey(word.ossetian))).forEach(word => effective.add(word.id));
+      }
       hidden.value = [...selected].join(','); selectedEl.replaceChildren(); results.replaceChildren();
-      for (const id of selected) {
+      for (const id of effective) {
         const word = byId.get(id); if (!word) continue;
         const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'editor-word-chip';
         chip.textContent = `${word.ossetian} ×`; chip.setAttribute('aria-label', `Убрать ${word.ossetian}`);
-        chip.addEventListener('click', () => { selected.delete(id); render(); }); selectedEl.append(chip);
+        chip.addEventListener('click', () => {
+          if (autoLink?.checked) {
+            autoLink.checked = false;
+            effective.forEach(wordId => selected.add(wordId));
+          }
+          selected.delete(id);
+          render();
+        });
+        selectedEl.append(chip);
       }
       const query = search.value.trim().toLocaleLowerCase();
       if (!query) return;
-      words.filter(word => !selected.has(word.id) && `${word.ossetian} ${word.russian}`.toLocaleLowerCase().includes(query)).slice(0, 8).forEach(word => {
+      words.filter(word => !effective.has(word.id) && `${word.ossetian} ${word.russian}`.toLocaleLowerCase().includes(query)).slice(0, 8).forEach(word => {
         const item = document.createElement('button'); item.type = 'button'; item.textContent = `${word.ossetian} — ${word.russian}`;
         item.addEventListener('click', () => { selected.add(word.id); search.value = ''; render(); search.focus(); }); results.append(item);
       });
     };
-    search.addEventListener('input', render); render();
+    search.addEventListener('input', render);
+    autoLink?.addEventListener('change', render);
+    phrase?.addEventListener('input', render);
+    render();
   }
 
   if (kind === 'audio') {
-    const tokensArea = document.getElementById('TokensText'), hidden = document.getElementById('DistractorsText');
+    const tokensArea = document.getElementById('TokensText');
+    const hidden = document.getElementById('DistractorsText');
     const container = document.getElementById('editor-steps');
-    let pairs = (hidden.value || '').split('\n').map(line => line.split('|').map(part => part.trim()));
-    const wordsOf = () => (tokensArea.value || '').split('\n').map(word => word.trim()).filter(Boolean);
+    const saved = hidden.value.split('\n').map(line => line.split('|').map(part => part.trim()));
+    const pairs = new Map();
+    const dictionary = [...new Map(words.map(word => [dictionaryKey(word.ossetian), word.ossetian.trim()])).entries()]
+      .filter(([key, word]) => key && word.length <= 80 && splitWords(word).length === 1);
+
+    const items = () => {
+      const counts = new Map();
+      return splitWords(tokensArea.value).map(word => {
+        const normalized = dictionaryKey(word);
+        const occurrence = (counts.get(normalized) || 0) + 1;
+        counts.set(normalized, occurrence);
+        return { word, normalized, key: `${normalized}:${occurrence}` };
+      });
+    };
+    items().forEach((item, index) => {
+      if (saved[index]?.some(Boolean)) pairs.set(item.key, saved[index]);
+    });
+
     const sync = () => {
-      const words = wordsOf();
-      hidden.value = words.map((_, i) => (pairs[i] || []).join(' | ')).join('\n');
+      hidden.value = items().map(({ key }) => pairs.get(key)?.join(' | ') || '').join('\n');
+    };
+    const similarity = (word, candidate) => {
+      let score = -Math.abs(word.length - candidate.length);
+      for (let i = 1; i <= Math.min(word.length, candidate.length); i++) {
+        if (word.slice(-i) === candidate.slice(-i)) score += 3;
+        if (word.slice(0, i) === candidate.slice(0, i)) score += 2;
+      }
+      return score;
     };
     const render = () => {
-      sync(); container.replaceChildren();
-      wordsOf().forEach((word, i) => {
-        const row = document.createElement('div'); row.className = 'editor-step-row';
-        const number = document.createElement('span'); number.className = 'editor-step-number'; number.textContent = `${i + 1}.`;
-        const correct = document.createElement('span'); correct.className = 'editor-step-word'; correct.textContent = word;
-        row.append(number, correct);
+      container.replaceChildren();
+      const tokens = items();
+      const correctWords = new Set(tokens.map(item => item.normalized));
+      tokens.forEach(({ word, normalized, key }, i) => {
+        if (!pairs.has(key)) {
+          const candidates = dictionary.filter(([candidate]) => !correctWords.has(candidate))
+            .map(([candidate, text]) => ({ text, score: similarity(normalized, candidate) }))
+            .sort((left, right) => right.score - left.score);
+          pairs.set(key, [candidates[0]?.text || '', candidates[1]?.text || '']);
+        }
+        const row = document.createElement('div');
+        row.className = 'editor-step-row';
+        const correct = document.createElement('strong');
+        correct.className = 'editor-step-word';
+        correct.textContent = `${i + 1}. ${word}`;
+        row.append(correct);
         for (let variant = 0; variant < 2; variant++) {
-          const input = document.createElement('input'); input.type = 'text'; input.autocomplete = 'off'; input.dataset.ossetian = '';
-          input.placeholder = `Отвлекающее слово ${variant + 1}`; input.value = (pairs[i] || [])[variant] || '';
-          input.setAttribute('aria-label', `Шаг ${i + 1}, ${word}: отвлекающий вариант ${variant + 1}`);
-          input.addEventListener('input', () => {
-            if (!pairs[i]) pairs[i] = ['', ''];
-            pairs[i][variant] = input.value; sync();
-          });
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.required = true;
+          input.maxLength = 80;
+          input.autocomplete = 'off';
+          input.dataset.ossetian = '';
+          input.placeholder = `Вариант ${variant + 1}`;
+          input.value = pairs.get(key)[variant] || '';
+          input.setAttribute('aria-label', `${word}: отвлекающий вариант ${variant + 1}`);
+          input.addEventListener('input', () => { pairs.get(key)[variant] = input.value; sync(); });
           row.append(input);
         }
         container.append(row);
       });
-      if (!wordsOf().length) { const empty = document.createElement('p'); empty.className = 'field-help'; empty.textContent = 'Добавьте слова предложения — варианты появятся здесь.'; container.append(empty); }
+      if (!tokens.length) {
+        const empty = document.createElement('p');
+        empty.className = 'field-help';
+        empty.textContent = 'Варианты появятся, когда вы введёте предложение.';
+        container.append(empty);
+      }
+      sync();
     };
     tokensArea.addEventListener('input', render);
-    formRoot.querySelector('form').addEventListener('submit', sync);
     render();
   }
 

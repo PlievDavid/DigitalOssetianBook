@@ -1,6 +1,6 @@
 @model string
 @{ var isAudio = Model == "audio"; if (ViewData["LessonStartUrl"] is null && ViewData["EmbeddedExercise"] is null) { ViewData["Title"] = isAudio ? "Аудиопазлы" : "Собери фразу"; } }
-<section class="feature-shell exercise-page @(isAudio ? "audio-page" : "translate-page")" id="exercise-app" data-kind="@Model" data-start-url="@ViewData["LessonStartUrl"]">
+<section class="feature-shell exercise-page @(isAudio ? "audio-page" : "translate-page")" id="exercise-app" data-kind="@Model" data-start-url="@ViewData["LessonStartUrl"]" data-editor-start="@ViewData["EditorExerciseStart"]">
     @if (ViewData["LessonStartUrl"] is null && ViewData["EmbeddedExercise"] is null) {
     <a class="back-link" href="/exercises">← К заданиям</a>
     @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel(isAudio ? "Аудиопазлы" : "Собери фразу", isAudio ? "Слушайте осетинскую запись и выбирайте слова по одному." : "Соберите осетинский перевод русской фразы.", isAudio ? "headphones" : "translate", Material: true))
@@ -40,4 +40,5 @@
         <div id="exercise-words" class="feature-grid"></div>
         </div>
     </div>
+    @if (ViewData["EditorExerciseStart"] is not null) { <button id="exercise-preview-retry" class="button secondary" type="button" hidden>Попробовать заново</button> }
 </section>

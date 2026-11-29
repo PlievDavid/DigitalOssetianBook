@@ -1,12 +1,12 @@
 @model IronLanguage.Web.Models.EditorFormModel
 <div id="dialogue-builder">
     <section aria-labelledby="characters-heading">
-        <div class="builder-heading"><h2 id="characters-heading">Персонажи</h2><button type="button" class="button secondary" id="add-character">Добавить персонажа</button></div>
+        <div class="builder-heading"><h2 id="characters-heading">Персонажи <span class="editor-required" aria-label="Обязательно">*</span></h2><button type="button" class="button secondary" id="add-character">Добавить персонажа</button></div>
         <p class="field-help">Добавьте собеседников. Ученик уже доступен при создании реплики.</p>
         <div id="builder-characters" class="builder-list"></div>
     </section>
     <section aria-labelledby="lines-heading">
-        <div class="builder-heading"><h2 id="lines-heading">Диалог</h2><button type="button" class="button secondary" id="add-line">Добавить реплику</button></div>
+        <div class="builder-heading"><h2 id="lines-heading">Диалог <span class="editor-required" aria-label="Обязательно">*</span></h2><button type="button" class="button secondary" id="add-line">Добавить реплику</button></div>
         <p class="field-help">Соберите разговор по порядку. Для ученика настройте ответ прямо в реплике.</p>
         <div id="builder-lines" class="builder-list"></div>
     </section>

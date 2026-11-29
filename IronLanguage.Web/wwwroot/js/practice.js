@@ -2,6 +2,22 @@
   const ux = window.AdamExerciseUx;
   const kind = root.dataset.kind;
   const lessonUrl = root.dataset.startUrl;
+  const preview = root.dataset.editorStart;
+  const restart = root.querySelector('#exercise-preview-retry');
+  if (preview) {
+    let previewAttemptId;
+    embedded = {
+      load: async () => {
+        const data = await AdamApi(preview, { method: "POST" });
+        previewAttemptId = data.attemptId;
+        return data;
+      },
+      saveDraft: () => {},
+      answer: tokenIndices => AdamApi(`/editor/preview/translation/sessions/${previewAttemptId}/answer`, {
+        method: "POST", body: JSON.stringify({ tokenIndices })
+      })
+    };
+  }
   const inLesson = Boolean(embedded || lessonUrl);
   const audioFlow = kind === "audio";
   const $ = id => root.querySelector("#" + id);
@@ -53,6 +69,7 @@
   async function start(id) {
     const request = ++generation;
     checking = false;
+    if (restart) restart.hidden = true;
     try {
       const data = embedded ? await embedded.load() : lessonUrl ? await AdamApi(lessonUrl.replace(/^\/api\/v1/, "")) : await AdamApi(`/exercises/${id}/attempts`, { method: "POST" });
       if (request !== generation || !root.isConnected) return;
@@ -216,6 +233,7 @@
   }
   function showAnswer(answer, justSubmitted = false) {
       submitted = true;
+      if (restart) restart.hidden = false;
       if (!audioFlow && answer.correct) {
         picked.classList.toggle("show-correct-transition", justSubmitted);
         picked.classList.add("is-correct");
@@ -257,6 +275,7 @@
     indices = []; hint.hidden = true;
     render(); saveDraft();
   });
+  restart?.addEventListener("click", () => start());
   if (inLesson) start(); else load();
   return () => { generation++; card = null; audio.pause(); };
 };
