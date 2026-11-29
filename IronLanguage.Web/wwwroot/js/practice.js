@@ -45,6 +45,7 @@
   const button = (label, action, className = "button secondary") => {
     const b = document.createElement("button"); b.type = "button"; b.className = className; b.textContent = label; b.addEventListener("click", action); return b;
   };
+  const lowercaseWord = value => value.toLocaleLowerCase("ru").replaceAll("æ", "ӕ");
   const norm = value => value.trim().replace(/\s+/g, " ").toUpperCase();
   const render = () => { if (audioFlow) renderSteps(); else renderTiles(); };
   async function load() {
@@ -73,7 +74,12 @@
     try {
       const data = embedded ? await embedded.load() : lessonUrl ? await AdamApi(lessonUrl.replace(/^\/api\/v1/, "")) : await AdamApi(`/exercises/${id}/attempts`, { method: "POST" });
       if (request !== generation || !root.isConnected) return;
-      card = data.card; attemptId = data.attemptId; submitted = false;
+      card = audioFlow ? {
+        ...data.card,
+        tokens: data.card.tokens.map(lowercaseWord),
+        steps: data.card.steps.map(options => options.map(lowercaseWord))
+      } : data.card;
+      attemptId = data.attemptId; submitted = false;
       const draft = data.draftIndices || [];
       indices = audioFlow ? (draft.every((value, position) => value === position) ? [...draft] : []) : [...draft];
       list.hidden = true; play.hidden = false; result.textContent = ""; result.classList.remove("exercise-feedback", "is-correct", "is-incorrect"); status.textContent = ""; clear.hidden = false;
@@ -245,12 +251,12 @@
       result.classList.add("exercise-feedback", answer.correct ? "is-correct" : "is-incorrect");
       result.textContent = answer.correct
         ? `${audioFlow ? "Верно!" : "Отлично! Фраза собрана верно."} ${answer.explanation || ""}`.trim()
-        : `Пока неверно. Правильный ответ: ${answer.expectedAnswer}. ${answer.explanation || ""}`.trim();
+        : `Пока неверно. Правильный ответ: ${audioFlow ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}. ${answer.explanation || ""}`.trim();
       if (!inLesson) result.append(button(audioFlow ? "К аудиопазлам" : "К заданиям «Собери фразу»", back));
       const words = $("exercise-words"); words.replaceChildren();
       for (const word of card.words) {
         const el = document.createElement("div"); el.className = "feature-card";
-        const title = document.createElement("h3"); title.textContent = `${word.ossetian} — ${word.russian}`;
+        const title = document.createElement("h3"); title.textContent = `${lowercaseWord(word.ossetian)} — ${word.russian}`;
         el.append(title);
         if (AdamAuthenticated) el.append(button("В мой словарь", async () => {
           try { await AdamApi(`/vocabulary/${word.id}`, { method: "POST" }); status.textContent = "Слово сохранено."; }

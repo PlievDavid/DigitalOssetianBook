@@ -50,7 +50,19 @@
   const kind = formRoot.dataset.kind;
   const words = JSON.parse(document.getElementById('editor-words-data').textContent);
   const byId = new Map(words.map(word => [word.id, word]));
-  const wordKey = text => text.trim().replaceAll('æ', 'ӕ').replaceAll('Æ', 'Ӕ').replace(/\u0301/g, '').normalize('NFC').toLocaleLowerCase('ru');
+  const lowercaseWord = text => text.toLocaleLowerCase('ru').replaceAll('æ', 'ӕ');
+  const wordKey = text => lowercaseWord(text.trim()).replace(/\u0301/g, '').normalize('NFC');
+  const lowercaseInput = field => {
+    const value = lowercaseWord(field.value);
+    if (value === field.value) return;
+    const { selectionStart, selectionEnd } = field;
+    field.value = value;
+    field.setSelectionRange(selectionStart, selectionEnd);
+  };
+  if (kind === 'word') {
+    const wordInput = document.getElementById('Ossetian');
+    wordInput.addEventListener('input', event => { if (!event.isComposing) lowercaseInput(wordInput); });
+  }
 
   const markRequired = () => {
     formRoot.querySelectorAll('label').forEach(label => {
@@ -159,7 +171,8 @@
       for (const id of effective) {
         const word = byId.get(id); if (!word) continue;
         const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'editor-word-chip';
-        chip.textContent = `${word.ossetian} ×`; chip.setAttribute('aria-label', `Убрать ${word.ossetian}`);
+        const wordLabel = lowercaseWord(word.ossetian);
+        chip.textContent = `${wordLabel} ×`; chip.setAttribute('aria-label', `Убрать ${wordLabel}`);
         chip.addEventListener('click', () => {
           if (autoLink?.checked) {
             autoLink.checked = false;
@@ -173,7 +186,7 @@
       const query = search.value.trim().toLocaleLowerCase();
       if (!query) return;
       words.filter(word => !effective.has(word.id) && `${word.ossetian} ${word.russian}`.toLocaleLowerCase().includes(query)).slice(0, 8).forEach(word => {
-        const item = document.createElement('button'); item.type = 'button'; item.textContent = `${word.ossetian} — ${word.russian}`;
+        const item = document.createElement('button'); item.type = 'button'; item.textContent = `${lowercaseWord(word.ossetian)} — ${word.russian}`;
         item.addEventListener('click', () => { selected.add(word.id); search.value = ''; render(); search.focus(); }); results.append(item);
       });
     };
@@ -187,14 +200,14 @@
     const tokensArea = document.getElementById('TokensText');
     const hidden = document.getElementById('DistractorsText');
     const container = document.getElementById('editor-steps');
-    const saved = hidden.value.split('\n').map(line => line.split('|').map(part => part.trim()));
+    const saved = hidden.value.split('\n').map(line => line.split('|').map(part => lowercaseWord(part.trim())));
     const pairs = new Map();
-    const dictionary = [...new Map(words.map(word => [dictionaryKey(word.ossetian), word.ossetian.trim()])).entries()]
+    const dictionary = [...new Map(words.map(word => [dictionaryKey(word.ossetian), lowercaseWord(word.ossetian.trim())])).entries()]
       .filter(([key, word]) => key && word.length <= 80 && splitWords(word).length === 1);
 
     const items = () => {
       const counts = new Map();
-      return splitWords(tokensArea.value).map(word => {
+      return splitWords(lowercaseWord(tokensArea.value)).map(word => {
         const normalized = dictionaryKey(word);
         const occurrence = (counts.get(normalized) || 0) + 1;
         counts.set(normalized, occurrence);
@@ -243,7 +256,12 @@
           input.placeholder = `Вариант ${variant + 1}`;
           input.value = pairs.get(key)[variant] || '';
           input.setAttribute('aria-label', `${word}: отвлекающий вариант ${variant + 1}`);
-          input.addEventListener('input', () => { pairs.get(key)[variant] = input.value; sync(); });
+          input.addEventListener('input', event => {
+            if (event.isComposing) return;
+            lowercaseInput(input);
+            pairs.get(key)[variant] = input.value;
+            sync();
+          });
           row.append(input);
         }
         container.append(row);
@@ -256,7 +274,11 @@
       }
       sync();
     };
-    tokensArea.addEventListener('input', render);
+    tokensArea.addEventListener('input', event => {
+      if (event.isComposing) return;
+      lowercaseInput(tokensArea);
+      render();
+    });
     render();
   }
 

@@ -154,7 +154,7 @@
                 <p id="audio-studio-status" class="field-help" role="status" aria-live="polite"></p>
                 @if (Model.ExistingAudioPath is null) { <audio id="editor-audio-preview" controls hidden></audio> }
                 else { <audio id="editor-audio-preview" controls src="@Model.ExistingAudioPath"></audio> }
-                <button type="button" class="button secondary audio-trim-toggle" id="audio-edit" aria-expanded="false" aria-controls="audio-trim" hidden>Обрезка <span class="field-help">Необязательно</span><span class="audio-trim-chevron" aria-hidden="true"></span></button>
+                <button type="button" class="button secondary audio-trim-toggle" id="audio-edit" aria-expanded="false" aria-controls="audio-trim" hidden><span class="audio-trim-label">Обрезка <span class="audio-trim-note">Необязательно</span></span><span class="audio-trim-chevron" aria-hidden="true"></span></button>
                 <fieldset id="audio-trim" class="editor-audio-trim" aria-label="Обрезка аудио" hidden>
                     <p class="field-help audio-trim-hint">Перетащите края выделения, чтобы оставить нужный фрагмент.</p>
                     <div class="audio-waveform" id="audio-waveform">

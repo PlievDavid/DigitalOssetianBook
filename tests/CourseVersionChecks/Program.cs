@@ -587,6 +587,8 @@ try
         using var process = Process.Start(browser)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync(); Console.Write(await output); Console.Error.Write(await error); Check(process.ExitCode == 0, "Браузерная проверка не прошла");
+        Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "чиныг" && word.Russian == "книга", ct),
+            "Новое слово должно храниться в строчном регистре");
     }
     Console.WriteLine($"Проверок пройдено: {count}. Изолированная схема будет удалена.");
 }

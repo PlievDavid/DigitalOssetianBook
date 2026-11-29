@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IronLanguage.Db;
+using IronLanguage.Web.Services;
 using Microsoft.AspNetCore.Http;
 
 namespace IronLanguage.Web.Models;
@@ -79,13 +80,13 @@ public sealed class EditorFormModel
         if (kind == "word")
         {
             var p = JsonSerializer.Deserialize<WordMaterial>(json, options)!;
-            model.Ossetian = p.Ossetian; model.Russian = p.Russian; model.Example = p.Example; model.ExistingAudioPath = p.AudioPath;
+            model.Ossetian = OssetianText.LowercaseWord(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind is "audio" or "translation")
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            model.TokensText = kind == "audio" ? string.Join(' ', p.Tokens)
+            model.TokensText = kind == "audio" ? OssetianText.LowercaseWord(string.Join(' ', p.Tokens))
                 : p.Tokens.SequenceEqual(p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
                     ? "" : string.Join('\n', p.Tokens);
             model.AutoLinkWords = false;

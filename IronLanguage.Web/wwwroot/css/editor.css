@@ -50,6 +50,8 @@
 .editor-piece-options > label, .editor-grammar-fields { display: grid; gap: 12px; min-width: 0; }
 #grammar-insert-blank { justify-self: start; }
 .audio-trim-toggle { gap: 10px; }
+.audio-trim-label { display: inline-flex; align-items: baseline; gap: 8px; line-height: 1.25; }
+.audio-trim-note { color: var(--theme-muted); font-size: 13px; font-weight: 400; }
 .audio-trim-chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .audio-trim-toggle[aria-expanded="true"] .audio-trim-chevron { transform: rotate(225deg); }
 .picture-caption { white-space: pre-wrap; overflow-wrap: anywhere; }

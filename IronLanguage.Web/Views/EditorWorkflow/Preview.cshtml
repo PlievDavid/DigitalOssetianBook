@@ -1,4 +1,5 @@
 @using IronLanguage.Db
+@using IronLanguage.Web.Services
 @model IronLanguage.Web.Models.EditorPreviewModel
 @{
     var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
@@ -18,7 +19,7 @@
     <div class="@(Model.Matching is not null || Model.Kind == "translation" ? "editor-interactive-preview" : "editor-learner-preview")">
         @if (Model.Word is not null)
         {
-            <h2>@Model.Word.Ossetian</h2><p class="editor-preview-translation">@Model.Word.Russian</p>
+            <h2>@OssetianText.LowercaseWord(Model.Word.Ossetian)</h2><p class="editor-preview-translation">@Model.Word.Russian</p>
             @if (!string.IsNullOrWhiteSpace(Model.Word.Example)) { <p>@Model.Word.Example</p> }
             @if (Model.Word.AudioPath is not null) { <audio controls src="@Model.Word.AudioPath"></audio> }
         }
@@ -54,20 +55,20 @@
             <h2>@Model.Exercise.RussianPrompt</h2>
             <p class="field-help">Перевод виден ученику всегда.</p>
             @if (Model.Exercise.AudioPath is not null) { <audio controls src="@Model.Exercise.AudioPath"></audio> }
-            <div class="editor-preview-tiles">@foreach (var token in Model.Exercise.Tokens) { <span>@token</span> }</div>
+            <div class="editor-preview-tiles">@foreach (var token in Model.Exercise.Tokens) { <span>@OssetianText.LowercaseWord(token)</span> }</div>
             <div class="editor-preview-answer">
                 <strong>Шаги и варианты:</strong>
                 <ol class="editor-preview-steps">
                     @for (var i = 0; i < Model.Exercise.Tokens.Length; i++)
                     {
                         var options = i < distractors.Length ? distractors[i] : Array.Empty<string>();
-                        <li><strong>@Model.Exercise.Tokens[i]</strong> — @string.Join(", ", options)</li>
+                        <li><strong>@OssetianText.LowercaseWord(Model.Exercise.Tokens[i])</strong> — @string.Join(", ", options.Select(OssetianText.LowercaseWord))</li>
                     }
                 </ol>
             </div>
-            <div class="editor-preview-answer"><strong>Правильный ответ:</strong> @Model.Exercise.OssetianAnswer</div>
+            <div class="editor-preview-answer"><strong>Правильный ответ:</strong> @OssetianText.LowercaseWord(Model.Exercise.OssetianAnswer)</div>
             @if (!string.IsNullOrWhiteSpace(Model.Exercise.Explanation)) { <p>@Model.Exercise.Explanation</p> }
-            @if (Model.Exercise.WordIds.Length > 0) { <p class="field-help">Связанные слова: @string.Join(", ", Model.Exercise.WordIds.Select(id => Model.Words.GetValueOrDefault(id)?.Ossetian ?? "Не опубликовано"))</p> }
+            @if (Model.Exercise.WordIds.Length > 0) { <p class="field-help">Связанные слова: @string.Join(", ", Model.Exercise.WordIds.Select(id => Model.Words.GetValueOrDefault(id) is { } word ? OssetianText.LowercaseWord(word.Ossetian) : "Не опубликовано"))</p> }
         }
         else if (Model.Dialogue is not null)
         {

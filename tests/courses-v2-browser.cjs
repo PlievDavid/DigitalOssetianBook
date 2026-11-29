@@ -105,10 +105,21 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('heading', { name: 'Доступ к упражнению' }).waitFor();
       check(await page.locator('input[name="inCatalog"]').isChecked() && await page.locator('input[name="shared"]').isChecked(),
         'Настройки доступа нового упражнения не включены');
+      await page.goto(base + '/editor/new/word');
+      await page.locator('#Ossetian').fill('ЧИНЫГ');
+      check(await page.locator('#Ossetian').inputValue() === 'чиныг', 'Новое слово в редакторе должно быть строчным');
+      await page.locator('#Ossetian').evaluate(input => { input.value = 'ЧИНЫГ'; });
+      await page.locator('#Russian').fill('книга');
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/word/*/preview');
+      await page.getByRole('link', { name: 'Изменить' }).click();
+      check(await page.locator('#Ossetian').inputValue() === 'чиныг', 'Регистр нового слова не нормализован сервером');
       await page.goto(base + '/editor/new/listening');
       check(await page.locator('input[name="CorrectOption"]:checked').count() === 0, 'Правильный ответ заранее выбран');
       const wave = await page.request.get(base + fixture.audioPath);
       await page.locator('#editor-audio').setInputFiles({ name: 'draft.wav', mimeType: 'audio/wav', buffer: await wave.body() });
+      check(await page.locator('.audio-trim-label').evaluate(element => getComputedStyle(element).alignItems === 'baseline'),
+        'Подпись обрезки должна стоять на одной базовой линии с названием');
       await page.locator('#audio-edit').click();
       await page.locator('#audio-trim-start').fill('0,04');
       check(await page.locator('#audio-trim-start').evaluate(field => field.validity.valid), 'Дробная секунда препятствует сохранению');
@@ -124,10 +135,12 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
       await page.locator('#TokensText').fill('Ӕз дзурын иронау');
       const audioRows = page.locator('.editor-step-row');
-      check(await audioRows.count() === 3, 'Отвлекающие варианты не разбились по словам');
+      check(await audioRows.count() === 3 && await page.locator('#TokensText').inputValue() === 'ӕз дзурын иронау'
+        && await audioRows.first().locator('strong').textContent() === '1. ӕз', 'Варианты не разбились по словам в строчном регистре');
       for (const [index, words] of [['дзурын', 'иронау'], ['иронау', 'Ӕз'], ['Ӕз', 'дзурын']].entries())
         for (const [variant, word] of words.entries())
           await audioRows.nth(index).locator('input').nth(variant).fill(word);
+      check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'ӕз', 'Ручной вариант остался с заглавной буквой');
       for (const width of [320, 1264]) {
         await page.setViewportSize({width, height: 844});
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Аудиопазл выходит за границы формы');
@@ -959,10 +972,10 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     });
     await shared.goto(base + '/courses/sessions/' + practice.data.id);
     const audioOptions = shared.locator('#exercise-options');
-    await audioOptions.getByRole('button', { name: 'А', exact: true }).click();
-    check(await audioOptions.getByRole('button', { name: 'А', exact: true }).isDisabled() &&
+    await audioOptions.getByRole('button', { name: 'а', exact: true }).click();
+    check(await audioOptions.getByRole('button', { name: 'а', exact: true }).isDisabled() &&
       await shared.locator('#exercise-hint').isVisible(), 'Аудиопазл не обрабатывает неверный выбор по шагам');
-    await audioOptions.getByRole('button', { name: 'Ӕ', exact: true }).click();
+    await audioOptions.getByRole('button', { name: 'ӕ', exact: true }).click();
     await audioOptions.getByRole('button', { name: 'ӕ', exact: true }).click();
     await shared.locator('#exercise-result.is-correct').waitFor();
     const nextShared = shared.getByRole('button', { name: 'Продолжить', exact: true });
