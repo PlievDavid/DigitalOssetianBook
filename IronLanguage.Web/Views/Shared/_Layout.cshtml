@@ -28,7 +28,7 @@
         var isExerciseSection = isExercisesPage || new[] { "/dialogs", "/audio-puzzles", "/translate", "/listening", "/matching", "/picture", "/grammar", "/grouping" }
             .Any(path => currentPath.StartsWithSegments(path));
         var normalizedPath = currentPath.Value?.ToLowerInvariant() ?? "/";
-        var isTeachingSection = currentPath.StartsWithSegments("/courses/teaching") || currentPath.StartsWithSegments("/author/courses");
+        var isTeachingSection = currentPath.StartsWithSegments("/courses/teaching") || currentPath.StartsWithSegments("/author/courses") || currentPath.StartsWithSegments("/editor");
         var isCourseSection = !isTeachingSection && (currentPath.StartsWithSegments("/courses") || currentPath.StartsWithSegments("/my-courses"));
         var isReadingSection = currentPath.StartsWithSegments("/reading") || currentPath.StartsWithSegments("/books");
         var isGamesSection = currentPath.StartsWithSegments("/games") || (User.Identity?.IsAuthenticated != true && normalizedPath == "/game");
@@ -83,9 +83,9 @@
                     <span class="nav-menu-item nav-menu-item-placeholder"><span>Переводилка</span><small>В разработке</small></span>
                 </div>
             </div>
-            <a class="@(isReadingSection ? "is-current" : "")" href="/reading">Чтение</a>
+            <a class="@(isReadingSection ? "is-current" : "")" href="/reading" aria-current="@(normalizedPath == "/reading" ? "page" : isReadingSection ? "location" : null)">Чтение</a>
             @if (User.IsInRole("Editor")) {
-                <a class="@(isTeachingSection ? "is-current" : "")" href="/courses/teaching" aria-current="@(normalizedPath == "/courses/teaching" ? "page" : null)">Преподавание</a>
+                <a class="@(isTeachingSection ? "is-current" : "")" href="/courses/teaching" aria-current="@(normalizedPath == "/courses/teaching" ? "page" : isTeachingSection ? "location" : null)">Преподавание</a>
             }
             @if (User.Identity?.IsAuthenticated != true) {
                 <div class="mobile-account-links"><a class="button primary" href="/account/login">Войти</a><a href="/account/register">Создать аккаунт</a></div>

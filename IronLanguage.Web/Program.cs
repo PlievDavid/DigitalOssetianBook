@@ -46,6 +46,8 @@ builder.Services.AddScoped<VocabularyTopicService>();
 builder.Services.AddScoped<LearningService>();
 builder.Services.AddScoped<ListeningService>();
 builder.Services.AddSingleton<GuestLearningStore>();
+builder.Services.AddKeyedSingleton<GuestLearningStore>("editor-preview", (_, _) => new GuestLearningStore());
+builder.Services.AddScoped<EditorPracticePreviews>();
 builder.Services.AddScoped<DialogueService>();
 builder.Services.AddScoped<MatchingService>();
 builder.Services.AddScoped<PictureService>();

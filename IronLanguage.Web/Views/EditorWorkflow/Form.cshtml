@@ -40,15 +40,14 @@
             {
                 <label>Фраза на русском <input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
                 <label>Фраза на осетинском <input asp-for="OssetianAnswer" required data-ossetian /><span asp-validation-for="OssetianAnswer" class="form-error"></span></label>
-                <details class="editor-piece-options" open="@(!string.IsNullOrWhiteSpace(Model.TokensText))">
-                    <summary>Настроить варианты слов</summary>
-                    <p class="field-help">Ученик увидит эти слова как кнопки и соберёт из них перевод.</p>
-                    <div id="editor-piece-preview" class="word-tiles" aria-label="Как увидит ученик"></div>
-                    <label>Свой набор слов
-                        <span class="field-help">Введите слова через пробел. Пустое поле использует слова правильной фразы.</span>
-                        <textarea asp-for="TokensText" rows="2" data-ossetian></textarea>
-                        <span asp-validation-for="TokensText" class="form-error"></span>
+                <details class="editor-piece-options" open="@(!string.IsNullOrWhiteSpace(Model.TranslationDistractorsText) || ViewData.ModelState.ContainsKey(nameof(Model.TranslationDistractorsText)))">
+                    <summary>Отвлекающие слова</summary>
+                    <label class="editor-field" for="TranslationDistractorsText">Дополнительные слова
+                        <span class="field-help">Необязательно. Разделяйте запятыми или переносами строк. Слова из правильной фразы добавятся автоматически.</span>
+                        <textarea asp-for="TranslationDistractorsText" rows="2" data-ossetian></textarea>
+                        <span asp-validation-for="TranslationDistractorsText" class="form-error"></span>
                     </label>
+                    <div id="editor-piece-preview" class="word-tiles" aria-label="Слова, которые увидит ученик" hidden></div>
                 </details>
             }
             <label>Пояснение после ответа <textarea asp-for="Explanation" rows="3"></textarea></label>
@@ -159,9 +158,9 @@
             <div class="editor-audio-field" id="editor-audio-studio">
                 <span class="editor-field-label">Осетинская запись @if (audioRequired) { <span class="editor-required" aria-label="Обязательно">*</span> } else { <span class="field-help">Необязательно</span> }</span>
                 <div class="editor-audio-actions">
-                    <button type="button" class="button secondary" id="audio-record">Записать с микрофона</button>
-                    <button type="button" class="button secondary" id="audio-stop" hidden>Остановить запись</button>
-                    <label class="editor-file-button" for="editor-audio" id="audio-file-picker">Выбрать файл</label>
+                    <button type="button" class="button secondary" id="audio-record"><partial name="_MaterialNavigationIcon" model='("mic")' /> Записать с микрофона</button>
+                    <button type="button" class="button secondary" id="audio-stop" hidden><partial name="_MaterialNavigationIcon" model='("stop")' /> Остановить запись</button>
+                    <label class="editor-file-button" for="editor-audio" id="audio-file-picker"><partial name="_MaterialNavigationIcon" model='("upload_file")' /> Выбрать файл</label>
                     <input asp-for="Audio" id="editor-audio" type="file" accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav" class="editor-file-input" />
                 </div>
                 <span id="editor-file-name" class="field-help">@(Model.ExistingAudioPath is null ? "Файл не выбран" : "Текущая запись сохранена")</span>
@@ -169,7 +168,7 @@
                 <p id="audio-studio-status" class="field-help" role="status" aria-live="polite"></p>
                 @if (Model.ExistingAudioPath is null) { <audio id="editor-audio-preview" controls hidden></audio> }
                 else { <audio id="editor-audio-preview" controls src="@Model.ExistingAudioPath"></audio> }
-                <button type="button" class="button secondary audio-trim-toggle" id="audio-edit" aria-expanded="false" aria-controls="audio-trim" hidden><span class="audio-trim-label">Обрезка <span class="audio-trim-note">Необязательно</span></span><span class="audio-trim-chevron" aria-hidden="true"></span></button>
+                <button type="button" class="button secondary audio-trim-toggle" id="audio-edit" aria-expanded="false" aria-controls="audio-trim" hidden><partial name="_MaterialNavigationIcon" model='("content_cut")' /><span class="audio-trim-label">Обрезка <span class="audio-trim-note">Необязательно</span></span><span class="audio-trim-chevron" aria-hidden="true"></span></button>
                 <fieldset id="audio-trim" class="editor-audio-trim" aria-label="Обрезка аудио" hidden>
                     <p class="field-help audio-trim-hint">Перетащите края выделения, чтобы оставить нужный фрагмент.</p>
                     <div class="audio-waveform" id="audio-waveform">
@@ -186,9 +185,12 @@
                         <output id="audio-selection-duration" aria-live="off"></output>
                     </div>
                     <div class="editor-audio-actions">
-                        <button type="button" class="button secondary" id="audio-trim-listen">Прослушать фрагмент</button>
-                        <button type="button" class="button primary" id="audio-trim-apply">Применить обрезку</button>
-                        <button type="button" class="button secondary" id="audio-trim-reset">Вся запись</button>
+                        <button type="button" class="button secondary editor-icon-button" id="audio-trim-listen" aria-label="Прослушать фрагмент" data-tooltip="Прослушать фрагмент">
+                            <span id="audio-fragment-play"><partial name="_MaterialNavigationIcon" model='("play_arrow")' /></span>
+                            <span id="audio-fragment-pause" hidden><partial name="_MaterialNavigationIcon" model='("pause")' /></span>
+                        </button>
+                        <button type="button" class="button primary editor-icon-button" id="audio-trim-apply" aria-label="Применить обрезку" data-tooltip="Применить обрезку"><partial name="_MaterialNavigationIcon" model='("check")' /></button>
+                        <button type="button" class="button secondary editor-icon-button" id="audio-trim-reset" aria-label="Вся запись" data-tooltip="Вся запись"><partial name="_MaterialNavigationIcon" model='("replay")' /></button>
                     </div>
                 </fieldset>
                 <span asp-validation-for="Audio" class="form-error"></span>

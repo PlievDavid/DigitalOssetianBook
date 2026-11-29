@@ -108,7 +108,7 @@
           save.textContent = "Сохранено"; save.disabled = true;
         } catch (error) { status.textContent = error.message; }
       }, "book-text-button");
-      if (AdamAuthenticated) entry.append(save);
+      if (AdamAuthenticated && !embedded?.preview) entry.append(save);
       wordPopup.append(entry);
     }
     if (!entries.length) {
@@ -340,7 +340,7 @@
       const title = document.createElement("h3"); title.textContent = word.ossetian;
       const translation = document.createElement("p"); translation.textContent = word.russian;
       copy.append(title, translation);
-      if (AdamAuthenticated) {
+      if (AdamAuthenticated && !embedded?.preview) {
         const save = button("В мой словарь", async () => {
           try {
             await AdamApi(`/vocabulary/${word.id}`, { method: "POST" });
@@ -376,5 +376,5 @@
 };
 (() => {
   const root = document.getElementById("grammar-app");
-  if (root) window.AdamExercisePlayers.grammar(root);
+  if (root && !root.closest('[data-practice-preview]')) window.AdamExercisePlayers.grammar(root);
 })();

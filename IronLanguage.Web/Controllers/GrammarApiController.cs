@@ -51,29 +51,13 @@ public sealed class GrammarApiController(ICatalogRepository catalog, GrammarServ
 
     private async Task<GrammarSessionState> WithDictionary(GrammarSessionState view, CancellationToken ct)
     {
-        var (sentence, meanings) = await Enrich(view.Sentence, ct);
+        var (sentence, meanings) = await GrammarDictionary.Enrich(dictionary, view.Sentence, ct);
         return view with { Sentence = sentence, Dictionary = meanings };
     }
 
     private async Task<GrammarCheckResult> WithDictionary(GrammarCheckResult view, CancellationToken ct)
     {
-        var (sentence, meanings) = await Enrich(view.Sentence, ct);
+        var (sentence, meanings) = await GrammarDictionary.Enrich(dictionary, view.Sentence, ct);
         return view with { Sentence = sentence, Dictionary = meanings };
-    }
-
-    private async Task<(GrammarSentenceWord[] Sentence, GrammarMeaningView[] Meanings)> Enrich(
-        GrammarSentenceWord[] sentence, CancellationToken ct)
-    {
-        if (sentence.Length == 0) return ([], []);
-        var byKey = await dictionary.Matches(sentence.Select(x => x.Text), ct);
-        var withMatches = sentence.Select(word => word with
-        {
-            Matches = byKey.GetValueOrDefault(DictionaryService.Key(word.Text), [])
-        }).ToArray();
-        var senseIds = withMatches.SelectMany(x => x.Matches).Select(x => x.SenseId).Distinct().ToArray();
-        var meanings = DialogueDictionary.Meanings(await dictionary.Meanings(senseIds, ct))
-            .Select(x => new GrammarMeaningView(x.Id, x.Ossetian, x.Russian, x.RussianHeadword, x.Note))
-            .ToArray();
-        return (withMatches, meanings);
     }
 }

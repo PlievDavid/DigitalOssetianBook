@@ -27,6 +27,11 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
         {
             throw new InvalidOperationException("Некорректный материал «Группировка слов».", error);
         }
+        return await Start(owner, sessionId, material.Id, material.Version, material.Title, payload, ct);
+    }
+
+    internal async Task<GroupingBoard> Start(Guid owner, Guid sessionId, Guid materialId, int version, string title, GroupingMaterial payload, CancellationToken ct)
+    {
         if (payload.Groups is null || payload.Words is null)
             throw new InvalidOperationException("В материале «Группировка слов» нет групп или слов.");
         if (payload.Groups.Length is < GroupingScript.MinGroups or > GroupingScript.MaxGroups)
@@ -41,7 +46,7 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
         Shuffle(order);
         var state = new GroupingState
         {
-            MaterialId = material.Id, Version = material.Version, Title = material.Title,
+            MaterialId = materialId, Version = version, Title = title,
             Groups = [.. payload.Groups],
             WordIds = [.. (payload.WordIds ?? [])],
             Texts = [.. order.Select(index => payload.Words[index].Text)],

@@ -174,5 +174,5 @@
 };
 (() => {
   const root = document.getElementById("listening-app");
-  if (root) window.AdamExercisePlayers.listening(root);
+  if (root && !root.closest('[data-practice-preview]')) window.AdamExercisePlayers.listening(root);
 })();

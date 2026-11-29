@@ -79,7 +79,8 @@
 }
 .editor-grammar-distractors > header { display: grid; gap: 4px; }
 .editor-grammar-distractors h2 { margin: 0; font-size: 1.125rem; line-height: 1.35; }
-.editor-form .editor-piece-options[open] > summary { margin-bottom: 12px; }
+.editor-form .editor-piece-options[open] > summary { margin-bottom: 8px; }
+.editor-piece-options #editor-piece-preview { margin-top: 10px; }
 .editor-page .editor-item-actions .editor-icon-button, .editor-icon-button {
     position: relative;
     display: inline-grid;
@@ -147,6 +148,11 @@
 .editor-file-input:focus-visible + .field-help { outline: 2px solid #425fcd; }
 .editor-audio-field audio { max-width: 100%; }
 .editor-audio-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+:is(#audio-edit, #audio-record, #audio-stop, #audio-file-picker) > svg { width: 20px; height: 20px; flex: none; }
+:is(#audio-record, #audio-stop, #audio-file-picker) { display: inline-flex; align-items: center; gap: 8px; }
+#audio-trim-listen svg { display: block; }
+#audio-trim .editor-icon-button { width: 46px; min-height: 46px; padding: 0; }
+#audio-trim .editor-icon-button[data-tooltip]::after { inset-block: auto calc(100% + 4px); inset-inline: 0 auto; }
 .audio-replace { border: 0; padding: 0; background: transparent; color: #315b78; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .editor-audio-field > :is(audio, fieldset) { width: 100%; min-width: 0; }
 .editor-audio-field [hidden] { display: none !important; }
@@ -267,7 +273,11 @@
 .editor-preview-actions form { margin: 0; }
 .editor-interactive-preview { max-width: 760px; margin-inline: auto; }
 .editor-page .editor-interactive-preview .feature-shell { padding: 0; }
-.editor-interactive-preview #matching-status:empty { display: none; }
+.editor-interactive-preview :is(#matching-status, #exercise-options, #exercise-result, #exercise-words):empty { display: none; }
+.editor-interactive-preview #exercise-play #exercise-result { margin-bottom: 0; }
+.editor-interactive-preview #exercise-play #exercise-words { margin-bottom: 0; }
+.editor-interactive-preview #exercise-preview-retry, .editor-practice-retry { margin-top: 14px; }
+.editor-interactive-preview [id$="-words"]:empty { display: none; }
 .editor-publish-form { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; width: 100%; max-width: 760px; padding: 16px 20px; border: 1px solid var(--theme-border); border-radius: 16px; }
 .editor-publish-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .editor-preview-actions .editor-publish-form { margin-inline: auto; }

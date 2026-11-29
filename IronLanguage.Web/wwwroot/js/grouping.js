@@ -1,7 +1,5 @@
-(() => {
-  const root = document.getElementById("grouping-app");
-  if (!root) return;
-  const $ = id => document.getElementById(id);
+(window.AdamExercisePlayers ??= {}).grouping = function (root, embedded) {
+  const $ = id => root.querySelector("#" + id);
   const status = $("grouping-status");
   const list = $("grouping-list");
   const play = $("grouping-play");
@@ -41,7 +39,7 @@
 
   async function start(id) {
     try {
-      const next = await AdamApi(`/groupings/${id}/sessions`, { method: "POST" });
+      const next = embedded ? await embedded.load() : await AdamApi(`/groupings/${id}/sessions`, { method: "POST" });
       generation++;
       busy = false;
       selectedWord = null;
@@ -226,9 +224,10 @@
     const sid = session.sessionId;
     let flashKind = null;
     try {
-      const response = await AdamApi(`/groupings/sessions/${sid}/check`, {
+      const payload = { wordIndex, groupIndex };
+      const response = embedded ? await embedded.answer(payload) : await AdamApi(`/groupings/sessions/${sid}/check`, {
         method: "POST",
-        body: JSON.stringify({ wordIndex, groupIndex })
+        body: JSON.stringify(payload)
       });
       if (gen !== generation || !session || session.sessionId !== sid) return;
       session.tiles = response.tiles;
@@ -287,7 +286,8 @@
     summaryBox.replaceChildren();
     const text = document.createElement("p");
     text.textContent = `Все слова разложены: ${session.total} из ${session.total}.`;
-    summaryBox.append(text,
+    summaryBox.append(text);
+    if (!embedded) summaryBox.append(
       button("Пройти заново", () => start(session.materialId), "button primary"),
       button("К списку", back, "button secondary"));
   }
@@ -307,7 +307,7 @@
       const title = document.createElement("h3"); title.textContent = word.ossetian;
       const translation = document.createElement("p"); translation.textContent = word.russian;
       copy.append(title, translation);
-      if (AdamAuthenticated) {
+      if (AdamAuthenticated && !embedded?.preview) {
         const save = button("В мой словарь", async () => {
           try {
             await AdamApi(`/vocabulary/${word.id}`, { method: "POST" });
@@ -334,5 +334,10 @@
   }
 
   $("grouping-back-link").addEventListener("click", event => { event.preventDefault(); back(); });
-  load();
+  if (embedded) start(); else load();
+  return () => { generation++; cancelDrag(); };
+};
+(() => {
+  const root = document.getElementById("grouping-app");
+  if (root && !root.closest('[data-practice-preview]')) window.AdamExercisePlayers.grouping(root);
 })();

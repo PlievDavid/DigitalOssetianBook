@@ -5,6 +5,8 @@
   const input = get('editor-audio'), player = get('editor-audio-preview');
   const record = get('audio-record'), stop = get('audio-stop'), edit = get('audio-edit'), replace = get('audio-replace');
   const status = get('audio-studio-status'), trim = get('audio-trim');
+  const listen = get('audio-trim-listen');
+  const playIcon = get('audio-fragment-play'), pauseIcon = get('audio-fragment-pause');
   const start = get('audio-trim-start'), end = get('audio-trim-end');
   const rangeStart = get('audio-range-start'), rangeEnd = get('audio-range-end');
   const waveform = get('audio-waveform'), canvas = get('audio-waveform-canvas');
@@ -12,7 +14,21 @@
   const maxSeconds = 120, sampleRate = 24000;
   let recorder, stream, timer, buffer, sourceFile, objectUrl, audioContext;
   let busy = false, recording = false, generation = 0, fragmentEnd = null, previewIsSource = true;
-  let cropFrom = 0;
+  let cropFrom = 0, auditionRequest = 0;
+  const updateListen = () => {
+    const playing = fragmentEnd !== null && !player.paused;
+    const label = playing ? 'Приостановить фрагмент'
+      : fragmentEnd === null ? 'Прослушать фрагмент' : 'Продолжить фрагмент';
+    listen.setAttribute('aria-label', label);
+    listen.dataset.tooltip = label;
+    playIcon.hidden = playing;
+    pauseIcon.hidden = !playing;
+  };
+  const clearFragment = () => {
+    auditionRequest++;
+    fragmentEnd = null;
+    updateListen();
+  };
   let replacing = false;
   const message = text => { status.textContent = text; };
   const time = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -37,9 +53,13 @@
     trim.hidden = !open;
     edit.setAttribute('aria-expanded', String(open));
     if (open) drawWaveform();
+    else {
+      if (fragmentEnd !== null) player.pause();
+      clearFragment();
+    }
   };
   const preview = file => {
-    player.pause(); fragmentEnd = null;
+    player.pause(); clearFragment();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = file ? URL.createObjectURL(file) : null;
     if (objectUrl || original) player.src = objectUrl || original;
@@ -197,24 +217,40 @@
     } catch (error) { report(error); }
     finally { busy = false; update(); }
   });
-  const selectionChanged = () => { fragmentEnd = null; player.pause(); syncSelection(); message('Новые границы сохранятся после применения обрезки.'); };
+  const selectionChanged = () => { player.pause(); clearFragment(); syncSelection(); message('Новые границы сохранятся после применения обрезки.'); };
   [start, end].forEach(field => field.addEventListener('input', selectionChanged));
   rangeStart?.addEventListener('input', () => { start.value = String(Math.max(0, Math.min(Number(rangeStart.value), seconds(end) - .1))); selectionChanged(); });
   rangeEnd?.addEventListener('input', () => { end.value = String(Math.min(buffer.duration, Math.max(Number(rangeEnd.value), seconds(start) + .1))); selectionChanged(); });
-  get('audio-trim-listen').addEventListener('click', async () => {
+  listen.addEventListener('click', async () => {
+    if (fragmentEnd !== null && !player.paused) { player.pause(); return; }
+    let request = auditionRequest;
     try {
-      const [from, to] = bounds();
-      // The preview may currently contain a cropped file: audition the full source.
-      if (!previewIsSource) { preview(sourceFile); previewIsSource = true; }
-      if (player.readyState < 1) await new Promise((resolve, reject) => {
-        player.addEventListener('loadedmetadata', resolve, { once: true });
-        player.addEventListener('error', () => reject(new Error('Не удалось прослушать запись.')), { once: true });
-      });
-      player.currentTime = from; fragmentEnd = to; await player.play();
-    } catch (error) { report(error); }
+      if (fragmentEnd === null || player.currentTime >= fragmentEnd) {
+        const [from, to] = bounds();
+        if (!previewIsSource) { preview(sourceFile); previewIsSource = true; }
+        request = ++auditionRequest;
+        if (player.readyState < 1) await new Promise((resolve, reject) => {
+          const ready = () => { player.removeEventListener('error', failed); resolve(); };
+          const failed = () => { player.removeEventListener('loadedmetadata', ready); reject(new Error('Не удалось прослушать запись.')); };
+          player.addEventListener('loadedmetadata', ready, { once: true });
+          player.addEventListener('error', failed, { once: true });
+        });
+        if (request !== auditionRequest) return;
+        player.currentTime = from;
+        fragmentEnd = to;
+      }
+      await player.play();
+    } catch (error) {
+      if (request === auditionRequest) { clearFragment(); report(error); }
+    }
   });
+  for (const event of ['play', 'pause']) player.addEventListener(event, updateListen);
+  player.addEventListener('ended', clearFragment);
   player.addEventListener('timeupdate', () => {
-    if (fragmentEnd !== null && player.currentTime >= fragmentEnd) { player.pause(); fragmentEnd = null; }
+    if (fragmentEnd !== null && player.currentTime >= fragmentEnd) {
+      player.pause();
+      clearFragment();
+    }
     if (buffer && waveform) {
       const head = get('audio-waveform-playhead'); head.hidden = false;
       const position = Math.min(1, (player.currentTime + (previewIsSource ? 0 : cropFrom)) / buffer.duration);
@@ -222,12 +258,18 @@
     }
   });
   get('audio-trim-apply').addEventListener('click', async () => {
+    let applied = false;
     try {
       const [from, to] = bounds(); busy = true; update(); player.pause();
       attach(await wav(from, to)); cropFrom = from;
+      setTrimOpen(false);
+      applied = true;
       message(`Оставлен фрагмент ${from.toLocaleString('ru')}–${to.toLocaleString('ru')} сек. Сохраните черновик.`);
     } catch (error) { report(error); }
-    finally { busy = false; update(); }
+    finally {
+      busy = false; update();
+      if (applied) edit.focus({ preventScroll: true });
+    }
   });
   get('audio-trim-reset').addEventListener('click', () => {
     resetBounds();

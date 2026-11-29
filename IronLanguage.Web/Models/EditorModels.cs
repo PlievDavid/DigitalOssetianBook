@@ -32,6 +32,7 @@ public sealed class EditorFormModel
     public string RussianPrompt { get; set; } = "";
     public string OssetianAnswer { get; set; } = "";
     public string TokensText { get; set; } = "";
+    public string TranslationDistractorsText { get; set; } = "";
     public bool AutoLinkWords { get; set; } = true;
     public string AlternativesText { get; set; } = "";
     public string DistractorsText { get; set; } = "";
@@ -86,9 +87,22 @@ public sealed class EditorFormModel
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            model.TokensText = kind == "audio" ? OssetianText.LowercaseWord(string.Join(' ', p.Tokens))
-                : p.Tokens.SequenceEqual(p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-                    ? "" : string.Join('\n', p.Tokens);
+            if (kind == "audio") model.TokensText = OssetianText.LowercaseWord(string.Join(' ', p.Tokens));
+            else
+            {
+                var remaining = p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                    .GroupBy(LearningService.Normalize).ToDictionary(group => group.Key, group => group.Count());
+                var distractors = new List<string>();
+                foreach (var token in p.Tokens)
+                {
+                    var key = LearningService.Normalize(token);
+                    if (remaining.TryGetValue(key, out var count) && count > 0) remaining[key] = count - 1;
+                    else distractors.Add(token);
+                }
+                model.TranslationDistractorsText = distractors.Any(word => word.Contains(','))
+                    ? string.Join('\n', distractors) + "\n"
+                    : string.Join(", ", distractors);
+            }
             model.AutoLinkWords = false;
             model.AlternativesText = string.Join('\n', p.Alternatives);
             model.DistractorsText = string.Join('\n', (p.Distractors ?? []).Select(d => string.Join(" | ", d)));

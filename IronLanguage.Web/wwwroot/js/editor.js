@@ -251,12 +251,11 @@
   const splitWords = text => text.trim().split(/\s+/).filter(Boolean);
   if (kind === 'translation') {
     const answer = document.getElementById('OssetianAnswer');
-    const pieces = document.getElementById('TokensText');
+    const pieces = document.getElementById('TranslationDistractorsText');
     const preview = document.getElementById('editor-piece-preview');
     const showPieces = () => {
-      const tokens = pieces.value.trim().includes('\n')
-        ? pieces.value.split('\n').map(value => value.trim()).filter(Boolean)
-        : splitWords(pieces.value.trim() || answer.value);
+      const separator = pieces.value.includes('\n') ? '\n' : ',';
+      const tokens = [...splitWords(answer.value), ...pieces.value.split(separator).map(value => value.trim()).filter(Boolean)];
       preview.replaceChildren(...tokens.map(token => {
         const tile = document.createElement('span');
         tile.className = 'word-tile';

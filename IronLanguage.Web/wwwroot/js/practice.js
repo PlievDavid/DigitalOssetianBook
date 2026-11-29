@@ -84,6 +84,7 @@
       indices = audioFlow ? (draft.every((value, position) => value === position) ? [...draft] : []) : [...draft];
       list.hidden = true; play.hidden = false; result.textContent = ""; result.classList.remove("exercise-feedback", "is-correct", "is-incorrect"); status.textContent = ""; clear.hidden = false;
       picked.classList.remove("is-correct", "show-correct-transition");
+      $("exercise-words").replaceChildren();
       actionsBar.hidden = false;
       play.removeAttribute("aria-busy");
       eyebrow.hidden = !audioFlow; if (audioFlow) eyebrow.textContent = "ПЕРЕВОД";

@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace IronLanguage.Web.Controllers;
 
 [Authorize(Roles = "Editor"), Route("editor")]
-public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogRepository catalog, DictionaryService dictionary, IWebHostEnvironment environment, ICurriculumRepository curriculum, ICourseMaterialRepository materials, GuestLearningStore previews, LearningService learning) : Controller
+public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogRepository catalog, DictionaryService dictionary, IWebHostEnvironment environment, ICurriculumRepository curriculum, ICourseMaterialRepository materials, GuestLearningStore previews, LearningService learning, EditorPracticePreviews practicePreviews) : Controller
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly string[] Kinds = ["word", "audio", "translation", "listening", "grammar", "book", "dialogue", "matching", "picture", "grouping"];
@@ -189,21 +189,36 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     [HttpPost("/api/v1/editor/preview/{kind}/{id:guid}/sessions"), ValidateAntiForgeryToken]
     public async Task<IActionResult> StartMaterialPreview(string kind, Guid id, CancellationToken ct)
     {
-        if (kind is not ("matching" or "translation" or "audio") || await editor.Material(kind, id, ct) is not { } material) return NotFound();
+        if (!SupportsPreview(kind) || await editor.Material(kind, id, ct) is not { } material) return NotFound();
         return await StartPreview(kind, id, material.Version, material.PayloadJson, ct);
     }
 
     [HttpPost("/api/v1/editor/preview/revisions/{id:guid}/sessions"), ValidateAntiForgeryToken]
     public async Task<IActionResult> StartRevisionPreview(Guid id, CancellationToken ct)
     {
-        if (await editor.Revision(id, ct) is not { Kind: "matching" or "translation" or "audio" } revision) return NotFound();
+        if (await editor.Revision(id, ct) is not { } revision || !SupportsPreview(revision.Kind)) return NotFound();
         return await StartPreview(revision.Kind, revision.ContentId, revision.Version, revision.PayloadJson, ct);
     }
+
+    private static bool SupportsPreview(string kind) =>
+        kind is "matching" or "translation" or "audio" || EditorPracticePreviews.Supports(kind);
 
     private async Task<IActionResult> StartPreview(string kind, Guid id, int version, string payload, CancellationToken ct)
     {
         if (kind == "matching") return MatchingPreviewBoard(id, version, payload);
         if (User.UserId() is not Guid owner) return Forbid();
+        if (EditorPracticePreviews.Supports(kind))
+        {
+            try
+            {
+                return await practicePreviews.Start(kind, id, version, payload, owner, ct) is { } board
+                    ? Ok(board) : UnprocessableEntity(new { error = "Не удалось открыть материал." });
+            }
+            catch (GuestCapacityException)
+            { return StatusCode(503, new { error = "Не удалось начать предпросмотр. Попробуйте позже." }); }
+            catch (Exception error) when (error is JsonException or InvalidOperationException)
+            { return UnprocessableEntity(new { error = "Не удалось открыть материал." }); }
+        }
         var exercise = JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions);
         if (exercise is null) return UnprocessableEntity(new { error = "Не удалось открыть материал." });
         var attempt = new ExerciseAttempt
@@ -323,7 +338,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         model.Ossetian ??= ""; model.Russian ??= ""; model.Example ??= ""; model.LiteraryTranslation ??= "";
         model.Authors ??= ""; model.Difficulty ??= "";
         model.RussianPrompt ??= ""; model.OssetianAnswer ??= ""; model.TokensText ??= "";
-        model.AlternativesText ??= ""; model.DistractorsText ??= ""; model.ListeningOptionsText ??= "";
+        model.AlternativesText ??= ""; model.DistractorsText ??= ""; model.TranslationDistractorsText ??= ""; model.ListeningOptionsText ??= "";
         model.Transcript ??= ""; model.Explanation ??= ""; model.WordIdsCsv ??= ""; model.ChaptersJson ??= "[]";
         model.DialogueTitle ??= ""; model.Dialect ??= ""; model.CharactersText ??= ""; model.LinesText ??= ""; model.TurnsText ??= "";
         model.MatchingTitle ??= ""; model.PairsText ??= "";
@@ -350,10 +365,12 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         else if (kind is "audio" or "translation")
         {
-            var tokens = kind == "translation" && model.TokensText.Contains('\n')
-                ? model.TokensText.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                : SplitWords(string.IsNullOrWhiteSpace(model.TokensText) && kind == "translation"
-                    ? model.OssetianAnswer : model.TokensText);
+            var phrase = SplitWords(kind == "translation" ? model.OssetianAnswer : model.TokensText);
+            var extra = kind == "translation"
+                ? model.TranslationDistractorsText.Split(model.TranslationDistractorsText.Contains('\n') ? '\n' : ',',
+                    StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                : [];
+            var tokens = extra.Length == 0 ? phrase : [.. phrase, .. extra];
             var wordIds = new List<Guid>();
             foreach (var value in model.WordIdsCsv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
@@ -362,9 +379,12 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             }
             if (string.IsNullOrWhiteSpace(model.RussianPrompt))
                 ModelState.AddModelError(nameof(model.RussianPrompt), kind == "audio" ? "Укажите перевод предложения." : "Укажите фразу на русском.");
-            if (tokens.Length is < 2 or > 30 || tokens.Any(x => x.Length > 80))
-                ModelState.AddModelError(kind == "translation" && string.IsNullOrWhiteSpace(model.TokensText)
-                    ? nameof(model.OssetianAnswer) : nameof(model.TokensText), "Введите от 2 до 30 слов длиной до 80 символов.");
+            if (kind == "audio" && (tokens.Length is < 2 or > 30 || tokens.Any(x => x.Length > 80)))
+                ModelState.AddModelError(nameof(model.TokensText), "Введите от 2 до 30 слов длиной до 80 символов.");
+            if (kind == "translation" && (phrase.Length > 30 || phrase.Any(word => word.Length > 80)))
+                ModelState.AddModelError(nameof(model.OssetianAnswer), "Во фразе может быть до 30 слов длиной до 80 символов.");
+            if (kind == "translation" && phrase.Length is > 0 and <= 30 && (tokens.Length is < 2 or > 30 || extra.Any(word => word.Length > 80)))
+                ModelState.AddModelError(nameof(model.TranslationDistractorsText), "Вместе со словами из фразы должно быть от 2 до 30 вариантов длиной до 80 символов.");
             string ossetianAnswer;
             string[] alternatives;
             string[][] distractors = [];
@@ -399,8 +419,6 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 alternatives = [];
                 ossetianAnswer = model.OssetianAnswer;
                 if (string.IsNullOrWhiteSpace(model.OssetianAnswer)) ModelState.AddModelError(nameof(model.OssetianAnswer), "Укажите фразу на осетинском.");
-                if (tokens.Length is >= 2 and <= 30 && !CanAssemble(model.OssetianAnswer, tokens))
-                    ModelState.AddModelError(nameof(model.TokensText), "Фраза должна собираться из этих слов.");
             }
             if (model.AutoLinkWords)
             {
@@ -597,6 +615,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             model.TokensText = kind == "audio" ? OssetianText.LowercaseWord(model.TokensText) : OssetianText.FixAe(model.TokensText);
             model.OssetianAnswer = OssetianText.FixAe(model.OssetianAnswer);
             model.AlternativesText = OssetianText.FixAe(model.AlternativesText);
+            model.TranslationDistractorsText = OssetianText.FixAe(model.TranslationDistractorsText);
             model.DistractorsText = kind == "audio" ? OssetianText.LowercaseWord(model.DistractorsText) : OssetianText.FixAe(model.DistractorsText);
         }
         else if (kind == "dialogue")
@@ -714,17 +733,6 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     private static string DictionaryWordKey(string text) =>
         OssetianText.FixAe(text).Trim().Trim('.', ',', '!', '?', ':', ';', '«', '»', '"', '(', ')', '…')
             .Replace("\u0301", "").Normalize().ToUpperInvariant();
-
-    private static bool CanAssemble(string answer, string[] pieces)
-    {
-        var available = pieces.GroupBy(LearningService.Normalize).ToDictionary(x => x.Key, x => x.Count());
-        foreach (var token in SplitWords(answer).Select(LearningService.Normalize))
-        {
-            if (!available.TryGetValue(token, out var count) || count == 0) return false;
-            available[token] = count - 1;
-        }
-        return !string.IsNullOrWhiteSpace(answer);
-    }
 
     private async Task<string> SaveAudio(IFormFile audio, CancellationToken ct)
     {

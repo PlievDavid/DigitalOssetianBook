@@ -506,7 +506,12 @@ window.AdamCourseStudio = async function (ui) {
   }
   function draw() {
     content.dataset.tab = tab; content.dataset.program = String(showProgram);
-    tabs.querySelectorAll('button[data-tab]').forEach(b => b.setAttribute('aria-current', String(b.dataset.tab === tab)));
+    tabList.querySelectorAll('[role="tab"]').forEach(button => {
+      const selected = button.dataset.tab === tab;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    });
+    content.setAttribute('aria-labelledby', 'cs-tab-' + tab);
     previewButton.disabled = uploadingTheory || !current().lesson;
     if (tab === 'settings') drawSettings(); else { photoEdit?.abort(); drawTree(); drawLesson(); }
   }
@@ -561,8 +566,38 @@ window.AdamCourseStudio = async function (ui) {
     }), action('Удалить курс', () => { close(); confirmCourseDeletion(); }, null, 'cs-action cs-danger'));
   }));
   const head = append(node('header', null, 'cs-header'), append(node('div'), title, accessBadge), actions(saveButton, previewButton, publish, courseMenu));
-  const tabs = node('nav', null, 'cs-tabs'); tabs.setAttribute('aria-label', 'Редактирование курса');
-  [['program', 'Программа'], ['settings', 'О курсе']].forEach(([key, label]) => { const b = action(label, () => { tab = key; draw(); }); b.dataset.tab = key; tabs.append(b); });
+  const tabs = node('div', null, 'cs-tabs');
+  const tabList = node('div', null, 'cs-tab-list');
+  tabList.setAttribute('role', 'tablist');
+  tabList.setAttribute('aria-label', 'Редактирование курса');
+  content.id = 'cs-author-panel';
+  content.setAttribute('role', 'tabpanel');
+  [['program', 'Программа'], ['settings', 'О курсе']].forEach(([key, label]) => {
+    const control = action(label, () => { tab = key; draw(); });
+    control.dataset.tab = key;
+    control.id = 'cs-tab-' + key;
+    control.setAttribute('role', 'tab');
+    control.setAttribute('aria-controls', content.id);
+    tabList.append(control);
+  });
+  tabList.addEventListener('keydown', event => {
+    const active = event.target.closest('[role="tab"]');
+    if (!active) return;
+    const controls = [...tabList.children];
+    const index = controls.indexOf(active);
+    const direction = getComputedStyle(tabList).direction === 'rtl' ? -1 : 1;
+    const next = {
+      Home: 0,
+      End: controls.length - 1,
+      ArrowLeft: (index + controls.length - direction) % controls.length,
+      ArrowRight: (index + direction + controls.length) % controls.length
+    }[event.key];
+    if (typeof next !== 'number') return;
+    event.preventDefault();
+    controls[next].click();
+    controls[next].focus();
+  });
+  tabs.append(tabList);
   const programButton = action('Модули и уроки', () => { showProgram = !showProgram; draw(); }, 'book', 'cs-program-toggle'); tabs.append(programButton);
   notice(''); root.append(context, head, accessNotice, tabs, message);
   renderAccess();

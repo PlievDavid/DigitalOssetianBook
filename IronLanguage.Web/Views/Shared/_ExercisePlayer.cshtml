@@ -37,8 +37,8 @@
             </div>
         </div>
         <div class="exercise-actions" id="exercise-actions"><button id="exercise-submit" class="button primary" disabled>Проверить ответ</button><button id="exercise-clear" class="button secondary" type="button">Сбросить</button></div>
+        @if (ViewData["EditorExerciseStart"] is not null) { <button id="exercise-preview-retry" class="button secondary" type="button" hidden>Попробовать заново</button> }
         <div id="exercise-words" class="feature-grid"></div>
         </div>
     </div>
-    @if (ViewData["EditorExerciseStart"] is not null) { <button id="exercise-preview-retry" class="button secondary" type="button" hidden>Попробовать заново</button> }
 </section>

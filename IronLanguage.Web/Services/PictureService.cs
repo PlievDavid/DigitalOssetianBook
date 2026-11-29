@@ -18,18 +18,23 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         if (material is null) return null;
         var payload = JsonSerializer.Deserialize<PictureMaterial>(material.ScriptJson, JsonOptions)
             ?? throw new InvalidOperationException("Некорректный материал «картинка и слово».");
+        return await Start(owner, sessionId, material.Id, material.Version, material.Title, payload, ct);
+    }
+
+    internal async Task<PictureSessionState> Start(Guid owner, Guid sessionId, Guid materialId, int version, string title, PictureMaterial payload, CancellationToken ct)
+    {
         var options = payload.Mode == PictureScript.ChoiceMode
             ? Shuffle([payload.Word, .. payload.Distractors])
             : [];
         var state = new PictureState
         {
-            MaterialId = material.Id, Version = material.Version, Title = material.Title,
+            MaterialId = materialId, Version = version, Title = title,
             PicturePath = payload.PicturePath, Mode = payload.Mode, Caption = payload.Caption,
             CorrectWord = payload.Word, Options = options,
             WordIds = payload.WordIds
         };
         guests.Add(owner, sessionId, state);
-        return await Board(owner, sessionId, ct);
+        return (await Board(owner, sessionId, ct))!;
     }
 
     public async Task<PictureCheckResult?> Check(Guid owner, Guid sessionId, int? optionIndex, string? answer, CancellationToken ct)
