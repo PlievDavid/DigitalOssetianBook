@@ -189,14 +189,14 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     [HttpPost("/api/v1/editor/preview/{kind}/{id:guid}/sessions"), ValidateAntiForgeryToken]
     public async Task<IActionResult> StartMaterialPreview(string kind, Guid id, CancellationToken ct)
     {
-        if (kind is not ("matching" or "translation") || await editor.Material(kind, id, ct) is not { } material) return NotFound();
+        if (kind is not ("matching" or "translation" or "audio") || await editor.Material(kind, id, ct) is not { } material) return NotFound();
         return await StartPreview(kind, id, material.Version, material.PayloadJson, ct);
     }
 
     [HttpPost("/api/v1/editor/preview/revisions/{id:guid}/sessions"), ValidateAntiForgeryToken]
     public async Task<IActionResult> StartRevisionPreview(Guid id, CancellationToken ct)
     {
-        if (await editor.Revision(id, ct) is not { Kind: "matching" or "translation" } revision) return NotFound();
+        if (await editor.Revision(id, ct) is not { Kind: "matching" or "translation" or "audio" } revision) return NotFound();
         return await StartPreview(revision.Kind, revision.ContentId, revision.Version, revision.PayloadJson, ct);
     }
 
@@ -214,6 +214,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             ExpectedAnswer = exercise.OssetianAnswer,
             TokensJson = JsonSerializer.Serialize(exercise.Tokens),
             AlternativesJson = JsonSerializer.Serialize(exercise.Alternatives),
+            DistractorsJson = JsonSerializer.Serialize(exercise.Distractors ?? []),
+            AudioPath = exercise.AudioPath,
             Explanation = exercise.Explanation
         };
         try { previews.Add(owner, attempt.Id, attempt); }
@@ -424,11 +426,12 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             model.ListeningOptions = options;
             if (string.IsNullOrWhiteSpace(model.RussianPrompt)) ModelState.AddModelError(nameof(model.RussianPrompt), "Укажите вопрос к записи.");
             if (model.RussianPrompt.Length > 500) ModelState.AddModelError(nameof(model.RussianPrompt), "Вопрос должен быть короче 500 символов.");
-            if (options.Length != 4 || options.Any(string.IsNullOrWhiteSpace)) ModelState.AddModelError(nameof(model.ListeningOptionsText), "Заполните все четыре варианта ответа.");
+            if (options.Length is < ListeningService.MinimumOptions or > ListeningService.MaximumOptions || options.Any(string.IsNullOrWhiteSpace))
+                ModelState.AddModelError(nameof(model.ListeningOptionsText), "Добавьте от двух до восьми непустых вариантов.");
             if (options.Any(x => x.Length > 300)) ModelState.AddModelError(nameof(model.ListeningOptionsText), "Каждый вариант должен быть короче 300 символов.");
-            if (options.Length == 4 && options.Select(LearningService.Normalize).Distinct().Count() != 4)
+            if (options.Select(LearningService.Normalize).Distinct().Count() != options.Length)
                 ModelState.AddModelError(nameof(model.ListeningOptionsText), "Варианты ответа не должны повторяться.");
-            if (model.CorrectOption is < 1 or > 4) ModelState.AddModelError(nameof(model.CorrectOption), "Выберите правильный вариант от 1 до 4.");
+            if (model.CorrectOption < 1 || model.CorrectOption > options.Length) ModelState.AddModelError(nameof(model.CorrectOption), "Отметьте один правильный вариант.");
             if (model.Transcript.Length > 5000) ModelState.AddModelError(nameof(model.Transcript), "Текст записи должен быть короче 5000 символов.");
             if (model.Explanation.Length > 1000) ModelState.AddModelError(nameof(model.Explanation), "Пояснение должно быть короче 1000 символов.");
             if (model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))

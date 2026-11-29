@@ -89,8 +89,8 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
             if (kind == "listening")
             {
                 var options = JsonSerializer.Deserialize<string[]>(exercise.OptionsJson) ?? [];
-                if (options.Length != 4 || options.Any(string.IsNullOrWhiteSpace) || exercise.CorrectOption is < 0 or > 3)
-                    return BadRequest("Проверьте вопрос, четыре варианта ответа и правильный вариант.");
+                if (!ListeningService.IsValidOptions(options, exercise.CorrectOption))
+                    return BadRequest("Проверьте вопрос, варианты ответа и выбранный правильный ответ.");
             }
             if (kind is "audio" or "translation")
             {

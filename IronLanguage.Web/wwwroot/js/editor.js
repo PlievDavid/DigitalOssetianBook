@@ -85,10 +85,103 @@
     });
   };
 
+  if (kind === 'listening') {
+    const section = document.getElementById('listening-options-editor');
+    const rows = document.getElementById('listening-option-rows');
+    const template = document.getElementById('listening-option-template');
+    const add = document.getElementById('listening-add-option');
+    const minimum = Number(section.dataset.min);
+    const maximum = Number(section.dataset.max);
+    const syncOptions = () => {
+      [...rows.children].forEach((row, index) => {
+        const position = index + 1;
+        const input = row.querySelector('input:not([type=radio])');
+        const label = row.firstElementChild;
+        const radio = row.querySelector('input[type=radio]');
+        const remove = row.querySelector('.listening-remove');
+        input.id = `listening-option-${position}`;
+        input.name = `ListeningOptions[${index}]`;
+        label.htmlFor = input.id;
+        const caption = label.querySelector('.editor-field-title')?.firstChild || label.firstChild;
+        if (caption) caption.textContent = `Вариант ${position}`;
+        else label.textContent = `Вариант ${position}`;
+        radio.value = String(position);
+        radio.setAttribute('aria-label', `Вариант ${position} — правильный`);
+        remove.setAttribute('aria-label', `Удалить вариант ${position}`);
+        remove.disabled = rows.children.length <= minimum;
+      });
+      add.disabled = rows.children.length >= maximum;
+      markRequired();
+    };
+    add.addEventListener('click', () => {
+      if (rows.children.length >= maximum) return;
+      const row = template.content.firstElementChild.cloneNode(true);
+      rows.append(row);
+      syncOptions();
+      row.querySelector('input').focus();
+    });
+    rows.addEventListener('click', event => {
+      const button = event.target.closest('.listening-remove');
+      if (!button || rows.children.length <= minimum) return;
+      const row = button.closest('.editor-listening-option');
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      syncOptions();
+      next?.querySelector('input')?.focus();
+    });
+    syncOptions();
+  }
+
   if (kind === 'grammar') {
     const prompt = document.getElementById('GrammarPrompt');
     const blank = document.getElementById('GrammarBlank');
     const correct = document.getElementById('GrammarCorrect');
+    const preview = document.getElementById('grammar-word-preview');
+    const renderSentence = () => {
+      const sentence = prompt.value;
+      const marker = sentence.indexOf(blank.value);
+      const appendWords = (text, offset) => {
+        let end = 0;
+        for (const match of text.matchAll(/[\p{L}\p{M}\p{N}]+(?:[-‑’'][\p{L}\p{M}\p{N}]+)*/gu)) {
+          preview.append(text.slice(end, match.index));
+          end = match.index + match[0].length;
+          const word = document.createElement('button');
+          word.type = 'button';
+          word.className = 'word-tile';
+          word.textContent = match[0];
+          word.setAttribute('aria-label', 'Скрыть слово: ' + match[0]);
+          word.addEventListener('click', () => {
+            const start = offset + match.index;
+            const replacement = correct.value.trim();
+            prompt.setRangeText(blank.value, start, start + match[0].length, 'end');
+            if (marker >= 0) {
+              const previous = marker > start ? marker + blank.value.length - match[0].length : marker;
+              prompt.setRangeText(replacement, previous, previous + blank.value.length, 'preserve');
+            }
+            correct.value = match[0];
+            renderSentence();
+            correct.focus();
+          });
+          preview.append(word);
+        }
+        preview.append(text.slice(end));
+      };
+      preview.replaceChildren();
+      preview.hidden = !sentence.trim();
+      if (marker < 0) {
+        appendWords(sentence, 0);
+        return;
+      }
+      appendWords(sentence.slice(0, marker), 0);
+      const placeholder = document.createElement('strong');
+      placeholder.className = 'editor-grammar-blank';
+      placeholder.textContent = 'Пропуск';
+      preview.append(placeholder);
+      const after = marker + blank.value.length;
+      appendWords(sentence.slice(after), after);
+    };
+    prompt.addEventListener('input', renderSentence);
+    renderSentence();
     document.getElementById('grammar-insert-blank').addEventListener('click', () => {
       const start = prompt.selectionStart, end = prompt.selectionEnd;
       const selected = prompt.value.slice(start, end).trim();
@@ -100,6 +193,7 @@
       }
       if (selected && selected !== blank.value && !correct.value) correct.value = selected;
       prompt.setRangeText(blank.value, start, end, 'end');
+      renderSentence();
       prompt.focus();
     });
   }
@@ -154,6 +248,26 @@
   }
 
   const splitWords = text => text.trim().split(/\s+/).filter(Boolean);
+  if (kind === 'translation') {
+    const answer = document.getElementById('OssetianAnswer');
+    const pieces = document.getElementById('TokensText');
+    const preview = document.getElementById('editor-piece-preview');
+    const showPieces = () => {
+      const tokens = pieces.value.trim().includes('\n')
+        ? pieces.value.split('\n').map(value => value.trim()).filter(Boolean)
+        : splitWords(pieces.value.trim() || answer.value);
+      preview.replaceChildren(...tokens.map(token => {
+        const tile = document.createElement('span');
+        tile.className = 'word-tile';
+        tile.textContent = token;
+        return tile;
+      }));
+      preview.hidden = tokens.length === 0;
+    };
+    answer.addEventListener('input', showPieces);
+    pieces.addEventListener('input', showPieces);
+    showPieces();
+  }
   const dictionaryKey = text => wordKey(text).replace(/^[.,!?;:«»"()…]+|[.,!?;:«»"()…]+$/g, '');
   if (kind === 'audio' || kind === 'translation' || kind === 'matching' || kind === 'picture' || kind === 'grammar') {
     const search = document.getElementById('word-search'), results = document.getElementById('word-results');
@@ -345,6 +459,13 @@
         const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Удалить главу'; remove.disabled = chapters.length === 1;
         remove.addEventListener('click', () => { illustrations = illustrations.filter(illustration => illustration.chapterId !== chapter.id); chapters.splice(index, 1); render(); }); header.append(h, remove);
         const titleLabel = document.createElement('label'); titleLabel.textContent = 'Название главы';
+        const required = document.createElement('span');
+        required.className = 'editor-required';
+        required.textContent = ' *';
+        required.setAttribute('aria-hidden', 'true');
+        const titleHeading = document.createElement('span');
+        titleHeading.append(titleLabel.textContent, required);
+        titleLabel.replaceChildren(titleHeading);
         const title = document.createElement('input'); title.value = chapter.title || ''; title.required = true; title.dataset.ossetian = '';
         title.addEventListener('input', () => { chapter.title = title.value; sync(); }); titleLabel.append(title);
         const textLabel = document.createElement('label'); textLabel.textContent = 'Текст главы';
@@ -355,7 +476,9 @@
           next.forEach((token, i) => { if (chapter.tokens[i]?.text === token.text) token.wordId = chapter.tokens[i].wordId || null; });
           chapter.tokens = next; sync();
         });
-        textLabel.append(textarea);
+        const textHeading = document.createElement('span');
+        textHeading.append(textLabel.textContent, required.cloneNode(true));
+        textLabel.replaceChildren(textHeading, textarea);
         const translationLabel = document.createElement('label'); translationLabel.textContent = 'Перевод главы';
         const translationHelp = document.createElement('span'); translationHelp.className = 'field-help';
         translationHelp.textContent = 'Необязательно. Проверяется вместе с текстом перед публикацией.';

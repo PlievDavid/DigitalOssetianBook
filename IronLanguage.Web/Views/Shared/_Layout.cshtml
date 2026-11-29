@@ -84,6 +84,9 @@
                 </div>
             </div>
             <a class="@(isReadingSection ? "is-current" : "")" href="/reading">Чтение</a>
+            @if (User.IsInRole("Editor")) {
+                <a class="@(isTeachingSection ? "is-current" : "")" href="/courses/teaching" aria-current="@(normalizedPath == "/courses/teaching" ? "page" : null)">Преподавание</a>
+            }
             @if (User.Identity?.IsAuthenticated != true) {
                 <div class="mobile-account-links"><a class="button primary" href="/account/login">Войти</a><a href="/account/register">Создать аккаунт</a></div>
             }

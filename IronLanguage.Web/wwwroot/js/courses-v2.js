@@ -197,7 +197,7 @@
     if (!authored) root.classList.add('cv-material-catalog');
     if (authored) {
       root.classList.add('cv-teaching');
-      root.replaceChildren(message, link('← Профиль', '/profile', 'back-link'));
+      root.replaceChildren(message);
     } else shell();
     if (mine) {
       root.classList.add('cm-home');

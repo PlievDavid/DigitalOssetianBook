@@ -11,7 +11,7 @@
         <a href="/editor/new/word"><span aria-hidden="true">Ӕ</span><strong>Слово</strong><small>Перевод, пример и запись</small></a>
         <a href="/editor/new/audio"><span aria-hidden="true">♫</span><strong>Аудиопазл</strong><small>Запись и выбор слов по шагам</small></a>
         <a href="/editor/new/translation"><span aria-hidden="true">↔</span><strong>Собери фразу</strong><small>Русская подсказка и осетинский ответ</small></a>
-        <a href="/editor/new/listening"><span aria-hidden="true">◉</span><strong>Аудирование</strong><small>Запись, вопрос и четыре варианта ответа</small></a>
+        <a href="/editor/new/listening"><span aria-hidden="true">◉</span><strong>Аудирование</strong><small>Запись, вопрос и варианты ответа</small></a>
         <a href="/editor/new/book"><span aria-hidden="true">▤</span><strong>Произведение</strong><small>Текст, перевод и иллюстрации</small></a>
         <a href="/editor/new/dialogue"><span aria-hidden="true">⇄</span><strong>Диалог</strong><small>Сценарий, реплики и ходы ученика</small></a>
         <a href="/editor/new/matching"><span aria-hidden="true">@await Html.PartialAsync("_NavIcon", "matching")</span><strong>Соотнесение</strong><small>Пары «слово — его пара» и отвлекающие слова</small></a>
@@ -42,7 +42,25 @@
     <div id="editor-published" class="editor-items" role="tabpanel" hidden>
         @foreach (var item in Model.Items.Where(x => x.Published && !x.Archived))
         {
-            <article class="editor-item" data-kind="@item.Kind"><div><span class="editor-item-type">@TypeName(item.Kind) · версия @item.Version</span><h3>@item.Title</h3></div><div class="editor-item-actions"><a href="/editor/@item.Kind/@item.Id/preview">Просмотреть</a><form method="post" action="/editor/published/@item.Kind/@item.Id/revise">@Html.AntiForgeryToken()<button type="submit">Новая версия</button></form><a href="/editor/published/@item.Kind/@item.Id/usage">Где используется и как снять</a></div></article>
+            <article class="editor-item" data-kind="@item.Kind">
+                <div>
+                    <span class="editor-item-type">@TypeName(item.Kind) · версия @item.Version
+                        @if (item.PublishedAt is { } publishedAt)
+                        {
+                            <span> · </span><time datetime="@publishedAt.ToString("O")" title="Дата публикации (UTC)">@publishedAt.UtcDateTime.ToString("dd.MM.yyyy")</time>
+                        }
+                    </span>
+                    <h3>@item.Title</h3>
+                </div>
+                <div class="editor-item-actions editor-item-icon-actions">
+                    <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Просмотреть" data-tooltip="Просмотреть">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
+                    <form method="post" action="/editor/published/@item.Kind/@item.Id/revise">
+                        @Html.AntiForgeryToken()
+                        <button class="editor-icon-button" type="submit" aria-label="Новая версия" data-tooltip="Новая версия">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</button>
+                    </form>
+                    <a class="editor-icon-button" href="/editor/published/@item.Kind/@item.Id/usage" aria-label="Где используется и как снять" data-tooltip="Где используется и как снять">@await Html.PartialAsync("_MaterialNavigationIcon", "link")</a>
+                </div>
+            </article>
         }
         <p class="editor-empty" hidden>Материалы не найдены. Попробуйте изменить поиск или тип.</p>
     </div>

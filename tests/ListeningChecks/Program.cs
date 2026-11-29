@@ -43,13 +43,13 @@ static class ListeningChecks
     {
         var services = new TestEnvironment();
         var listening = new ListeningService(services.Catalog, services.Progress, services.Guests);
-        var ex = CreateListening("q2", ["first","second","third","fourth"], 2, audioPath: "/media/audio/2.mp3", transcript: "транскрипт", explanation: "пояснение");
+        var ex = CreateListening("q2", ["first","second","third","fourth","fifth"], 4, audioPath: "/media/audio/2.mp3", transcript: "транскрипт", explanation: "пояснение");
         services.Catalog.Add(ex);
         var start = Started(await listening.Start(userId, ex.Id, CancellationToken.None));
-        var res = Answered(await listening.Answer(userId, start.Attempt.Id, 2, CancellationToken.None));
+        var res = Answered(await listening.Answer(userId, start.Attempt.Id, 4, CancellationToken.None));
         Require(res.Correct);
-        Require(res.CorrectOption == 2);
-        Require(res.CorrectAnswer == "third");
+        Require(res.CorrectOption == 4);
+        Require(res.CorrectAnswer == "fifth");
         Require(res.Transcript == "транскрипт");
         Require(res.Explanation == "пояснение");
         Require(!res.AlreadySubmitted);
@@ -112,7 +112,7 @@ static class ListeningChecks
     {
         var services = new TestEnvironment();
         var listening = new ListeningService(services.Catalog, services.Progress, services.Guests);
-        var bad1 = CreateListening("bad1", ["a","b","c"], 0, audioPath: "/media/audio/b1.mp3");
+        var bad1 = CreateListening("bad1", ["a"], 0, audioPath: "/media/audio/b1.mp3");
         var bad2 = CreateListening("bad2", ["a","b","c",""], 0, audioPath: "/media/audio/b2.mp3");
         var bad3 = CreateListening("bad3", ["a","a","c","d"], 0, audioPath: "/media/audio/b3.mp3");
         services.Catalog.Add(bad1); services.Catalog.Add(bad2); services.Catalog.Add(bad3);

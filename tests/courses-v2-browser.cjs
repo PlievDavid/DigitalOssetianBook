@@ -8,11 +8,13 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
-  const draftAudioFiles = new Set();
+  const draftMediaFiles = new Set();
   async function trackDraftAudio(page) {
-    const src = await page.locator('.editor-learner-preview audio').getAttribute('src');
+    const audio = page.locator('.editor-preview-shell audio[src]');
+    await audio.waitFor({ state: 'attached' });
+    const src = await audio.getAttribute('src');
     if (/^\/media\/[a-f0-9]{32}\.wav$/.test(src) && src !== fixture.audioPath)
-      draftAudioFiles.add(path.resolve('IronLanguage.Web/wwwroot/media', path.basename(src)));
+      draftMediaFiles.add(path.resolve('IronLanguage.Web/wwwroot/media', path.basename(src)));
   }
   const check = (value, message) => { assert(value, message); checks++; };
   const out = path.resolve('.run-local/course-v2-checks'); fs.mkdirSync(out, { recursive: true });
@@ -36,6 +38,10 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const guestPage = await guest.newPage(); await guestPage.goto(base + '/courses');
     await guestPage.getByLabel('Поиск по названию', { exact: true }).waitFor(); check(true, 'Гостевой каталог');
     await login(page, fixture.owner);
+    check(await guestPage.locator('header a[href="/courses/teaching"]').count() === 0, 'Гостю доступна ссылка преподавания');
+    await page.locator('header a[href="/courses/teaching"]').filter({ visible: true }).click();
+    await page.waitForURL('**/courses/teaching');
+    check(await page.locator('#courses-workspace a.back-link[href="/profile"]').count() === 0, 'В преподавании осталась ссылка назад в профиль');
     await page.goto(base + '/editor#editor-archived');
     const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
     const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
@@ -86,7 +92,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.goto(base + '/editor/new/translation');
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
       await page.locator('#OssetianAnswer').fill('Ӕз дзурын иронау');
-      check(!(await page.locator('.editor-piece-options').getAttribute('open')), 'Настройка плиток раскрыта у нового задания');
+      check(!(await page.locator('.editor-piece-options').getAttribute('open')), 'Настройка вариантов раскрыта у нового задания');
+      await page.getByText('Настроить варианты слов', { exact: true }).click();
+      check(await page.locator('#editor-piece-preview .word-tile').count() === 3, 'Из фразы не получились видимые варианты слов');
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/translation/*/preview');
       for (const word of ['Ӕз', 'дзурын', 'иронау'])
@@ -96,15 +104,21 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('button', { name: 'Попробовать заново' }).click();
       await page.locator('#exercise-tiles button').first().waitFor();
       const confirmReview = page.locator('#editor-review-confirmation');
-      check(!await confirmReview.isChecked(), 'Подтверждение установлено при открытии');
-      await confirmReview.evaluate(input => { input.checked = true; });
+      check(await confirmReview.isChecked(), 'Подтверждение не установлено при открытии');
+      await confirmReview.uncheck();
       await page.getByRole('button', { name: 'Опубликовать' }).click();
-      check(!await confirmReview.isChecked(), 'Одно состояние чекбокса не должно подтверждать публикацию');
+      check(await confirmReview.evaluate(input => input.validity.valueMissing), 'Форма допускает публикацию без галочки');
       await confirmReview.check();
       await page.getByRole('button', { name: 'Опубликовать' }).click();
       await page.getByRole('heading', { name: 'Доступ к упражнению' }).waitFor();
       check(await page.locator('input[name="inCatalog"]').isChecked() && await page.locator('input[name="shared"]').isChecked(),
         'Настройки доступа нового упражнения не включены');
+      const previewPath = new URL(page.url()).pathname;
+      await page.goto(base + '/editor');
+      await page.getByRole('tab', { name: 'Опубликовано' }).click();
+      const published = page.locator('#editor-published .editor-item').filter({ has: page.locator('a[href="' + previewPath + '"]') });
+      check(await published.locator('time[datetime]').isVisible() && await published.locator('.editor-icon-button svg').count() === 3,
+        'У опубликованного упражнения нет даты или кнопок с иконками');
       await page.goto(base + '/editor/new/word');
       await page.locator('#Ossetian').fill('ЧИНЫГ');
       check(await page.locator('#Ossetian').inputValue() === 'чиныг', 'Новое слово в редакторе должно быть строчным');
@@ -124,13 +138,20 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.locator('#audio-trim-start').fill('0,04');
       check(await page.locator('#audio-trim-start').evaluate(field => field.validity.valid), 'Дробная секунда препятствует сохранению');
       await page.locator('#RussianPrompt').fill('Какой вариант верный?');
-      for (const [index, answer] of ['Первый', 'Второй', 'Третий', 'Четвёртый'].entries())
+      check(await page.locator('.editor-listening-option').count() === 2, 'Начальное число вариантов');
+      for (let i = 0; i < 3; i++) await page.locator('#listening-add-option').click();
+      for (const [index, answer] of ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый'].entries())
         await page.locator('#listening-option-' + (index + 1)).fill(answer);
-      await page.locator('input[name="CorrectOption"][value="2"]').check();
+      await page.getByRole('radio', { name: /— правильный/ }).last().check();
+      await page.getByRole('button', { name: 'Удалить вариант 2' }).click();
+      check(await page.getByRole('radio', { name: /— правильный/ }).last().isChecked(), 'При удалении сдвинулся правильный ответ');
+      await page.locator('#listening-add-option').click();
+      await page.locator('#listening-option-5').fill('Новый вариант');
+      await page.getByRole('radio', { name: /— правильный/ }).last().check();
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/listening/*/preview');
       await trackDraftAudio(page);
-      check(await page.getByText('Второй — верный ответ').count() === 1, 'Правильный вариант не сохранился');
+      check(await page.getByText('Новый вариант — верный ответ').count() === 1, 'Правильный вариант не сохранился');
       await page.goto(base + '/editor/new/audio');
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
       await page.locator('#TokensText').fill('Ӕз дзурын иронау');
@@ -149,11 +170,65 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/audio/*/preview');
       await trackDraftAudio(page);
+      for (const word of ['ӕз', 'дзурын', 'иронау'])
+        await page.locator('#exercise-options').getByRole('button', { name: word, exact: true }).click();
+      await page.locator('#exercise-result.is-correct').waitFor();
+      await page.getByRole('button', { name: 'Попробовать заново' }).click();
+      await page.locator('#exercise-options button').first().waitFor();
+      check((await page.locator('#exercise-step-slots .word-tile').count()) === 0, 'Предпросмотр аудиопазла сохранил прошлый ответ');
+      await page.goto(base + '/editor/new/picture');
+      const pictureBytes = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 400; canvas.height = 200;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#2c7056'; context.fillRect(0, 0, 200, 200);
+        context.fillStyle = '#e9aa31'; context.fillRect(200, 0, 200, 200);
+        return canvas.toDataURL().split(',')[1];
+      });
+      const imageField = page.locator('#picture-image');
+      await imageField.setInputFiles({ name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(pictureBytes, 'base64') });
+      const cropOpen = page.getByRole('button', { name: 'Обрезать картинку' });
+      const crop = page.getByRole('dialog', { name: 'Обрезка картинки' });
+      for (const width of [320, 1264]) {
+        await page.setViewportSize({ width, height: 678 });
+        await cropOpen.press('Enter');
+        await crop.getByText('400 × 200 пикселей', { exact: true }).waitFor();
+        check(await crop.evaluate(element => element.scrollWidth <= element.clientWidth), 'Редактор обрезки шире окна');
+        await crop.screenshot({ path: path.join(out, 'picture-crop-' + width + '.png') });
+        await page.keyboard.press('Escape');
+        await crop.waitFor({ state: 'hidden' });
+      }
+      await cropOpen.click();
+      await crop.getByLabel('Пропорции').selectOption('1');
+      await crop.getByLabel('По горизонтали').press('End');
+      await crop.getByText('200 × 200 пикселей', { exact: true }).waitFor();
+      await crop.getByRole('button', { name: 'Применить обрезку' }).click();
+      await crop.waitFor({ state: 'hidden' });
+      check(await imageField.evaluate(input => input.files[0].type === 'image/webp'), 'Обрезка не заменила файл формы');
+      await page.locator('#picture-mode').selectOption('free');
+      await page.locator('#PictureTitle').fill('Картинка для проверки обрезки');
+      await page.locator('#PictureWord').fill('чиныг');
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/picture/*/preview');
+      const cropped = page.getByRole('img', { name: 'Картинка задания' });
+      const croppedPath = await cropped.getAttribute('src');
+      if (/^\/media\/pictures\/[a-f0-9]{32}\.webp$/.test(croppedPath))
+        draftMediaFiles.add(path.resolve('IronLanguage.Web/wwwroot', croppedPath.slice(1)));
+      check(await cropped.evaluate(async image => {
+        await image.decode();
+        return image.naturalWidth === 200 && image.naturalHeight === 200;
+      }), 'Предпросмотр не загрузил сохранённую обрезку');
       await page.goto(base + '/editor/new/grammar');
       await page.locator('#GrammarPrompt').fill('Ӕз дзурын иронау');
-      await page.locator('#GrammarPrompt').evaluate(field => field.setSelectionRange(10, field.value.length));
-      await page.getByRole('button', { name: 'Вставить пропуск' }).press('Enter');
-      check((await page.locator('#GrammarPrompt').inputValue()).includes('___'), 'Кнопка не вставила пропуск');
+      await page.getByRole('button', { name: 'Скрыть слово: иронау' }).press('Enter');
+      check((await page.locator('#GrammarPrompt').inputValue()).endsWith('___')
+        && await page.locator('#GrammarCorrect').inputValue() === 'иронау', 'Кнопка не вставила пропуск и правильную форму');
+      await page.getByRole('button', { name: 'Скрыть слово: дзурын' }).press('Enter');
+      check((await page.locator('#GrammarPrompt').inputValue()) === 'Ӕз ___ иронау', 'Выбор другого слова не перенёс пропуск');
+      await page.goto(base + '/editor/new/book');
+      await page.getByRole('button', { name: 'Добавить главу' }).click();
+      check(await page.locator('#editor-chapters label').filter({ hasText: 'Название главы' })
+        .last().locator('.editor-required').isVisible(), 'У новой главы нет звёздочки');
       await page.goto(base + '/editor/new/grouping');
       check(await page.locator('#grouping-groups input').evaluateAll(inputs => inputs.every(input => input.value === '')),
         'Конструктор навязывает названия групп');
@@ -170,7 +245,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       const left = play.getByRole('group', { name: 'Слова слева' });
       const right = play.getByRole('group', { name: 'Пары' });
       await left.getByRole('button', { name: 'Дом', exact: true }).waitFor();
-      check(!(await review.isChecked()) && await island.getByRole('link', { name: 'Изменить' }).isVisible(), 'Подтверждение и редактирование в нижней панели');
+      check((await review.isChecked()) && await island.getByRole('link', { name: 'Изменить' }).isVisible(), 'Подтверждение и редактирование в нижней панели');
       check((await page.evaluate(path => fetch('/api/v1' + path, { method: 'POST' }).then(r => r.status), startPreview)) === 400, 'Начало предпросмотра без CSRF');
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 800 });
@@ -203,7 +278,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check((await api(page, '/matching/sessions/' + ownerBoard.sessionId)).status === 404, 'Предпросмотр доступен через учебный API');
       await review.check();
       await page.reload();
-      check(!(await review.isChecked()), 'Галочка восстановилась после обновления');
+      check(await review.isChecked(), 'Галочка не восстановилась после обновления');
+      await review.uncheck();
       await island.getByRole('button', { name: 'Опубликовать' }).click();
       check(await review.evaluate(input => input.validity.valueMissing), 'Форма допускает публикацию без галочки');
       await review.check();
@@ -213,7 +289,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.locator('form').getByRole('button', { name: /сохранить/i }).click();
       await page.waitForURL(/\/editor\/revisions\/.+\/preview/);
       await left.getByRole('button', { name: 'Дом', exact: true }).waitFor();
-      check(!(await review.isChecked()), 'У новой версии нет ручного подтверждения');
+      check(await review.isChecked(), 'У новой версии нет подтверждения по умолчанию');
       check(true, 'Предпросмотр черновика и новой версии соотнесения');
     }
     await page.goto(base + '/author/courses');
@@ -386,7 +462,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.waitForURL(url => url.pathname === '/editor/new/translation' && url.searchParams.get('lessonId') === lesson.id);
     await page.locator('#RussianPrompt').fill('Проверка возврата к уроку');
     await page.locator('#OssetianAnswer').fill('Ӕ ӕ');
-    await page.getByText('Настроить плитки', { exact: true }).click();
+    await page.getByText('Настроить варианты слов', { exact: true }).click();
     await page.locator('#TokensText').fill('Ӕ\nӕ');
     await page.getByRole('button', { name: 'Сохранить черновик' }).click();
     await page.waitForURL(/\/editor\/translation\/.+\/preview/);
@@ -1025,6 +1101,6 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     throw e;
   } finally {
     await browser.close();
-    for (const file of draftAudioFiles) fs.rmSync(file, { force: true });
+    for (const file of draftMediaFiles) fs.rmSync(file, { force: true });
   }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

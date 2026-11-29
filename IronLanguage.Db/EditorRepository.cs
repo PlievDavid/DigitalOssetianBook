@@ -26,7 +26,7 @@ public sealed record DialogueMaterial(string Title, string Dialect, int Level, D
     public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds);
 public sealed record GroupingWord(string Text, int Group);
 public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds);
-public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived);
+public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived, DateTimeOffset? PublishedAt = null);
 public sealed record EditorMaterial(string Kind, Guid Id, bool Published, int Version, string PayloadJson);
 public enum ArchiveDeletionResult { Deleted, Unavailable, InUse, Forbidden }
 
@@ -63,6 +63,9 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         var grammars = await db.Grammars.AsNoTracking().ToListAsync(ct);
         var groupings = await db.Groupings.AsNoTracking().ToListAsync(ct);
         var pending = await db.ContentRevisions.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
+        var publicationDates = await db.ContentRevisions.AsNoTracking().Where(x => x.Published && x.PublishedAt != null)
+            .Select(x => new { x.Kind, x.ContentId, x.Version, x.PublishedAt }).ToListAsync(ct);
+        var publishedByVersion = publicationDates.ToLookup(x => (x.Kind, x.ContentId, x.Version));
         Guid? Pending(string kind, Guid id) => pending.FirstOrDefault(x => x.Kind == kind && x.ContentId == id)?.Id;
         return words.Select(x => new EditorItem("word", x.Id, x.Ossetian, x.Published, x.Version, Pending("word", x.Id), x.Archived))
             .Concat(exercises.Select(x => new EditorItem(x.Kind, x.Id, x.RussianPrompt, x.Published, x.Version, Pending(x.Kind, x.Id), x.Archived)))
@@ -72,6 +75,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             .Concat(pictures.Select(x => new EditorItem("picture", x.Id, x.Title, x.Published, x.Version, Pending("picture", x.Id), x.Archived)))
             .Concat(grammars.Select(x => new EditorItem("grammar", x.Id, x.Title, x.Published, x.Version, Pending("grammar", x.Id), x.Archived)))
             .Concat(groupings.Select(x => new EditorItem("grouping", x.Id, x.Title, x.Published, x.Version, Pending("grouping", x.Id), x.Archived)))
+            .Select(item => item with { PublishedAt = publishedByVersion[(item.Kind, item.Id, item.Version)].Max(x => x.PublishedAt) })
             .OrderBy(x => x.Title).ToList();
     }
 
@@ -308,7 +312,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (!await db.ContentRevisions.AnyAsync(x => x.Kind == kind && x.ContentId == id && x.Published && x.Version == material.Version, ct))
             db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = material.Version, BaseVersion = Math.Max(0, material.Version - 1),
-                PayloadJson = material.PayloadJson, Published = true, EditorId = editorId, PublishedAt = DateTimeOffset.UtcNow });
+                PayloadJson = material.PayloadJson, Published = true, EditorId = editorId });
         var revision = new ContentRevision { Kind = kind, ContentId = id, Version = material.Version + 1, BaseVersion = material.Version,
             PayloadJson = material.PayloadJson, EditorId = editorId };
         db.ContentRevisions.Add(revision);

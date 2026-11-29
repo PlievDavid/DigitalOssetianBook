@@ -9,13 +9,14 @@
         ("Игры", "sports_esports", signedIn
             ? [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle")]
             : [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle"), ("Подбор пар", "/game")]),
-        ("Чтение", "menu_book", [("Произведения", "/reading")])
+        ("Чтение", "menu_book", [("Произведения", "/reading")]),
+        ("Преподавание", "school", [("Курсы и материалы", "/courses/teaching")])
     };
 }
 <div class="tablet-navigation">
     <div class="tablet-nav-groups">
         @foreach (var group in groups) {
-            if (!signedIn && group.Title == "Слова") continue;
+            if (!signedIn && group.Title == "Слова" || group.Title == "Преподавание" && !User.IsInRole("Editor")) continue;
             <section class="tablet-nav-group" aria-label="@group.Title">
                 <h2 class="tablet-nav-title">@await Html.PartialAsync("_MaterialNavigationIcon", group.Icon)<span>@group.Title</span></h2>
                 <div class="tablet-nav-links">

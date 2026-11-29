@@ -36,7 +36,7 @@ public sealed class ListeningApiController(ICatalogRepository catalog, Listening
     [HttpPost("listening/attempts/{id:guid}/answer")]
     public async Task<IActionResult> Answer(Guid id, ListeningAnswerInput input, CancellationToken ct)
     {
-        if (input.OptionIndex is not int option) return BadRequest(new { error = "Выберите один из четырёх вариантов ответа." });
+        if (input.OptionIndex is not int option) return BadRequest(new { error = "Выберите один из вариантов ответа." });
         try
         {
             var result = User.UserId() is Guid userId

@@ -2,12 +2,13 @@
 <section id="grammar-editor" class="editor-grammar-fields">
     <input asp-for="GrammarBlank" type="hidden" />
     <span asp-validation-for="GrammarBlank" class="form-error"></span>
-    <label class="editor-field">Предложение с пропуском
+    <label class="editor-field">Предложение
         <textarea asp-for="GrammarPrompt" rows="3" maxlength="300" required data-ossetian></textarea>
-        <span class="field-help">Выделите слово для замены или поставьте курсор в нужное место.</span>
+        <span class="field-help">Введите предложение целиком, затем нажмите на слово, которое нужно скрыть.</span>
         <span asp-validation-for="GrammarPrompt" class="form-error"></span>
     </label>
-    <button type="button" id="grammar-insert-blank" class="button secondary">Вставить пропуск</button>
+    <div id="grammar-word-preview" class="editor-grammar-preview" role="group" aria-label="Выбор слова для пропуска" hidden></div>
+    <button type="button" id="grammar-insert-blank" class="button secondary">Вставить пропуск в выделенное место</button>
     <label class="editor-field">Правильная форма слова
         <input asp-for="GrammarCorrect" autocomplete="off" required maxlength="200" data-ossetian />
         <span asp-validation-for="GrammarCorrect" class="form-error"></span>

@@ -1,6 +1,7 @@
 @model IronLanguage.Web.Models.EditorFormModel
 @inject IronLanguage.Db.ICatalogRepository Catalog
 @using System.Text.Json
+@using IronLanguage.Web.Services
 @{
     var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
     ViewData["Title"] = Model.ContentId is null ? $"Добавить: {title}" : $"Изменить: {title}";
@@ -40,9 +41,11 @@
                 <label>Фраза на русском <input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
                 <label>Фраза на осетинском <input asp-for="OssetianAnswer" required data-ossetian /><span asp-validation-for="OssetianAnswer" class="form-error"></span></label>
                 <details class="editor-piece-options" open="@(!string.IsNullOrWhiteSpace(Model.TokensText))">
-                    <summary>Настроить плитки</summary>
-                    <label>Слова для сборки
-                        <span class="field-help">Оставьте поле пустым, чтобы взять слова из фразы. Для своего набора перечислите все плитки через пробел.</span>
+                    <summary>Настроить варианты слов</summary>
+                    <p class="field-help">Ученик увидит эти слова как кнопки и соберёт из них перевод.</p>
+                    <div id="editor-piece-preview" class="word-tiles" aria-label="Как увидит ученик"></div>
+                    <label>Свой набор слов
+                        <span class="field-help">Введите слова через пробел. Пустое поле использует слова правильной фразы.</span>
                         <textarea asp-for="TokensText" rows="2" data-ossetian></textarea>
                         <span asp-validation-for="TokensText" class="form-error"></span>
                     </label>
@@ -54,18 +57,30 @@
         else if (Model.Kind == "listening")
         {
             <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
-            <fieldset class="editor-listening-options">
+            <fieldset class="editor-listening-options" id="listening-options-editor" data-min="@ListeningService.MinimumOptions" data-max="@ListeningService.MaximumOptions">
                 <legend>Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></legend>
                 <p class="field-help">Отметьте верный ответ. Варианты будут показаны в этом порядке.</p>
-                @for (var i = 0; i < 4; i++)
+                <div id="listening-option-rows">
+                @for (var i = 0; i < Math.Clamp(Model.ListeningOptions.Length, ListeningService.MinimumOptions, ListeningService.MaximumOptions); i++)
                 {
                     var optionId = $"listening-option-{i + 1}";
                     <div class="editor-listening-option">
                         <label for="@optionId">Вариант @(i + 1)</label>
                         <input id="@optionId" name="ListeningOptions[@i]" value="@Model.ListeningOptions.ElementAtOrDefault(i)" required maxlength="300" autocomplete="off" data-ossetian />
                         <label class="editor-correct-option"><input type="radio" name="CorrectOption" value="@(i + 1)" checked="@(Model.CorrectOption == i + 1)" required aria-label="Вариант @(i + 1) — правильный" /> Верный</label>
+                        <button type="button" class="editor-icon-button listening-remove" aria-label="Удалить вариант @(i + 1)" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
                     </div>
                 }
+                </div>
+                <button type="button" class="button secondary" id="listening-add-option">Добавить вариант</button>
+                <template id="listening-option-template">
+                    <div class="editor-listening-option">
+                        <label></label>
+                        <input required maxlength="300" autocomplete="off" data-ossetian />
+                        <label class="editor-correct-option"><input type="radio" name="CorrectOption" required /> Верный</label>
+                        <button type="button" class="editor-icon-button listening-remove" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
+                    </div>
+                </template>
                 <span asp-validation-for="ListeningOptionsText" class="form-error"></span>
                 <span asp-validation-for="CorrectOption" class="form-error"></span>
             </fieldset>
@@ -190,6 +205,7 @@
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "book") { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/book-cover-builder.js" asp-append-version="true" defer></script> }
+    @if (Model.Kind == "picture") { <script src="~/js/picture-crop.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "dialogue") { <script src="~/js/dialogue-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "matching") { <script src="~/js/matching-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "grouping") { <script src="~/js/grouping-builder.js" asp-append-version="true" defer></script> }

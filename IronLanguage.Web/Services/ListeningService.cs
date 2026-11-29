@@ -6,10 +6,12 @@ namespace IronLanguage.Web.Services;
 public sealed record ListeningCard(Guid Id, string Question, string? AudioPath, string[] Options);
 public sealed record ListeningAnswerResult(bool Correct, int CorrectOption, string CorrectAnswer, string Transcript, string Explanation, bool AlreadySubmitted);
 
-// Аудирование: одна запись, вопрос и четыре варианта ответа. Правильный вариант хранится в снимке попытки,
+// Аудирование: одна запись, вопрос и варианты ответа. Правильный вариант хранится в снимке попытки,
 // поэтому публикация новой версии не меняет условия уже начатого задания.
 public sealed class ListeningService(ICatalogRepository catalog, IProgressRepository progress, GuestLearningStore guests)
 {
+    public const int MinimumOptions = 2;
+    public const int MaximumOptions = 8;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<(ListeningCard Card, ExerciseAttempt Attempt)?> Start(Guid? userId, Guid exerciseId, CancellationToken ct)
@@ -28,7 +30,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
             }
         }
         if (attempt is null) return null;
-        if (!IsValidOptions(ParseOptions(attempt.OptionsJson)) || attempt.CorrectOption is < 0 or > 3) return null;
+        if (!IsValidOptions(ParseOptions(attempt.OptionsJson), attempt.CorrectOption)) return null;
         return (Card(attempt), attempt);
     }
 
@@ -59,7 +61,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
             var attempt = entry.Value;
             if (attempt.LessonRunId is not null) return null;
             var options = ParseOptions(attempt.OptionsJson);
-            if (!IsValidOptions(options)) return null;
+            if (!IsValidOptions(options, attempt.CorrectOption)) return null;
             var result = Result(attempt, true);
             if (result is not null) return result;
             ValidateIndex(optionIndex, options.Length);
@@ -75,7 +77,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
     private async Task<ListeningAnswerResult?> Complete(ExerciseAttempt attempt, int optionIndex, CancellationToken ct)
     {
         var options = ParseOptions(attempt.OptionsJson);
-        if (!IsValidOptions(options)) return null;
+        if (!IsValidOptions(options, attempt.CorrectOption)) return null;
         var completed = Result(attempt, true);
         if (completed is not null) return completed;
         ValidateIndex(optionIndex, options.Length);
@@ -95,7 +97,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
     {
         if (attempt.CompletedAt is null || attempt.Correct is null) return null;
         var options = ParseOptions(attempt.OptionsJson);
-        if (!IsValidOptions(options) || attempt.CorrectOption is < 0 or > 3) return null;
+        if (!IsValidOptions(options, attempt.CorrectOption)) return null;
         return new ListeningAnswerResult(attempt.Correct.Value, attempt.CorrectOption, options[attempt.CorrectOption],
             attempt.Transcript, attempt.Explanation, alreadySubmitted);
     }
@@ -105,7 +107,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
 
     public static ExerciseAttempt? CreateSnapshot(Exercise exercise, Guid userId)
     {
-        if (!IsListening(exercise) || exercise.CorrectOption is < 0 or > 3 || !IsValidOptions(ParseOptions(exercise.OptionsJson)))
+        if (!IsListening(exercise) || !IsValidOptions(ParseOptions(exercise.OptionsJson), exercise.CorrectOption))
             return null;
         var attempt = Snapshot(exercise);
         attempt.UserId = userId;
@@ -129,13 +131,14 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
     private static string[] ParseOptions(string json) => JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? [];
 
     // Проверяем и снимок: редактор уже запрещает повторы, но битые данные не должны давать неоднозначный ответ.
-    private static bool IsValidOptions(string[] options) =>
-        options.Length == 4
+    internal static bool IsValidOptions(string[] options, int correctOption) =>
+        options.Length is >= MinimumOptions and <= MaximumOptions
+        && correctOption >= 0 && correctOption < options.Length
         && options.All(x => !string.IsNullOrWhiteSpace(x))
-        && options.Select(LearningService.Normalize).Distinct().Count() == 4;
+        && options.Select(LearningService.Normalize).Distinct().Count() == options.Length;
 
     private static void ValidateIndex(int optionIndex, int length)
     {
-        if (optionIndex < 0 || optionIndex >= length) throw new ArgumentException("Выберите один из четырёх вариантов ответа.");
+        if (optionIndex < 0 || optionIndex >= length) throw new ArgumentException("Выберите один из вариантов ответа.");
     }
 }
