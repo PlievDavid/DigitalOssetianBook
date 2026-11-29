@@ -45,7 +45,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
     internal static Task LockAccess(AdamDbContext db, string kind, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
 
-    public static bool Supports(string kind) => kind is "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue";
+    public static bool Supports(string kind) => kind is "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     public Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct) =>
         db.CourseMaterialAccesses.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
@@ -131,6 +131,9 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                         .Select(turn => $"{turn.LineNumber}: {string.Join(" / ", turn.References)}").ToArray());
                 case "picture" when JsonSerializer.Deserialize<PictureMaterial>(payload, Json) is { Word.Length: > 0, PicturePath.Length: > 0 } picture:
                     return (null, picture.PicturePath, [picture.Word]);
+                case "grouping" when JsonSerializer.Deserialize<GroupingMaterial>(payload, Json) is { Groups.Length: > 0, Words.Length: > 0 } grouping &&
+                    grouping.Words.All(word => word is not null && word.Group >= 0 && word.Group < grouping.Groups.Length):
+                    return (null, null, grouping.Words.Select(word => $"{word.Text} — {grouping.Groups[word.Group]}").ToArray());
                 case "grammar" when JsonSerializer.Deserialize<GrammarMaterial>(payload, Json) is { Correct.Length: > 0, Prompt.Length: > 0 } grammar:
                     return (grammar.Prompt, null, [grammar.Correct]);
                 case "audio" or "translation" or "listening":
@@ -171,6 +174,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         SELECT "Id", 'picture', "Title", "ScriptJson", NULL, NULL FROM "PictureMatchings" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'grammar', "Title", "ScriptJson", NULL, NULL FROM "Grammars" WHERE "Published" AND NOT "Archived"
+        UNION ALL
+        SELECT "Id", 'grouping', "Title", "ScriptJson", NULL, NULL FROM "Groupings" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'dialogue', "Title", "ScriptJson", NULL, NULL FROM "Dialogues" WHERE "Published" AND NOT "Archived"
         """);

@@ -10,7 +10,11 @@
         : Model.ContentId is Guid contentId ? $"/editor/draft/{Model.Kind}/{contentId}" : $"/editor/new/{Model.Kind}";
     var courseReturn = ViewData["CourseReturnUrl"] as string;
     action += ViewData["CourseReturnQuery"] as string;
-    var words = (await Catalog.Words()).Select(x => new { id = x.Id, ossetian = x.Ossetian, russian = x.Russian }).ToArray();
+    var selectedIds = (Model.WordIdsCsv ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToArray();
+    var selectedWords = await Catalog.WordsByIds(selectedIds, Context.RequestAborted);
+    var words = (await Catalog.Words(Context.RequestAborted)).Concat(selectedWords).DistinctBy(x => x.Id)
+        .Select(x => new { id = x.Id, ossetian = x.Ossetian, russian = x.Russian }).ToArray();
 }
 <section class="feature-shell editor-form-shell" id="editor-form-app" data-kind="@Model.Kind">
     <header class="editor-page-heading">
@@ -51,7 +55,7 @@
                 </details>
             }
             <label>Пояснение после ответа <textarea asp-for="Explanation" rows="3"></textarea></label>
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><label class="editor-auto-link"><input asp-for="AutoLinkWords" /> Подбирать из словаря автоматически</label><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "listening")
         {
@@ -113,8 +117,12 @@
                     <input asp-for="InteriorImage" type="file" class="editor-file-input" aria-describedby="interior-image-help interior-image-file-name" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
                     <span id="interior-image-file-name" class="field-help" role="status">Файл не выбран</span>
                     <img id="interior-image-preview" class="editor-interior-preview" alt="Предпросмотр новой иллюстрации" hidden />
+                    <button type="button" class="button secondary editor-crop-open" id="picture-crop-open" hidden>
+                        <partial name="_MaterialNavigationIcon" model='("crop")' /> Обрезать картинку
+                    </button>
                     <span asp-validation-for="InteriorImage" class="form-error"></span>
                 </div>
+                <partial name="_ImageCropDialog" model='("InteriorImage", "interior-image-preview")' />
                 <label>Часть произведения <select asp-for="IllustrationChapterId"></select></label>
                 <label>После строки <input asp-for="IllustrationAfterLine" type="number" min="0" /></label>
                 <label>Описание рисунка <input asp-for="IllustrationDescription" maxlength="400" /></label>
@@ -132,25 +140,25 @@
         {
             <label>Название задания <input asp-for="MatchingTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="MatchingTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_MatchingBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "picture")
         {
             <label>Название задания <input asp-for="PictureTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="PictureTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_PictureBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "grouping")
         {
             <label>Название задания <input asp-for="GroupingTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="GroupingTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_GroupingBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "grammar")
         {
             <label>Название задания <input asp-for="GrammarTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_GrammarBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         @if (Model.Kind is "word" or "audio" or "listening")
         {
@@ -207,7 +215,7 @@
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "book") { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/book-cover-builder.js" asp-append-version="true" defer></script> }
-    @if (Model.Kind == "picture") { <script src="~/js/picture-crop.js" asp-append-version="true" defer></script> }
+    @if (Model.Kind is "picture" or "book") { <script src="~/js/picture-crop.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "dialogue") { <script src="~/js/dialogue-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "matching") { <script src="~/js/matching-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "grouping") { <script src="~/js/grouping-builder.js" asp-append-version="true" defer></script> }

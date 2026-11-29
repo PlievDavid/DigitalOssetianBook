@@ -1,0 +1,28 @@
+@model (string InputId, string PreviewId)
+<dialog id="picture-crop-dialog" data-input-id="@Model.InputId" data-preview-id="@Model.PreviewId" class="editor-crop-dialog" aria-labelledby="picture-crop-title">
+    <header>
+        <h2 id="picture-crop-title" tabindex="-1" autofocus>Обрезка картинки</h2>
+        <button type="button" id="picture-crop-close" class="editor-icon-button" aria-label="Закрыть обрезку" data-tooltip="Закрыть">
+            <partial name="_MaterialNavigationIcon" model='("close")' />
+        </button>
+    </header>
+    <p class="field-help" id="picture-crop-help">Тяните за края или углы. Чтобы передвинуть рамку, потяните за середину. С клавиатуры используйте стрелки и Shift со стрелками для изменения размера.</p>
+    <div id="picture-crop-stage" class="editor-crop-stage" hidden>
+        <img id="picture-crop-source" alt="" draggable="false" />
+        <div id="picture-crop-frame" class="editor-crop-frame" role="group" aria-label="Рамка обрезки" aria-describedby="picture-crop-help" tabindex="0">
+            @foreach (var edge in new[] { "n", "e", "s", "w", "nw", "ne", "se", "sw" })
+            {
+                <span class="editor-crop-handle" data-edge="@edge" aria-hidden="true"></span>
+            }
+        </div>
+    </div>
+    <p class="field-help editor-crop-status" id="picture-crop-status" role="status"></p>
+    <footer>
+        <button type="button" id="picture-crop-reset" class="editor-icon-button" aria-label="Сбросить обрезку" data-tooltip="Сбросить обрезку">
+            <partial name="_MaterialNavigationIcon" model='("replay")' />
+        </button>
+        <button type="button" id="picture-crop-apply" class="button primary">
+            <partial name="_MaterialNavigationIcon" model='("check")' /> Применить обрезку
+        </button>
+    </footer>
+</dialog>

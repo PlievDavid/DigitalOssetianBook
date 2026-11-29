@@ -32,6 +32,13 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
 
     internal async Task<GroupingBoard> Start(Guid owner, Guid sessionId, Guid materialId, int version, string title, GroupingMaterial payload, CancellationToken ct)
     {
+        var state = CreateState(materialId, version, payload with { Title = title });
+        guests.Add(owner, sessionId, state);
+        return Board(sessionId, state, await Words(state.WordIds, ct));
+    }
+
+    internal static GroupingState CreateState(Guid materialId, int version, GroupingMaterial payload)
+    {
         if (payload.Groups is null || payload.Words is null)
             throw new InvalidOperationException("В материале «Группировка слов» нет групп или слов.");
         if (payload.Groups.Length is < GroupingScript.MinGroups or > GroupingScript.MaxGroups)
@@ -44,9 +51,9 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
             throw new InvalidOperationException("В материале «Группировка слов» указан неверный номер группы.");
         var order = Enumerable.Range(0, payload.Words.Length).ToList();
         Shuffle(order);
-        var state = new GroupingState
+        return new GroupingState
         {
-            MaterialId = materialId, Version = version, Title = title,
+            MaterialId = materialId, Version = version, Title = payload.Title,
             Groups = [.. payload.Groups],
             WordIds = [.. (payload.WordIds ?? [])],
             Texts = [.. order.Select(index => payload.Words[index].Text)],
@@ -54,9 +61,6 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
             GroupOfWord = Enumerable.Repeat(-1, order.Count).ToArray(),
             Solved = new bool[order.Count]
         };
-        guests.Add(owner, sessionId, state);
-        var words = await Words(state.WordIds, ct);
-        return Board(sessionId, state, words);
     }
 
     public async Task<GroupingCheck?> Check(Guid owner, Guid sessionId, int wordIndex, int groupIndex, CancellationToken ct)
@@ -66,22 +70,26 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
         await entry.Gate.WaitAsync(ct);
         try
         {
-            var state = entry.Value;
-            if (wordIndex < 0 || wordIndex >= state.Texts.Length || groupIndex < 0 || groupIndex >= state.Groups.Length)
-                throw new ArgumentException("Неверная группа или слово.");
-            // Повтор уже зачтённого слова (сбой сети) не начисляет прогресс дважды и не меняет закреплённую группу.
-            if (state.Solved[wordIndex])
-                return new GroupingCheck(true, state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, Tiles(state));
-            var correct = state.CorrectGroup[wordIndex] == groupIndex;
-            if (correct)
-            {
-                state.GroupOfWord[wordIndex] = groupIndex;
-                state.Solved[wordIndex] = true;
-                state.Placed++;
-            }
-            return new GroupingCheck(correct, state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, Tiles(state));
+            return CheckState(entry.Value, wordIndex, groupIndex);
         }
         finally { entry.Gate.Release(); }
+    }
+
+    internal static GroupingCheck CheckState(GroupingState state, int wordIndex, int groupIndex)
+    {
+        if (wordIndex < 0 || wordIndex >= state.Texts.Length || groupIndex < 0 || groupIndex >= state.Groups.Length)
+            throw new ArgumentException("Неверная группа или слово.");
+        // Повтор уже зачтённого слова (сбой сети) не начисляет прогресс дважды и не меняет закреплённую группу.
+        if (state.Solved[wordIndex])
+            return new GroupingCheck(true, state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, Tiles(state));
+        var correct = state.CorrectGroup[wordIndex] == groupIndex;
+        if (correct)
+        {
+            state.GroupOfWord[wordIndex] = groupIndex;
+            state.Solved[wordIndex] = true;
+            state.Placed++;
+        }
+        return new GroupingCheck(correct, state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, Tiles(state));
     }
 
     public async Task<GroupingBoard?> Board(Guid owner, Guid sessionId, CancellationToken ct)
@@ -108,7 +116,7 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
     private static GroupingTile[] Tiles(GroupingState state) => [.. state.Texts.Select((text, index) => new GroupingTile(
         index, text, state.Solved[index] ? state.GroupOfWord[index] : null, state.Solved[index]))];
 
-    private static GroupingBoard Board(Guid sessionId, GroupingState state, GroupingLinkedWord[] words) => new(
+    internal static GroupingBoard Board(Guid sessionId, GroupingState state, GroupingLinkedWord[] words) => new(
         sessionId, state.MaterialId, state.Version, state.Title,
         [.. state.Groups], Tiles(state), state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, words);
 

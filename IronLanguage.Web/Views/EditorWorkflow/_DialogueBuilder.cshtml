@@ -19,7 +19,15 @@
 <dialog id="character-dialog" class="builder-dialog" aria-labelledby="character-dialog-title">
     <div class="builder-heading"><h2 id="character-dialog-title">Добавить персонажа</h2><button type="button" data-close aria-label="Закрыть настройки персонажа">×</button></div>
     <label>Имя персонажа<input id="character-name" data-ossetian maxlength="100" autocomplete="off" /></label>
-    <label>Цвет персонажа<input id="character-color" type="color" value="#203f34" /></label>
+    <label>Цвет персонажа
+        <select id="character-color">
+            <option value="#203f34">Тёмно-зелёный</option>
+            <option value="#275775">Синий</option>
+            <option value="#853f38">Терракотовый</option>
+            <option value="#645022">Охра</option>
+            <option value="#43515e">Графитовый</option>
+        </select>
+    </label>
     <p class="form-error" id="character-error" role="alert"></p>
     <div class="builder-actions"><button type="button" class="button primary" id="save-character">Добавить персонажа</button><button type="button" class="button secondary" data-close>Отмена</button></div>
 </dialog>

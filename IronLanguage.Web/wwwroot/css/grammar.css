@@ -1,6 +1,6 @@
 /* Grammar exercise: sentence with a blank + four form choices. */
-.section-tone-lilac { background: #f3eef8; }
-.section-tone-lilac .section-symbol { background: #e4d4f0; color: #5b3a8c; }
+.section-tone-lilac { background: #edf3e9; }
+.section-tone-lilac .section-symbol { background: #dcebdc; color: var(--theme-green); }
 .green-theme #grammar-status { color: var(--theme-muted); line-height: 1.6; margin: 18px 0; }
 
 .green-theme #grammar-play {
@@ -19,7 +19,7 @@
 .green-theme #grammar-app .grammar-sentence {
     margin: 16px 0 0;
     padding: 18px 20px;
-    border: 1px solid #e0d4ee;
+    border: 1px solid var(--theme-border);
     border-radius: 14px;
     background: #fff;
     color: var(--theme-ink);
@@ -35,12 +35,12 @@
 }
 .green-theme #grammar-app .grammar-word:hover { background: #fff1be; }
 .green-theme #grammar-app .grammar-word.grammar-word-current { background: #fff0b4; }
-.green-theme #grammar-app .grammar-word:focus-visible { outline: 2px solid #5b3a8c; outline-offset: 2px; }
+.green-theme #grammar-app .grammar-word:focus-visible { outline: 2px solid var(--theme-green); outline-offset: 2px; }
 .green-theme #grammar-app .grammar-inserted {
     padding: 0 4px;
     border-radius: 4px;
-    background: #e4d4f0;
-    color: #4a2d73;
+    background: #dcebdc;
+    color: var(--theme-green);
     font-weight: 650;
 }
 .green-theme #grammar-app.grammar-page .reader-popup {
@@ -56,10 +56,10 @@
     overflow: auto;
     margin: 0;
     padding: 0 20px 12px;
-    border: 1px solid #d8cbe6;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
     background: #fff;
-    box-shadow: 0 20px 60px #2a184540;
+    box-shadow: 0 20px 60px #17382836;
 }
 .green-theme #grammar-app.grammar-page .reader-meaning {
     display: grid;
@@ -82,11 +82,11 @@
 .green-theme #grammar-app .grammar-options .grammar-option {
     min-height: 52px;
     padding: 12px 16px;
-    border: 1px solid #d4c0e8;
+    border: 1px solid #cbdacb;
     border-bottom-width: 3px;
     border-radius: 12px;
-    background: #f7f1fc;
-    color: #4a2d73;
+    background: #f4f7f0;
+    color: var(--theme-green);
     font-size: 17px;
     font-weight: 600;
     line-height: 1.4;
@@ -95,12 +95,12 @@
     overflow-wrap: anywhere;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:hover:not(:disabled) {
-    border-color: #8e5fb8;
-    background: #efe4f8;
-    box-shadow: 0 3px 10px #5b3a8c14;
+    border-color: #5d876a;
+    background: #e8f0e6;
+    box-shadow: 0 3px 10px #17382814;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:focus-visible {
-    outline: 3px solid #5b3a8c;
+    outline: 3px solid var(--theme-green);
     outline-offset: 3px;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:disabled {
@@ -126,10 +126,10 @@
 .green-theme #grammar-app .grammar-rule {
     margin: 16px 0 0;
     padding: 12px 16px;
-    border-left: 3px solid #8e5fb8;
+    border-left: 3px solid #5d876a;
     border-radius: 0 10px 10px 0;
-    background: #f3eef8;
-    color: #4a2d73;
+    background: #edf3e9;
+    color: var(--theme-green);
     font-size: 15px;
     line-height: 1.55;
     overflow-wrap: anywhere;

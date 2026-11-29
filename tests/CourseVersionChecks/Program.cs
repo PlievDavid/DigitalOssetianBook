@@ -327,6 +327,7 @@ try
         ("audio", new ExerciseMaterial("audio", "Проверка", "Ӕ ӕ", ["Ӕ", "ӕ"], [], "", [], "/media/test.mp3", [["А", "Б"], ["В", "Г"]])),
         ("matching", new MatchingMaterial("Пары", [new("А", "Б"), new("В", "Г")], [], [])),
         ("picture", new PictureMaterial("Картинка", "/media/test.png", "Ӕ", "free", [], [])),
+        ("grouping", groupingPayload),
         ("grammar", new GrammarMaterial("Форма", "А ___", "___", "ӕ", "Правило", ["А", "Б"], [])),
         ("dialogue", new DialogueMaterial("Диалог", "iron", 1, [new("npc", "Собеседник", "#203F34")],
             [new(1, "npc", "Ӕ"), new(2, "student", "")], [new(2, "choice", ["ӕ"], ["ӕ", "Б"], 2, false)]))
@@ -335,6 +336,7 @@ try
     var previewAnswers = new Dictionary<string, string[]>
     {
         ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
+        ["grouping"] = ["один — А", "два — А", "три — Б", "четыре — Б"],
         ["grammar"] = ["ӕ"], ["dialogue"] = ["2: ӕ"]
     };
     foreach (var (kind, payload) in kinds)
@@ -369,6 +371,31 @@ try
                 await runner.PracticeAnswer(practiceSession.Id, input with { Pair = new(0, Right("Б")) }, learner.Id, guestOwner, ct);
                 Check(!await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct), "Одна пара завершила соотнесение");
                 input = input with { Revision = 1, Pair = new(1, Right("Г")) };
+            }
+            else if (exercise.Kind == "grouping")
+            {
+                var groups = groupingPayload.Words.ToDictionary(word => word.Text, word => word.Group);
+                var tiles = board.GetProperty("tiles").EnumerateArray().ToArray();
+                var tileIndex = tiles[0].GetProperty("index").GetInt32();
+                var tileGroup = groups[tiles[0].GetProperty("text").GetString()!];
+                var wrong = input with { Grouping = new(tileIndex, 1 - tileGroup) };
+                Check(await runner.PracticeAnswer(practiceSession.Id, wrong, other.Id, guestOwner, ct) is null,
+                    "Чужая группировка приняла ответ");
+                await runner.PracticeAnswer(practiceSession.Id, wrong, learner.Id, guestOwner, ct);
+                var stale = JsonSerializer.SerializeToElement(
+                    await runner.PracticeAnswer(practiceSession.Id, wrong, learner.Id, guestOwner, ct));
+                Check(stale.GetProperty("stale").GetBoolean(), "Повторный запрос группировки принят");
+                Check(!await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct),
+                    "Неверный ответ завершил группировку");
+                for (var i = 0; i < tiles.Length; i++)
+                    await runner.PracticeAnswer(practiceSession.Id, input with
+                    {
+                        Revision = i + 1,
+                        Grouping = new(tiles[i].GetProperty("index").GetInt32(), groups[tiles[i].GetProperty("text").GetString()!])
+                    }, learner.Id, guestOwner, ct);
+                Check(await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct),
+                    "Курс не зачёл разложенные слова");
+                continue;
             }
             else if (exercise.Kind == "picture") input = input with { Choice = new(null, "Ӕ") };
             else if (exercise.Kind == "grammar")
@@ -508,12 +535,20 @@ try
             u.UserName = u.Email; u.NormalizedEmail = u.Email!.ToUpperInvariant(); u.NormalizedUserName = u.NormalizedEmail;
             u.PasswordHash = new PasswordHasher<UserAccount>().HashPassword(u, password); u.PublicName = "Проверка курсов";
         }
+        var linkedSense = new DictionarySense
+        {
+            SourceRow = 345678, SourceColumn = 4, Ossetian = "дзурын",
+            Russian = "говорить", RussianHeadword = "говорить"
+        };
+        db.DictionaryForms.Add(new DictionaryForm { Sense = linkedSense, SearchKey = "дзурын" });
         var role = await db.Roles.FirstAsync(x => x.Name == "Editor");
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = owner.Id, RoleId = role.Id });
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = other.Id, RoleId = role.Id });
         var adminRole = await db.Roles.FirstAsync(x => x.Name == "Admin");
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = browserAdmin.Id, RoleId = adminRole.Id });
         await db.SaveChangesAsync();
+        Check((await new DictionaryService(db).UnambiguousSenses(["ДЗУРЫН"], ct)).SequenceEqual([linkedSense.Id]),
+            "Словарь чтения не нашёл однозначную осетинскую форму");
         var archiveBrowserBook = new Book { Title = "Книга для проверки кнопки удаления", Published = true, Archived = true };
         db.Books.Add(archiveBrowserBook);
         db.WordReviewMasteries.Add(new WordReviewMastery

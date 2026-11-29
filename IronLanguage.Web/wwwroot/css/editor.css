@@ -33,7 +33,16 @@
 .editor-form .form-error { display: block; font-size: 14px; font-weight: 400; }
 .editor-form :is(.form-error:empty, .validation-summary-valid) { display: none; }
 .field-help { display: block; margin: 0; color: #6c7b91; font-size: 13px; line-height: 1.45; font-weight: 400; }
-.editor-word-picker { display: grid; gap: 9px; }
+.editor-word-picker {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: clamp(12px, 2vw, 18px);
+    border: 1px solid var(--theme-border);
+    border-radius: 16px;
+}
+.editor-word-picker h2 { margin: 0 0 4px; font-size: 1rem; }
+.editor-word-picker > :is(.editor-word-results, .editor-selected-words):empty { display: none; }
 .editor-steps { display: grid; gap: 9px; }
 .editor-steps > .field-help { margin: 0; }
 #editor-steps { display: grid; gap: 12px; }

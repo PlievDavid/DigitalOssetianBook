@@ -129,6 +129,11 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/translation/*/preview');
       const draftPreviewPath = new URL(page.url()).pathname;
+      await page.getByRole('link', { name: 'Изменить' }).click();
+      await page.waitForURL('**/editor/draft/translation/*');
+      const linkedWord = page.locator('#selected-words').getByRole('button', { name: 'Убрать дзурын' });
+      await linkedWord.waitFor();
+      check(await linkedWord.isVisible(), 'Фраза не связалась со словом, которое было только в словаре чтения');
       await page.goto(base + '/editor');
       const draftItem = page.locator('#editor-drafts .editor-item').filter({ has: page.locator('a[href="' + draftPreviewPath + '"]') });
       check(await draftItem.locator('.editor-icon-button[data-tooltip] svg use').count() === 3,
@@ -166,8 +171,13 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         && (await page.locator('#audio-file-picker svg use').getAttribute('href')).endsWith('#upload_file'),
         'У остановки или выбора файла отсутствует иконка');
       await page.locator('#Ossetian').fill('ЧИНЫГ');
-      check(await page.locator('#Ossetian').inputValue() === 'чиныг', 'Новое слово в редакторе должно быть строчным');
-      await page.locator('#Ossetian').evaluate(input => { input.value = 'ЧИНЫГ'; });
+      check(await page.locator('#Ossetian').inputValue() === 'ЧИНЫГ', 'Редактор меняет регистр во время ввода');
+      await page.locator('#Ossetian').fill('ВЗАГ');
+      await page.locator('#Ossetian').press('Home');
+      await page.getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).first().click();
+      check(await page.locator('#Ossetian').inputValue() === 'ӔВЗАГ'
+        && !await page.locator('#Ossetian').evaluate(input => input.spellcheck), 'Не вставляется заглавная Ӕ или включена проверка орфографии');
+      await page.locator('#Ossetian').fill('ЧИНЫГ');
       await page.locator('#Russian').fill('книга');
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/word/*/preview');
@@ -204,16 +214,19 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await listeningOption.click();
       await page.locator('#listening-result.is-correct').waitFor();
       check(await page.locator('#listening-options button').count() === 5, 'Интерактивный предпросмотр потерял варианты аудирования');
+      check(await page.locator('.listening-play-body').evaluate(body =>
+        parseFloat(getComputedStyle(body).paddingLeft) >= 14 && parseFloat(getComputedStyle(body).paddingRight) >= 14),
+        'В предпросмотре аудирования нет боковых отступов');
       await page.goto(base + '/editor/new/audio');
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
       await page.locator('#TokensText').fill('Ӕз дзурын иронау');
       const audioRows = page.locator('.editor-step-row');
-      check(await audioRows.count() === 3 && await page.locator('#TokensText').inputValue() === 'ӕз дзурын иронау'
+      check(await audioRows.count() === 3 && await page.locator('#TokensText').inputValue() === 'Ӕз дзурын иронау'
         && await audioRows.first().locator('strong').textContent() === '1. ӕз', 'Варианты не разбились по словам в строчном регистре');
       for (const [index, words] of [['дзурын', 'иронау'], ['иронау', 'Ӕз'], ['Ӕз', 'дзурын']].entries())
         for (const [variant, word] of words.entries())
           await audioRows.nth(index).locator('input').nth(variant).fill(word);
-      check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'ӕз', 'Ручной вариант остался с заглавной буквой');
+      check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз', 'Редактор меняет регистр в ручном варианте');
       for (const width of [320, 1264]) {
         await page.setViewportSize({width, height: 844});
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Аудиопазл выходит за границы формы');
@@ -393,6 +406,18 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('button', { name: 'Добавить главу' }).click();
       check(await page.locator('#editor-chapters label').filter({ hasText: 'Название главы' })
         .last().locator('.editor-required').isVisible(), 'У новой главы нет звёздочки');
+      await page.locator('#InteriorImage').setInputFiles({ name: 'illustration.png', mimeType: 'image/png', buffer: Buffer.from(pictureBytes, 'base64') });
+      await cropOpen.click();
+      const bookCrop = crop.locator('#picture-crop-frame');
+      await bookCrop.focus();
+      await bookCrop.press('Shift+ArrowLeft');
+      await crop.getByRole('button', { name: 'Применить обрезку' }).click();
+      await crop.waitFor({ state: 'hidden' });
+      const bookImage = await page.locator('#interior-image-preview').evaluate(async image => {
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      });
+      check(bookImage[0] < 400 && bookImage[1] === 200, 'Обрезка не попала в предпросмотр иллюстрации');
       await page.goto(base + '/editor/new/grouping');
       check(await page.locator('#grouping-groups input').evaluateAll(inputs => inputs.every(input => input.value === '')),
         'Конструктор навязывает названия групп');
@@ -1246,6 +1271,23 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await picture.getByRole('textbox', { name: 'Осетинское слово' }).fill('Ӕ');
     await picture.getByRole('button', { name: 'Проверить ответ' }).click();
     await picture.locator('#picture-result.is-correct').waitFor();
+    await nextShared.click();
+
+    const grouping = shared.locator('#grouping-play');
+    const putWord = async (word, group) => {
+      await grouping.getByRole('button', { name: word, exact: true }).click();
+      await grouping.getByRole('button', { name: 'Положить выбранное слово в группу «' + group + '»' }).click();
+    };
+    await putWord('один', 'Б');
+    await grouping.getByText('Не подходит. Попробуйте другую группу.').waitFor();
+    check(!await nextShared.isVisible(), 'Неверный ответ открыл переход к следующему шагу');
+    await putWord('один', 'А');
+    await grouping.getByText('Разложено: 1 из 4', { exact: true }).waitFor();
+    await shared.reload();
+    await grouping.getByText('Разложено: 1 из 4', { exact: true }).waitFor();
+    for (const [word, group] of [['два', 'А'], ['три', 'Б'], ['четыре', 'Б']])
+      await putWord(word, group);
+    await grouping.getByText('Разложено: 4 из 4', { exact: true }).waitFor();
     await nextShared.click();
 
     const grammar = shared.locator('#grammar-play');

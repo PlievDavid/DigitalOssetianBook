@@ -52,17 +52,6 @@
   const byId = new Map(words.map(word => [word.id, word]));
   const lowercaseWord = text => text.toLocaleLowerCase('ru').replaceAll('æ', 'ӕ');
   const wordKey = text => lowercaseWord(text.trim()).replace(/\u0301/g, '').normalize('NFC');
-  const lowercaseInput = field => {
-    const value = lowercaseWord(field.value);
-    if (value === field.value) return;
-    const { selectionStart, selectionEnd } = field;
-    field.value = value;
-    field.setSelectionRange(selectionStart, selectionEnd);
-  };
-  if (kind === 'word') {
-    const wordInput = document.getElementById('Ossetian');
-    wordInput.addEventListener('input', event => { if (!event.isComposing) lowercaseInput(wordInput); });
-  }
 
   const markRequired = () => {
     formRoot.querySelectorAll('label').forEach(label => {
@@ -269,8 +258,10 @@
     showPieces();
   }
   const dictionaryKey = text => wordKey(text).replace(/^[.,!?;:«»"()…]+|[.,!?;:«»"()…]+$/g, '');
-  if (kind === 'audio' || kind === 'translation' || kind === 'matching' || kind === 'picture' || kind === 'grammar') {
-    const search = document.getElementById('word-search'), results = document.getElementById('word-results');
+  const search = document.getElementById('word-search');
+  if (search) {
+    const results = document.getElementById('word-results');
+    const searchStatus = document.getElementById('word-search-status');
     const selectedEl = document.getElementById('selected-words'), hidden = document.getElementById('WordIdsCsv');
     const selected = new Set((hidden.value || '').split(',').filter(Boolean));
     const autoLink = document.getElementById('AutoLinkWords');
@@ -298,8 +289,12 @@
         selectedEl.append(chip);
       }
       const query = search.value.trim().toLocaleLowerCase();
-      if (!query) return;
-      words.filter(word => !effective.has(word.id) && `${word.ossetian} ${word.russian}`.toLocaleLowerCase().includes(query)).slice(0, 8).forEach(word => {
+      const matches = query ? words.filter(word => !effective.has(word.id) &&
+        wordKey(word.ossetian + ' ' + word.russian).includes(wordKey(query))).slice(0, 8) : [];
+      searchStatus.textContent = !words.length ? 'Для ручного выбора пока нет опубликованных слов.' :
+        query && !matches.length ? 'Подходящих слов для добавления нет.' : '';
+      searchStatus.hidden = !searchStatus.textContent;
+      matches.forEach(word => {
         const item = document.createElement('button'); item.type = 'button'; item.textContent = `${lowercaseWord(word.ossetian)} — ${word.russian}`;
         item.addEventListener('click', () => { selected.add(word.id); search.value = ''; render(); search.focus(); }); results.append(item);
       });
@@ -372,7 +367,6 @@
           input.setAttribute('aria-label', `${word}: отвлекающий вариант ${variant + 1}`);
           input.addEventListener('input', event => {
             if (event.isComposing) return;
-            lowercaseInput(input);
             pairs.get(key)[variant] = input.value;
             sync();
           });
@@ -390,7 +384,6 @@
     };
     tokensArea.addEventListener('input', event => {
       if (event.isComposing) return;
-      lowercaseInput(tokensArea);
       render();
     });
     render();

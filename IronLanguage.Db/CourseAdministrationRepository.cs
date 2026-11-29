@@ -47,6 +47,7 @@ public sealed class EfCourseAdministrationRepository(AdamDbContext db) : ICourse
         var materials = (await db.Exercises.Select(x => new { x.Kind, x.Id, Title = x.RussianPrompt }).ToArrayAsync(ct)).AsEnumerable()
             .Concat(await db.Matchings.Select(x => new { Kind = "matching", x.Id, x.Title }).ToArrayAsync(ct))
             .Concat(await db.PictureMatchings.Select(x => new { Kind = "picture", x.Id, x.Title }).ToArrayAsync(ct))
+            .Concat(await db.Groupings.Select(x => new { Kind = "grouping", x.Id, x.Title }).ToArrayAsync(ct))
             .Concat(await db.Grammars.Select(x => new { Kind = "grammar", x.Id, x.Title }).ToArrayAsync(ct))
             .Concat(await db.Dialogues.Select(x => new { Kind = "dialogue", x.Id, x.Title }).ToArrayAsync(ct));
         return materials.Select(x =>

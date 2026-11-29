@@ -42,7 +42,7 @@
     transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s;
 }
 .green-theme #grouping-app .grouping-tile:hover:not(:disabled) { border-color: #799ab3; background: #e1ecf5; box-shadow: 0 3px 10px #294b6410; }
-.green-theme #grouping-app .grouping-tile.is-selected { border-color: #6d4f99; background: #efe6fa; color: #4b3273; box-shadow: 0 0 0 3px #6d4f9918; }
+.green-theme #grouping-app .grouping-tile.is-selected { border-color: var(--theme-green); background: #e2efe3; color: var(--theme-green); box-shadow: 0 0 0 3px #245a391c; }
 .green-theme #grouping-app .grouping-tile.is-dragging { cursor: grabbing; opacity: .7; transform: scale(.97); }
 .green-theme #grouping-app .grouping-tile.is-wrong { background: #fbe7e2; border-color: #b42318; color: #8a2f24; }
 .green-theme #grouping-app .grouping-tile:disabled { opacity: .65; }
@@ -63,7 +63,7 @@
     background: #fff;
     transition: border-color .15s, background-color .15s, box-shadow .15s;
 }
-.grouping-group.is-drop-target { border-color: #6d4f99; background: #f8f3fd; box-shadow: 0 0 0 3px #6d4f9918; }
+.grouping-group.is-drop-target { border-color: var(--theme-green); background: #f1f8f1; box-shadow: 0 0 0 3px #245a391c; }
 .grouping-group.is-wrong { border-color: #b42318; background: #fdf3f1; }
 .grouping-group.is-correct { border-color: #4d8a5f; background: #f1f8f1; }
 .grouping-group-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -104,7 +104,10 @@
 .grouping-group .grouping-empty { margin-top: 14px; }
 
 /* Editor constructor */
-.editor-grouping-builder { display: grid; gap: 18px; min-width: 0; }
+.editor-grouping-builder { display: grid; gap: 16px; min-width: 0; }
+.editor-grouping-words + .field-help:empty { display: none; }
+.editor-grouping-groups + .editor-grouping-heading { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--theme-border); }
+.editor-grouping-builder .builder-line { padding: clamp(12px, 2vw, 18px); }
 .editor-grouping-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .editor-grouping-heading h2 { margin: 0; font-size: 21px; }
 .editor-grouping-heading p { margin: 6px 0 0; max-width: 640px; }

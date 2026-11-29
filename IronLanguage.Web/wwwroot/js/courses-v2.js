@@ -698,6 +698,7 @@
         }));
       }
       const embedded = {
+        preview: state.preview,
         load: () => block.practice ? practiceData(block.practice) : {
           card: block.card, attemptId: block.attemptId, draftIndices: block.draftIndices,
           completed: Boolean(block.result), result: block.result
@@ -731,6 +732,7 @@
           if (block.kind === 'matching') input = { pair: payload };
           if (block.kind === 'picture') input = { choice: { index: payload.optionIndex, text: payload.answer } };
           if (block.kind === 'grammar') input = { choice: { index: payload.optionIndex } };
+          if (block.kind === 'grouping') input = { grouping: payload };
           if (block.kind === 'dialogue') input = { dialogue: payload };
           const result = await post(sessionPath + '/practice', { blockId: block.id, revision, ...input });
           if (result.stale) {

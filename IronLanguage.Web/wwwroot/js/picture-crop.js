@@ -1,15 +1,16 @@
 (() => {
   const byId = id => document.getElementById('picture-' + id);
-  const input = byId('image');
-  const open = byId('crop-open');
   const dialog = byId('crop-dialog');
+  if (!dialog) return;
+  const input = document.getElementById(dialog.dataset.inputId);
+  const open = byId('crop-open');
   const stage = byId('crop-stage');
   const image = byId('crop-source');
   const frame = byId('crop-frame');
   const status = byId('crop-status');
   const apply = byId('crop-apply');
   const reset = byId('crop-reset');
-  const originalPath = byId('image-preview').getAttribute('src');
+  const originalPath = document.getElementById(dialog.dataset.previewId).getAttribute('src');
   let originalFile = input.files[0];
   let sourceUrl = null;
   let session = 0;
@@ -141,7 +142,7 @@
       output.getContext('2d').drawImage(image, crop.left, crop.top, output.width, output.height, 0, 0, output.width, output.height);
       output.toBlob(blob => {
         if (request !== session || !dialog.open) return;
-        if (!blob || blob.size > 5 * 1024 * 1024) {
+        if (!blob || blob.size > 5_000_000) {
           fail('Фрагмент не удалось сохранить в пределах 5 МБ. Выберите меньшую область.');
           return;
         }

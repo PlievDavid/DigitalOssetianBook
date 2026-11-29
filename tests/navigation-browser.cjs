@@ -109,13 +109,13 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
       assert(Math.max(...textTops) - Math.min(...textTops) < .5, 'Navigation text shares the same height at ' + width);
       checks++;
     }
-    const section = page.locator('a[aria-controls="practice-menu"]');
+    const section = page.locator('#main-navigation .nav-inner > a[href="/exercises"]');
     await section.focus();
-    await page.keyboard.press('ArrowDown');
-    assert(await page.locator('#practice-menu a').first().evaluate(element => element === document.activeElement));
-    await page.keyboard.press('Escape');
-    assert(await section.evaluate(element => element === document.activeElement));
-    assert.equal(await section.getAttribute('aria-expanded'), 'false');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(base + '/exercises');
+    assert.equal(await section.getAttribute('aria-current'), 'page');
+    assert.equal(await section.getAttribute('aria-haspopup'), null);
+    await page.goto(base);
     const courses = page.locator('a[aria-controls="courses-menu"]');
     const catalogue = page.locator('#courses-menu a[href="/courses"]');
     await courses.hover();

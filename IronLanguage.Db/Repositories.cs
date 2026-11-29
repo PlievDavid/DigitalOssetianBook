@@ -149,7 +149,7 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
     public Task<Grammar?> Grammar(Guid id, CancellationToken ct = default) =>
         CatalogGrammars.SingleOrDefaultAsync(x => x.Id == id, ct);
     private IQueryable<Grouping> CatalogGroupings => db.Groupings.AsNoTracking()
-        .Where(x => x.Published && !x.Archived);
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grouping" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<Grouping>> Groupings(CancellationToken ct = default) =>
         CatalogGroupings.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Grouping?> Grouping(Guid id, CancellationToken ct = default) =>

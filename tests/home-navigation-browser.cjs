@@ -90,11 +90,8 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         await page.locator('.mobile-menu-toggle').click();
         await pressLink(page.locator('.tablet-nav-group a[href="/exercises"]'), '/exercises');
       } else {
-        const nav = page.locator('[aria-controls="practice-menu"]');
-        await nav.focus();
-        await page.keyboard.press('ArrowDown');
-        assert(await page.locator('#practice-menu a').first().evaluate(el => document.activeElement === el));
-        await page.keyboard.press('Escape');
+        const nav = page.locator('#main-navigation .nav-inner > a[href="/exercises"]');
+        assert.equal(await nav.getAttribute('aria-haspopup'), null);
         await pressLink(nav, '/exercises');
         assert.equal(await nav.getAttribute('aria-current'), 'page');
       }

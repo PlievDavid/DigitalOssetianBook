@@ -4,14 +4,15 @@ using IronLanguage.Web.Models;
 
 namespace IronLanguage.Web.Services;
 
-public sealed record CoursePracticeInput(Guid BlockId, int Revision, CoursePairInput? Pair, CourseChoiceInput? Choice, DialogueAnswerInput? Dialogue);
+public sealed record CoursePracticeInput(Guid BlockId, int Revision, CoursePairInput? Pair, CourseChoiceInput? Choice, DialogueAnswerInput? Dialogue, CourseGroupingInput? Grouping = null);
+public sealed record CourseGroupingInput(int WordIndex, int GroupIndex);
 public sealed record CoursePairInput(int Left, int Right);
 public sealed record CourseChoiceInput(int? Index, string? Text);
 
 internal static class CoursePractice
 {
     private static readonly JsonSerializerOptions Json = CourseAuthoringService.JsonOptions;
-    internal static bool Supports(string kind) => kind is "matching" or "picture" or "grammar" or "dialogue";
+    internal static bool Supports(string kind) => kind is "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     private static T Read<T>(string value)
     {
@@ -26,6 +27,7 @@ internal static class CoursePractice
             "matching" => MatchingService.CreateState(material.Id, material.Version, Read<MatchingMaterial>(material.PayloadJson)),
             "picture" => Picture(material, Read<PictureMaterial>(material.PayloadJson)),
             "grammar" => Grammar(material, Read<GrammarMaterial>(material.PayloadJson)),
+            "grouping" => GroupingService.CreateState(material.Id, material.Version, Read<GroupingMaterial>(material.PayloadJson)),
             "dialogue" => DialogueService.CreateSnapshot(new Dialogue { Id = material.Id, Version = material.Version,
                 Title = Read<DialogueMaterial>(material.PayloadJson).Title, ScriptJson = material.PayloadJson }, user),
             _ => throw new ArgumentException("Тип упражнения недоступен.")
@@ -74,6 +76,12 @@ internal static class CoursePractice
                     words = run.Complete ? await Words(catalog, grammar.WordIds, ct) : [],
                     sentence = GrammarService.Tokenize(grammar.Prompt, grammar.Blank, run.Complete ? grammar.CorrectForm : null) };
                 break;
+            case "grouping":
+                var grouping = Read<GroupingService.GroupingState>(run.StateJson);
+                var linkedWords = await Words(catalog, grouping.WordIds, ct);
+                board = GroupingService.Board(run.Id, grouping,
+                    [.. linkedWords.Select(word => new GroupingLinkedWord(word.Id, word.Ossetian, word.Russian))]);
+                break;
             case "dialogue":
                 board = DialogueService.View(Read<DialogueSession>(run.StateJson));
                 break;
@@ -120,6 +128,12 @@ internal static class CoursePractice
                 if (finished && !accepted) grammar.Attempts = 0;
                 run.StateJson = JsonSerializer.Serialize(grammar, Json);
                 return (grammarReply, accepted);
+            case "grouping" when input.Grouping is { } groupInput:
+                var grouping = Read<GroupingService.GroupingState>(run.StateJson);
+                var grouped = GroupingService.CheckState(grouping, groupInput.WordIndex, groupInput.GroupIndex);
+                run.Complete = grouped.Finished;
+                run.StateJson = JsonSerializer.Serialize(grouping, Json);
+                return (grouped, grouped.Correct);
             case "dialogue" when input.Dialogue is { } dialogueInput:
                 var dialogue = Read<DialogueSession>(run.StateJson);
                 var reply = await DialogueService.AnswerSnapshot(dialogue, dialogueInput);

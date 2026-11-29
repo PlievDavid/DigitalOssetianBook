@@ -90,6 +90,17 @@ public sealed class DictionaryService(AdamDbContext db)
         return last < first ? "" : value[first..(last + 1)];
     }
 
+    public async Task<Guid[]> UnambiguousSenses(IEnumerable<string> texts, CancellationToken ct)
+    {
+        var keys = texts.Select(Key).Where(key => key.Length > 0).Distinct().ToArray();
+        if (keys.Length == 0) return [];
+        var forms = await db.DictionaryForms.AsNoTracking()
+            .Where(form => keys.Contains(form.SearchKey) && db.DictionarySenses.Any(sense => sense.Id == form.SenseId && sense.Active))
+            .Select(form => new { form.SearchKey, form.SenseId }).Distinct().ToArrayAsync(ct);
+        return forms.GroupBy(form => form.SearchKey).Where(group => group.Count() == 1)
+            .Select(group => group.Single().SenseId).Distinct().ToArray();
+    }
+
     public async Task<Dictionary<string, DictionaryMatch[]>> Matches(IEnumerable<string> texts, CancellationToken ct)
     {
         var forms = await db.DictionaryForms.AsNoTracking().Join(db.DictionarySenses.AsNoTracking().Where(x => x.Active),

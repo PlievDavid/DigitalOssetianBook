@@ -338,7 +338,7 @@
   .green-theme .mobile-is-open .nav-menu-section .nav-section-link { padding: 10px 12px; font-size: 15px; font-weight: 700; color: var(--theme-green); background: var(--theme-sage); }
   .green-theme .mobile-is-open .nav-menu-section .nav-menu-panel { display: grid; border: 0; margin: 4px 0 8px; padding: 0; }
   .green-theme .mobile-is-open .nav-menu-panel .nav-menu-item { padding: 10px 12px; font-size: 14px; min-height: 44px; }
-  .green-theme .mobile-is-open #practice-menu > a[href="/"], .green-theme .mobile-is-open .nav-menu-words .nav-menu-panel > a:first-child { display: none; }
+  .green-theme .mobile-is-open .nav-menu-words .nav-menu-panel > a:first-child { display: none; }
   .green-theme .mobile-is-open .nav-menu-games { display: none; }
   .green-theme .mobile-is-open .nav-inner > a { grid-column: 1/-1; padding: 12px; border-top: 1px solid var(--theme-border); border-radius: 0; }
   .mobile-account-links { display: flex; flex-wrap: wrap; grid-column: 1/-1; align-items: center; gap: 8px 16px; border-top: 1px solid var(--theme-border); padding-top: 16px; }
@@ -414,7 +414,9 @@
 .green-theme #exercise-tiles:not(:empty), .green-theme #exercise-options:not(:empty) { min-height: 48px; }
 .green-theme .listening-option.is-pending { border-color: var(--theme-green); background: var(--theme-sage); }
 .green-theme #grouping-app .grouping-group.is-target { border-color: var(--theme-green); }
-.green-theme .cv-course-exercise :is(#exercise-play, #listening-play, #dialog-play, #matching-play, #picture-play, #grammar-play) {
+#listening-app .listening-play-body { padding-inline: clamp(14px, 3vw, 28px); }
+
+.green-theme .cv-course-exercise :is(#exercise-play, #listening-play, #dialog-play, #matching-play, #picture-play, #grammar-play, #grouping-play) {
     border-color: transparent;
     box-shadow: none;
     background: var(--theme-surface);

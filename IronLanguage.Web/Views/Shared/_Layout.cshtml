@@ -48,19 +48,7 @@
                     @if (User.Identity?.IsAuthenticated == true) { <a class="nav-menu-item" href="/my-courses" aria-current="@(normalizedPath == "/my-courses" ? "page" : null)">Мои курсы</a> }
                 </div>
             </div>
-            <div class="nav-menu nav-menu-section">
-                <a class="nav-section-link nav-menu-trigger @(isExerciseSection ? "is-current" : "")" href="/exercises" aria-current="@(isExercisesPage ? "page" : null)" aria-controls="practice-menu" aria-haspopup="true" aria-expanded="false">Задания</a>
-                <div id="practice-menu" class="nav-menu-panel">
-                    <a class="nav-menu-item" href="/audio-puzzles">Аудиопазлы</a>
-                    <a class="nav-menu-item" href="/translate">Собери фразу</a>
-                    <a class="nav-menu-item" href="/listening">Аудирование</a>
-                    <a class="nav-menu-item" href="/dialogs">Диалоги</a>
-                    <a class="nav-menu-item" href="/matching">Соотнесение</a>
-                    <a class="nav-menu-item" href="/picture">Картинка и слово</a>
-                    <a class="nav-menu-item" href="/grammar">Форма слова</a>
-                    <a class="nav-menu-item" href="/grouping">Группировка слов</a>
-                </div>
-            </div>
+            <a class="nav-section-link @(isExerciseSection ? "is-current" : "")" href="/exercises" aria-current="@(isExercisesPage ? "page" : null)">Задания</a>
             @if (User.Identity?.IsAuthenticated == true) {
                 <div class="nav-menu nav-menu-words nav-menu-section">
                     <a class="nav-section-link nav-menu-trigger @(normalizedPath.StartsWith("/vocabulary") || normalizedPath.StartsWith("/word-practice") || normalizedPath == "/game" ? "is-current" : "")" href="/vocabulary" aria-controls="words-menu" aria-haspopup="true" aria-expanded="false">Слова</a>

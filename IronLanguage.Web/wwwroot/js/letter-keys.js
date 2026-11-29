@@ -33,6 +33,7 @@
   const attach = (field) => {
     if (field.dataset.letterKeys === "done") return;
     field.dataset.letterKeys = "done";
+    field.spellcheck = false;
     field.addEventListener("focusout", () => {
       try { caretMemory.set(field, { start: field.selectionStart ?? 0, end: field.selectionEnd ?? 0 }); } catch { /* selection unsupported */ }
     });

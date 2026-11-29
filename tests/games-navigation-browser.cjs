@@ -58,9 +58,9 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       await page.goto(base + '/exercises');
       assert.equal(await page.locator('.exercises-shell a[href="/picture"]').count(), 1);
       await page.goto(base + '/picture');
-      assert.equal(await page.locator('#practice-menu a[href="/picture"]').count(), 1);
-      assert.equal(await page.locator('.tablet-nav-group[aria-label="Задания"] a[href="/picture"]').count(), 1);
-      assert(await page.locator('[aria-controls="practice-menu"]').evaluate(element => element.classList.contains('is-current')));
+      assert.equal(await page.locator('#practice-menu').count(), 0);
+      assert.deepEqual(await page.locator('.tablet-nav-group[aria-label="Задания"] a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/exercises']);
+      assert(await page.locator('#main-navigation .nav-inner > a[href="/exercises"]').evaluate(element => element.classList.contains('is-current')));
       if (width < 600) {
         assert.equal(await page.locator('.mobile-bottom-nav a').count(), 3);
         assert.equal(await page.locator('.mobile-bottom-nav .is-current').getAttribute('href'), '/');

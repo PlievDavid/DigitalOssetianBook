@@ -219,6 +219,7 @@
 #review-input-wrap[data-outcome=incorrect] .review-input-mark { color:#823a2b; }
 .review-input-answer { block-size:2.8em;margin:6px 0 0;line-height:1.4;font-size:14px;color:#823a2b;overflow:auto;overflow-wrap:anywhere; }
 #review-feedback { display:block; }
+#review-word-progress { flex:1;min-width:0;height:8px;accent-color:var(--theme-green); }
 .review-step-actions { display:grid;grid-template-rows:auto 40px;justify-items:center;gap:4px;margin-top:14px; }
 .review-step-actions .button { grid-area:1/1;width:min(200px,100%);min-height:48px; }
 .review-step-actions .review-link { grid-area:2/1; }

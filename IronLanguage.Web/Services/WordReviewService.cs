@@ -12,7 +12,7 @@ public sealed record ReviewPairView(Guid WordId, string Prompt, string? Expected
 public sealed record ReviewPairBatch(int[] Submission, ReviewAnswerResult?[] Results);
 public sealed record ReviewCardView(Guid WordId, string Direction, string Prompt, string Kind, string[] Options, string? Translation, ReviewPairView[]? Pairs = null, int[]? PairIndices = null);
 public sealed record ReviewSessionView(Guid Id, int Index, int Total, string Mode, bool Revealed,
-    ReviewCardView? Card, ReviewAnswerResult? Result, int Correct, int Errors, int Skipped, int Points);
+    ReviewCardView? Card, ReviewAnswerResult? Result, int Correct, int Errors, int Skipped, int Points, int SeenWords, int TotalWords);
 public sealed record ReviewCommand(int Index, string Action, string? Answer = null, bool? Known = null, int[]? PairIndices = null);
 
 public static class WordReviewRules
@@ -154,7 +154,10 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
         else if(session.ResultJson is not null)result=JsonSerializer.Deserialize<ReviewAnswerResult>(session.ResultJson,Json);
         var card=item is null?null:new ReviewCardView(item.WordId,item.Reverse?"Русский → осетинский":"Осетинский → русский",item.Prompt,item.Kind,item.Options,
             item.Kind=="cards" && session.Revealed || item.Kind!="pairs" && result is not null ? item.Answers[0] : null,pairs,submission);
-        return new(session.Id,session.Index,cards.Length,session.Mode,session.Revealed,card,result,session.Correct,session.Errors,session.Skipped,session.Points);
+        var seenWords = cards.Take(session.Index + (result is null ? 0 : 1)).SelectMany(Words).Distinct().Count();
+        var totalWords = cards.SelectMany(Words).Distinct().Count();
+        return new(session.Id, session.Index, cards.Length, session.Mode, session.Revealed, card, result,
+            session.Correct, session.Errors, session.Skipped, session.Points, seenWords, totalWords);
     }
     public async Task<ReviewSessionView?> Current(Guid userId,CancellationToken ct)
     {
