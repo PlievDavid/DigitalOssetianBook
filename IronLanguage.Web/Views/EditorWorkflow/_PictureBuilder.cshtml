@@ -28,20 +28,15 @@
                 <partial name="_MaterialNavigationIcon" model='("close")' />
             </button>
         </header>
-        <p class="field-help">Перетащите рамку или настройте её ползунками.</p>
-        <canvas id="picture-crop-canvas" width="620" height="320" aria-hidden="true"></canvas>
-        <div class="editor-crop-controls">
-            <label>Пропорции
-                <select id="picture-crop-ratio">
-                    <option value="original">Исходные</option>
-                    <option value="1">Квадрат 1:1</option>
-                    <option value="1.3333333333">Альбом 4:3</option>
-                    <option value="0.75">Портрет 3:4</option>
-                </select>
-            </label>
-            <label>Приближение <input id="picture-crop-zoom" type="range" min="1" max="5" step="0.01" value="1" /></label>
-            <label>По горизонтали <input id="picture-crop-x" type="range" min="0" max="1" step="0.001" value="0.5" /></label>
-            <label>По вертикали <input id="picture-crop-y" type="range" min="0" max="1" step="0.001" value="0.5" /></label>
+        <p class="field-help" id="picture-crop-help">Тяните за края или углы. Чтобы передвинуть рамку, потяните за середину. С клавиатуры используйте стрелки и Shift со стрелками для изменения размера.</p>
+        <div id="picture-crop-stage" class="editor-crop-stage" hidden>
+            <img id="picture-crop-source" alt="" draggable="false" />
+            <div id="picture-crop-frame" class="editor-crop-frame" role="group" aria-label="Рамка обрезки" aria-describedby="picture-crop-help" tabindex="0">
+                @foreach (var edge in new[] { "n", "e", "s", "w", "nw", "ne", "se", "sw" })
+                {
+                    <span class="editor-crop-handle" data-edge="@edge" aria-hidden="true"></span>
+                }
+            </div>
         </div>
         <p class="field-help editor-crop-status" id="picture-crop-status" role="status"></p>
         <footer>

@@ -136,92 +136,67 @@
     const prompt = document.getElementById('GrammarPrompt');
     const blank = document.getElementById('GrammarBlank');
     const correct = document.getElementById('GrammarCorrect');
+    const sentence = document.getElementById('grammar-sentence');
     const preview = document.getElementById('grammar-word-preview');
-    const controls = document.getElementById('grammar-blank-controls');
-    const needsAnswer = document.getElementById('grammar-blank-needs-answer');
-    const part = document.getElementById('grammar-blank-part');
+    const status = document.getElementById('grammar-selection-status');
     const apply = document.getElementById('grammar-insert-blank');
-    const wordPattern = /[\p{L}\p{M}\p{N}]+(?:[-‑’'][\p{L}\p{M}\p{N}]+)*/gu;
-    let selected = null;
-    let restoredText = '';
-    let generated = null;
+    blank.value ||= '___';
+    const marker = prompt.value.indexOf(blank.value);
+    let answer = correct.value;
+    // В старых черновиках рядом с пользовательской меткой могла храниться полная форма.
+    if (marker >= 0 && blank.value !== '___') {
+      const prefix = prompt.value.slice(0, marker).match(/[\p{L}\p{M}]+$/u)?.[0];
+      if (prefix && answer.toLowerCase().startsWith(prefix.toLowerCase()) && answer.length > prefix.length)
+        answer = answer.slice(prefix.length);
+    }
+    let range = marker >= 0 && answer ? { start: marker, end: marker + answer.length } : null;
+    sentence.value = range ? prompt.value.slice(0, marker) + answer + prompt.value.slice(marker + blank.value.length) : prompt.value;
 
-    function renderSentence() {
-      const sentence = prompt.value;
-      const marker = blank.value ? sentence.indexOf(blank.value) : -1;
-      let replacement = correct.value.trim();
-      // В старых черновиках рядом с пользовательской меткой могла храниться полная форма.
-      if (marker >= 0 && blank.value !== '___' && generated !== sentence) {
-        const prefix = sentence.slice(0, marker).match(/[\p{L}\p{M}]+$/u)?.[0];
-        if (prefix && replacement.toLowerCase().startsWith(prefix.toLowerCase()) && replacement.length > prefix.length)
-          replacement = replacement.slice(prefix.length);
-      }
-      const canRestore = marker < 0 || !!replacement;
-      needsAnswer.hidden = canRestore;
-      apply.disabled = !canRestore;
-      restoredText = canRestore && marker >= 0
-        ? sentence.slice(0, marker) + replacement + sentence.slice(marker + blank.value.length)
-        : sentence;
-      selected = null;
-      controls.hidden = true;
+    function renderPreview() {
+      preview.hidden = !range;
       preview.replaceChildren();
-      preview.hidden = !restoredText.trim();
-      let end = 0;
-      for (const match of restoredText.matchAll(wordPattern)) {
-        const start = match.index;
-        const word = match[0];
-        const wordEnd = start + word.length;
-        preview.append(restoredText.slice(end, start));
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'word-tile';
-        button.setAttribute('aria-label', 'Выбрать слово: ' + word);
-        button.setAttribute('aria-pressed', 'false');
-        if (marker >= start && marker < wordEnd) {
-          button.append(word.slice(0, marker - start));
-          const placeholder = document.createElement('strong');
-          placeholder.className = 'editor-grammar-blank';
-          placeholder.textContent = '…';
-          button.append(placeholder, word.slice(marker - start + replacement.length));
-        } else {
-          button.textContent = word;
-        }
-        button.addEventListener('click', () => {
-          preview.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
-          button.setAttribute('aria-pressed', 'true');
-          selected = { start, word };
-          const options = [new Option('Слово целиком — ' + word, '0')];
-          for (const letter of word.matchAll(/\p{L}\p{M}*/gu)) {
-            if (letter.index === 0) continue;
-            const ending = word.slice(letter.index);
-            options.push(new Option('Окончание — ' + ending, String(letter.index)));
-          }
-          part.replaceChildren(...options);
-          if (marker >= start && marker + replacement.length === wordEnd)
-            part.value = String(marker - start);
-          controls.hidden = false;
-          part.focus();
-        });
-        preview.append(button);
-        end = wordEnd;
-      }
-      preview.append(restoredText.slice(end));
+      if (!range) return;
+      const placeholder = document.createElement('span');
+      placeholder.className = 'editor-grammar-blank';
+      placeholder.textContent = '…';
+      placeholder.setAttribute('aria-label', 'Пропуск');
+      preview.append(sentence.value.slice(0, range.start), placeholder, sentence.value.slice(range.end));
     }
 
-    prompt.addEventListener('input', renderSentence);
-    correct.addEventListener('input', renderSentence);
-    apply.addEventListener('click', () => {
-      if (!selected || apply.disabled) return;
-      const { start, word } = selected;
-      const offset = Number(part.value);
-      blank.value = restoredText.includes('___') && blank.value ? blank.value : '___';
-      prompt.value = restoredText.slice(0, start + offset) + blank.value + restoredText.slice(start + word.length);
-      generated = prompt.value;
-      correct.value = word.slice(offset);
-      renderSentence();
-      correct.focus();
+    function selection() {
+      const value = sentence.value.slice(sentence.selectionStart, sentence.selectionEnd);
+      if (!value.trim() || value.trim() !== value || value.length > 200 || value.includes(blank.value)) return null;
+      return { start: sentence.selectionStart, end: sentence.selectionEnd, value };
+    }
+
+    function syncSelection() {
+      apply.disabled = !selection();
+    }
+
+    sentence.addEventListener('input', () => {
+      if (range) status.textContent = 'Предложение изменилось. Выделите пропуск заново.';
+      range = null;
+      prompt.value = sentence.value;
+      correct.value = '';
+      syncSelection();
+      renderPreview();
     });
-    renderSentence();
+    for (const event of ['select', 'pointerup', 'keyup', 'touchend']) sentence.addEventListener(event, syncSelection);
+    apply.addEventListener('click', () => {
+      const chosen = selection();
+      if (!chosen) return;
+      const remaining = sentence.value.slice(0, chosen.start) + sentence.value.slice(chosen.end);
+      if (remaining.includes(blank.value)) {
+        status.textContent = 'Уберите старый пропуск из текста и выделите нужные буквы заново.';
+        return;
+      }
+      range = chosen;
+      prompt.value = sentence.value.slice(0, chosen.start) + blank.value + sentence.value.slice(chosen.end);
+      correct.value = chosen.value;
+      status.textContent = 'Скрыто: «' + chosen.value + '»';
+      renderPreview();
+    });
+    renderPreview();
   }
   markRequired();
 

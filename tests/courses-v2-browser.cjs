@@ -56,6 +56,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
     const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
     await deleteBook.waitFor();
+    check(await archivedBook.locator('.editor-icon-button[data-tooltip] svg use').count() === 3,
+      'Архив не показывает три действия с иконками и подсказками');
     const deletePath = '/editor/archived/book/' + fixture.archiveBookId + '/delete';
     check((await page.request.post(base + deletePath, { maxRedirects: 0 })).status() === 400, 'Удаление из архива без CSRF');
     page.once('dialog', dialog => dialog.dismiss());
@@ -116,6 +118,12 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check(await page.locator('#editor-piece-preview .word-tile').count() === 3, 'Из фразы не получились видимые варианты слов');
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/translation/*/preview');
+      const draftPreviewPath = new URL(page.url()).pathname;
+      await page.goto(base + '/editor');
+      const draftItem = page.locator('#editor-drafts .editor-item').filter({ has: page.locator('a[href="' + draftPreviewPath + '"]') });
+      check(await draftItem.locator('.editor-icon-button[data-tooltip] svg use').count() === 3,
+        'Черновик не показывает три действия с иконками и подсказками');
+      await draftItem.getByRole('link', { name: 'Предпросмотр' }).press('Enter');
       for (const word of ['Ӕз', 'дзурын', 'иронау'])
         await page.locator('#exercise-tiles').getByRole('button', { name: word, exact: true }).press('Enter');
       await page.getByRole('button', { name: 'Проверить ответ' }).click();
@@ -218,10 +226,34 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         await crop.waitFor({ state: 'hidden' });
       }
       await cropOpen.click();
-      await crop.getByLabel('Пропорции').selectOption('1');
-      await crop.getByLabel('По горизонтали').press('End');
-      await crop.getByText('200 × 200 пикселей', { exact: true }).waitFor();
+      const cropFrame = crop.getByRole('group', { name: 'Рамка обрезки' });
+      await cropFrame.waitFor();
+      check(await crop.locator('input[type=range], select').count() === 0, 'В обрезке остались ползунки или меню');
+      const stageBox = await crop.locator('#picture-crop-stage').boundingBox();
+      const edge = await crop.locator('[data-edge=se]').boundingBox();
+      await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + edge.width / 2 - stageBox.width / 4, edge.y + edge.height / 2 - stageBox.height / 4, { steps: 5 });
+      await page.mouse.up();
+      const cornerFrame = await cropFrame.boundingBox();
+      check(cornerFrame.width < stageBox.width && cornerFrame.height < stageBox.height, 'Угол не изменил высоту и ширину рамки');
+      const topEdge = await crop.locator('[data-edge=n]').boundingBox();
+      await page.mouse.move(topEdge.x + topEdge.width / 2, topEdge.y + topEdge.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(topEdge.x + topEdge.width / 2, topEdge.y + topEdge.height / 2 + 12, { steps: 4 });
+      await page.mouse.up();
+      const smaller = await cropFrame.boundingBox();
+      check(smaller.height < cornerFrame.height && smaller.width === cornerFrame.width, 'Верхний край меняет ширину или не двигается');
+      await cropFrame.press('ArrowRight');
+      const movedFrame = await cropFrame.boundingBox();
+      check(movedFrame.x > smaller.x && movedFrame.width === smaller.width, 'Рамка не перемещается с клавиатуры');
+      const frameSize = await crop.locator('#picture-crop-status').innerText();
+      const [cropWidth, cropHeight] = frameSize.match(/\d+/g).map(Number);
       await crop.getByRole('button', { name: 'Применить обрезку' }).click();
+      await crop.waitFor({ state: 'hidden' });
+      await cropOpen.click();
+      await crop.getByText(frameSize, { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
       await crop.waitFor({ state: 'hidden' });
       check(await imageField.evaluate(input => input.files[0].type === 'image/webp'), 'Обрезка не заменила файл формы');
       await page.locator('#picture-mode').selectOption('free');
@@ -233,44 +265,50 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       const croppedPath = await cropped.getAttribute('src');
       if (/^\/media\/pictures\/[a-f0-9]{32}\.webp$/.test(croppedPath))
         draftMediaFiles.add(path.resolve('IronLanguage.Web/wwwroot', croppedPath.slice(1)));
-      check(await cropped.evaluate(async image => {
+      check(await cropped.evaluate(async (image, size) => {
         await image.decode();
-        return image.naturalWidth === 200 && image.naturalHeight === 200;
-      }), 'Предпросмотр не загрузил сохранённую обрезку');
+        return image.naturalWidth === size.width && image.naturalHeight === size.height;
+      }, { width: cropWidth, height: cropHeight }), 'Предпросмотр не загрузил сохранённую обрезку');
       await page.goto(base + '/editor/new/grammar');
       check(await page.locator('.validation-summary-valid').isHidden()
         && await page.locator('.editor-form .form-error:empty:visible').count() === 0,
         'Пустые области ошибок занимают место в форме');
       const grammarPrompt = page.locator('#GrammarPrompt');
       const grammarAnswer = page.locator('#GrammarCorrect');
-      const hidePart = page.getByRole('button', { name: 'Скрыть выбранную часть' });
-      await grammarPrompt.fill('Ӕз дзурын иронау.');
-      check(await page.locator('#grammar-word-preview .word-tile').first().evaluate(button => {
-        const height = button.getBoundingClientRect().height;
-        return height >= 44 && height <= 54;
-      }), 'Кнопки слов в предпросмотре потеряли компактную высоту');
+      const sentenceInput = page.locator('#grammar-sentence');
+      const hidePart = page.getByRole('button', { name: 'Скрыть выделенное' });
+      const sentence = 'Ӕз дзурын иронау.';
+      const wordStart = sentence.indexOf('иронау');
+      await sentenceInput.fill(sentence);
+      async function hideRange(start, end) {
+        await sentenceInput.evaluate((input, [start, end]) => {
+          input.focus();
+          input.setSelectionRange(start, end);
+          input.dispatchEvent(new Event('select', { bubbles: true }));
+        }, [start, end]);
+        await hidePart.press('Enter');
+      }
+      await hideRange(wordStart, wordStart + 6);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ___.'
+        && await grammarAnswer.inputValue() === 'иронау', 'Выбор целого слова потерял знак препинания или ответ');
+      await hideRange(wordStart, wordStart + 2);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ___онау.'
+        && await grammarAnswer.inputValue() === 'ир', 'Не удалось скрыть начало слова');
+      await hideRange(wordStart + 2, wordStart + 4);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ир___ау.'
+        && await grammarAnswer.inputValue() === 'он', 'Не удалось скрыть середину слова');
+      await page.setViewportSize({ width: 320, height: 678 });
+      await hideRange(wordStart + 4, wordStart + 6);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ирон___.'
+        && await grammarAnswer.inputValue() === 'ау'
+        && await grammarAnswer.isHidden(), 'Правильный ответ не выведен из выделения');
+      check(await page.locator('#grammar-word-preview').innerText() === 'Ӕз дзурын ирон….'
+        && await page.locator('#grammar-word-preview').evaluate(element => element.scrollWidth <= element.clientWidth),
+        'Предпросмотр с пропуском не помещается в узкую форму или потерял текст');
       check(await page.locator('.editor-grammar-distractors').evaluate(group => {
         const [first, second] = group.querySelectorAll(':scope > label');
         return second.getBoundingClientRect().top - first.getBoundingClientRect().bottom >= 12;
       }), 'Между вариантами нет читаемого интервала');
-      await page.getByRole('button', { name: 'Выбрать слово: иронау' }).press('Enter');
-      await hidePart.press('Enter');
-      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ___.'
-        && await grammarAnswer.inputValue() === 'иронау', 'Выбор целого слова потерял знак препинания или ответ');
-      await page.locator('#GrammarBlank').evaluate(field => { field.value = '__'; });
-      await grammarPrompt.fill('Ӕз дзурын ирон__.');
-      await page.getByRole('button', { name: 'Выбрать слово: дзурын' }).press('Enter');
-      await hidePart.press('Enter');
-      check(await grammarPrompt.inputValue() === 'Ӕз ___ иронау.', 'Перенос пропуска повредил слово из старого черновика');
-      await page.setViewportSize({ width: 320, height: 678 });
-      await page.getByRole('button', { name: 'Выбрать слово: иронау' }).press('Enter');
-      const grammarPart = page.getByRole('combobox', { name: 'Какую часть скрыть', exact: true });
-      await grammarPart.selectOption({ label: 'Окончание — ау' });
-      check(await page.locator('#grammar-blank-controls').evaluate(element => element.scrollWidth <= element.clientWidth),
-        'Выбор окончания не помещается в узкую форму');
-      await hidePart.press('Enter');
-      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ирон___.'
-        && await grammarAnswer.inputValue() === 'ау', 'Выбор окончания потерял основу, точку или ответ');
       await page.locator('#GrammarTitle').fill('Окончание для проверки');
       for (const [index, variant] of ['ы', 'ыст', 'ӕй'].entries())
         await page.locator('#GrammarDistractor' + (index + 1)).fill(variant);

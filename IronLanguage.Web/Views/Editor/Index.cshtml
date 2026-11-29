@@ -31,11 +31,31 @@
     <div id="editor-drafts" class="editor-items" role="tabpanel">
         @foreach (var item in Model.Items.Where(x => !x.Published))
         {
-            <article class="editor-item" data-kind="@item.Kind"><div><span class="editor-item-type">@TypeName(item.Kind) · черновик</span><h3>@item.Title</h3></div><div class="editor-item-actions"><a href="/editor/draft/@item.Kind/@item.Id">Изменить</a><a href="/editor/@item.Kind/@item.Id/preview">Предпросмотр</a><form method="post" action="/editor/draft/@item.Kind/@item.Id/delete" data-confirm="Удалить черновик «@item.Title»?">@Html.AntiForgeryToken()<button class="editor-danger" type="submit">Удалить</button></form></div></article>
+            <article class="editor-item" data-kind="@item.Kind">
+                <div><span class="editor-item-type">@TypeName(item.Kind) · черновик</span><h3>@item.Title</h3></div>
+                <div class="editor-item-actions editor-item-icon-actions">
+                    <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
+                    <a class="editor-icon-button" href="/editor/draft/@item.Kind/@item.Id" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>
+                    <form method="post" action="/editor/draft/@item.Kind/@item.Id/delete" data-confirm="Удалить черновик «@item.Title»?">
+                        @Html.AntiForgeryToken()
+                        <button class="editor-icon-button editor-danger" type="submit" aria-label="Удалить" data-tooltip="Удалить">@await Html.PartialAsync("_MaterialNavigationIcon", "delete")</button>
+                    </form>
+                </div>
+            </article>
         }
         @foreach (var item in Model.Items.Where(x => x.PendingRevisionId is not null))
         {
-            <article class="editor-item" data-kind="@item.Kind"><div><span class="editor-item-type">@TypeName(item.Kind) · новая версия</span><h3>@item.Title</h3></div><div class="editor-item-actions"><a href="/editor/revisions/@item.PendingRevisionId/edit">Изменить</a><a href="/editor/revisions/@item.PendingRevisionId/preview">Предпросмотр</a><form method="post" action="/editor/revisions/@item.PendingRevisionId/delete" data-confirm="Удалить черновик новой версии «@item.Title»?">@Html.AntiForgeryToken()<button class="editor-danger" type="submit">Удалить</button></form></div></article>
+            <article class="editor-item" data-kind="@item.Kind">
+                <div><span class="editor-item-type">@TypeName(item.Kind) · новая версия</span><h3>@item.Title</h3></div>
+                <div class="editor-item-actions editor-item-icon-actions">
+                    <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
+                    <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/edit" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>
+                    <form method="post" action="/editor/revisions/@item.PendingRevisionId/delete" data-confirm="Удалить черновик новой версии «@item.Title»?">
+                        @Html.AntiForgeryToken()
+                        <button class="editor-icon-button editor-danger" type="submit" aria-label="Удалить" data-tooltip="Удалить">@await Html.PartialAsync("_MaterialNavigationIcon", "delete")</button>
+                    </form>
+                </div>
+            </article>
         }
         <p class="editor-empty" hidden>Материалы не найдены. Попробуйте изменить поиск или тип.</p>
     </div>
@@ -71,7 +91,20 @@
         }
         @foreach (var item in Model.Items.Where(x => x.Archived))
         {
-            <article class="editor-item" data-kind="@item.Kind"><div><span class="editor-item-type">@TypeName(item.Kind) · в архиве</span><h3>@item.Title</h3></div><div class="editor-item-actions"><a href="/editor/@item.Kind/@item.Id/preview">Просмотреть</a><form method="post" action="/editor/archived/@item.Kind/@item.Id/restore">@Html.AntiForgeryToken()<button type="submit">Вернуть на сайт</button></form><form method="post" action="/editor/archived/@item.Kind/@item.Id/delete" data-confirm="Удалить «@item.Title» и все его версии без возможности восстановления?">@Html.AntiForgeryToken()<button class="editor-danger" type="submit">Удалить</button></form></div></article>
+            <article class="editor-item" data-kind="@item.Kind">
+                <div><span class="editor-item-type">@TypeName(item.Kind) · в архиве</span><h3>@item.Title</h3></div>
+                <div class="editor-item-actions editor-item-icon-actions">
+                    <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Просмотреть" data-tooltip="Просмотреть">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
+                    <form method="post" action="/editor/archived/@item.Kind/@item.Id/restore">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="editor-icon-button" aria-label="Вернуть на сайт" data-tooltip="Вернуть на сайт">@await Html.PartialAsync("_MaterialNavigationIcon", "unarchive")</button>
+                    </form>
+                    <form method="post" action="/editor/archived/@item.Kind/@item.Id/delete" data-confirm="Удалить «@item.Title» и все его версии без возможности восстановления?">
+                        @Html.AntiForgeryToken()
+                        <button class="editor-icon-button editor-danger" type="submit" aria-label="Удалить" data-tooltip="Удалить">@await Html.PartialAsync("_MaterialNavigationIcon", "delete")</button>
+                    </form>
+                </div>
+            </article>
         }
         <p class="editor-empty" hidden>Материалы не найдены. Попробуйте изменить поиск или тип.</p>
     </div>
