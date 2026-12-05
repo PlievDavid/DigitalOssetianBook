@@ -642,8 +642,8 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 }
 .cv-exercise-actions:not(:has(> :not([hidden]))) { display:none; }
 .cv-lesson-page .cv-exercise-actions > .button.secondary { border-radius:24px; padding-inline:20px; }
-.green-theme .cv-course-exercise #exercise-play {
-    padding:0; margin:0;
+.green-theme .cv-course-exercise :is(#exercise-play, #matching-play.game-play-area) {
+    max-width:none; padding:0; margin:0;
     border:0; background:transparent; overflow:visible;
 }
 .green-theme .cv-course-exercise #exercise-play #exercise-prompt {
