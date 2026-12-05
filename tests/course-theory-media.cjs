@@ -9,7 +9,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   const open = async () => { await page.goto(base + url); await page.getByRole('button', { name: 'Редактировать', exact: true }).click(); };
   const save = async () => {
     await page.getByRole('button', { name: 'Готово', exact: true }).click();
-    await page.getByText('Все изменения сохранены', { exact: true }).waitFor();
+    await page.locator('.cs-context').getByText('Все изменения сохранены', { exact: true }).waitFor();
     return (await api(page, url)).data;
   };
   const publish = saved => api(page, url + '/publish', 'POST', { stamp: saved.draftStamp, reviewed: true });

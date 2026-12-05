@@ -3,10 +3,15 @@
 .course-studio svg,.cs-dialog svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 .cs-context { display:flex; justify-content:space-between; gap:20px; align-items:center; padding:6px 0 22px; }
 .cs-back { color:var(--theme-muted); font-size:14px; }
-.cs-save-state { color:var(--theme-muted); font-size:13px; display:flex; align-items:center; gap:7px; }
-.cs-save-state:before { content:''; width:6px; height:6px; border-radius:50%; background:var(--theme-success); }
-.cs-save-state[data-state="pending"]:before { background:var(--theme-amber); }
-.cs-save-state[data-state="error"] { color:var(--theme-error); }
+.cs-save-state { display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 8px; border-radius:999px; font-size:12px; font-weight:600; line-height:1.4; color:var(--theme-success); background:color-mix(in srgb,var(--theme-success) 11%,transparent); }
+.cs-save-state svg { width:14px; height:14px; stroke-width:2; }
+.cs-save-state-icon { display:inline-flex; }
+.cs-save-state > span:last-child { min-width:0; }
+.cs-save-state[data-state="pending"] { color:var(--theme-amber); background:color-mix(in srgb,var(--theme-amber) 14%,transparent); }
+.cs-save-state[data-state="pending"] svg { animation:cs-save-spin .9s linear infinite; }
+.cs-save-state[data-state="error"] { color:var(--theme-error); background:color-mix(in srgb,var(--theme-error) 12%,transparent); }
+@keyframes cs-save-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .cs-save-state[data-state="pending"] svg { animation:none; } }
 .cs-save-bar { position:sticky; bottom:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:8px; padding:10px 0; border-top:1px solid var(--cs-line); background:color-mix(in srgb,var(--theme-surface) 88%,transparent); backdrop-filter:blur(8px); }
 .cs-save-bar-state { min-width:0; }
 .cs-save-bar .cs-save-state { text-align:left; }
@@ -132,7 +137,7 @@
 @media(max-width:700px) {
   .course-studio { padding-top:4px; }
   .cs-context { gap:12px; align-items:flex-start; padding-bottom:20px; }
-  .cs-save-state { font-size:11px; text-align:right; max-width:150px; line-height:1.5; }
+  .cs-save-state { font-size:11px; max-width:100%; line-height:1.45; }
   .cs-header { flex-direction:column; gap:16px; padding-bottom:12px; }
   .cs-header > .cv-actions { width:100%; max-width:none; justify-content:flex-start; gap:6px; }
   .cs-header .cs-save-button { display:none; }

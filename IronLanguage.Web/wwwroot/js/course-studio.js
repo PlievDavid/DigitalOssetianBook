@@ -13,7 +13,7 @@ window.AdamCourseStudio = async function (ui) {
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   let tab = 'program', selectedLesson = new URLSearchParams(location.search).get('lesson') ?? draft.modules[0]?.lessons[0]?.id, selectedBlock = null, showProgram = false;
   const icon = name => {
-    const paths = { plus: 'M12 5v14M5 12h14', dots: 'M5 12h.01M12 12h.01M19 12h.01', text: 'M5 5h14M12 5v14M8 19h8', tiles: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', book: 'M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4zM14 7h6v12h-6', check: 'M5 12l4 4L19 6', arrow: 'M14 6l-6 6 6 6', chevron: 'M8 10l4 4 4-4', next: 'M5 12h14M13 6l6 6-6 6' };
+    const paths = { plus: 'M12 5v14M5 12h14', dots: 'M5 12h.01M12 12h.01M19 12h.01', text: 'M5 5h14M12 5v14M8 19h8', tiles: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', book: 'M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4zM14 7h6v12h-6', check: 'M5 12l4 4L19 6', arrow: 'M14 6l-6 6 6 6', chevron: 'M8 10l4 4 4-4', next: 'M5 12h14M13 6l6 6-6 6', alert: 'M12 4l9 16H3zM12 10v4M12 17h.01', spinner: 'M21 12a9 9 0 1 1-6.2-8.6' };
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', paths[name] || paths.book); svg.append(p); return svg;
   };
@@ -21,14 +21,24 @@ window.AdamCourseStudio = async function (ui) {
   const iconButton = (label, handler, glyph = 'dots') => { const b = button('', handler, 'cs-icon'); b.setAttribute('aria-label', label); b.title = label; b.append(icon(glyph)); return b; };
   const uuid = () => crypto.randomUUID();
   const saveStates = [];
+  const saveGlyph = state => icon(state === 'pending' ? 'spinner' : state === 'error' ? 'alert' : 'check');
+  const saveStatus = (text = 'Все изменения сохранены', state = 'saved') => {
+    const el = node('span', null, 'cs-save-state'), glyph = node('span', null, 'cs-save-state-icon'), label = node('span');
+    label.textContent = text;
+    if (state) el.dataset.state = state;
+    glyph.append(saveGlyph(state));
+    el.append(glyph, label);
+    saveStates.push({ el, glyph, label });
+    return el;
+  };
   const setSaveState = (text, state) => {
-    for (const el of saveStates) {
-      el.textContent = text;
+    for (const { el, glyph, label } of saveStates) {
+      label.textContent = text;
       if (state) el.dataset.state = state; else delete el.dataset.state;
+      glyph.replaceChildren(saveGlyph(state));
     }
   };
-  const status = node('span', 'Все изменения сохранены', 'cs-save-state'); status.setAttribute('role', 'status');
-  saveStates.push(status);
+  const status = saveStatus(); status.setAttribute('role', 'status');
   const canvas = node('div', null, 'cs-canvas'), sidebar = node('aside', null, 'cs-program'), content = node('div', null, 'cs-workspace');
   const title = node('h1', draft.title, 'cs-course-title');
   const recovery = node('div', null, 'cv-notice error'); recovery.hidden = true;
@@ -528,10 +538,9 @@ window.AdamCourseStudio = async function (ui) {
   const previewButton = action('Предпросмотр', preview, 'eye');
   previewButton.setAttribute('aria-label', 'Предпросмотр'); previewButton.title = 'Предпросмотр';
   const saveButton = action('Сохранить', e => run(e.currentTarget, save), null, 'cs-save-button');
-  const bottomStatus = node('span', 'Все изменения сохранены', 'cs-save-state');
+  const bottomStatus = saveStatus();
   // Визуальный дубль статуса: единственная live-область остаётся в шапке.
   bottomStatus.setAttribute('aria-hidden', 'true');
-  saveStates.push(bottomStatus);
   const bottomSaveButton = action('Сохранить', e => run(e.currentTarget, save), 'check', 'cs-save-button cs-save-bar-button');
   // Отличимое доступное имя, чтобы верхняя и нижняя кнопки не путались в тестах и скринридерах.
   bottomSaveButton.setAttribute('aria-label', 'Сохранить изменения');
