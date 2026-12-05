@@ -568,7 +568,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await programTab.click();
     await page.getByRole('button', { name: 'Добавить модуль', exact: true }).first().click();
     await page.getByLabel('Название модуля', { exact: true }).fill('Первый модуль');
-    await page.locator('dialog').getByRole('button', { name: 'Добавить модуль', exact: true }).click();
+    await page.locator('dialog').getByRole('button', { name: 'Продолжить', exact: true }).click();
     await page.getByLabel('Название урока', { exact: true }).fill('Первый урок');
     const addBlock = page.getByRole('button', { name: 'Добавить блок', exact: true });
     for (const width of [1600, 390]) {
