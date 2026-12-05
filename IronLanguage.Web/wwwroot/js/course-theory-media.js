@@ -3,7 +3,7 @@ const videoLimit = 80 * 1024 * 1024;
 const imagePattern = /\.(?:jpe?g|png|webp)$/i;
 const videoPattern = /\.(?:mp4|webm)$/i;
 
-export function renderTheoryMedia(media, node) {
+export function renderTheoryMedia(media, node, framed = false) {
   if (!media) return null;
   const figure = node('figure', null, 'cv-theory-media');
   const asset = node(media.video ? 'video' : 'img');
@@ -25,7 +25,9 @@ export function renderTheoryMedia(media, node) {
     error.hidden = false;
   });
   asset.src = media.url;
-  figure.append(asset, error);
+  const frame = framed ? node('div', null, 'cv-theory-gallery-frame') : figure;
+  frame.append(asset, error);
+  if (framed) figure.append(frame);
   if (media.caption) figure.append(node('figcaption', media.caption));
   return figure;
 }
@@ -35,30 +37,58 @@ export function renderTheoryGallery(items, node) {
   if (items.length === 1) return renderTheoryMedia(items[0], node);
   const gallery = node('section', null, 'cv-theory-gallery');
   gallery.setAttribute('aria-label', 'Изображения к объяснению');
-  const slide = node('div');
-  const position = node('span');
+  gallery.setAttribute('aria-roledescription', 'карусель');
+
+  const slide = node('div', null, 'cv-theory-gallery-slide');
+  const indicators = node('div', null, 'cv-theory-gallery-indicators');
+  indicators.setAttribute('aria-hidden', 'true');
+  const dots = items.map(() => node('span'));
+  indicators.append(...dots);
+  const position = node('span', null, 'cv-theory-gallery-count');
   position.setAttribute('role', 'status');
-  const previous = node('button', 'Назад', 'button secondary');
-  const next = node('button', 'Вперёд', 'button secondary');
+  position.setAttribute('aria-atomic', 'true');
+
+  const previous = node('button', null, 'cv-theory-gallery-arrow');
+  const next = node('button', null, 'cv-theory-gallery-arrow is-next');
   previous.type = next.type = 'button';
   previous.setAttribute('aria-label', 'Предыдущее изображение');
   next.setAttribute('aria-label', 'Следующее изображение');
   const controls = node('div', null, 'cv-theory-gallery-controls');
-  controls.append(previous, position, next);
+  const progress = node('div', null, 'cv-theory-gallery-progress');
+  progress.append(indicators, position);
+  controls.append(previous, progress, next);
   gallery.append(slide, controls);
+
   let index = 0;
   function show(offset) {
     index = (index + offset + items.length) % items.length;
-    slide.replaceChildren(renderTheoryMedia(items[index], node));
+    slide.replaceChildren(renderTheoryMedia(items[index], node, true));
+    dots.forEach((dot, itemIndex) => dot.classList.toggle('is-current', itemIndex === index));
     position.textContent = `${index + 1} из ${items.length}`;
   }
+
   previous.addEventListener('click', () => show(-1));
   next.addEventListener('click', () => show(1));
   gallery.addEventListener('keydown', event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     show(event.key === 'ArrowLeft' ? -1 : 1);
   });
+
+  let touchStart;
+  slide.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' && event.isPrimary) touchStart = event;
+  });
+  slide.addEventListener('pointercancel', () => { touchStart = null; });
+  slide.addEventListener('pointerup', event => {
+    if (event.pointerId !== touchStart?.pointerId) return;
+    const dx = event.clientX - touchStart.clientX;
+    const dy = event.clientY - touchStart.clientY;
+    touchStart = null;
+    if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.5) show(dx < 0 ? 1 : -1);
+  });
+
   show(0);
   return gallery;
 }
