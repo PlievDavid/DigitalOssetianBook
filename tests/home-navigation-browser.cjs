@@ -67,6 +67,11 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       assert(await catalog.locator('.exercises-heading, .exercise-category').evaluateAll(groups =>
         groups.every(group => getComputedStyle(group).borderTopWidth === '0px')));
       assert.deepEqual(await catalog.locator('.exercise-catalog-link').evaluateAll(cards => cards.map(card => card.pathname)), routes);
+      const descriptions = catalog.locator('.exercise-catalog-description');
+      assert.equal(await descriptions.count(), routes.length);
+      assert(await descriptions.evaluateAll(items => items.every(item =>
+        item.textContent.trim().length > 0 && item.getBoundingClientRect().width > 0 &&
+        getComputedStyle(item).visibility === 'visible')));
       const groups = catalog.locator('.exercise-category');
       assert.deepEqual(await groups.evaluateAll(items => items.map(el => getComputedStyle(el).animationDelay)),
         ['0.055s', '0.105s', '0.155s']);
