@@ -300,10 +300,14 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 @media(max-width:700px) { .cv-lesson-page { padding-left:28px; } .cv-content-tab { padding:16px 6px; } }
 [data-theme="sky"] { --theme-sage:#e8f0f7; }
 [data-theme="sand"] { --theme-sage:#f5eddf; }
-.cv-material-hero:has(.cv-hero-image) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,36%); align-items:start; gap:clamp(20px,4vw,52px); }
+.cv-material-hero:has(.cv-hero-image) { display:grid; grid-template-columns:minmax(0,1fr) min(36%,320px); align-items:start; gap:clamp(20px,4vw,52px); }
 .cv-hero-text,.cv-hero-copy { min-width:0; }
 .cv-hero-intro h1 { overflow-wrap:anywhere; }
 .cv-hero-image { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:24px; }
+@media (width > 700px) {
+  .cv-material-hero:has(.cv-hero-image) { position:relative; }
+  .cv-hero-image { position:absolute; grid-area:1 / 2 / 2 / 3; inset:0 0 auto; max-height:100%; }
+}
 @media(max-width:700px) {
   .cv-material-hero { padding:18px; margin-bottom:24px; }
   .cv-material-hero:has(.cv-hero-image) { grid-template-columns:minmax(0,1fr) clamp(72px,21vw,112px); gap:14px; }
