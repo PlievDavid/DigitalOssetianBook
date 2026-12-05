@@ -173,6 +173,7 @@
           save.textContent = "Сохранено"; save.disabled = true;
         } catch (error) { status.textContent = error.message; }
       }, "book-text-button");
+      AdamSavedWordButton(save, `/vocabulary/dictionary/${meaning.id}`);
       if (AdamAuthenticated && !embedded?.preview) entry.append(save);
       wordPopup.append(entry);
     }

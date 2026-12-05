@@ -314,6 +314,7 @@
             save.textContent = "Сохранено"; save.disabled = true;
           } catch (error) { status.textContent = error.message; }
         }, "book-text-button");
+      AdamSavedWordButton(save, `/vocabulary/${word.id}`);
         copy.append(save);
       }
       card.append(copy); wordsBox.append(card);

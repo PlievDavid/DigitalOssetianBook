@@ -48,6 +48,7 @@
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
       if (AdamAuthenticated) {
         const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; save.textContent = 'В мой словарь';
+        AdamSavedWordButton(save, path);
         save.onclick = async () => {
           save.disabled = true;
           try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; }

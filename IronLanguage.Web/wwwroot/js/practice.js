@@ -259,10 +259,15 @@
         const el = document.createElement("div"); el.className = "feature-card";
         const title = document.createElement("h3"); title.textContent = `${lowercaseWord(word.ossetian)} — ${word.russian}`;
         el.append(title);
-        if (AdamAuthenticated) el.append(button("В мой словарь", async () => {
+        if (AdamAuthenticated) {
+          const save = button("В мой словарь", async () => {
           try { await AdamApi(`/vocabulary/${word.id}`, { method: "POST" }); status.textContent = "Слово сохранено."; }
           catch (error) { status.textContent = error.message; }
-        })); words.append(el);
+          });
+          AdamSavedWordButton(save, `/vocabulary/${word.id}`);
+          el.append(save);
+        }
+        words.append(el);
       }
   }
   submit.addEventListener("click", submitAnswer);

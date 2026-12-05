@@ -219,6 +219,7 @@
       if (!AdamAuthenticated) return;
       const save = document.createElement('button'); save.type = 'button'; save.className = 'book-text-button';
       save.textContent = 'В мой словарь';
+      AdamSavedWordButton(save, path);
       save.onclick = async () => {
         try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; save.disabled = true; }
         catch (error) { status.textContent = error.message; }
