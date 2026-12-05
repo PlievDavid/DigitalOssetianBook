@@ -184,7 +184,7 @@
 .cs-material-item { min-width: 0; padding: .85rem; border: 1px solid var(--line, #dce4df); border-radius: .75rem; overflow-wrap: anywhere; }
 .cs-material-item details { margin-block: .5rem; }
 .cs-material-item img, .cs-material-item audio { max-width: 100%; }
-.cs-theory-media { display: grid; gap: 8px; margin-block: 16px; padding-block-start: 12px; border-block-start: 1px solid var(--theme-border); min-width: 0; }
+.cs-theory-media { display: grid; gap: 8px; margin-block: 16px; padding-block-start: 12px; min-width: 0; }
 .cs-theory-media h3 { font-size: 1rem; }
 .cs-lesson-name { margin-block-start: 4px; }
 .cs-theory-media h3, .cs-theory-media p, .cs-theory-media figure { margin: 0; }
@@ -203,7 +203,6 @@
   gap: 4px 12px;
   min-width: 0;
   padding-block: 10px;
-  border-block-start: 1px solid var(--theme-border);
 }
 .cs-theory-media-item .cv-theory-media { grid-area: preview; align-self: center; }
 .cs-theory-media-item .cv-theory-media img { width: 64px; height: 64px; background: var(--theme-bg); }
