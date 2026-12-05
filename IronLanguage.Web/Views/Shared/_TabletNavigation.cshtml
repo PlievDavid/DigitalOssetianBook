@@ -5,7 +5,7 @@
     var groups = new (string Title, string Icon, (string Label, string Url)[] Links)[] {
         ("Курсы", "school", signedIn ? [("Каталог курсов", "/courses"), ("Мои курсы", "/my-courses")] : [("Каталог курсов", "/courses")]),
         ("Задания", "assignment", [("Все задания", "/exercises")]),
-        ("Слова", "library_books", [("Мои слова", "/vocabulary"), ("Тренировка слов", "/word-practice"), ("Подбор пар", "/game")]),
+        ("Слова", "library_books", [("Мои слова", "/vocabulary"), ("Тренировка слов", "/word-practice")]),
         ("Игры", "sports_esports", signedIn
             ? [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle")]
             : [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle"), ("Подбор пар", "/game")]),
