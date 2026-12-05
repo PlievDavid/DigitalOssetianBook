@@ -221,18 +221,19 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         var exercise = JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions);
         if (exercise is null) return UnprocessableEntity(new { error = "Не удалось открыть материал." });
-        var attempt = new ExerciseAttempt
+        var attempt = LearningService.CreateSnapshot(new Exercise
         {
-            ExerciseId = id,
-            ExerciseVersion = version,
+            Id = id,
+            Kind = kind,
+            Version = version,
             RussianPrompt = exercise.RussianPrompt,
-            ExpectedAnswer = exercise.OssetianAnswer,
+            OssetianAnswer = exercise.OssetianAnswer,
             TokensJson = JsonSerializer.Serialize(exercise.Tokens),
             AlternativesJson = JsonSerializer.Serialize(exercise.Alternatives),
             DistractorsJson = JsonSerializer.Serialize(exercise.Distractors ?? []),
             AudioPath = exercise.AudioPath,
             Explanation = exercise.Explanation
-        };
+        }, Guid.Empty);
         try { previews.Add(owner, attempt.Id, attempt); }
         catch (GuestCapacityException)
         { return StatusCode(503, new { error = "Не удалось начать предпросмотр. Попробуйте позже." }); }

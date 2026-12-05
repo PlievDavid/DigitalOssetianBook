@@ -325,6 +325,7 @@ try
     var kinds = new (string Kind, object Payload)[]
     {
         ("audio", new ExerciseMaterial("audio", "Проверка", "Ӕ ӕ", ["Ӕ", "ӕ"], [], "", [], "/media/test.mp3", [["А", "Б"], ["В", "Г"]])),
+        ("translation", new ExerciseMaterial("translation", "Проверка фразы", "Ӕ Б Ӕ", ["Ӕ", "Б", "Ӕ", "В"], [], "", [], null)),
         ("word", new WordMaterial("Ӕ", "Перевод", "Пример", null)),
         ("matching", new MatchingMaterial("Пары", [new("А", "Б"), new("В", "Г")], [], [])),
         ("picture", new PictureMaterial("Картинка", "/media/test.png", "Ӕ", "free", [], [])),
@@ -336,7 +337,7 @@ try
     var practiceBlocks = new List<CourseDraftBlock>();
     var previewAnswers = new Dictionary<string, string[]>
     {
-        ["word"] = ["Перевод"], ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
+        ["translation"] = ["Ӕ Б Ӕ"], ["word"] = ["Перевод"], ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
         ["grouping"] = ["один — А", "два — А", "три — Б", "четыре — Б"],
         ["grammar"] = ["ӕ"], ["dialogue"] = ["2: ӕ"]
     };
@@ -361,6 +362,15 @@ try
         {
             var deck = exerciseState.GetProperty("card").GetProperty("tokens").EnumerateArray().Select(x => x.GetString()).ToArray();
             Check((await runner.Answer(practiceSession.Id, exercise.Id, [Array.IndexOf(deck, "Ӕ"), Array.IndexOf(deck, "ӕ")], learner.Id, guestOwner, ct))!.Correct, "Аудиопазл не проверен");
+        }
+        else if (exercise.Kind == "translation")
+        {
+            var deck = exerciseState.GetProperty("card").GetProperty("tokens").EnumerateArray().Select(x => x.GetString()).ToArray();
+            Check(deck.Order().SequenceEqual(new[] { "Ӕ", "Б", "Ӕ", "В" }.Order()), "Перемешивание потеряло повтор или отвлекающее слово");
+            var firstWordIndex = Array.IndexOf(deck, "Ӕ");
+            var indices = new[] { firstWordIndex, Array.IndexOf(deck, "Б"), Array.LastIndexOf(deck, "Ӕ") };
+            Check((await runner.Answer(practiceSession.Id, exercise.Id, indices, learner.Id, guestOwner, ct))!.Correct,
+                "Сервер не принял фразу из перемешанных плиток");
         }
         else
         {
