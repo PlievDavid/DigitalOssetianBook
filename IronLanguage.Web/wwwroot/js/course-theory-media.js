@@ -98,7 +98,7 @@ export function authorTheoryMedia(items, node) {
     url: '/api/v1/author/theory-media/' + encodeURIComponent(media.file) })), node);
 }
 
-export function editTheoryMedia(courseId, initial, update, { node, action, field, actions, busy }) {
+export function editTheoryMedia(courseId, initial, update, { node, action, iconButton, field, actions, busy }) {
   const items = [...initial];
   const section = node('section', null, 'cs-theory-media');
   const metadata = node('div', null, 'cs-theory-media-fields');
@@ -148,16 +148,16 @@ export function editTheoryMedia(courseId, initial, update, { node, action, field
         draw(target);
         status(`Изображение перемещено на позицию ${target + 1}.`);
       };
-      const up = action('Выше', () => move(-1));
-      const down = action('Ниже', () => move(1));
+      const up = iconButton('Выше', () => move(-1), 'up');
+      const down = iconButton('Ниже', () => move(1), 'down');
       up.disabled = index === 0;
       down.disabled = index === items.length - 1;
-      const remove = action('Убрать вложение', () => {
+      const remove = iconButton('Убрать вложение', () => {
         items.splice(index, 1);
         sync();
         draw(Math.min(index, items.length - 1));
         status('Вложение убрано из черновика.');
-      });
+      }, 'close');
       group.append(actions(items.length > 1 ? up : null, items.length > 1 ? down : null, remove));
       metadata.append(group);
     });

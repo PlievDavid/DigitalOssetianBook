@@ -14,7 +14,7 @@ window.AdamCourseStudio = async function (ui) {
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   let tab = 'program', selectedLesson = new URLSearchParams(location.search).get('lesson') ?? draft.modules[0]?.lessons[0]?.id, selectedBlock = null, showProgram = false;
   const icon = name => {
-    const paths = { plus: 'M12 5v14M5 12h14', dots: 'M5 12h.01M12 12h.01M19 12h.01', text: 'M5 5h14M12 5v14M8 19h8', tiles: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', book: 'M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4zM14 7h6v12h-6', check: 'M5 12l4 4L19 6', arrow: 'M14 6l-6 6 6 6', chevron: 'M8 10l4 4 4-4' };
+    const paths = { plus: 'M12 5v14M5 12h14', dots: 'M5 12h.01M12 12h.01M19 12h.01', text: 'M5 5h14M12 5v14M8 19h8', tiles: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', book: 'M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4zM14 7h6v12h-6', check: 'M5 12l4 4L19 6', arrow: 'M14 6l-6 6 6 6', chevron: 'M8 10l4 4 4-4', up: 'M12 19V5m-6 6 6-6 6 6', down: 'M12 5v14m-6-6 6 6 6-6', close: 'M6 6l12 12M18 6 6 18' };
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', paths[name] || paths.book); svg.append(p); return svg;
   };
@@ -427,7 +427,7 @@ window.AdamCourseStudio = async function (ui) {
             b.theoryImages = items.length > 1 ? items : null;
             dirty();
           }, {
-            node, action, field, actions, busy: value => {
+            node, action, iconButton, field, actions, busy: value => {
               uploadingTheory = value;
               done.disabled = value;
               previewButton.disabled = value || !current().lesson;

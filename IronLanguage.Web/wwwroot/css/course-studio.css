@@ -212,7 +212,6 @@
 .cs-theory-media-name { grid-area: name; font-size: .875rem; }
 .cs-theory-media-item .cv-field { grid-area: caption; margin: 0; }
 .cs-theory-media-item .cv-actions { grid-area: actions; margin: 0; gap: 4px; }
-.cs-theory-media-item .cs-action { padding-inline: 8px; }
 @media (max-width: 520px) {
   .cs-theory-media-item:not(:has(video)) { grid-template-areas: "preview name" "preview caption" "actions actions"; }
 }
