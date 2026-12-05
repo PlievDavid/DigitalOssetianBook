@@ -33,7 +33,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
     }
     internal static string Fingerprint(CourseDraftBlock b) => JsonSerializer.Serialize(new
     {
-        b.Kind, b.Text, b.RichText, b.MaterialId, b.TheoryMedia,
+        b.Kind, Text = b.Kind == "theory" ? b.Text : null, RichText = b.Kind == "theory" ? b.RichText : null, b.MaterialId, b.TheoryMedia,
         exercise = b.PublishedExercise is not { } e ? null : new { e.RussianPrompt, e.OssetianAnswer, e.TokensJson,
             e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath },
         activity = b.PublishedActivity?.PayloadJson

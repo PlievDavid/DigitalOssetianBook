@@ -828,7 +828,8 @@
           : link('К программе курса', `/courses/${state.courseId}`, 'button primary');
         area.append(empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
       }
-      const b = state.block, card = append(node('section', null, 'cv-player-card'), node('h2', b.title));
+      const b = state.block, card = append(node('section', null, 'cv-player-card'),
+        b.kind === 'theory' ? node('h2', b.title) : window.AdamCourseExerciseHeading(b));
       const next = button('Продолжить', e => run(e.currentTarget, async () => {
         const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
         if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });

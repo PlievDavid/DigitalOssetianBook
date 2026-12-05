@@ -386,8 +386,9 @@ window.AdamCourseStudio = async function (ui) {
           location.href = `/author/courses/${source.sourceCourseId}?lesson=${source.sourceLessonId}`;
         })), link('Обновить из библиотеки', '/courses/teaching?library=1', 'cs-action'),
         action('Сделать независимой копией', () => mutate(() => { lesson.libraryVersionId = null; }))));
-      lesson.blocks.forEach(block => canvas.append(append(node('article', null, 'cs-block'), node('h3', block.title),
-        block.kind === 'theory' ? theoryContent(block) : node('p', exerciseTypes[block.kind]))));
+      lesson.blocks.forEach(block => canvas.append(append(node('article', null, 'cs-block'),
+        block.kind === 'theory' ? node('h3', block.title) : window.AdamCourseExerciseHeading(block, 'h3'),
+        block.kind === 'theory' ? theoryContent(block) : null)));
       return;
     }
     const lessonTitle = document.createElement('input'); lessonTitle.value = lesson.title; lessonTitle.maxLength = 150; lessonTitle.className = 'cs-lesson-title'; lessonTitle.setAttribute('aria-label', 'Название урока');
@@ -417,6 +418,7 @@ window.AdamCourseStudio = async function (ui) {
           abortTheoryUpload = attachment.abort;
           card.append(window.AdamCourseRichText.editor(b, (text, richText) => { b.text = text; b.richText = richText; dirty(); }), attachment.section);
         } else {
+          card.append(field('Описание задания (необязательно)', b.text, value => { b.text = value; dirty(); }, { multiline: true, max: 20000 }));
           const material = materials.get(b.materialId);
           card.append(node('p', material?.title ?? (b.materialId ? 'Сведения об упражнении недоступны' : 'Выберите упражнение'), 'cs-block-body'),
             material ? node('p', material.author, 'cs-help') : null,
@@ -428,7 +430,8 @@ window.AdamCourseStudio = async function (ui) {
         }
         card.append(done);
       } else {
-        append(card, node('h3', b.title), b.kind === 'theory' ? theoryContent(b) : node('p', materials.get(b.materialId)?.title ?? (b.materialId ? 'Упражнение выбрано' : 'Выберите упражнение'), 'cs-block-body'));
+        append(card, b.kind === 'theory' ? node('h3', b.title) : window.AdamCourseExerciseHeading(b, 'h3'),
+          b.kind === 'theory' ? theoryContent(b) : node('p', materials.get(b.materialId)?.title ?? (b.materialId ? 'Упражнение выбрано' : 'Выберите упражнение'), 'cs-block-body'));
       }
       canvas.append(card);
     });

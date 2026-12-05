@@ -659,3 +659,11 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 .green-theme .cv-course-exercise .translate-page #exercise-result.exercise-inline-result {
     display:block; min-height:1.6em; line-height:1.6;
 }
+
+.course-exercise-heading { min-width:0; }
+.course-exercise-heading h2, .course-exercise-heading h3 { display:flex; align-items:flex-start; gap:10px; margin:0; overflow-wrap:anywhere; }
+.course-exercise-heading svg { width:1em; height:1em; flex:none; margin-top:.2em; fill:none; stroke:currentColor; stroke-width:1.8; }
+.course-exercise-heading p { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.course-exercise-author-title { font-weight:600; }
+.course-exercise-description { color:var(--theme-muted); }
+.green-theme .cv-lesson-page .course-exercise-heading h2 { font-size:24px; line-height:1.4; }
