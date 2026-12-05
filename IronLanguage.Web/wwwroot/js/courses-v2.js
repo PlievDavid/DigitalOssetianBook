@@ -29,6 +29,7 @@
     const wrapper = node('label', null, 'cv-field'); wrapper.append(node('span', label));
     const input = document.createElement(options.multiline ? 'textarea' : options.values ? 'select' : 'input');
     input.setAttribute('aria-label', label);
+    if (!options.values) input.spellcheck = false;
     if (options.values) options.values.forEach(v => { const o = node('option', v.label ?? v); o.value = v.value ?? v; input.append(o); });
     input.value = value ?? ''; if (options.max) input.maxLength = options.max;
     if (options.type) input.type = options.type;
