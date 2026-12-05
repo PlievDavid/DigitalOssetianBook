@@ -78,7 +78,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       await pressLink(catalog.locator('a[href="/picture"]'), '/picture');
       await pressLink(page.getByRole('link', { name: 'К заданиям' }), '/exercises');
       const homeTab = page.locator('.mobile-bottom-nav a[href="/"]');
-      await pressLink(width < 600 ? homeTab : page.getByRole('banner').getByRole('link', { name: 'Адам — главная' }), '/');
+      await pressLink(width < 600 ? homeTab : page.getByRole('banner').getByRole('link', { name: 'Адӕм — главная' }), '/');
       if (width < 600) {
         assert.equal(await homeTab.getAttribute('aria-current'), 'page');
         const coursesTab = page.locator('.mobile-bottom-nav a[href="/courses"]');

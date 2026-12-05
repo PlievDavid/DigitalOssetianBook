@@ -70,7 +70,7 @@ assert(['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
     assert.equal(await page.locator('#wl-share').innerText(), 'Скопировано');
     assert(await page.locator('#wl-notice').isHidden(), 'Successful copying does not show a warning');
     const shared = await page.evaluate(() => window.sharedResult);
-    assert(shared.startsWith(`Адам · Пять букв ${complete.day} 2/6\n`));
+    assert(shared.startsWith(`Адӕм · Пять букв ${complete.day} 2/6\n`));
     assert(shared.endsWith(`\n\n${new URL('/games/wordle', base).href}`), 'Share includes the current platform link without query parameters.');
     for (const row of shared.split('\n').slice(1, 3)) assert.equal(Array.from(row).length, 5, 'Share keeps the five-cell result grid.');
     for (const letter of new Set(answer)) assert(await page.locator(`[data-letter="${letter}"]`).evaluate(el => el.classList.contains('is-correct')), 'Keyboard never downgrades a correct letter');
