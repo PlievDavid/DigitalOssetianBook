@@ -154,7 +154,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
     private static object CourseCard(CourseVersion version, CourseLearningService.CourseCounts progress, string? author)
     {
         var draft = CourseLearningService.Read(version);
-        return new { id = version.CourseId, draft.Title, draft.Description, draft.CoverPath, draft.Theme, draft.Level, author,
+        return new { id = version.CourseId, draft.Title, draft.Description, draft.CoverPath, draft.Theme, draft.Level, author = string.IsNullOrWhiteSpace(draft.AuthorName) ? author : draft.AuthorName.Trim(),
             lessons = draft.Modules.Sum(m => m.Lessons.Length), completed = progress.CompletedLessons,
             progress.CompletedBlocks, progress.TotalBlocks, progress.Percent, version = version.Number };
     }
@@ -177,7 +177,8 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         }).ToArray() }).ToArray();
         var blocks = await learning.BlockProgress(id, v, User.UserId(), owner, ct);
         var firstCompletedAt = await learning.FirstCompletion(id, User.UserId(), owner, ct);
-        var author = (await repository.AuthorNames([id], ct)).GetValueOrDefault(id, "Автор курса");
+        var author = string.IsNullOrWhiteSpace(d.AuthorName)
+            ? (await repository.AuthorNames([id], ct)).GetValueOrDefault(id, "Автор курса") : d.AuthorName.Trim();
         return Json(new { totalBlocks = blocks.Total, completedBlocks = blocks.Completed, percent = blocks.Total == 0 ? 0 : blocks.Completed * 100 / blocks.Total,
             firstCompletedAt, id, d.Title, d.Description, d.DescriptionRichText, d.CoverPath, d.Theme, d.Outcomes, d.OutcomesRichText, d.Level, d.Sequential, author, version = v.Number, modules,
             started = active.Length > 0 || done.Count > 0,

@@ -471,6 +471,8 @@ window.AdamCourseStudio = async function (ui) {
       label.querySelector('span').append(marker);
       label.querySelector('input,textarea').setAttribute('aria-required', 'true');
     });
+    form.append(field('Имя автора', draft.authorName || '', v => { draft.authorName = v; dirty(); }, { max: 150 }));
+    form.append(node('p', 'Если поле пустое, показывается имя из профиля.', 'cs-help'));
     const descriptionEditor = window.AdamCourseRichText.editor({ text: draft.description, richText: draft.descriptionRichText }, (text, richText) => { draft.description = text; draft.descriptionRichText = richText; dirty(); });
     descriptionEditor.querySelector('.cr-label').textContent = 'Описание';
     descriptionEditor.querySelector('.cr-label').append(node('span', ' *', 'cs-required'));

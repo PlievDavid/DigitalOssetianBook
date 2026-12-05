@@ -7,6 +7,7 @@ namespace IronLanguage.Web.Services;
 // unsupported blocks must never be silently published as theory.
 public sealed record CourseDraft(string Title, string Description, CourseDraftModule[] Modules)
 {
+    public string? AuthorName { get; init; }
     public string? CoverPath { get; init; }
     public string Theme { get; init; } = "sage";
     public JsonElement? DescriptionRichText { get; init; }
@@ -39,6 +40,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
 
     public static void Validate(CourseDraft draft, bool publishing)
     {
+        if (draft.AuthorName?.Length > 150) throw new ArgumentException("Имя автора должно содержать не более 150 символов.");
         if (draft.Theme is not ("sage" or "sky" or "sand") || draft.CoverPath is not null && !System.Text.RegularExpressions.Regex.IsMatch(draft.CoverPath, @"^/media/course-covers/[a-f0-9]{32}\.(png|jpg|jpeg|webp)$")) throw new ArgumentException("Проверьте главное фото и оформление курса.");
         if (draft.Level is not ("Начальный" or "Средний" or "Продвинутый") || draft.Outcomes is null || draft.Outcomes.Length > 3000 ||
             CourseRichText.PlainText(new CourseDraftBlock(Guid.Empty, "theory", "", draft.Outcomes) { RichText = draft.OutcomesRichText }).Length > 3000)

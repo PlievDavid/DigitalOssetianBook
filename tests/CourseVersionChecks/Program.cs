@@ -14,7 +14,7 @@ var count = 0;
 void Check(bool value, string message) { if (!value) throw new Exception(message); count++; }
 var draft = new CourseDraft("Проверка Ӕ/ӕ", "Описание", [new(Guid.NewGuid(), "Модуль", [new(Guid.NewGuid(), "Урок", [new(Guid.NewGuid(), "theory", "Теория", "Текст")])])]);
 CourseAuthoringService.Validate(draft, true);
-foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title = "" }, draft with { Modules = [draft.Modules[0], draft.Modules[0]] } })
+foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title = "" }, draft with { AuthorName = new string('а', 151) }, draft with { Modules = [draft.Modules[0], draft.Modules[0]] } })
 {
     var rejected = false;
     try { CourseAuthoringService.Validate(invalid, true); } catch (ArgumentException) { rejected = true; }
