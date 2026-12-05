@@ -615,16 +615,16 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         if (kind == "word")
         {
-            model.Ossetian = OssetianText.LowercaseWord(model.Ossetian);
+            model.Ossetian = OssetianText.FixAe(model.Ossetian);
             model.Example = OssetianText.FixAe(model.Example);
         }
         else if (kind is "audio" or "translation")
         {
-            model.TokensText = kind == "audio" ? OssetianText.LowercaseWord(model.TokensText) : OssetianText.FixAe(model.TokensText);
+            model.TokensText = OssetianText.FixAe(model.TokensText);
             model.OssetianAnswer = OssetianText.FixAe(model.OssetianAnswer);
             model.AlternativesText = OssetianText.FixAe(model.AlternativesText);
             model.TranslationDistractorsText = OssetianText.FixAe(model.TranslationDistractorsText);
-            model.DistractorsText = kind == "audio" ? OssetianText.LowercaseWord(model.DistractorsText) : OssetianText.FixAe(model.DistractorsText);
+            model.DistractorsText = OssetianText.FixAe(model.DistractorsText);
         }
         else if (kind == "dialogue")
         {

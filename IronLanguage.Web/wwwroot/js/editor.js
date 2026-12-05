@@ -50,8 +50,8 @@
   const kind = formRoot.dataset.kind;
   const words = JSON.parse(document.getElementById('editor-words-data').textContent);
   const byId = new Map(words.map(word => [word.id, word]));
-  const lowercaseWord = text => text.toLocaleLowerCase('ru').replaceAll('æ', 'ӕ');
-  const wordKey = text => lowercaseWord(text.trim()).replace(/\u0301/g, '').normalize('NFC');
+  const fixAe = text => text.replaceAll('æ', 'ӕ').replaceAll('Æ', 'Ӕ');
+  const wordKey = text => fixAe(text.trim()).toLocaleLowerCase('ru').replace(/\u0301/g, '').normalize('NFC');
 
   const markRequired = () => {
     formRoot.querySelectorAll('label').forEach(label => {
@@ -276,7 +276,7 @@
       for (const id of effective) {
         const word = byId.get(id); if (!word) continue;
         const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'editor-word-chip';
-        const wordLabel = lowercaseWord(word.ossetian);
+        const wordLabel = fixAe(word.ossetian);
         chip.textContent = `${wordLabel} ×`; chip.setAttribute('aria-label', `Убрать ${wordLabel}`);
         chip.addEventListener('click', () => {
           if (autoLink?.checked) {
@@ -295,7 +295,7 @@
         query && !matches.length ? 'Подходящих слов для добавления нет.' : '';
       searchStatus.hidden = !searchStatus.textContent;
       matches.forEach(word => {
-        const item = document.createElement('button'); item.type = 'button'; item.textContent = `${lowercaseWord(word.ossetian)} — ${word.russian}`;
+        const item = document.createElement('button'); item.type = 'button'; item.textContent = `${fixAe(word.ossetian)} — ${word.russian}`;
         item.addEventListener('click', () => { selected.add(word.id); search.value = ''; render(); search.focus(); }); results.append(item);
       });
     };
@@ -309,14 +309,14 @@
     const tokensArea = document.getElementById('TokensText');
     const hidden = document.getElementById('DistractorsText');
     const container = document.getElementById('editor-steps');
-    const saved = hidden.value.split('\n').map(line => line.split('|').map(part => lowercaseWord(part.trim())));
+    const saved = hidden.value.split('\n').map(line => line.split('|').map(part => fixAe(part.trim())));
     const pairs = new Map();
-    const dictionary = [...new Map(words.map(word => [dictionaryKey(word.ossetian), lowercaseWord(word.ossetian.trim())])).entries()]
+    const dictionary = [...new Map(words.map(word => [dictionaryKey(word.ossetian), fixAe(word.ossetian.trim())])).entries()]
       .filter(([key, word]) => key && word.length <= 80 && splitWords(word).length === 1);
 
     const items = () => {
       const counts = new Map();
-      return splitWords(lowercaseWord(tokensArea.value)).map(word => {
+      return splitWords(fixAe(tokensArea.value)).map(word => {
         const normalized = dictionaryKey(word);
         const occurrence = (counts.get(normalized) || 0) + 1;
         counts.set(normalized, occurrence);

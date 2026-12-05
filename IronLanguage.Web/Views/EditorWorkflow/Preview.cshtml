@@ -32,7 +32,7 @@
     <div class="@(Model.Matching is not null || Model.Exercise is not null || practicePartial is not null ? "editor-interactive-preview" : "editor-learner-preview")">
         @if (Model.Word is not null)
         {
-            <h2>@OssetianText.LowercaseWord(Model.Word.Ossetian)</h2><p class="editor-preview-translation">@Model.Word.Russian</p>
+            <h2>@OssetianText.FixAe(Model.Word.Ossetian)</h2><p class="editor-preview-translation">@Model.Word.Russian</p>
             @if (!string.IsNullOrWhiteSpace(Model.Word.Example)) { <p>@Model.Word.Example</p> }
             @if (Model.Word.AudioPath is not null) { <audio controls src="@Model.Word.AudioPath"></audio> }
         }

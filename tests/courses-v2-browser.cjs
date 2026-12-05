@@ -118,7 +118,11 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         }), 'Форма сборки фразы потеряла раскладку и размеры полей');
       }
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
-      await page.locator('#OssetianAnswer').fill('Ӕз дзурын иронау');
+      await page.locator('#OssetianAnswer').fill('з дзурын иронау');
+      await page.locator('#OssetianAnswer').press('Home');
+      await page.locator('#OssetianAnswer').locator('..').getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).click();
+      check(await page.locator('#OssetianAnswer').inputValue() === 'Ӕз дзурын иронау',
+        'Форма сборки фразы меняет регистр вставленной буквы');
       check(!(await page.locator('.editor-piece-options').getAttribute('open')), 'Настройка вариантов раскрыта у нового задания');
       await page.getByText('Отвлекающие слова', { exact: true }).click();
       const previewWords = page.locator('#editor-piece-preview .word-tile');
@@ -131,7 +135,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       const draftPreviewPath = new URL(page.url()).pathname;
       await page.getByRole('link', { name: 'Изменить' }).click();
       await page.waitForURL('**/editor/draft/translation/*');
-      const linkedWord = page.locator('#selected-words').getByRole('button', { name: 'Убрать дзурын' });
+      check(await page.locator('#OssetianAnswer').inputValue() === 'Ӕз дзурын иронау',
+        'Регистр фразы потерян после повторного открытия');
+      const linkedWord = page.locator('#selected-words').getByRole('button', { name: /^Убрать дзурын$/i });
       await linkedWord.waitFor();
       check(await linkedWord.isVisible(), 'Фраза не связалась со словом, которое было только в словаре чтения');
       await page.goto(base + '/editor');
@@ -170,8 +176,11 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check((await page.locator('#audio-stop svg use').getAttribute('href')).endsWith('#stop')
         && (await page.locator('#audio-file-picker svg use').getAttribute('href')).endsWith('#upload_file'),
         'У остановки или выбора файла отсутствует иконка');
-      await page.locator('#Ossetian').fill('ЧИНЫГ');
-      check(await page.locator('#Ossetian').inputValue() === 'ЧИНЫГ', 'Редактор меняет регистр во время ввода');
+      await page.locator('#Ossetian').press('Shift+A');
+      await page.locator('#Ossetian').press('b');
+      check(await page.locator('#Ossetian').inputValue() === 'Ab'
+        && await page.locator('#Ossetian').evaluate(input => getComputedStyle(input).textTransform === 'none'),
+        'Редактор меняет регистр при вводе с клавиатуры или при отображении');
       await page.locator('#Ossetian').fill('ВЗАГ');
       await page.locator('#Ossetian').press('Home');
       await page.getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).first().click();
@@ -182,7 +191,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/word/*/preview');
       await page.getByRole('link', { name: 'Изменить' }).click();
-      check(await page.locator('#Ossetian').inputValue() === 'чиныг', 'Регистр нового слова не нормализован сервером');
+      check(await page.locator('#Ossetian').inputValue() === 'ЧИНЫГ', 'Регистр слова потерян после повторного открытия');
       await page.goto(base + '/editor/new/listening');
       check(await page.locator('input[name="CorrectOption"]:checked').count() === 0, 'Правильный ответ заранее выбран');
       const wave = await page.request.get(base + fixture.audioPath);
@@ -219,14 +228,22 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         'В предпросмотре аудирования нет боковых отступов');
       await page.goto(base + '/editor/new/audio');
       await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
-      await page.locator('#TokensText').fill('Ӕз дзурын иронау');
+      const audioPrompt = page.locator('#TokensText');
+      await audioPrompt.fill('з дзурын иронау');
+      await audioPrompt.press('Home');
+      await audioPrompt.locator('..').getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).click();
       const audioRows = page.locator('.editor-step-row');
-      check(await audioRows.count() === 3 && await page.locator('#TokensText').inputValue() === 'Ӕз дзурын иронау'
-        && await audioRows.first().locator('strong').textContent() === '1. ӕз', 'Варианты не разбились по словам в строчном регистре');
+      check(await audioRows.count() === 3 && await audioPrompt.inputValue() === 'Ӕз дзурын иронау'
+        && await audioRows.first().locator('strong').textContent() === '1. Ӕз'
+        && await audioPrompt.evaluate(field => getComputedStyle(field).textTransform === 'none'),
+        'Форма аудиопазла изменила регистр предложения или слова шага');
       for (const [index, words] of [['дзурын', 'иронау'], ['иронау', 'Ӕз'], ['Ӕз', 'дзурын']].entries())
         for (const [variant, word] of words.entries())
           await audioRows.nth(index).locator('input').nth(variant).fill(word);
       check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз', 'Редактор меняет регистр в ручном варианте');
+      await audioPrompt.fill('ӕз дзурын иронау');
+      check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз', 'Смена регистра сбросила ручные варианты');
+      await audioPrompt.fill('Ӕз дзурын иронау');
       for (const width of [320, 1264]) {
         await page.setViewportSize({width, height: 844});
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Аудиопазл выходит за границы формы');
@@ -235,6 +252,13 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.getByRole('button', { name: 'Сохранить черновик' }).click();
       await page.waitForURL('**/editor/audio/*/preview');
       await trackDraftAudio(page);
+      const audioPreviewUrl = page.url();
+      await page.getByRole('link', { name: 'Изменить' }).click();
+      await page.waitForURL('**/editor/draft/audio/*');
+      check(await audioPrompt.inputValue() === 'Ӕз дзурын иронау'
+        && await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз',
+        'Регистр предложения или отвлекающего слова потерян после повторного открытия');
+      await page.goto(audioPreviewUrl);
       for (const word of ['ӕз', 'дзурын', 'иронау'])
         await page.locator('#exercise-options').getByRole('button', { name: word, exact: true }).click();
       await page.locator('#exercise-result.is-correct').waitFor();
