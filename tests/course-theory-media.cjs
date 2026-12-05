@@ -29,7 +29,8 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await media.getByRole('status').filter({ hasText: 'Фото добавлено.' }).waitFor();
   let saved = await save();
   const issues = (await api(page, url + '/publication-issues')).data;
-  check(issues.some(issue => issue.blockId === block.id && issue.message.includes('описание изображения')), 'Фото можно опубликовать без описания');
+  check(!issues.some(issue => issue.blockId === block.id && issue.message.includes('описание изображения')), 'Фото требует описание при публикации');
+  check((await publish(saved)).status === 200, 'Фото без описания не публикуется');
   const storedImage = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryMedia;
   const authorImage = base + '/api/v1/author/theory-media/' + storedImage.file;
   check((await author.request.get(authorImage)).status() === 200, 'Автор не может открыть своё фото');
@@ -48,7 +49,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await media.getByLabel('Описание изображения').fill('Изображение для проверки');
   await media.getByLabel('Подпись к вложению').fill('Подпись к фото');
   saved = await save();
-  check((await publish(saved)).status === 200, 'Фото с описанием не публикуется без текста');
+  check((await publish(saved)).status === 200, 'Фото с описанием не публикуется');
   await student.goto(base + '/courses/sessions/' + await start());
   const image = student.getByRole('img', { name: 'Изображение для проверки' });
   await image.waitFor();

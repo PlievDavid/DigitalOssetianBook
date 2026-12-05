@@ -125,7 +125,7 @@
                 <partial name="_ImageCropDialog" model='("InteriorImage", "interior-image-preview")' />
                 <label>Часть произведения <select asp-for="IllustrationChapterId"></select></label>
                 <label>После строки <input asp-for="IllustrationAfterLine" type="number" min="0" /></label>
-                <label>Описание рисунка <input asp-for="IllustrationDescription" maxlength="400" /></label>
+                <label>Описание рисунка <span class="field-help">Необязательно. Поможет тем, кто пользуется озвучиванием страницы.</span><input asp-for="IllustrationDescription" maxlength="400" /></label>
             </section>
         }
         else if (Model.Kind == "dialogue")

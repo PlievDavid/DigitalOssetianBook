@@ -85,8 +85,7 @@ export function editTheoryMedia(courseId, media, update, { node, action, field, 
         update({ ...media });
         figure.querySelector('img').alt = value;
       }, { max: 300 });
-      alt.querySelector('input').setAttribute('aria-required', 'true');
-      metadata.append(alt, node('p', 'Кратко опишите, что на изображении. Описание нужно для публикации.', 'cs-help'));
+      metadata.append(alt, node('p', 'Необязательно. Кратко опишите, что на изображении — это поможет тем, кто пользуется озвучиванием страницы.', 'cs-help'));
     }
   }
 

@@ -86,10 +86,8 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                     if (block.TheoryMedia is { } media)
                     {
                         if (block.Kind != "theory" || !CourseTheoryMediaStore.ValidName(media.File) ||
-                            media.Caption is null || media.Caption.Length > 300 || media.Alt is null || media.Alt.Length > 300)
+                            media.Caption is null || media.Caption.Length > 300 || media.Alt?.Length > 300)
                             throw new ArgumentException("Проверьте вложение, подпись и описание изображения.");
-                        if (publishing && !CourseTheoryMediaStore.IsVideo(media.File) && string.IsNullOrWhiteSpace(media.Alt))
-                            throw new ArgumentException("Добавьте описание изображения.");
                     }
                 }
             }

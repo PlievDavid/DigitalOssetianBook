@@ -418,7 +418,7 @@
       const list = document.getElementById('editor-illustrations'); list.replaceChildren();
       illustrations.forEach((illustration, index) => {
         const entry = document.createElement('section'); entry.className = 'editor-reading-illustration';
-        const image = document.createElement('img'); image.src = illustration.imagePath; image.alt = illustration.description; entry.append(image);
+        const image = document.createElement('img'); image.src = illustration.imagePath; image.alt = illustration.description || ''; entry.append(image);
         const chapterLabel = document.createElement('label'); chapterLabel.textContent = 'Часть произведения';
         const select = document.createElement('select');
         chapters.forEach(chapter => { const option = document.createElement('option'); option.value = chapter.id; option.textContent = chapter.title; select.append(option); });
@@ -426,8 +426,8 @@
         const lineLabel = document.createElement('label'); lineLabel.textContent = 'После строки';
         const line = document.createElement('input'); line.type = 'number'; line.min = '0'; line.value = illustration.afterLine;
         line.oninput = () => { illustration.afterLine = Number(line.value); sync(); }; lineLabel.append(line);
-        const descriptionLabel = document.createElement('label'); descriptionLabel.textContent = 'Описание рисунка';
-        const description = document.createElement('input'); description.maxLength = 400; description.required = true; description.value = illustration.description;
+        const descriptionLabel = document.createElement('label'); descriptionLabel.textContent = 'Описание рисунка (необязательно)';
+        const description = document.createElement('input'); description.maxLength = 400; description.value = illustration.description;
         description.oninput = () => { illustration.description = description.value; sync(); }; descriptionLabel.append(description);
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button secondary'; remove.textContent = 'Убрать рисунок';
         remove.onclick = () => { illustrations.splice(index, 1); sync(); renderIllustrations(); };

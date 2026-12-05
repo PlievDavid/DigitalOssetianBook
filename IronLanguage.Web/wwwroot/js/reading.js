@@ -114,7 +114,7 @@
       if (illustration.chapterId !== chapter.id || illustration.afterLine !== afterLine) continue;
       const figure = document.createElement('figure'); figure.className = 'reading-illustration';
       const image = document.createElement('img'); image.src = illustration.imagePath;
-      image.alt = illustration.description; image.loading = 'lazy'; image.decoding = 'async';
+      image.alt = illustration.description || ''; image.loading = 'lazy'; image.decoding = 'async';
       image.width = 1536; image.height = 1024;
       figure.append(image); container.append(figure);
     }

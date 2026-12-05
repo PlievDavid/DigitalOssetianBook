@@ -24,9 +24,9 @@ public static partial class ReadingDraftCatalog
         foreach (var draft in drafts)
         {
             var required = new[] { draft.Slug, draft.Title, draft.OssetianTitle, draft.Authors,
-                draft.Original, draft.Translation, draft.ReviewNotes, draft.IllustrationDescription };
+                draft.Original, draft.Translation, draft.ReviewNotes };
             if (required.Any(string.IsNullOrWhiteSpace) || !SlugPattern().IsMatch(draft.Slug))
-                throw new InvalidDataException("У произведения должны быть название, автор, тексты и описание рисунка.");
+                throw new InvalidDataException("У произведения должны быть название, автор и тексты.");
             if (draft.Original.Length > 50_000 || draft.Translation.Length > 50_000
                 || draft.Original.Contains('\r') || draft.Translation.Contains('\r'))
                 throw new InvalidDataException("Тексты должны использовать переносы строк LF и не превышать 50000 символов.");
