@@ -504,6 +504,8 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         var block = Lesson(found.Version, found.Session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
         if (block is null || !await CanUse(found.Session.CourseId, block, found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview, ct)) return null;
         if (block.PublishedExercise is { } exercise) return exercise.AudioPath;
+        if (block.Kind == "word" && block.PublishedActivity is { } word)
+            return JsonSerializer.Deserialize<WordMaterial>(word.PayloadJson, CourseAuthoringService.JsonOptions)?.AudioPath;
         if (block.Kind == "picture" && block.PublishedActivity is { } picture)
             return JsonSerializer.Deserialize<PictureMaterial>(picture.PayloadJson, CourseAuthoringService.JsonOptions)?.PicturePath;
         return null;

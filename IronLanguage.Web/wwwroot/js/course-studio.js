@@ -8,7 +8,7 @@ window.AdamCourseStudio = async function (ui) {
   const id = location.pathname.split('/').pop();
   const course = await api(`/author/courses/${id}`);
   const materials = new Map((course.materials ?? []).map(material => [material.id, material]));
-  const exerciseTypes = { translation: 'Собери фразу', listening: 'Аудирование', audio: 'Аудиопазл',
+  const exerciseTypes = { word: 'Слово', translation: 'Собери фразу', listening: 'Аудирование', audio: 'Аудиопазл',
     matching: 'Соотнесение', picture: 'Картинка и слово', grammar: 'Форма слова', grouping: 'Группировка слов', dialogue: 'Диалог' };
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   let tab = 'program', selectedLesson = new URLSearchParams(location.search).get('lesson') ?? draft.modules[0]?.lessons[0]?.id, selectedBlock = null, showProgram = false;

@@ -138,7 +138,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         {
             var p = Parse<WordMaterial>(payloadJson);
             var word = new WordEntry { Ossetian = p.Ossetian, Russian = p.Russian, Example = p.Example, AudioPath = p.AudioPath };
-            db.Words.Add(word); await db.SaveChangesAsync(ct); return word.Id;
+            db.Words.Add(word); return await SaveNew(word.Id);
         }
         if (kind is "audio" or "translation")
         {

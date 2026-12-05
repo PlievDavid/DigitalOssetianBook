@@ -657,6 +657,45 @@
       } finally { refreshing = false; }
     }
     function mountExercise(host, block, next, replay) {
+      if (block.kind === 'word') {
+        const word = block.practice.board;
+        let revealed = block.practice.complete;
+        host.classList.add('cv-word-card');
+        const front = append(node('span', null, 'cv-word-face'), node('span', 'Слово'),
+          node('strong', word.ossetian), node('span', 'Показать перевод'));
+        const back = append(node('span', null, 'cv-word-face cv-word-back'), node('span', 'Перевод'),
+          node('strong', word.russian), node('span', 'Показать слово'));
+        const flip = button('', () => { revealed = !revealed; renderCard(); }, 'cv-word-flip');
+        flip.append(append(node('span', null, 'cv-word-faces'), front, back));
+        const details = node('div', null, 'cv-word-details');
+        if (word.example) details.append(node('p', word.example));
+        if (word.audioPath) {
+          const audio = new Audio(word.audioPath);
+          audio.preload = 'none';
+          details.append(button('Прослушать слово', async () => {
+            audio.currentTime = 0;
+            try { await audio.play(); }
+            catch { if (host.isConnected) showError(new Error('Не удалось воспроизвести запись.')); }
+          }, 'button secondary'));
+          disposePlayer = () => audio.pause();
+        }
+        const complete = button('Продолжить', e => run(e.currentTarget, async () => {
+          const result = await post(`/course-sessions/${id}/practice`, { blockId: block.id, revision: block.practice.revision });
+          if (result.stale) { await refresh(block.id); return; }
+          state.steps[state.viewStep].completed = true;
+          next.disabled = false;
+          next.click();
+        }), 'button primary cv-word-continue');
+        complete.hidden = block.practice.complete;
+        function renderCard() {
+          flip.classList.toggle('is-flipped', revealed);
+          flip.setAttribute('aria-expanded', String(revealed));
+          flip.setAttribute('aria-label', revealed ? `Перевод: ${word.russian}. Показать слово` : `${word.ossetian}. Показать перевод`);
+          front.setAttribute('aria-hidden', String(revealed)); back.setAttribute('aria-hidden', String(!revealed));
+        }
+        host.append(flip, details, complete); renderCard();
+        return;
+      }
       const template = document.getElementById('course-exercise-' + block.kind);
       const player = window.AdamExercisePlayers?.[block.kind];
       if (!template || !player) throw new Error('Не удалось загрузить задание.');

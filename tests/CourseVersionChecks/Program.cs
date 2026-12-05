@@ -325,6 +325,7 @@ try
     var kinds = new (string Kind, object Payload)[]
     {
         ("audio", new ExerciseMaterial("audio", "Проверка", "Ӕ ӕ", ["Ӕ", "ӕ"], [], "", [], "/media/test.mp3", [["А", "Б"], ["В", "Г"]])),
+        ("word", new WordMaterial("Ӕ", "Перевод", "Пример", null)),
         ("matching", new MatchingMaterial("Пары", [new("А", "Б"), new("В", "Г")], [], [])),
         ("picture", new PictureMaterial("Картинка", "/media/test.png", "Ӕ", "free", [], [])),
         ("grouping", groupingPayload),
@@ -335,7 +336,7 @@ try
     var practiceBlocks = new List<CourseDraftBlock>();
     var previewAnswers = new Dictionary<string, string[]>
     {
-        ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
+        ["word"] = ["Перевод"], ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
         ["grouping"] = ["один — А", "два — А", "три — Б", "четыре — Б"],
         ["grammar"] = ["ӕ"], ["dialogue"] = ["2: ӕ"]
     };
@@ -403,7 +404,7 @@ try
                 var answerOptions = board.GetProperty("options").EnumerateArray().Select(x => x.GetString()).ToArray();
                 input = input with { Choice = new(Array.IndexOf(answerOptions, "ӕ"), null) };
             }
-            else input = input with { Dialogue = new DialogueAnswerInput(2, "ӕ", false) };
+            else if (exercise.Kind == "dialogue") input = input with { Dialogue = new DialogueAnswerInput(2, "ӕ", false) };
             Check(await runner.PracticeAnswer(practiceSession.Id, input, other.Id, guestOwner, ct) is null, "Чужое упражнение приняло ответ");
             await runner.PracticeAnswer(practiceSession.Id, input, learner.Id, guestOwner, ct);
         }

@@ -251,6 +251,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                 var picture = JsonSerializer.Deserialize<PictureMaterial>(activity.PayloadJson, JsonOptions);
                 CheckFile(picture?.PicturePath, $"Изображение блока «{block.Title}»", required: true);
             }
+            if (block.Kind == "word") CheckFile(JsonSerializer.Deserialize<WordMaterial>(activity.PayloadJson, JsonOptions)?.AudioPath, $"Запись блока «{block.Title}»", required: false);
             return block with { PublishedActivity = activity };
         }
         var exercise = materials is null ? null : await materials.Exercise(owner, block.Kind, materialId, ct);
