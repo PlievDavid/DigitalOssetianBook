@@ -326,7 +326,7 @@ try
     {
         ("audio", new ExerciseMaterial("audio", "Проверка", "Ӕ ӕ", ["Ӕ", "ӕ"], [], "", [], "/media/test.mp3", [["А", "Б"], ["В", "Г"]])),
         ("translation", new ExerciseMaterial("translation", "Проверка фразы", "Ӕ Б Ӕ", ["Ӕ", "Б", "Ӕ", "В"], [], "", [], null)),
-        ("word", new WordMaterial("Ӕ", "Перевод", "Пример", null)),
+        ("word", new WordMaterial("Ӕ", "Перевод", "Ӕ ӕ", null, "Перевод примера")),
         ("matching", new MatchingMaterial("Пары", [new("А", "Б"), new("В", "Г")], [], [])),
         ("picture", new PictureMaterial("Картинка", "/media/test.png", "Ӕ", "free", [], [])),
         ("grouping", groupingPayload),
@@ -376,6 +376,10 @@ try
         {
             var board = exerciseState.GetProperty("practice").GetProperty("board");
             var input = new CoursePracticeInput(exercise.Id, 0, null, null, null);
+            if (exercise.Kind == "word")
+                Check(board.GetProperty("example").GetString() == "Ӕ ӕ" &&
+                    board.GetProperty("exampleRussian").GetString() == "Перевод примера",
+                    "Карточка курса потеряла пример или его перевод");
             if (exercise.Kind == "matching")
             {
                 int Right(string word) => board.GetProperty("right").EnumerateArray().Single(x => x.GetProperty("text").GetString() == word).GetProperty("index").GetInt32();

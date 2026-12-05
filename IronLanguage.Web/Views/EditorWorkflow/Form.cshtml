@@ -30,7 +30,8 @@
         {
             <label>Осетинское слово <input asp-for="Ossetian" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="Ossetian" class="form-error"></span></label>
             <label>Русский перевод <input asp-for="Russian" autocomplete="off" required maxlength="200" /><span asp-validation-for="Russian" class="form-error"></span></label>
-            <label>Пример употребления <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
+            <label>Пример на осетинском <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
+            <label>Перевод примера на русский <textarea asp-for="ExampleRussian" rows="3"></textarea></label>
         }
         else if (Model.Kind is "audio" or "translation")
         {

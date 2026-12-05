@@ -58,7 +58,7 @@ internal static class CoursePractice
         {
             case "word":
                 var word = Read<WordMaterial>(run.StateJson);
-                board = new { word.Ossetian, word.Russian, word.Example, audioPath = word.AudioPath is null ? null : media };
+                board = new { word.Ossetian, word.Russian, word.Example, word.ExampleRussian, audioPath = word.AudioPath is null ? null : media };
                 break;
             case "matching":
                 var matching = Read<MatchingService.MatchingState>(run.StateJson);

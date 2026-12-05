@@ -13,6 +13,7 @@ public sealed class EditorFormModel
     public string Ossetian { get; set; } = "";
     public string Russian { get; set; } = "";
     public string Example { get; set; } = "";
+    public string? ExampleRussian { get; set; }
     public string LiteraryTranslation { get; set; } = "";
     public bool TranslationReviewed { get; set; }
     public string IllustrationsJson { get; set; } = "[]";
@@ -81,7 +82,7 @@ public sealed class EditorFormModel
         if (kind == "word")
         {
             var p = JsonSerializer.Deserialize<WordMaterial>(json, options)!;
-            model.Ossetian = OssetianText.LowercaseWord(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExistingAudioPath = p.AudioPath;
+            model.Ossetian = OssetianText.LowercaseWord(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExampleRussian = p.ExampleRussian; model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind is "audio" or "translation")
         {

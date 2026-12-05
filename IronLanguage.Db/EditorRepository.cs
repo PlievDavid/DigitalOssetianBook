@@ -7,7 +7,7 @@ public sealed record DictionaryMatch(Guid SenseId, bool Approximate);
 public sealed record MaterialToken(string Text, Guid? WordId, DictionaryMatch[]? Matches = null);
 public sealed record MaterialChapter(Guid Id, int Number, string Title, MaterialToken[] Tokens, string Translation = "");
 public sealed record ReadingIllustration(Guid ChapterId, int AfterLine, string ImagePath, string Description);
-public sealed record WordMaterial(string Ossetian, string Russian, string Example, string? AudioPath);
+public sealed record WordMaterial(string Ossetian, string Russian, string Example, string? AudioPath, string? ExampleRussian = null);
 public sealed record ExerciseMaterial(string Kind, string RussianPrompt, string OssetianAnswer, string[] Tokens, string[] Alternatives, string Explanation, Guid[] WordIds, string? AudioPath, string[][]? Distractors = null);
 public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath);
 public sealed record BookMaterial(string Title, string Description, MaterialChapter[] Chapters, string LiteraryTranslation = "",
@@ -137,7 +137,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         if (kind == "word")
         {
             var p = Parse<WordMaterial>(payloadJson);
-            var word = new WordEntry { Ossetian = p.Ossetian, Russian = p.Russian, Example = p.Example, AudioPath = p.AudioPath };
+            var word = new WordEntry { Ossetian = p.Ossetian, Russian = p.Russian, Example = p.Example, ExampleRussian = p.ExampleRussian, AudioPath = p.AudioPath };
             db.Words.Add(word); return await SaveNew(word.Id);
         }
         if (kind is "audio" or "translation")
@@ -657,7 +657,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     }
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonOptions) ?? throw new ArgumentException("Invalid material payload");
-    private static string Capture(WordEntry x) => JsonSerializer.Serialize(new WordMaterial(x.Ossetian, x.Russian, x.Example, x.AudioPath), JsonOptions);
+    private static string Capture(WordEntry x) => JsonSerializer.Serialize(new WordMaterial(x.Ossetian, x.Russian, x.Example, x.AudioPath, x.ExampleRussian), JsonOptions);
     private static string Capture(Exercise x) => x.Kind == "listening"
         ? JsonSerializer.Serialize(new ListeningMaterial(x.RussianPrompt, Parse<string[]>(x.OptionsJson), x.CorrectOption,
             x.Transcript, x.Explanation, x.AudioPath), JsonOptions)
@@ -669,7 +669,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         x.TranslationReviewed ? x.LiteraryTranslation : x.DraftTranslation, x.Authors, x.Difficulty, x.CoverImagePath,
         Parse<ReadingIllustration[]>(x.IllustrationsJson), x.TranslationReviewed,
         BookCoverDesign.Read(x.CoverDesignJson, x.Title)), JsonOptions);
-    private static void Apply(WordEntry x, WordMaterial p) { x.Ossetian = p.Ossetian; x.Russian = p.Russian; x.Example = p.Example; x.AudioPath = p.AudioPath; }
+    private static void Apply(WordEntry x, WordMaterial p) { x.Ossetian = p.Ossetian; x.Russian = p.Russian; x.Example = p.Example; x.ExampleRussian = p.ExampleRussian; x.AudioPath = p.AudioPath; }
     private static void Apply(Exercise x, ExerciseMaterial p)
     {
         x.RussianPrompt = p.RussianPrompt; x.OssetianAnswer = p.OssetianAnswer; x.Explanation = p.Explanation; x.AudioPath = p.AudioPath;

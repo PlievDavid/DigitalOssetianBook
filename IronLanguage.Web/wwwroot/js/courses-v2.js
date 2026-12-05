@@ -669,6 +669,11 @@
         flip.append(append(node('span', null, 'cv-word-faces'), front, back));
         const details = node('div', null, 'cv-word-details');
         if (word.example) details.append(node('p', word.example));
+        if (word.exampleRussian) {
+          const translation = node('p', word.exampleRussian);
+          translation.lang = 'ru';
+          details.append(translation);
+        }
         if (word.audioPath) {
           const audio = new Audio(word.audioPath);
           audio.preload = 'none';

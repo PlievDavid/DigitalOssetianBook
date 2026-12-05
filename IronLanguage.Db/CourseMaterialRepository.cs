@@ -123,7 +123,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
             switch (kind)
             {
                 case "word" when JsonSerializer.Deserialize<WordMaterial>(payload, Json) is { } word:
-                    return (word.Example, null, [word.Russian]);
+                    return (string.Join(" — ", new[] { word.Example, word.ExampleRussian }.Where(text => !string.IsNullOrWhiteSpace(text))), null, [word.Russian]);
                 case "matching" when JsonSerializer.Deserialize<MatchingMaterial>(payload, Json)?.Pairs is { Length: > 0 } pairs &&
                     pairs.All(pair => pair is not null && !string.IsNullOrWhiteSpace(pair.Left) && !string.IsNullOrWhiteSpace(pair.Right)):
                     return (null, null, pairs.Select(pair => $"{pair.Left} — {pair.Right}").ToArray());
@@ -171,7 +171,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
             "AudioPath", "RussianPrompt" AS "Fragment"
         FROM "Exercises" WHERE "Published" AND NOT "Archived"
         UNION ALL
-        SELECT "Id", 'word', "Ossetian", json_build_object('ossetian', "Ossetian", 'russian', "Russian", 'example', "Example", 'audioPath', "AudioPath")::text, "AudioPath", "Russian" FROM "Words" WHERE "Published" AND NOT "Archived"
+        SELECT "Id", 'word', "Ossetian", json_build_object('ossetian', "Ossetian", 'russian', "Russian", 'example', "Example", 'exampleRussian', "ExampleRussian", 'audioPath', "AudioPath")::text, "AudioPath", "Russian" FROM "Words" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'matching', "Title", "ScriptJson", NULL, NULL FROM "Matchings" WHERE "Published" AND NOT "Archived"
         UNION ALL

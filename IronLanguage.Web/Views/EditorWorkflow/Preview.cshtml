@@ -34,6 +34,7 @@
         {
             <h2>@OssetianText.LowercaseWord(Model.Word.Ossetian)</h2><p class="editor-preview-translation">@Model.Word.Russian</p>
             @if (!string.IsNullOrWhiteSpace(Model.Word.Example)) { <p>@Model.Word.Example</p> }
+            @if (!string.IsNullOrWhiteSpace(Model.Word.ExampleRussian)) { <p lang="ru">@Model.Word.ExampleRussian</p> }
             @if (Model.Word.AudioPath is not null) { <audio controls src="@Model.Word.AudioPath"></audio> }
         }
         else if (practicePartial is not null)

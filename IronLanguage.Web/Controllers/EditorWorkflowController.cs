@@ -362,7 +362,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             if (ModelState.IsValid)
             {
                 var audio = model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath;
-                payload = JsonSerializer.Serialize(new WordMaterial(model.Ossetian.Trim(), model.Russian.Trim(), model.Example.Trim(), audio), JsonOptions);
+                payload = JsonSerializer.Serialize(new WordMaterial(model.Ossetian.Trim(), model.Russian.Trim(), model.Example.Trim(), audio, model.ExampleRussian?.Trim()), JsonOptions);
             }
         }
         else if (kind is "audio" or "translation")
