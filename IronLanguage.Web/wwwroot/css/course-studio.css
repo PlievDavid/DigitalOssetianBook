@@ -1,4 +1,5 @@
 .course-studio { --cs-canvas:var(--theme-sage); --cs-line:var(--theme-border); padding-top:12px; }
+.green-theme .courses-v2.course-studio { padding-bottom:0; }
 .course-studio svg,.cs-dialog svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 .cs-context { display:flex; justify-content:space-between; gap:20px; align-items:center; padding:6px 0 22px; }
 .cs-back { color:var(--theme-muted); font-size:14px; }
@@ -6,6 +7,17 @@
 .cs-save-state:before { content:''; width:6px; height:6px; border-radius:50%; background:var(--theme-success); }
 .cs-save-state[data-state="pending"]:before { background:var(--theme-amber); }
 .cs-save-state[data-state="error"] { color:var(--theme-error); }
+.cs-save-bar { position:sticky; bottom:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:8px; padding:10px 0; border-top:1px solid var(--cs-line); background:color-mix(in srgb,var(--theme-surface) 88%,transparent); backdrop-filter:blur(8px); }
+.cs-save-bar-state { min-width:0; }
+.cs-save-bar .cs-save-state { text-align:left; }
+.cs-save-bar .cs-save-bar-button { background:var(--theme-green); border-color:var(--theme-green); color:#fff; padding-inline:20px; }
+.cs-save-bar .cs-save-bar-button:hover { background:var(--theme-green-hover); }
+@media(max-width:700px) {
+  .cs-save-bar { justify-content:flex-end; padding:8px 0; border-top:0; background:transparent; backdrop-filter:none; }
+  .cs-save-bar-state { display:none; }
+  .cs-save-bar .cs-save-bar-button { box-shadow:0 6px 18px #172c2326; }
+}
+@media(max-width:599px) { .cs-save-bar { bottom:calc(var(--theme-bottom-height) + env(safe-area-inset-bottom)); padding-inline:2px; } }
 .cs-header { display:flex; align-items:center; justify-content:space-between; gap:28px; padding-bottom:26px; }
 .cs-course-title { font:600 28px/1.25 var(--theme-heading-font); margin:0 0 10px; max-width:650px; overflow-wrap:anywhere; letter-spacing:-.025em; }
 .green-theme .courses-v2.course-studio .cs-course-title { font-size:28px; line-height:1.25; margin:0 0 10px; }

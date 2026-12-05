@@ -20,7 +20,15 @@ window.AdamCourseStudio = async function (ui) {
   const action = (label, handler, glyph, cls = 'cs-action') => { const b = button('', handler, cls); if (glyph) b.append(icon(glyph)); b.append(node('span', label)); return b; };
   const iconButton = (label, handler, glyph = 'dots') => { const b = button('', handler, 'cs-icon'); b.setAttribute('aria-label', label); b.title = label; b.append(icon(glyph)); return b; };
   const uuid = () => crypto.randomUUID();
+  const saveStates = [];
+  const setSaveState = (text, state) => {
+    for (const el of saveStates) {
+      el.textContent = text;
+      if (state) el.dataset.state = state; else delete el.dataset.state;
+    }
+  };
   const status = node('span', 'Все изменения сохранены', 'cs-save-state'); status.setAttribute('role', 'status');
+  saveStates.push(status);
   const canvas = node('div', null, 'cs-canvas'), sidebar = node('aside', null, 'cs-program'), content = node('div', null, 'cs-workspace');
   const title = node('h1', draft.title, 'cs-course-title');
   const recovery = node('div', null, 'cv-notice error'); recovery.hidden = true;
@@ -46,7 +54,7 @@ window.AdamCourseStudio = async function (ui) {
     }).catch(() => { /* A temporary failure leaves the last confirmed status visible. */ }).finally(() => { accessRequest = null; });
   }
   const dirty = () => {
-    changed++; setDirty(true); status.textContent = 'Сохраняем изменения…'; status.dataset.state = 'pending';
+    changed++; setDirty(true); setSaveState('Сохраняем изменения…', 'pending');
     clearTimeout(timer); timer = setTimeout(() => save().catch(showError), 900);
   };
   async function save() {
@@ -57,8 +65,8 @@ window.AdamCourseStudio = async function (ui) {
     const revision = changed;
     saving = api(`/author/courses/${id}/draft`, { method: 'PATCH', body: JSON.stringify({ stamp, draft }) }).then(result => {
       stamp = result.draftStamp; saved = revision; setDirty(saved !== changed);
-      status.textContent = saved === changed ? 'Все изменения сохранены' : 'Сохраняем изменения…'; status.dataset.state = saved === changed ? 'saved' : 'pending';
-    }).catch(e => { status.textContent = 'Не удалось сохранить'; status.dataset.state = 'error'; conflict = e.status === 409; if (conflict) recovery.hidden = false; throw e; }).finally(() => saving = null);
+      setSaveState(saved === changed ? 'Все изменения сохранены' : 'Сохраняем изменения…', saved === changed ? 'saved' : 'pending');
+    }).catch(e => { setSaveState('Не удалось сохранить', 'error'); conflict = e.status === 409; if (conflict) recovery.hidden = false; throw e; }).finally(() => saving = null);
     await saving; if (saved !== changed) return save();
   }
   function modal(titleText, build) {
@@ -520,6 +528,17 @@ window.AdamCourseStudio = async function (ui) {
   const previewButton = action('Предпросмотр', preview, 'eye');
   previewButton.setAttribute('aria-label', 'Предпросмотр'); previewButton.title = 'Предпросмотр';
   const saveButton = action('Сохранить', e => run(e.currentTarget, save), null, 'cs-save-button');
+  const bottomStatus = node('span', 'Все изменения сохранены', 'cs-save-state');
+  // Визуальный дубль статуса: единственная live-область остаётся в шапке.
+  bottomStatus.setAttribute('aria-hidden', 'true');
+  saveStates.push(bottomStatus);
+  const bottomSaveButton = action('Сохранить', e => run(e.currentTarget, save), 'check', 'cs-save-button cs-save-bar-button');
+  // Отличимое доступное имя, чтобы верхняя и нижняя кнопки не путались в тестах и скринридерах.
+  bottomSaveButton.setAttribute('aria-label', 'Сохранить изменения');
+  const saveBar = append(node('footer', null, 'cs-save-bar'),
+    append(node('div', null, 'cs-save-bar-state'), bottomStatus),
+    actions(bottomSaveButton));
+  saveBar.setAttribute('aria-label', 'Сохранение курса');
   function confirmCourseDeletion() {
     modal('Удалить курс навсегда?', (dialog, close) => {
       dialog.classList.add('cs-delete-dialog');
@@ -607,7 +626,7 @@ window.AdamCourseStudio = async function (ui) {
   recovery.append(node('p', 'Этот курс изменён в другой вкладке. Скачайте свои правки перед загрузкой актуальной версии.'), actions(action('Скачать правки', () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' })); const a = link('Скачать', url); a.download = 'course-draft.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }), action('Загрузить сохранённое', async () => { if (await confirm('Загрузить сохранённый курс?', 'Локальные изменения будут заменены. Убедитесь, что скачали нужные правки.', 'Загрузить')) { setDirty(false); location.reload(); } })));
-  append(content, sidebar, canvas); root.append(recovery, content);
+  append(content, sidebar, canvas); root.append(recovery, content, saveBar);
   if (!draft.modules.length) tab = 'settings';
   draw();
   const returnUrl = new URL(location.href);
