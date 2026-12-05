@@ -16,7 +16,7 @@ export function renderTheoryMedia(media, node, framed = false) {
     asset.preload = 'metadata';
     asset.setAttribute('aria-label', media.caption || 'Видео к объяснению');
   } else {
-    asset.alt = media.alt || '';
+    asset.alt = media.alt?.trim() || (media.caption?.trim() ? '' : 'Изображение к объяснению');
     asset.decoding = 'async';
   }
   asset.addEventListener('error', () => {
@@ -116,7 +116,7 @@ export function editTheoryMedia(courseId, initial, update, { node, action, field
   const cancel = action('Отменить загрузку', () => request?.abort());
   cancel.hidden = true;
   section.append(node('h3', 'Изображения или видео'),
-    node('p', 'До 10 изображений JPEG, PNG или WebP по 5 МБ. Можно выбрать одно видео MP4 или WebM до 80 МБ.', 'cs-help'),
+    node('p', 'До 10 изображений по 5 МБ или одно видео до 80 МБ. Для публикации блока нужен текст или вложение.', 'cs-help'),
     input, actions(choose, cancel), progress, feedback, metadata);
 
   function sync() { update(items.map(media => ({ ...media }))); }
@@ -130,28 +130,17 @@ export function editTheoryMedia(courseId, initial, update, { node, action, field
     choose.hidden = hasVideo || items.length >= 10;
     items.forEach((media, index) => {
       const video = videoPattern.test(media.file);
-      const group = node('fieldset', null, 'cs-theory-media-item');
+      const group = node('div', null, 'cs-theory-media-item');
+      const name = video ? 'Видео' : 'Изображение ' + (index + 1);
       group.tabIndex = -1;
-      group.append(node('legend', video ? 'Видео' : `Изображение ${index + 1}`));
-      const figure = authorTheoryMedia([media], node);
-      const caption = field('Подпись к вложению', media.caption, value => {
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', name);
+      const figure = authorTheoryMedia([{ ...media, caption: '' }], node);
+      const caption = field('Подпись (необязательно)', media.caption, value => {
         media.caption = value;
         sync();
-        let label = figure.querySelector('figcaption');
-        if (!label && value) { label = node('figcaption'); figure.append(label); }
-        if (label) label.textContent = value;
-        figure.querySelector('video')?.setAttribute('aria-label', value || 'Видео к объяснению');
       }, { max: 300 });
-      group.append(figure, caption);
-      if (!video) {
-        const alt = field('Описание изображения', media.alt, value => {
-          media.alt = value;
-          sync();
-          figure.querySelector('img').alt = value;
-        }, { max: 300 });
-        alt.querySelector('input').setAttribute('aria-required', 'true');
-        group.append(alt);
-      }
+      group.append(figure, node('strong', name, 'cs-theory-media-name'), caption);
       const move = offset => {
         const target = index + offset;
         [items[index], items[target]] = [items[target], items[index]];

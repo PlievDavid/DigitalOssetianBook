@@ -70,7 +70,9 @@ CourseDraft WithTheory(CourseDraftBlock theory) => draft with { Modules = [modul
 }] };
 var legacyTheory = block with { TheoryMedia = photo };
 var galleryTheory = block with { TheoryImages = [photo, otherPhoto] };
-foreach (var mediaBlock in new[] { legacyTheory, galleryTheory, block with { TheoryMedia = video } })
+foreach (var mediaBlock in new[] { legacyTheory, galleryTheory,
+    galleryTheory with { Text = "", TheoryImages = [photo with { Alt = "" }, otherPhoto with { Alt = "", Caption = "" }] },
+    block with { TheoryMedia = video } })
 {
     var mediaDraft = WithTheory(mediaBlock);
     CourseAuthoringService.Validate(mediaDraft, true);
@@ -87,7 +89,6 @@ foreach (var invalidGallery in new[] {
     galleryTheory with { TheoryImages = [photo, video] },
     galleryTheory with { TheoryImages = [photo, photo] },
     galleryTheory with { TheoryMedia = video },
-    galleryTheory with { TheoryImages = [photo, otherPhoto with { Alt = "" }] },
     galleryTheory with { TheoryImages = [photo, otherPhoto with { File = "../escape.jpg" }] }
 })
 {

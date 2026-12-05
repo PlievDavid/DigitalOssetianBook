@@ -184,13 +184,35 @@
 .cs-material-item { min-width: 0; padding: .85rem; border: 1px solid var(--line, #dce4df); border-radius: .75rem; overflow-wrap: anywhere; }
 .cs-material-item details { margin-block: .5rem; }
 .cs-material-item img, .cs-material-item audio { max-width: 100%; }
-.cs-theory-media { display: grid; gap: 10px; margin-block: 16px; padding: 16px; border: 1px solid var(--cv-line, var(--theme-border)); border-radius: 12px; background: var(--theme-surface); min-width: 0; }
+.cs-theory-media { display: grid; gap: 8px; margin-block: 16px; padding-block-start: 12px; border-block-start: 1px solid var(--theme-border); min-width: 0; }
+.cs-theory-media h3 { font-size: 1rem; }
+.cs-lesson-name { margin-block-start: 4px; }
 .cs-theory-media h3, .cs-theory-media p, .cs-theory-media figure { margin: 0; }
 .cs-theory-media .cv-actions { flex-wrap: wrap; }
 .cs-theory-media progress { width: 100%; max-width: 360px; accent-color: var(--theme-green); }
 .cs-theory-media-feedback { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .cs-theory-media-feedback:empty, .cs-theory-media-fields:empty, .cs-theory-media [hidden] { display: none; }
-.cs-theory-media-fields { display: grid; gap: 10px; }
+.cs-theory-media-fields { display: grid; }
 .cs-dialog .cs-action[aria-pressed="true"] { background: var(--course-tonal, #edf2e7); }
 
-.cs-theory-media-item { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--theme-border); border-radius: 8px; }
+.cs-theory-media-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-areas: "preview name" "preview caption" ". actions";
+  align-items: start;
+  gap: 4px 12px;
+  min-width: 0;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--theme-border);
+}
+.cs-theory-media-item .cv-theory-media { grid-area: preview; align-self: center; }
+.cs-theory-media-item .cv-theory-media img { width: 64px; height: 64px; background: var(--theme-bg); }
+.cs-theory-media-item:has(video) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "preview" "caption" "actions"; }
+.cs-theory-media-item video { max-width: 320px; }
+.cs-theory-media-name { grid-area: name; font-size: .875rem; }
+.cs-theory-media-item .cv-field { grid-area: caption; margin: 0; }
+.cs-theory-media-item .cv-actions { grid-area: actions; margin: 0; gap: 4px; }
+.cs-theory-media-item .cs-action { padding-inline: 8px; }
+@media (max-width: 520px) {
+  .cs-theory-media-item:not(:has(video)) { grid-template-areas: "preview name" "preview caption" "actions actions"; }
+}
