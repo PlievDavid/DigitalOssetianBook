@@ -622,7 +622,7 @@
   }
   async function player(id) {
     await import('/js/course-rich-text.js');
-    const { renderTheoryMedia } = await import('/js/course-theory-media.js');
+    const { renderTheoryGallery } = await import('/js/course-theory-media.js');
     const entry = new URLSearchParams(location.search);
     let state, disposePlayer, refreshing = false, pendingExerciseRequests = 0;
     shell(); root.classList.add('cv-lesson-page'); const area = node('div', null, 'cv-player'); root.append(area);
@@ -845,7 +845,7 @@
         next.hidden = true;
       }
       else if (b.kind === 'theory') {
-        const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(b), renderTheoryMedia(b.theoryMedia, node));
+        const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(b), renderTheoryGallery(b.theoryImages ?? (b.theoryMedia ? [b.theoryMedia] : []), node));
         body.dataset.alignment = b.alignment || '';
         card.append(body);
       }

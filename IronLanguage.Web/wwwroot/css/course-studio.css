@@ -192,3 +192,5 @@
 .cs-theory-media-feedback:empty, .cs-theory-media-fields:empty, .cs-theory-media [hidden] { display: none; }
 .cs-theory-media-fields { display: grid; gap: 10px; }
 .cs-dialog .cs-action[aria-pressed="true"] { background: var(--course-tonal, #edf2e7); }
+
+.cs-theory-media-item { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--theme-border); border-radius: 8px; }

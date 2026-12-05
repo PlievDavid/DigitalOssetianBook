@@ -62,6 +62,39 @@ Check(Fingerprint(publishedExercise) == Fingerprint(publishedExercise with { Ric
     "Оформление описания упражнения не должно сбрасывать зачёт");
 Check(Fingerprint(block) != Fingerprint(block with { RichText = formatting }),
     "Изменение форматирования теории должно сбрасывать зачёт");
+var photo = new CourseTheoryMedia(new string('a', 32) + ".png", "Подпись", "Описание");
+var otherPhoto = new CourseTheoryMedia(new string('b', 32) + ".jpg", Alt: "Второе изображение");
+var video = new CourseTheoryMedia(new string('c', 32) + ".mp4");
+CourseDraft WithTheory(CourseDraftBlock theory) => draft with { Modules = [module with {
+    Lessons = [lesson with { Blocks = [theory] }]
+}] };
+var legacyTheory = block with { TheoryMedia = photo };
+var galleryTheory = block with { TheoryImages = [photo, otherPhoto] };
+foreach (var mediaBlock in new[] { legacyTheory, galleryTheory, block with { TheoryMedia = video } })
+{
+    var mediaDraft = WithTheory(mediaBlock);
+    CourseAuthoringService.Validate(mediaDraft, true);
+    var restored = JsonSerializer.Deserialize<CourseDraft>(
+        JsonSerializer.Serialize(mediaDraft, CourseAuthoringService.JsonOptions), CourseAuthoringService.JsonOptions)!
+        .Modules[0].Lessons[0].Blocks[0];
+    Check(mediaBlock.Attachments().SequenceEqual(restored.Attachments()), "Вложения меняются при сохранении снимка");
+    Check(Fingerprint(mediaBlock) == Fingerprint(restored), "Перечитывание вложений не должно сбрасывать зачёт");
+}
+Check(Fingerprint(galleryTheory) == Fingerprint(galleryTheory with { TheoryImages = [otherPhoto, photo with { Caption = "Новая подпись" }] }),
+    "Порядок и подпись изображений не должны сбрасывать зачёт");
+Check(Fingerprint(galleryTheory) != Fingerprint(legacyTheory), "Изменение набора изображений должно влиять на зачёт");
+foreach (var invalidGallery in new[] {
+    galleryTheory with { TheoryImages = [photo, video] },
+    galleryTheory with { TheoryImages = [photo, photo] },
+    galleryTheory with { TheoryMedia = video },
+    galleryTheory with { TheoryImages = [photo, otherPhoto with { Alt = "" }] },
+    galleryTheory with { TheoryImages = [photo, otherPhoto with { File = "../escape.jpg" }] }
+})
+{
+    var rejected = false;
+    try { CourseAuthoringService.Validate(WithTheory(invalidGallery), true); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Некорректная карусель прошла проверку");
+}
 var rich = block with { RichText = JsonSerializer.SerializeToElement(new { ops = new[] { new { insert = "Ӕ ӕ\n", attributes = new { bold = true, color = "#173f32", size = "22px" } } } }) };
 Check(CourseRichText.PlainText(rich) == "Ӕ ӕ", "Форматирование потеряло осетинские символы");
 var formatted = JsonSerializer.Deserialize<JsonElement>("""{"ops":[{"insert":"Ӕ ӕ"},{"insert":"\n","attributes":{"align":"center","indent":2}}]}""");

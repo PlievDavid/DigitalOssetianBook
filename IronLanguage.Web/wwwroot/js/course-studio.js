@@ -4,6 +4,7 @@ window.AdamCourseStudio = async function (ui) {
   const { cropCoursePhoto } = await import('/js/course-cover-crop.js');
   await import('/js/course-rich-text.js'); await window.AdamCourseRichText.load();
   const { authorTheoryMedia, editTheoryMedia } = await import('/js/course-theory-media.js');
+  const theoryAttachments = block => block.theoryImages ?? (block.theoryMedia ? [block.theoryMedia] : []);
   const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/css/course-studio.css'; document.head.append(style);
   const id = location.pathname.split('/').pop();
   const course = await api(`/author/courses/${id}`);
@@ -407,7 +408,11 @@ window.AdamCourseStudio = async function (ui) {
             b.alignment = value || null;
             dirty();
           }, { values: [{ value: '', label: 'По левому краю' }, { value: 'center', label: 'По центру' }, { value: 'right', label: 'По правому краю' }] }));
-          const attachment = editTheoryMedia(id, b.theoryMedia, media => { b.theoryMedia = media; dirty(); }, {
+          const attachment = editTheoryMedia(id, theoryAttachments(b), items => {
+            b.theoryMedia = items.length === 1 ? items[0] : null;
+            b.theoryImages = items.length > 1 ? items : null;
+            dirty();
+          }, {
             node, action, field, actions, busy: value => {
               uploadingTheory = value;
               done.disabled = value;
@@ -438,7 +443,7 @@ window.AdamCourseStudio = async function (ui) {
     canvas.append(action('Добавить блок', () => addBlock(lesson), 'plus', 'cs-add-block'));
   }
   function theoryContent(block) {
-    const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(block), authorTheoryMedia(block.theoryMedia, node));
+    const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(block), authorTheoryMedia(theoryAttachments(block), node));
     body.dataset.alignment = block.alignment || '';
     return body;
   }

@@ -667,3 +667,9 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 .course-exercise-author-title { font-weight:600; }
 .course-exercise-description { color:var(--theme-muted); }
 .green-theme .cv-lesson-page .course-exercise-heading h2 { font-size:24px; line-height:1.4; }
+
+.cv-theory-gallery { min-width: 0; }
+.cv-theory-gallery-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.cv-theory-gallery-controls .button { min-height: 44px; }
+.cr-block-content[data-alignment="center"] .cv-theory-gallery-controls { justify-content: center; }
+.cr-block-content[data-alignment="right"] .cv-theory-gallery-controls { justify-content: end; }

@@ -30,19 +30,52 @@ export function renderTheoryMedia(media, node) {
   return figure;
 }
 
-export function authorTheoryMedia(media, node) {
-  return media ? renderTheoryMedia({ ...media, video: videoPattern.test(media.file), url: '/api/v1/author/theory-media/' + encodeURIComponent(media.file) }, node) : null;
+export function renderTheoryGallery(items, node) {
+  if (!items.length) return null;
+  if (items.length === 1) return renderTheoryMedia(items[0], node);
+  const gallery = node('section', null, 'cv-theory-gallery');
+  gallery.setAttribute('aria-label', 'Изображения к объяснению');
+  const slide = node('div');
+  const position = node('span');
+  position.setAttribute('role', 'status');
+  const previous = node('button', 'Назад', 'button secondary');
+  const next = node('button', 'Вперёд', 'button secondary');
+  previous.type = next.type = 'button';
+  previous.setAttribute('aria-label', 'Предыдущее изображение');
+  next.setAttribute('aria-label', 'Следующее изображение');
+  const controls = node('div', null, 'cv-theory-gallery-controls');
+  controls.append(previous, position, next);
+  gallery.append(slide, controls);
+  let index = 0;
+  function show(offset) {
+    index = (index + offset + items.length) % items.length;
+    slide.replaceChildren(renderTheoryMedia(items[index], node));
+    position.textContent = `${index + 1} из ${items.length}`;
+  }
+  previous.addEventListener('click', () => show(-1));
+  next.addEventListener('click', () => show(1));
+  gallery.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    show(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  show(0);
+  return gallery;
 }
 
-export function editTheoryMedia(courseId, media, update, { node, action, field, actions, busy }) {
+export function authorTheoryMedia(items, node) {
+  return renderTheoryGallery(items.map(media => ({ ...media, video: videoPattern.test(media.file),
+    url: '/api/v1/author/theory-media/' + encodeURIComponent(media.file) })), node);
+}
+
+export function editTheoryMedia(courseId, initial, update, { node, action, field, actions, busy }) {
+  const items = [...initial];
   const section = node('section', null, 'cs-theory-media');
-  const preview = node('div');
   const metadata = node('div', null, 'cs-theory-media-fields');
   const feedback = node('p', null, 'cs-theory-media-feedback');
   feedback.setAttribute('role', 'status');
   const input = node('input');
   input.type = 'file';
-  input.accept = '.jpg,.jpeg,.png,.webp,.mp4,.webm';
   input.hidden = true;
   const progress = node('progress');
   progress.max = 100;
@@ -50,44 +83,66 @@ export function editTheoryMedia(courseId, media, update, { node, action, field, 
   progress.hidden = true;
   let request;
   const choose = action('', () => input.click(), 'plus', 'cs-save-button');
-  const remove = action('Убрать вложение', () => {
-    media = null;
-    update(null);
-    draw();
-    feedback.textContent = 'Вложение убрано из черновика.';
-    choose.focus();
-  });
   const cancel = action('Отменить загрузку', () => request?.abort());
   cancel.hidden = true;
-  const controls = actions(choose, remove, cancel);
-  section.append(node('h3', 'Фото или видео'), node('p', 'JPEG, PNG и WebP до 5 МБ. MP4 и WebM до 80 МБ.', 'cs-help'),
-    preview, input, controls, progress, feedback, metadata);
+  section.append(node('h3', 'Изображения или видео'),
+    node('p', 'До 10 изображений JPEG, PNG или WebP по 5 МБ. Можно выбрать одно видео MP4 или WebM до 80 МБ.', 'cs-help'),
+    input, actions(choose, cancel), progress, feedback, metadata);
 
-  function draw() {
-    const figure = authorTheoryMedia(media, node);
-    preview.replaceChildren(...(figure ? [figure] : []));
+  function sync() { update(items.map(media => ({ ...media }))); }
+
+  function draw(focusIndex) {
     metadata.replaceChildren();
-    choose.querySelector('span').textContent = media ? 'Заменить файл' : 'Выбрать файл';
-    remove.hidden = !media || Boolean(request);
-    if (!media) return;
-    const caption = field('Подпись к вложению', media.caption, value => {
-      media.caption = value;
-      update({ ...media });
-      let label = figure.querySelector('figcaption');
-      if (!label && value) { label = node('figcaption'); figure.append(label); }
-      if (label) label.textContent = value;
-      figure.querySelector('video')?.setAttribute('aria-label', value || 'Видео к объяснению');
-    }, { max: 300 });
-    metadata.append(caption);
-    if (!videoPattern.test(media.file)) {
-      const alt = field('Описание изображения', media.alt, value => {
-        media.alt = value;
-        update({ ...media });
-        figure.querySelector('img').alt = value;
+    const hasVideo = videoPattern.test(items[0]?.file);
+    input.accept = items.length ? '.jpg,.jpeg,.png,.webp' : '.jpg,.jpeg,.png,.webp,.mp4,.webm';
+    choose.querySelector('span').textContent = items.length ? 'Добавить изображение' : 'Выбрать файл';
+    choose.disabled = hasVideo || items.length >= 10 || Boolean(request);
+    choose.hidden = hasVideo || items.length >= 10;
+    items.forEach((media, index) => {
+      const video = videoPattern.test(media.file);
+      const group = node('fieldset', null, 'cs-theory-media-item');
+      group.tabIndex = -1;
+      group.append(node('legend', video ? 'Видео' : `Изображение ${index + 1}`));
+      const figure = authorTheoryMedia([media], node);
+      const caption = field('Подпись к вложению', media.caption, value => {
+        media.caption = value;
+        sync();
+        let label = figure.querySelector('figcaption');
+        if (!label && value) { label = node('figcaption'); figure.append(label); }
+        if (label) label.textContent = value;
+        figure.querySelector('video')?.setAttribute('aria-label', value || 'Видео к объяснению');
       }, { max: 300 });
-      alt.querySelector('input').setAttribute('aria-required', 'true');
-      metadata.append(alt, node('p', 'Кратко опишите, что на изображении. Описание нужно для публикации.', 'cs-help'));
-    }
+      group.append(figure, caption);
+      if (!video) {
+        const alt = field('Описание изображения', media.alt, value => {
+          media.alt = value;
+          sync();
+          figure.querySelector('img').alt = value;
+        }, { max: 300 });
+        alt.querySelector('input').setAttribute('aria-required', 'true');
+        group.append(alt);
+      }
+      const move = offset => {
+        const target = index + offset;
+        [items[index], items[target]] = [items[target], items[index]];
+        sync();
+        draw(target);
+        status(`Изображение перемещено на позицию ${target + 1}.`);
+      };
+      const up = action('Выше', () => move(-1));
+      const down = action('Ниже', () => move(1));
+      up.disabled = index === 0;
+      down.disabled = index === items.length - 1;
+      const remove = action('Убрать вложение', () => {
+        items.splice(index, 1);
+        sync();
+        draw(Math.min(index, items.length - 1));
+        status('Вложение убрано из черновика.');
+      });
+      group.append(actions(items.length > 1 ? up : null, items.length > 1 ? down : null, remove));
+      metadata.append(group);
+    });
+    if (focusIndex != null) (metadata.children[focusIndex] || choose).focus();
   }
 
   function status(message, failed = false) {
@@ -101,6 +156,10 @@ export function editTheoryMedia(courseId, media, update, { node, action, field, 
     if (!file || request) return;
     const video = videoPattern.test(file.name);
     if (!video && !imagePattern.test(file.name)) { status('Выберите JPEG, PNG, WebP, MP4 или WebM.', true); return; }
+    if (items.length >= 10 || (items.length && (video || videoPattern.test(items[0].file)))) {
+      status('Добавьте изображения или оставьте одно видео.', true);
+      return;
+    }
     if (file.size === 0 || file.size > (video ? videoLimit : imageLimit)) {
       status(video ? 'Выберите непустое видео размером до 80 МБ.' : 'Выберите непустое фото размером до 5 МБ.', true);
       return;
@@ -114,7 +173,7 @@ export function editTheoryMedia(courseId, media, update, { node, action, field, 
     const token = document.querySelector('#api-antiforgery input[name="__RequestVerificationToken"]')?.value;
     if (token) upload.setRequestHeader('RequestVerificationToken', token);
     choose.disabled = true;
-    remove.hidden = true;
+    metadata.inert = true;
     cancel.hidden = false;
     progress.hidden = false;
     progress.removeAttribute('value');
@@ -127,9 +186,8 @@ export function editTheoryMedia(courseId, media, update, { node, action, field, 
         status(response?.error ?? 'Не удалось загрузить файл. Выберите его ещё раз.', true);
         return;
       }
-      media = { file: response.file, caption: media?.caption ?? '', alt: '' };
-      update({ ...media });
-      draw();
+      items.push({ file: response.file, caption: '', alt: '' });
+      sync();
       status(video ? 'Видео добавлено.' : 'Фото добавлено.');
     });
     upload.addEventListener('error', () => status('Связь прервалась. Попробуйте загрузить файл ещё раз.', true));
@@ -137,8 +195,8 @@ export function editTheoryMedia(courseId, media, update, { node, action, field, 
     upload.addEventListener('loadend', () => {
       request = null;
       busy(false);
-      choose.disabled = false;
-      remove.hidden = !media;
+      metadata.inert = false;
+      draw(items.length - 1);
       cancel.hidden = true;
       progress.hidden = true;
       if (section.isConnected && document.activeElement === document.body) choose.focus();
