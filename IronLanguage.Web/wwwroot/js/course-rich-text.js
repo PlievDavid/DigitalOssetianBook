@@ -57,6 +57,15 @@
       wrap.append(hint);
     }
     const quill = new window.Quill(surface, { formats: ['bold', 'italic', 'underline', 'strike', 'font', 'size', 'color', 'background', 'align', 'indent'], modules: { toolbar: false, history: { userOnly: true } } });
+    // Convert text ops after Quill parses the clipboard, keeping formatting and the native undo history.
+    const convertClipboard = quill.clipboard.convert.bind(quill.clipboard);
+    quill.clipboard.convert = (...args) => {
+      const delta = convertClipboard(...args);
+      for (const op of delta.ops) {
+        if (typeof op.insert === 'string') op.insert = op.insert.replaceAll('æ', 'ӕ').replaceAll('Æ', 'Ӕ');
+      }
+      return delta;
+    };
     quill.root.setAttribute('role', 'textbox'); quill.root.setAttribute('aria-label', name); quill.root.setAttribute('aria-multiline', 'true');
     quill.root.setAttribute('aria-keyshortcuts', 'Alt+F10');
     if (block.richText) quill.setContents(block.richText, 'silent'); else quill.setText(block.text || '', 'silent');
