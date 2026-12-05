@@ -27,6 +27,17 @@
     const form = document.querySelector('.admin-change');
     const dialog = document.querySelector('#admin-confirm');
     if (!form || !dialog) return;
+    const actionSelect = form.querySelector('#action');
+    const reason = form.querySelector('#reason');
+    const reasonField = form.querySelector('[data-reason-field]');
+    function updateReason() {
+        const required = ['block', 'revoke-admin', 'revoke-editor'].includes(actionSelect.value);
+        reasonField.hidden = !required;
+        reason.disabled = !required;
+        reason.required = required;
+    }
+    actionSelect.addEventListener('change', updateReason);
+    updateReason();
     const error = document.querySelector('.validation-summary-errors');
     error?.focus();
     let submitting = false;
@@ -36,7 +47,7 @@
         event.preventDefault();
         opener = document.activeElement;
         const action = form.querySelector('#action');
-        dialog.querySelector('#confirm-description').textContent = `${action.selectedOptions[0].textContent}: ${form.dataset.target}. Причина: ${form.querySelector('#reason').value.trim() || 'не указана'}.`;
+        dialog.querySelector('#confirm-description').textContent = `${action.selectedOptions[0].textContent}: ${form.dataset.target}.${reason.disabled ? '' : ` Причина: ${reason.value.trim() || 'не указана'}.`}`;
         dialog.querySelector('[data-confirm]').textContent = action.selectedOptions[0].textContent;
         dialog.showModal();
         dialog.querySelector('[data-cancel]').focus();
