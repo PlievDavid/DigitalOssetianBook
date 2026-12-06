@@ -275,7 +275,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
     public async Task<IActionResult> UploadTheoryMedia(Guid id, IFormFile? file, CancellationToken ct)
     {
         var owner = User.UserId()!.Value;
-        if (await courses.OwnedAccess(id, owner, ct) is null) return NotFound();
+        if (await courses.OwnedAccess(id, owner, ct) is not { Archived: false, BlockReason: null }) return NotFound();
         if (file is null) return BadRequest(new { error = "Выберите фото или видео." });
         try { return Json(new { file = await theoryMedia.Upload(owner, file, ct) }); }
         catch (EndOfStreamException) { return BadRequest(new { error = "Файл загружен не полностью. Выберите его ещё раз." }); }
@@ -289,9 +289,10 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
     [HttpGet("api/v1/course-sessions/{id:guid}/theory-media/{block:guid}")]
     [HttpHead("api/v1/course-sessions/{id:guid}/theory-media/{block:guid}")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> LessonTheoryMedia(Guid id, Guid block, CancellationToken ct)
+    public async Task<IActionResult> LessonTheoryMedia(Guid id, Guid block, CancellationToken ct, [FromQuery] int index = 0)
     {
-        if (!CanAccessSession(id) || await learning.TheoryMedia(id, block, User.UserId(), guests.Owner(HttpContext), ct) is not { } media)
+        if (!ModelState.IsValid || !CanAccessSession(id) ||
+            await learning.TheoryMedia(id, block, User.UserId(), guests.Owner(HttpContext), ct, index) is not { } media)
             return NotFound();
         return StreamTheoryMedia(media.Owner, media.File);
     }

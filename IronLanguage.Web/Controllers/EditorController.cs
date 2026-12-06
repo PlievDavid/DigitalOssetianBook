@@ -42,7 +42,7 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         if (string.IsNullOrWhiteSpace(ossetian) || string.IsNullOrWhiteSpace(russian)) return BadRequest();
         var audioPath = audio is null ? null : await SaveAudio(audio, ct);
         if (audio is not null && audioPath is null) return BadRequest("Неверный аудиофайл.");
-        await catalog.AddWord(new WordEntry { Ossetian = OssetianText.LowercaseWord(ossetian.Trim()), Russian = russian.Trim(), Example = (example ?? "").Trim(), AudioPath = audioPath }, ct);
+        await catalog.AddWord(new WordEntry { Ossetian = OssetianText.FixAe(ossetian.Trim()), Russian = russian.Trim(), Example = (example ?? "").Trim(), AudioPath = audioPath }, ct);
         return RedirectToAction(nameof(Index));
     }
 

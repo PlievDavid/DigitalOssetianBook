@@ -12,8 +12,6 @@ public static class OssetianText
     public static string FixAe(string? value) =>
         string.IsNullOrEmpty(value) ? value ?? "" : value.Replace('æ', 'ӕ').Replace('Æ', 'Ӕ');
 
-    public static string LowercaseWord(string? value) => FixAe(value).ToLowerInvariant();
-
     /// <summary>
     /// Нормализует название главы и текст токенов уже разобранных глав: <c>JsonSerializer</c> экранирует не-ASCII,
     /// поэтому в JSON латинская <c>æ</c> приходит как последовательность <c>\u00e6</c> и пропускается заменой по сырой строке.

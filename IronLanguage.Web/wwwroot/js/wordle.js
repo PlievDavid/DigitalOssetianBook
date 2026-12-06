@@ -256,7 +256,7 @@
     $('share-status').textContent = '';
     const marks = { correct: '🟩', present: '🟨', absent: '⬜' };
     const link = new URL('/games/wordle', window.location.origin).href;
-    const text = `Адам · Пять букв ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
+    const text = `Адӕм · Пять букв ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
     try {
       await navigator.clipboard.writeText(text);
       $('share').textContent = 'Скопировано';

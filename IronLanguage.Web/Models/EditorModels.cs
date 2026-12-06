@@ -82,13 +82,13 @@ public sealed class EditorFormModel
         if (kind == "word")
         {
             var p = JsonSerializer.Deserialize<WordMaterial>(json, options)!;
-            model.Ossetian = OssetianText.LowercaseWord(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExampleRussian = p.ExampleRussian; model.ExistingAudioPath = p.AudioPath;
+            model.Ossetian = OssetianText.FixAe(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExampleRussian = p.ExampleRussian; model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind is "audio" or "translation")
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            if (kind == "audio") model.TokensText = OssetianText.LowercaseWord(string.Join(' ', p.Tokens));
+            if (kind == "audio") model.TokensText = OssetianText.FixAe(string.Join(' ', p.Tokens));
             else
             {
                 var remaining = p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)

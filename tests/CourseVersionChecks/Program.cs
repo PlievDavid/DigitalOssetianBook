@@ -14,6 +14,19 @@ var count = 0;
 void Check(bool value, string message) { if (!value) throw new Exception(message); count++; }
 var draft = new CourseDraft("Проверка Ӕ/ӕ", "Описание", [new(Guid.NewGuid(), "Модуль", [new(Guid.NewGuid(), "Урок", [new(Guid.NewGuid(), "theory", "Теория", "Текст")])])]);
 CourseAuthoringService.Validate(draft, true);
+var describedExercise = new CourseDraftBlock(Guid.NewGuid(), "audio", "Авторское название", "Описание Ӕ")
+    { MaterialId = Guid.NewGuid() };
+var exerciseDraft = draft with { Modules = [draft.Modules[0] with {
+    Lessons = [draft.Modules[0].Lessons[0] with { Blocks = [describedExercise] }]
+}] };
+CourseAuthoringService.Validate(exerciseDraft, true);
+var reopenedExercise = JsonSerializer.Deserialize<CourseDraft>(
+    JsonSerializer.Serialize(exerciseDraft, CourseAuthoringService.JsonOptions),
+    CourseAuthoringService.JsonOptions)!.Modules[0].Lessons[0].Blocks[0];
+Check(reopenedExercise.Title == describedExercise.Title && reopenedExercise.Text == describedExercise.Text,
+    "Название и описание упражнения должны сохраняться в JSON курса");
+Check(CourseRichText.PlainText(reopenedExercise) == describedExercise.Text,
+    "Подготовка публикации должна сохранять описание упражнения");
 foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title = "" }, draft with { AuthorName = new string('а', 151) }, draft with { Modules = [draft.Modules[0], draft.Modules[0]] } })
 {
     var rejected = false;
@@ -23,6 +36,66 @@ foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title 
 var module = draft.Modules[0];
 var lesson = module.Lessons[0];
 var block = lesson.Blocks[0];
+var fingerprintMethod = typeof(CourseLearningService).GetMethod("Fingerprint",
+    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+string Fingerprint(CourseDraftBlock value) => (string)fingerprintMethod.Invoke(null, [value])!;
+var publishedExercise = describedExercise with { PublishedExercise = new Exercise {
+    RussianPrompt = "Подсказка", OssetianAnswer = "Ӕз", TokensJson = "[\"Ӕз\"]"
+} };
+Check(Fingerprint(publishedExercise) == Fingerprint(publishedExercise with { Text = "Новое описание", Title = "Новое название" }),
+    "Описание и название упражнения не должны сбрасывать зачёт");
+Check(Fingerprint(publishedExercise) != Fingerprint(publishedExercise with { MaterialId = Guid.NewGuid() }),
+    "Замена упражнения должна сбрасывать зачёт");
+Check(Fingerprint(publishedExercise) != Fingerprint(publishedExercise with {
+    PublishedExercise = new Exercise { RussianPrompt = "Подсказка", OssetianAnswer = "Другое", TokensJson = "[\"Ӕз\"]" }
+}), "Изменение ответа должно сбрасывать зачёт");
+var publishedActivity = describedExercise with {
+    Kind = "picture", PublishedActivity = new EditorMaterial("picture", Guid.NewGuid(), true, 1, "{\"word\":\"Ӕз\"}")
+};
+Check(Fingerprint(publishedActivity) != Fingerprint(publishedActivity with {
+    PublishedActivity = publishedActivity.PublishedActivity! with { PayloadJson = "{\"word\":\"Другое\"}" }
+}), "Изменение содержимого задания должно сбрасывать зачёт");
+Check(Fingerprint(block) != Fingerprint(block with { Text = "Изменённая теория" }),
+    "Изменение текста теории должно сбрасывать зачёт");
+var formatting = JsonSerializer.Deserialize<JsonElement>("""{"ops":[{"insert":"Текст","attributes":{"bold":true}}]}""");
+Check(Fingerprint(publishedExercise) == Fingerprint(publishedExercise with { RichText = formatting }),
+    "Оформление описания упражнения не должно сбрасывать зачёт");
+Check(Fingerprint(block) != Fingerprint(block with { RichText = formatting }),
+    "Изменение форматирования теории должно сбрасывать зачёт");
+var photo = new CourseTheoryMedia(new string('a', 32) + ".png", "Подпись", "Описание");
+var otherPhoto = new CourseTheoryMedia(new string('b', 32) + ".jpg", Alt: "Второе изображение");
+var video = new CourseTheoryMedia(new string('c', 32) + ".mp4");
+CourseDraft WithTheory(CourseDraftBlock theory) => draft with { Modules = [module with {
+    Lessons = [lesson with { Blocks = [theory] }]
+}] };
+var legacyTheory = block with { TheoryMedia = photo };
+var galleryTheory = block with { TheoryImages = [photo, otherPhoto] };
+foreach (var mediaBlock in new[] { legacyTheory, galleryTheory,
+    galleryTheory with { Text = "", TheoryImages = [photo with { Alt = "" }, otherPhoto with { Alt = "", Caption = "" }] },
+    block with { TheoryMedia = video } })
+{
+    var mediaDraft = WithTheory(mediaBlock);
+    CourseAuthoringService.Validate(mediaDraft, true);
+    var restored = JsonSerializer.Deserialize<CourseDraft>(
+        JsonSerializer.Serialize(mediaDraft, CourseAuthoringService.JsonOptions), CourseAuthoringService.JsonOptions)!
+        .Modules[0].Lessons[0].Blocks[0];
+    Check(mediaBlock.Attachments().SequenceEqual(restored.Attachments()), "Вложения меняются при сохранении снимка");
+    Check(Fingerprint(mediaBlock) == Fingerprint(restored), "Перечитывание вложений не должно сбрасывать зачёт");
+}
+Check(Fingerprint(galleryTheory) == Fingerprint(galleryTheory with { TheoryImages = [otherPhoto, photo with { Caption = "Новая подпись" }] }),
+    "Порядок и подпись изображений не должны сбрасывать зачёт");
+Check(Fingerprint(galleryTheory) != Fingerprint(legacyTheory), "Изменение набора изображений должно влиять на зачёт");
+foreach (var invalidGallery in new[] {
+    galleryTheory with { TheoryImages = [photo, video] },
+    galleryTheory with { TheoryImages = [photo, photo] },
+    galleryTheory with { TheoryMedia = video },
+    galleryTheory with { TheoryImages = [photo, otherPhoto with { File = "../escape.jpg" }] }
+})
+{
+    var rejected = false;
+    try { CourseAuthoringService.Validate(WithTheory(invalidGallery), true); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Некорректная карусель прошла проверку");
+}
 var rich = block with { RichText = JsonSerializer.SerializeToElement(new { ops = new[] { new { insert = "Ӕ ӕ\n", attributes = new { bold = true, color = "#173f32", size = "22px" } } } }) };
 Check(CourseRichText.PlainText(rich) == "Ӕ ӕ", "Форматирование потеряло осетинские символы");
 var formatted = JsonSerializer.Deserialize<JsonElement>("""{"ops":[{"insert":"Ӕ ӕ"},{"insert":"\n","attributes":{"align":"center","indent":2}}]}""");
@@ -667,8 +740,8 @@ try
         using var process = Process.Start(browser)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync(); Console.Write(await output); Console.Error.Write(await error); Check(process.ExitCode == 0, "Браузерная проверка не прошла");
-        Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "чиныг" && word.Russian == "книга", ct),
-            "Новое слово должно храниться в строчном регистре");
+        Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
+            "Новое слово должно храниться в авторском регистре");
     }
     Console.WriteLine($"Проверок пройдено: {count}. Изолированная схема будет удалена.");
 }

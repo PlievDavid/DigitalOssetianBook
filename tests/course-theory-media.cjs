@@ -29,8 +29,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await media.getByRole('status').filter({ hasText: 'Фото добавлено.' }).waitFor();
   let saved = await save();
   const issues = (await api(page, url + '/publication-issues')).data;
-  check(!issues.some(issue => issue.blockId === block.id && issue.message.includes('описание изображения')), 'Фото требует описание при публикации');
-  check((await publish(saved)).status === 200, 'Фото без описания не публикуется');
+  check(!issues.some(issue => issue.blockId === block.id), 'Фото без подписи и описания должно быть готово к публикации');
   const storedImage = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryMedia;
   const authorImage = base + '/api/v1/author/theory-media/' + storedImage.file;
   check((await author.request.get(authorImage)).status() === 200, 'Автор не может открыть своё фото');
@@ -47,7 +46,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   } finally { await other.close(); }
   await open();
   await media.getByLabel('Описание изображения').fill('Изображение для проверки');
-  await media.getByLabel('Подпись к вложению').fill('Подпись к фото');
+  await media.getByLabel('Подпись (необязательно)').fill('Подпись к фото');
   await media.getByLabel('Положение изображения').selectOption('right');
   await media.getByRole('button', { name: 'Обрезать изображение' }).click();
   await media.getByRole('button', { name: 'Применить кадр' }).click();
@@ -56,7 +55,8 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   saved = await save();
   check((await publish(saved)).status === 200, 'Фото с описанием не публикуется');
   await student.goto(base + '/courses/sessions/' + await start());
-  const image = student.getByRole('img', { name: 'Изображение для проверки' });
+  const image = student.locator('.cv-theory-media img');
+  await student.getByText('Подпись к фото', { exact: true }).waitFor();
   await image.waitFor();
   await student.waitForFunction(() => document.querySelector('.cv-theory-media img')?.naturalWidth > 0);
   check(await image.locator('..').getAttribute('data-alignment') === 'right', 'Положение изображения не попало в опубликованный урок');
@@ -65,12 +65,34 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   check((await guest.request.get(base + imageUrl)).status() === 404, 'Чужая сессия открывает фото');
 
   await open();
-  check(await media.getByLabel('Подпись к вложению').inputValue() === 'Подпись к фото', 'Подпись не сохранилась после перезагрузки');
+  check(await media.getByLabel('Подпись (необязательно)').inputValue() === 'Подпись к фото', 'Подпись не сохранилась после перезагрузки');
+  await file.setInputFiles({ name: 'theory-second.png', mimeType: 'image/png', buffer: png });
+  const second = media.getByRole('group', { name: 'Изображение 2' });
+  await second.getByLabel('Подпись (необязательно)').fill('Вторая подпись');
+  await second.getByRole('button', { name: 'Выше', exact: true }).click();
+  saved = await save();
+  const gallery = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryImages;
+  check(gallery[0].caption === 'Вторая подпись' && gallery[1].file === storedImage.file, 'Порядок и описания карусели не сохранились');
+  check((await publish(saved)).status === 200, 'Карусель не публикуется');
+  const gallerySession = await start();
+  await student.goto(base + '/courses/sessions/' + gallerySession);
+  await student.getByText('Вторая подпись', { exact: true }).waitFor();
+  await student.getByRole('button', { name: 'Следующее изображение' }).press('Enter');
+  await student.getByText('Подпись к фото', { exact: true }).waitFor();
+  const historicImage = student.locator('.cv-theory-gallery img');
+  await historicImage.waitFor();
+  const historicUrl = await historicImage.getAttribute('src');
+  check((await learner.request.get(base + historicUrl)).status() === 200, 'Второе изображение недоступно в своей сессии');
+  check((await guest.request.get(base + historicUrl)).status() === 404, 'Чужая сессия открыла второе изображение');
+  check((await learner.request.get(base + historicUrl.replace('index=1', 'index=9'))).status() === 404, 'Сессия выдала изображение за пределами карусели');
+  await open();
+  await media.getByRole('group', { name: 'Изображение 1' }).getByRole('button', { name: 'Убрать вложение' }).click();
+  await media.getByRole('button', { name: 'Убрать вложение' }).click();
   // A synthetic two-frame, 80×48 VP8 clip with a duration of half a second.
   const clip = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZ0DKFUmpZqAq17GDD0JARImIQH9AAAAAAABNgIRBZGFtV0GEQWRhbRZUrmubrpnXgQFzxYEBg4EBhoVWX1ZQOOCGsIFQuoEwH0O2dUB/54EAo7yBAACAkAMAnQEqUAAwAD6RSKFMpaQjIiIoALASCWkAABBoVZyELjfEAAD+8LAX/4i0tzdUrkOpRQAAAACjvIEA+oCwAwCdASpQADAAPpFIoEylpCMiIigAsBIJaQDT2AY7jfU1AFdQAAD+9DUSGZNZcwvAohWEqIAAAA==', 'base64');
   await file.setInputFiles({ name: 'theory.webm', mimeType: 'video/webm', buffer: clip });
   await media.getByRole('status').filter({ hasText: 'Видео добавлено.' }).waitFor();
-  await media.getByLabel('Подпись к вложению').fill('Подпись к видео');
+  await media.getByLabel('Подпись (необязательно)').fill('Подпись к видео');
   await page.setViewportSize({ width: 390, height: 840 });
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Вложение переполняет мобильный редактор');
   await page.screenshot({ path: out + '/theory-media-editor-phone.png', fullPage: true });
@@ -78,6 +100,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   check((await publish(saved)).status === 200, 'Видео не публикуется');
   check((await api(student, '/courses/' + created.id)).data.completedBlocks === 0, 'Замена вложения сохранила зачёт изменённого блока');
   check((await learner.request.get(base + imageUrl)).status() === 200, 'Новая публикация сломала вложение исторической сессии');
+  check((await learner.request.get(base + historicUrl)).status() === 200, 'Новая публикация сломала карусель исторической сессии');
   await student.goto(base + '/courses/sessions/' + await start());
   const video = student.locator('.cv-theory-media video');
   await video.waitFor();

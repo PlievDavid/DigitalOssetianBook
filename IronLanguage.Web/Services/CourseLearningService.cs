@@ -33,7 +33,8 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
     }
     internal static string Fingerprint(CourseDraftBlock b) => JsonSerializer.Serialize(new
     {
-        b.Kind, b.Text, b.RichText, b.MaterialId, b.TheoryMedia,
+        b.Kind, Text = b.Kind == "theory" ? b.Text : null, RichText = b.Kind == "theory" ? b.RichText : null, b.MaterialId,
+        theoryFiles = b.Attachments().Select(media => media.File).Order(StringComparer.Ordinal),
         exercise = b.PublishedExercise is not { } e ? null : new { e.RussianPrompt, e.OssetianAnswer, e.TokensJson,
             e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath },
         activity = b.PublishedActivity?.PayloadJson
@@ -287,12 +288,13 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                     }
                 }
             }
-            var theoryMedia = block.TheoryMedia is { } attachment ? new
+            var attachments = block.Attachments().Select((attachment, index) => new
             {
                 video = CourseTheoryMediaStore.IsVideo(attachment.File), attachment.Alt, attachment.Caption, attachment.Alignment,
-                url = $"/api/v1/course-sessions/{id}/theory-media/{block.Id}"
-            } : null;
-            blockData = new { block.Id, block.Kind, block.Title, block.Text, block.RichText, block.Alignment, theoryMedia,
+                url = $"/api/v1/course-sessions/{id}/theory-media/{block.Id}" + (index == 0 ? "" : $"?index={index}")
+            }).ToArray();
+            blockData = new { block.Id, block.Kind, block.Title, block.Text, block.RichText, block.Alignment,
+                theoryMedia = attachments.FirstOrDefault(), theoryImages = attachments.Length > 1 ? attachments : null,
                 attemptId = Attempts(session)[viewStep], card, result, draftIndices, practice, unavailable };
         }
         var history = isPreview ? [] : await History(session.CourseId, user, owner, ct);
@@ -516,11 +518,14 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         return null;
     }
 
-    public async Task<(Guid Owner, string File)?> TheoryMedia(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct)
+    public async Task<(Guid Owner, string File)?> TheoryMedia(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct, int index = 0)
     {
         if (await Find(id, user, owner, ct) is not { } found) return null;
         var block = Lesson(found.Version, found.Session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
-        if (block is not { Kind: "theory", TheoryMedia: { } attachment }) return null;
+        if (block is not { Kind: "theory" } || index < 0) return null;
+        var attachments = block.Attachments();
+        if (index >= attachments.Count) return null;
+        var attachment = attachments[index];
         var preview = found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview;
         if (!await CanUse(found.Session.CourseId, block, preview, ct)) return null;
         return await courses.Owner(found.Session.CourseId, ct) is Guid author ? (author, attachment.File) : null;
