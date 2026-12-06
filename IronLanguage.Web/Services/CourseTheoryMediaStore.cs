@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace IronLanguage.Web.Services;
 
-public sealed record CourseTheoryMedia(string File, string Caption = "", string Alt = "");
+public sealed record CourseTheoryMedia(string File, string Caption = "", string Alt = "", string? Alignment = null);
 
 public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environment, IConfiguration configuration)
 {

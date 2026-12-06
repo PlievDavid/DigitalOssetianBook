@@ -736,3 +736,8 @@ details[open] > .cv-program-module-summary::after { transform: rotate(90deg); }
 }
 .cv-drawer-lesson[aria-current] { outline: 1px solid var(--theme-green); outline-offset: -1px; }
 .cv-drawer-module { border-top: 1px solid var(--theme-border); margin-top: 8px; }
+
+.cv-theory-media[data-alignment="center"] { text-align: center; }
+.cv-theory-media[data-alignment="center"] img { margin-inline: auto; }
+.cv-theory-media[data-alignment="right"] { text-align: right; }
+.cv-theory-media[data-alignment="right"] img { margin-inline-start: auto; }

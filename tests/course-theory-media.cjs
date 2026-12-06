@@ -48,12 +48,19 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await open();
   await media.getByLabel('Описание изображения').fill('Изображение для проверки');
   await media.getByLabel('Подпись к вложению').fill('Подпись к фото');
+  await media.getByLabel('Положение изображения').selectOption('right');
+  await media.getByRole('button', { name: 'Обрезать изображение' }).click();
+  await media.getByRole('button', { name: 'Применить кадр' }).click();
+  await media.getByText('Кадр применён.').waitFor();
+  check(await media.getByLabel('Положение изображения').inputValue() === 'right', 'Обрезка сбросила положение изображения');
   saved = await save();
   check((await publish(saved)).status === 200, 'Фото с описанием не публикуется');
   await student.goto(base + '/courses/sessions/' + await start());
   const image = student.getByRole('img', { name: 'Изображение для проверки' });
   await image.waitFor();
   await student.waitForFunction(() => document.querySelector('.cv-theory-media img')?.naturalWidth > 0);
+  check(await image.locator('..').getAttribute('data-alignment') === 'right', 'Положение изображения не попало в опубликованный урок');
+  check(await image.evaluate(el => el.naturalWidth === el.naturalHeight), 'В уроке показано изображение без обрезки');
   const imageUrl = await image.getAttribute('src');
   check((await guest.request.get(base + imageUrl)).status() === 404, 'Чужая сессия открывает фото');
 

@@ -88,7 +88,9 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                     if (block.TheoryMedia is { } media)
                     {
                         if (block.Kind != "theory" || !CourseTheoryMediaStore.ValidName(media.File) ||
-                            media.Caption is null || media.Caption.Length > 300 || media.Alt?.Length > 300)
+                            media.Caption is null || media.Caption.Length > 300 || media.Alt?.Length > 300 ||
+                            media.Alignment is not (null or "left" or "center" or "right") ||
+                            media.Alignment is not null && CourseTheoryMediaStore.IsVideo(media.File))
                             throw new ArgumentException("Проверьте вложение, подпись и описание изображения.");
                     }
                 }

@@ -289,7 +289,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
             }
             var theoryMedia = block.TheoryMedia is { } attachment ? new
             {
-                video = CourseTheoryMediaStore.IsVideo(attachment.File), attachment.Alt, attachment.Caption,
+                video = CourseTheoryMediaStore.IsVideo(attachment.File), attachment.Alt, attachment.Caption, attachment.Alignment,
                 url = $"/api/v1/course-sessions/{id}/theory-media/{block.Id}"
             } : null;
             blockData = new { block.Id, block.Kind, block.Title, block.Text, block.RichText, block.Alignment, theoryMedia,
