@@ -8,6 +8,14 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
+  const draftMediaFiles = new Set();
+  async function trackDraftAudio(page) {
+    const audio = page.locator('.editor-preview-shell audio[src]');
+    await audio.waitFor({ state: 'attached' });
+    const src = await audio.getAttribute('src');
+    if (/^\/media\/[a-f0-9]{32}\.wav$/.test(src) && src !== fixture.audioPath)
+      draftMediaFiles.add(path.resolve('IronLanguage.Web/wwwroot/media', path.basename(src)));
+  }
   const check = (value, message) => { assert(value, message); checks++; };
   const out = path.resolve('.run-local/course-v2-checks'); fs.mkdirSync(out, { recursive: true });
   const author = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -29,7 +37,475 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
   try {
     const guestPage = await guest.newPage(); await guestPage.goto(base + '/courses');
     await guestPage.getByLabel('Поиск по названию', { exact: true }).waitFor(); check(true, 'Гостевой каталог');
-    await login(page, fixture.owner); await page.goto(base + '/author/courses');
+    await login(page, fixture.owner);
+    check(await guestPage.locator('header a[href="/courses/teaching"]').count() === 0, 'Гостю доступна ссылка преподавания');
+    await page.locator('header a[href="/courses/teaching"]').filter({ visible: true }).click();
+    await page.waitForURL('**/courses/teaching');
+    check(await page.locator('header .nav-inner a[href="/courses/teaching"]').evaluate(link =>
+      link.getAttribute('aria-current') === 'page' && Number(getComputedStyle(link).fontWeight) >= 700), 'Преподавание не выделено в шапке');
+    await page.goto(base + '/reading');
+    check(await page.locator('header .nav-inner a[href="/reading"]').evaluate(link =>
+      link.getAttribute('aria-current') === 'page' && Number(getComputedStyle(link).fontWeight) >= 700), 'Чтение не выделено в шапке');
+    await page.goto(base + '/courses/teaching');
+    check(await page.locator('#courses-workspace a.back-link[href="/profile"]').count() === 0, 'В преподавании осталась ссылка назад в профиль');
+    await page.goto(base + '/editor#editor-archived');
+    const editorCss = await page.locator('link[href*="/css/editor.css"]').getAttribute('href');
+    const cssResponse = await page.request.get(base + editorCss, { headers: { 'Accept-Encoding': 'gzip' } });
+    check(cssResponse.ok() && (await cssResponse.text()).includes('.editor-choices { display: grid;'),
+      'Запрос стилей редактора с gzip вернул пустой или неполный файл');
+    for (const width of [320, 1264]) {
+      await page.setViewportSize({ width, height: 678 });
+      check(await page.locator('.editor-choices').evaluate(grid =>
+        getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
+        && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
+    }
+    const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
+    const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
+    await deleteBook.waitFor();
+    check(await archivedBook.locator('.editor-icon-button[data-tooltip] svg use').count() === 3,
+      'Архив не показывает три действия с иконками и подсказками');
+    const deletePath = '/editor/archived/book/' + fixture.archiveBookId + '/delete';
+    check((await page.request.post(base + deletePath, { maxRedirects: 0 })).status() === 400, 'Удаление из архива без CSRF');
+    page.once('dialog', dialog => dialog.dismiss());
+    await deleteBook.click();
+    check(await archivedBook.isVisible(), 'Отмена подтверждения должна сохранить книгу');
+    page.once('dialog', dialog => dialog.accept());
+    await deleteBook.click();
+    await page.getByRole('status').getByText('Материал удалён.', { exact: true }).waitFor();
+    check(await archivedBook.count() === 0, 'Книга исчезла из архива');
+    await page.goto(base + '/vocabulary');
+    const days = page.locator('.words-week-chart li');
+    const dayWithProgress = days.filter({ has: page.locator('.words-sr', { hasText: /: 1$/ }) });
+    check((await dayWithProgress.getAttribute('title')).endsWith(' — 1') &&
+      await page.locator('.words-week-chart li.words-week-empty[title]').count() === 0,
+      'Нативная подсказка должна быть только у дней с выученными словами');
+    for (const path of ['/profile', '/progress']) {
+      let finishProgressRequest;
+      const delayedProgress = new Promise(resolve => { finishProgressRequest = resolve; });
+      await page.route('**/api/v1/progress', async route => {
+        await delayedProgress;
+        await route.fulfill({ json: { points: 318, streak: 1, achievements: ['first'] } });
+      });
+      try {
+        await page.goto(base + path);
+        await page.locator('.profile-stats[aria-busy=true]').waitFor();
+        check((await page.locator('#progress-status').textContent()) === '', path + ' показывает текст во время загрузки статистики');
+      } finally {
+        finishProgressRequest();
+      }
+      await page.waitForFunction(() => document.querySelector('#progress-points')?.textContent === '318');
+      if (path === '/progress') await page.getByText('Первое занятие', { exact: true }).waitFor();
+      check(await page.locator('.profile-stats[aria-busy]').count() === 0, path + ' после загрузки не сбросил aria-busy');
+      await page.unroute('**/api/v1/progress');
+    }
+    await page.route('**/api/v1/progress', route => route.fulfill({ status: 503 }));
+    await page.reload();
+    await page.getByText('Не удалось загрузить результаты.', { exact: true }).waitFor();
+    await page.unroute('**/api/v1/progress');
+    await page.getByRole('button', { name: 'Повторить' }).press('Enter');
+    await page.locator('#progress-awards').waitFor();
+    check(await page.locator('#progress-status').textContent() === '', 'Ошибка загрузки осталась после успешного повтора');
+    console.log('Archive deletion, native chart tooltip and delayed results passed.');
+    {
+      await page.goto(base + '/editor/new/translation');
+      for (const width of [320, 1264]) {
+        await page.setViewportSize({ width, height: 678 });
+        check(await page.locator('.editor-form').evaluate(form => {
+          const field = form.querySelector('#RussianPrompt');
+          return getComputedStyle(form).display === 'grid' && form.scrollWidth <= form.clientWidth
+            && getComputedStyle(field.closest('label')).display === 'grid'
+            && field.getBoundingClientRect().height >= 44;
+        }), 'Форма сборки фразы потеряла раскладку и размеры полей');
+      }
+      await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
+      await page.locator('#OssetianAnswer').fill('з дзурын иронау');
+      await page.locator('#OssetianAnswer').press('Home');
+      await page.locator('#OssetianAnswer').locator('..').getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).click();
+      check(await page.locator('#OssetianAnswer').inputValue() === 'Ӕз дзурын иронау',
+        'Форма сборки фразы меняет регистр вставленной буквы');
+      check(!(await page.locator('.editor-piece-options').getAttribute('open')), 'Настройка вариантов раскрыта у нового задания');
+      await page.getByText('Отвлекающие слова', { exact: true }).click();
+      const previewWords = page.locator('#editor-piece-preview .word-tile');
+      check(await previewWords.count() === 3, 'Из фразы не получились видимые варианты слов');
+      await page.locator('#TranslationDistractorsText').fill('чиныг, кӕсын');
+      check((await previewWords.allTextContents()).join(' ') === 'Ӕз дзурын иронау чиныг кӕсын',
+        'Дополнительные слова заменили правильную фразу');
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/translation/*/preview');
+      const draftPreviewPath = new URL(page.url()).pathname;
+      await page.getByRole('link', { name: 'Изменить' }).click();
+      await page.waitForURL('**/editor/draft/translation/*');
+      check(await page.locator('#OssetianAnswer').inputValue() === 'Ӕз дзурын иронау',
+        'Регистр фразы потерян после повторного открытия');
+      const linkedWord = page.locator('#selected-words').getByRole('button', { name: /^Убрать дзурын$/i });
+      await linkedWord.waitFor();
+      check(await linkedWord.isVisible(), 'Фраза не связалась со словом, которое было только в словаре чтения');
+      await page.goto(base + '/editor');
+      const draftItem = page.locator('#editor-drafts .editor-item').filter({ has: page.locator('a[href="' + draftPreviewPath + '"]') });
+      check(await draftItem.locator('.editor-icon-button[data-tooltip] svg use').count() === 3,
+        'Черновик не показывает три действия с иконками и подсказками');
+      await draftItem.getByRole('link', { name: 'Предпросмотр' }).press('Enter');
+      await page.locator('#exercise-tiles button').first().waitFor();
+      check(await page.locator('#exercise-tiles').getByRole('button', { name: 'чиныг', exact: true }).isVisible()
+        && await page.locator('#exercise-tiles button').count() === 5, 'Отвлекающие слова не сохранились в наборе ученика');
+      for (const word of ['Ӕз', 'дзурын', 'иронау'])
+        await page.locator('#exercise-tiles').getByRole('button', { name: word, exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Проверить ответ' }).click();
+      await page.locator('#exercise-result.is-correct').waitFor();
+      await page.getByRole('button', { name: 'Попробовать заново' }).click();
+      await page.locator('#exercise-tiles button').first().waitFor();
+      const confirmReview = page.locator('#editor-review-confirmation');
+      check(await confirmReview.isChecked(), 'Подтверждение не установлено при открытии');
+      await confirmReview.uncheck();
+      await page.getByRole('button', { name: 'Опубликовать' }).click();
+      check(await confirmReview.evaluate(input => input.validity.valueMissing), 'Форма допускает публикацию без галочки');
+      await confirmReview.check();
+      await page.getByRole('button', { name: 'Опубликовать' }).click();
+      await page.getByRole('heading', { name: 'Доступ к упражнению' }).waitFor();
+      check(await page.locator('input[name="inCatalog"]').isChecked() && await page.locator('input[name="shared"]').isChecked(),
+        'Настройки доступа нового упражнения не включены');
+      const previewPath = new URL(page.url()).pathname;
+      await page.goto(base + '/editor');
+      await page.getByRole('tab', { name: 'Опубликовано' }).click();
+      const published = page.locator('#editor-published .editor-item').filter({ has: page.locator('a[href="' + previewPath + '"]') });
+      check(await published.locator('time[datetime]').isVisible() && await published.locator('.editor-icon-button svg').count() === 3,
+        'У опубликованного упражнения нет даты или кнопок с иконками');
+      await page.goto(base + '/editor/new/word');
+      check((await page.locator('#audio-record svg use').getAttribute('href')).endsWith('#mic'),
+        'У записи с микрофона отсутствует иконка');
+      check((await page.locator('#audio-stop svg use').getAttribute('href')).endsWith('#stop')
+        && (await page.locator('#audio-file-picker svg use').getAttribute('href')).endsWith('#upload_file'),
+        'У остановки или выбора файла отсутствует иконка');
+      await page.locator('#Ossetian').press('Shift+A');
+      await page.locator('#Ossetian').press('b');
+      check(await page.locator('#Ossetian').inputValue() === 'Ab'
+        && await page.locator('#Ossetian').evaluate(input => getComputedStyle(input).textTransform === 'none'),
+        'Редактор меняет регистр при вводе с клавиатуры или при отображении');
+      await page.locator('#Ossetian').fill('ВЗАГ');
+      await page.locator('#Ossetian').press('Home');
+      await page.getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).first().click();
+      check(await page.locator('#Ossetian').inputValue() === 'ӔВЗАГ'
+        && !await page.locator('#Ossetian').evaluate(input => input.spellcheck), 'Не вставляется заглавная Ӕ или включена проверка орфографии');
+      await page.locator('#Ossetian').fill('ЧИНЫГ');
+      await page.locator('#Russian').fill('книга');
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/word/*/preview');
+      await page.getByRole('link', { name: 'Изменить' }).click();
+      check(await page.locator('#Ossetian').inputValue() === 'ЧИНЫГ', 'Регистр слова потерян после повторного открытия');
+      await page.goto(base + '/editor/new/listening');
+      check(await page.locator('input[name="CorrectOption"]:checked').count() === 0, 'Правильный ответ заранее выбран');
+      const wave = await page.request.get(base + fixture.audioPath);
+      await page.locator('#editor-audio').setInputFiles({ name: 'draft.wav', mimeType: 'audio/wav', buffer: await wave.body() });
+      check(await page.locator('.audio-trim-label').evaluate(element => getComputedStyle(element).alignItems === 'baseline'),
+        'Подпись обрезки должна стоять на одной базовой линии с названием');
+      check((await page.locator('#audio-edit svg use').getAttribute('href')).endsWith('#content_cut'),
+        'У панели обрезки отсутствует значок ножниц');
+      await page.locator('#audio-edit').click();
+      check(await page.locator('#audio-trim .editor-icon-button[aria-label][data-tooltip] svg:visible use').count() === 3,
+        'Действия обрезки не показывают иконки с подсказками');
+      await page.locator('#audio-trim-start').fill('0,04');
+      check(await page.locator('#audio-trim-start').evaluate(field => field.validity.valid), 'Дробная секунда препятствует сохранению');
+      await page.locator('#RussianPrompt').fill('Какой вариант верный?');
+      check(await page.locator('.editor-listening-option').count() === 2, 'Начальное число вариантов');
+      for (let i = 0; i < 3; i++) await page.locator('#listening-add-option').click();
+      for (const [index, answer] of ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый'].entries())
+        await page.locator('#listening-option-' + (index + 1)).fill(answer);
+      await page.getByRole('radio', { name: /— правильный/ }).last().check();
+      await page.getByRole('button', { name: 'Удалить вариант 2' }).click();
+      check(await page.getByRole('radio', { name: /— правильный/ }).last().isChecked(), 'При удалении сдвинулся правильный ответ');
+      await page.locator('#listening-add-option').click();
+      await page.locator('#listening-option-5').fill('Новый вариант');
+      await page.getByRole('radio', { name: /— правильный/ }).last().check();
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/listening/*/preview');
+      await trackDraftAudio(page);
+      const listeningOption = page.locator('#listening-options button').filter({ hasText: 'Новый вариант' });
+      await listeningOption.click();
+      await page.locator('#listening-result.is-correct').waitFor();
+      check(await page.locator('#listening-options button').count() === 5, 'Интерактивный предпросмотр потерял варианты аудирования');
+      check(await page.locator('.listening-play-body').evaluate(body =>
+        parseFloat(getComputedStyle(body).paddingLeft) >= 14 && parseFloat(getComputedStyle(body).paddingRight) >= 14),
+        'В предпросмотре аудирования нет боковых отступов');
+      await page.goto(base + '/editor/new/audio');
+      await page.locator('#RussianPrompt').fill('Я говорю по-осетински');
+      const audioPrompt = page.locator('#TokensText');
+      await audioPrompt.fill('з дзурын иронау');
+      await audioPrompt.press('Home');
+      await audioPrompt.locator('..').getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).click();
+      const audioRows = page.locator('.editor-step-row');
+      check(await audioRows.count() === 3 && await audioPrompt.inputValue() === 'Ӕз дзурын иронау'
+        && await audioRows.first().locator('strong').textContent() === '1. Ӕз'
+        && await audioPrompt.evaluate(field => getComputedStyle(field).textTransform === 'none'),
+        'Форма аудиопазла изменила регистр предложения или слова шага');
+      for (const [index, words] of [['дзурын', 'иронау'], ['иронау', 'Ӕз'], ['Ӕз', 'дзурын']].entries())
+        for (const [variant, word] of words.entries())
+          await audioRows.nth(index).locator('input').nth(variant).fill(word);
+      check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз', 'Редактор меняет регистр в ручном варианте');
+      await audioPrompt.fill('ӕз дзурын иронау');
+      check(await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз', 'Смена регистра сбросила ручные варианты');
+      await audioPrompt.fill('Ӕз дзурын иронау');
+      for (const width of [320, 1264]) {
+        await page.setViewportSize({width, height: 844});
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Аудиопазл выходит за границы формы');
+      }
+      await page.locator('#editor-audio').setInputFiles({ name: 'puzzle.wav', mimeType: 'audio/wav', buffer: await wave.body() });
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/audio/*/preview');
+      await trackDraftAudio(page);
+      const audioPreviewUrl = page.url();
+      await page.getByRole('link', { name: 'Изменить' }).click();
+      await page.waitForURL('**/editor/draft/audio/*');
+      check(await audioPrompt.inputValue() === 'Ӕз дзурын иронау'
+        && await audioRows.nth(1).locator('input').nth(1).inputValue() === 'Ӕз',
+        'Регистр предложения или отвлекающего слова потерян после повторного открытия');
+      await page.goto(audioPreviewUrl);
+      for (const word of ['ӕз', 'дзурын', 'иронау'])
+        await page.locator('#exercise-options').getByRole('button', { name: word, exact: true }).click();
+      await page.locator('#exercise-result.is-correct').waitFor();
+      check(await page.locator('#exercise-options').isHidden() && await page.locator('#exercise-words').isHidden()
+        && await page.locator('#exercise-play #exercise-preview-retry').isVisible(),
+        'В завершённом аудиопазле остались пустые секции или повтор вынесен за карточку');
+      await page.getByRole('button', { name: 'Попробовать заново' }).click();
+      await page.locator('#exercise-options button').first().waitFor();
+      check((await page.locator('#exercise-step-slots .word-tile').count()) === 0, 'Предпросмотр аудиопазла сохранил прошлый ответ');
+      await page.goto(base + '/editor/new/picture');
+      const pictureBytes = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 400; canvas.height = 200;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#2c7056'; context.fillRect(0, 0, 200, 200);
+        context.fillStyle = '#e9aa31'; context.fillRect(200, 0, 200, 200);
+        return canvas.toDataURL().split(',')[1];
+      });
+      const imageField = page.locator('#picture-image');
+      await imageField.setInputFiles({ name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(pictureBytes, 'base64') });
+      const cropOpen = page.getByRole('button', { name: 'Обрезать картинку' });
+      const crop = page.getByRole('dialog', { name: 'Обрезка картинки' });
+      for (const width of [320, 1264]) {
+        await page.setViewportSize({ width, height: 678 });
+        await cropOpen.press('Enter');
+        await crop.getByText('400 × 200 пикселей', { exact: true }).waitFor();
+        check(await crop.evaluate(element => element.scrollWidth <= element.clientWidth), 'Редактор обрезки шире окна');
+        await crop.screenshot({ path: path.join(out, 'picture-crop-' + width + '.png') });
+        await page.keyboard.press('Escape');
+        await crop.waitFor({ state: 'hidden' });
+      }
+      await cropOpen.click();
+      const cropFrame = crop.getByRole('group', { name: 'Рамка обрезки' });
+      await cropFrame.waitFor();
+      check(await crop.locator('input[type=range], select').count() === 0, 'В обрезке остались ползунки или меню');
+      const stageBox = await crop.locator('#picture-crop-stage').boundingBox();
+      const edge = await crop.locator('[data-edge=se]').boundingBox();
+      await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + edge.width / 2 - stageBox.width / 4, edge.y + edge.height / 2 - stageBox.height / 4, { steps: 5 });
+      await page.mouse.up();
+      const cornerFrame = await cropFrame.boundingBox();
+      check(cornerFrame.width < stageBox.width && cornerFrame.height < stageBox.height, 'Угол не изменил высоту и ширину рамки');
+      const topEdge = await crop.locator('[data-edge=n]').boundingBox();
+      await page.mouse.move(topEdge.x + topEdge.width / 2, topEdge.y + topEdge.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(topEdge.x + topEdge.width / 2, topEdge.y + topEdge.height / 2 + 12, { steps: 4 });
+      await page.mouse.up();
+      const smaller = await cropFrame.boundingBox();
+      check(smaller.height < cornerFrame.height && smaller.width === cornerFrame.width, 'Верхний край меняет ширину или не двигается');
+      await cropFrame.press('ArrowRight');
+      const movedFrame = await cropFrame.boundingBox();
+      check(movedFrame.x > smaller.x && movedFrame.width === smaller.width, 'Рамка не перемещается с клавиатуры');
+      const frameSize = await crop.locator('#picture-crop-status').innerText();
+      const [cropWidth, cropHeight] = frameSize.match(/\d+/g).map(Number);
+      await crop.getByRole('button', { name: 'Применить обрезку' }).click();
+      await crop.waitFor({ state: 'hidden' });
+      await cropOpen.click();
+      await crop.getByText(frameSize, { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await crop.waitFor({ state: 'hidden' });
+      check(await imageField.evaluate(input => input.files[0].type === 'image/webp'), 'Обрезка не заменила файл формы');
+      await page.locator('#picture-mode').selectOption('free');
+      await page.locator('#PictureTitle').fill('Картинка для проверки обрезки');
+      await page.locator('#PictureWord').fill('чиныг');
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/picture/*/preview');
+      const cropped = page.locator('#picture-figure img');
+      await cropped.waitFor();
+      const croppedPath = await cropped.getAttribute('src');
+      if (/^\/media\/pictures\/[a-f0-9]{32}\.webp$/.test(croppedPath))
+        draftMediaFiles.add(path.resolve('IronLanguage.Web/wwwroot', croppedPath.slice(1)));
+      check(await cropped.evaluate(async (image, size) => {
+        await image.decode();
+        return image.naturalWidth === size.width && image.naturalHeight === size.height;
+      }, { width: cropWidth, height: cropHeight }), 'Предпросмотр не загрузил сохранённую обрезку');
+      await page.locator('#picture-answer').fill('чиныг');
+      await page.getByRole('button', { name: 'Проверить ответ' }).click();
+      await page.locator('#picture-result.is-correct').waitFor();
+      await page.goto(base + '/editor/new/grammar');
+      check(await page.locator('.validation-summary-valid').isHidden()
+        && await page.locator('.editor-form .form-error:empty:visible').count() === 0,
+        'Пустые области ошибок занимают место в форме');
+      const grammarPrompt = page.locator('#GrammarPrompt');
+      const grammarAnswer = page.locator('#GrammarCorrect');
+      const sentenceInput = page.locator('#grammar-sentence');
+      const hidePart = page.getByRole('button', { name: 'Скрыть выделенное' });
+      const sentence = 'Ӕз дзурын иронау.';
+      const wordStart = sentence.indexOf('иронау');
+      await sentenceInput.fill(sentence);
+      async function hideRange(start, end) {
+        await sentenceInput.evaluate((input, [start, end]) => {
+          input.focus();
+          input.setSelectionRange(start, end);
+          input.dispatchEvent(new Event('select', { bubbles: true }));
+        }, [start, end]);
+        await hidePart.press('Enter');
+      }
+      await hideRange(wordStart, wordStart + 6);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ___.'
+        && await grammarAnswer.inputValue() === 'иронау', 'Выбор целого слова потерял знак препинания или ответ');
+      await hideRange(wordStart, wordStart + 2);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ___онау.'
+        && await grammarAnswer.inputValue() === 'ир', 'Не удалось скрыть начало слова');
+      await hideRange(wordStart + 2, wordStart + 4);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ир___ау.'
+        && await grammarAnswer.inputValue() === 'он', 'Не удалось скрыть середину слова');
+      await page.setViewportSize({ width: 320, height: 678 });
+      await hideRange(wordStart + 4, wordStart + 6);
+      check(await grammarPrompt.inputValue() === 'Ӕз дзурын ирон___.'
+        && await grammarAnswer.inputValue() === 'ау'
+        && await grammarAnswer.isHidden(), 'Правильный ответ не выведен из выделения');
+      check(await page.locator('#grammar-word-preview').innerText() === 'Ӕз дзурын ирон….'
+        && await page.locator('#grammar-word-preview').evaluate(element => element.scrollWidth <= element.clientWidth),
+        'Предпросмотр с пропуском не помещается в узкую форму или потерял текст');
+      check(await page.locator('.editor-grammar-distractors').evaluate(group => {
+        const [first, second] = group.querySelectorAll(':scope > label');
+        return second.getBoundingClientRect().top - first.getBoundingClientRect().bottom >= 12;
+      }), 'Между вариантами нет читаемого интервала');
+      await page.locator('#GrammarTitle').fill('Окончание для проверки');
+      await page.locator('#GrammarRule').fill('Подсказка для проверки');
+      for (const [index, variant] of ['ы', 'ыст', 'ӕй'].entries())
+        await page.locator('#GrammarDistractor' + (index + 1)).fill(variant);
+      await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+      await page.waitForURL('**/editor/grammar/*/preview');
+      const grammarPreview = page.locator('#grammar-play');
+      await grammarPreview.waitFor();
+      check(await grammarPreview.locator('#grammar-options button').count() === 4
+        && !(await grammarPreview.locator('#grammar-rule').isVisible()), 'Предпросмотр раскрывает подсказку до ответа');
+      await grammarPreview.getByRole('button', { name: 'ы', exact: true }).click();
+      await grammarPreview.getByText('Подсказка: Подсказка для проверки').waitFor();
+      await grammarPreview.getByRole('button', { name: 'ау', exact: true }).click();
+      await grammarPreview.locator('.grammar-inserted').waitFor();
+      check(await grammarPreview.locator('#grammar-sentence').innerText() === 'Ӕз дзурын иронау.',
+        'Предпросмотр потерял окончание при подстановке');
+      await page.getByRole('button', { name: 'Попробовать заново' }).click();
+      await grammarPreview.locator('#grammar-options button').first().waitFor();
+      check(!(await grammarPreview.locator('#grammar-rule').isVisible()), 'Повтор сохранил старую подсказку');
+      await page.setViewportSize({ width: 1264, height: 844 });
+      await page.goto(base + '/editor/dialogue/' + fixture.previewDialogueId + '/preview');
+      const dialoguePreview = page.locator('#dialog-play');
+      const reply = dialoguePreview.getByRole('button', { name: 'ӕ', exact: true });
+      const checkRoute = '**/api/v1/editor/preview/play/dialogue/sessions/*/check';
+      let finishReply;
+      const waitReply = new Promise(resolve => { finishReply = resolve; });
+      await page.route(checkRoute, async route => { await waitReply; await route.continue(); });
+      try {
+        await reply.click();
+        const pendingReply = dialoguePreview.locator('.dialog-line--student.is-pending');
+        await pendingReply.waitFor();
+        check(await pendingReply.innerText() === 'ӕ' && await dialoguePreview.locator('#dialog-result.is-pending').isVisible()
+          && await dialoguePreview.locator('.dialog-line.is-wrong').count() === 0, 'Проверка реплики показала красный результат или не добавила реплику');
+        check(await pendingReply.evaluate(line => getComputedStyle(line).animationName === 'dialog-message-enter'),
+          'Отправленная реплика не анимируется');
+      } finally {
+        finishReply();
+      }
+      await dialoguePreview.locator('#dialog-summary').waitFor();
+      check(await dialoguePreview.locator('.dialog-line--student').count() === 1
+        && await dialoguePreview.locator('.dialog-line--student.is-right').count() === 1,
+        'После ответа сервера реплика продублировалась или результат не применился');
+      await page.unroute(checkRoute);
+      await page.goto(base + '/editor/grouping/' + fixture.previewGroupingId + '/preview');
+      const groupingPreview = page.locator('#grouping-play');
+      await groupingPreview.getByRole('button', { name: 'один', exact: true }).click();
+      await groupingPreview.getByRole('button', { name: 'Положить выбранное слово в группу «А»' }).click();
+      await groupingPreview.getByText('Разложено: 1 из 4', { exact: true }).waitFor();
+      await page.goto(base + '/editor/new/book');
+      await page.getByRole('button', { name: 'Добавить главу' }).click();
+      check(await page.locator('#editor-chapters label').filter({ hasText: 'Название главы' })
+        .last().locator('.editor-required').isVisible(), 'У новой главы нет звёздочки');
+      await page.locator('#InteriorImage').setInputFiles({ name: 'illustration.png', mimeType: 'image/png', buffer: Buffer.from(pictureBytes, 'base64') });
+      await cropOpen.click();
+      const bookCrop = crop.locator('#picture-crop-frame');
+      await bookCrop.focus();
+      await bookCrop.press('Shift+ArrowLeft');
+      await crop.getByRole('button', { name: 'Применить обрезку' }).click();
+      await crop.waitFor({ state: 'hidden' });
+      const bookImage = await page.locator('#interior-image-preview').evaluate(async image => {
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      });
+      check(bookImage[0] < 400 && bookImage[1] === 200, 'Обрезка не попала в предпросмотр иллюстрации');
+      await page.goto(base + '/editor/new/grouping');
+      check(await page.locator('#grouping-groups input').evaluateAll(inputs => inputs.every(input => input.value === '')),
+        'Конструктор навязывает названия групп');
+    }
+    {
+      const preview = '/editor/matching/' + fixture.previewMatchingId + '/preview';
+      const startPreview = '/editor/preview/matching/' + fixture.previewMatchingId + '/sessions';
+      const denied = await api(guestPage, startPreview, 'POST');
+      check([401, 403, 404].includes(denied.status), 'Гость получил черновик редактора');
+      await page.goto(base + preview);
+      const play = page.locator('#matching-play');
+      const review = page.getByRole('checkbox', { name: /Я проверил текст/ });
+      const island = page.locator('.editor-publish-form');
+      const left = play.getByRole('group', { name: 'Слова слева' });
+      const right = play.getByRole('group', { name: 'Пары' });
+      await left.getByRole('button', { name: 'Дом', exact: true }).waitFor();
+      check((await review.isChecked()) && await island.getByRole('link', { name: 'Изменить' }).isVisible(), 'Подтверждение и редактирование в нижней панели');
+      check((await page.evaluate(path => fetch('/api/v1' + path, { method: 'POST' }).then(r => r.status), startPreview)) === 400, 'Начало предпросмотра без CSRF');
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const container of [play, island]) {
+          check(await container.evaluate(node => {
+            const rect = node.getBoundingClientRect();
+            return rect.left >= 0 && rect.right <= innerWidth && node.scrollWidth <= node.clientWidth;
+          }), 'Предпросмотр выходит за экран при ширине ' + width);
+        }
+      }
+      await left.getByRole('button', { name: 'Дом', exact: true }).press('Enter');
+      await right.getByRole('button', { name: 'дуар', exact: true }).press('Enter');
+      await play.getByText('Не подходит. Попробуйте другую пару.').waitFor();
+      await left.getByRole('button', { name: 'Дом', exact: true }).press('Enter');
+      await right.getByRole('button', { name: 'хӕдзар', exact: true }).press('Enter');
+      await play.getByText('Найдено: 1 из 2').waitFor();
+      await left.getByRole('button', { name: 'Кровать', exact: true }).press('Enter');
+      await right.getByRole('button', { name: 'хуыссӕн', exact: true }).press('Enter');
+      await play.getByText('Все пары найдены: 2 из 2.').waitFor();
+      check(await play.locator('svg path').count() === 2, 'После проверки пары соединены нитками');
+      await play.getByRole('button', { name: 'Пройти заново' }).click();
+      await play.getByText('Найдено: 0 из 2').waitFor();
+      const ownerBoard = (await api(page, startPreview, 'POST')).data;
+      const attemptPath = '/editor/preview/matching/sessions/' + ownerBoard.sessionId + '/check';
+      const otherEditor = await browser.newPage();
+      await login(otherEditor, fixture.other);
+      check((await api(otherEditor, startPreview, 'POST')).status === 404, 'Другой редактор получил черновик');
+      check((await api(otherEditor, attemptPath, 'POST', { leftIndex: 0, rightIndex: 0 })).status === 404, 'Другой редактор получил попытку предпросмотра');
+      await otherEditor.close();
+      check((await api(page, '/matching/sessions/' + ownerBoard.sessionId)).status === 404, 'Предпросмотр доступен через учебный API');
+      await review.check();
+      await page.reload();
+      check(await review.isChecked(), 'Галочка не восстановилась после обновления');
+      await review.uncheck();
+      await island.getByRole('button', { name: 'Опубликовать' }).click();
+      check(await review.evaluate(input => input.validity.valueMissing), 'Форма допускает публикацию без галочки');
+      await review.check();
+      await island.getByRole('button', { name: 'Опубликовать' }).click();
+      await page.getByRole('button', { name: 'Создать новую версию' }).click();
+      await page.waitForURL(/\/editor\/revisions\/.+\/edit/);
+      await page.locator('form').getByRole('button', { name: /сохранить/i }).click();
+      await page.waitForURL(/\/editor\/revisions\/.+\/preview/);
+      await left.getByRole('button', { name: 'Дом', exact: true }).waitFor();
+      check(await review.isChecked(), 'У новой версии нет подтверждения по умолчанию');
+      check(true, 'Предпросмотр черновика и новой версии соотнесения');
+    }
+    await page.goto(base + '/author/courses');
     const create = page.getByRole('button', { name: 'Создать курс', exact: true });
     const courseCount = (await api(page, '/author/courses')).data.length;
     await create.click();
@@ -106,10 +582,17 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByLabel('Результаты обучения', { exact: true }).press('ControlOrMeta+a');
     await page.getByRole('button', { name: 'Жирный', exact: true }).click();
     await page.getByLabel('Результаты обучения', { exact: true }).press('Escape');
-    await page.getByRole('button', { name: 'Программа', exact: true }).click();
+    const settingsTab = page.getByRole('tab', { name: 'О курсе', exact: true });
+    const programTab = page.getByRole('tab', { name: 'Программа', exact: true });
+    await settingsTab.press('ArrowLeft');
+    check(await programTab.getAttribute('aria-selected') === 'true'
+      && await page.getByRole('tabpanel', { name: 'Программа', exact: true }).isVisible(), 'Клавиатура не переключает вкладки конструктора');
+    await programTab.press('ArrowRight');
+    check(await settingsTab.getAttribute('aria-selected') === 'true', 'Вкладка о курсе не выделена');
+    await programTab.click();
     await page.getByRole('button', { name: 'Добавить модуль', exact: true }).first().click();
     await page.getByLabel('Название модуля', { exact: true }).fill('Первый модуль');
-    await page.locator('dialog').getByRole('button', { name: 'Добавить модуль', exact: true }).click();
+    await page.locator('dialog').getByRole('button', { name: 'Продолжить', exact: true }).click();
     await page.getByLabel('Название урока', { exact: true }).fill('Первый урок');
     const addBlock = page.getByRole('button', { name: 'Добавить блок', exact: true });
     for (const width of [1600, 390]) {
@@ -148,6 +631,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await materialDialog.getByLabel('Тип упражнения').selectOption('listening');
     await materialDialog.locator('.cs-material-item strong').filter({ hasText: 'Проверка записи' }).waitFor();
     await materialDialog.getByLabel('Тип упражнения').selectOption('translation');
+    await materialDialog.getByPlaceholder('Название или номер задания').fill(fixture.phraseId);
+    await materialDialog.getByText('Найдено по номеру в ваших и доступных материалах.').waitFor();
     const phrase = materialDialog.locator('.cs-material-item').filter({ hasText: fixture.phraseTitle });
     await phrase.getByText('Предпросмотр', { exact: true }).click();
     check(await phrase.getByText('Тип задания: Собери фразу', { exact: true }).isVisible(), 'Предпросмотр не показывает тип');
@@ -176,7 +661,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.setViewportSize({ width: 1440, height: 1000 });
     check(await page.getByLabel('Название урока', { exact: true }).inputValue() === 'Первый урок', 'Удаление другого урока сбросило выбранный');
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await page.getByText('Все изменения сохранены', { exact: true }).waitFor();
+    await page.locator('.cs-context').getByText('Все изменения сохранены', { exact: true }).waitFor();
     check((await api(page, '/author/courses/' + id)).status === 200, 'Автор видит черновик');
     await page.screenshot({ path: path.join(out, 'editor-wide.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -197,13 +682,15 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.waitForURL(url => url.pathname === '/editor/new/translation' && url.searchParams.get('lessonId') === lesson.id);
     await page.locator('#RussianPrompt').fill('Проверка возврата к уроку');
     await page.locator('#OssetianAnswer').fill('Ӕ ӕ');
-    await page.locator('#TokensText').fill('Ӕ\nӕ');
+    await page.getByText('Отвлекающие слова', { exact: true }).click();
+    await page.locator('#TranslationDistractorsText').fill('чиныг');
     await page.getByRole('button', { name: 'Сохранить черновик' }).click();
     await page.waitForURL(/\/editor\/translation\/.+\/preview/);
     await page.locator('.editor-publish-form input[type=checkbox]').check();
     await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
     await page.getByRole('button', { name: 'Создать новую версию' }).click();
     await page.waitForURL(url => /\/editor\/revisions\/.+\/edit/.test(url.pathname) && url.searchParams.get('lessonId') === lesson.id);
+    check(await page.locator('#TranslationDistractorsText').inputValue() === 'чиныг', 'В новой версии правильные слова попали в поле отвлекающих');
     await page.getByRole('button', { name: 'Сохранить черновик' }).click();
     await page.waitForURL(url => /\/editor\/revisions\/.+\/preview/.test(url.pathname) && url.searchParams.get('courseId') === id);
     await page.getByRole('link', { name: 'Изменить', exact: true }).click();
@@ -229,18 +716,20 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('button', { name: 'Из библиотеки', exact: true }).click();
     await page.locator('dialog').getByRole('button', { name: 'Независимая копия', exact: true }).click();
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await page.getByText('Все изменения сохранены', { exact: true }).waitFor();
+    await page.locator('.cs-context').getByText('Все изменения сохранены', { exact: true }).waitFor();
     const reused = JSON.parse((await api(page, '/author/courses/' + second.id)).data.draftJson).modules[0].lessons[0];
     check(reused.id !== lesson.id && reused.blocks[0].id !== lesson.blocks[0].id && reused.blocks[0].text === lesson.blocks[0].text, 'Копия не независима');
     await page.getByLabel('Название урока', { exact: true }).fill('Изменённая копия');
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await page.getByText('Все изменения сохранены', { exact: true }).waitFor();
+    await page.locator('.cs-context').getByText('Все изменения сохранены', { exact: true }).waitFor();
     check((await api(page, '/author/lesson-library')).data[0].lesson.title === 'Первый урок', 'Правка копии изменила библиотеку');
     const colleague = await browser.newContext(); const colleaguePage = await colleague.newPage();
     await login(colleaguePage, fixture.other);
     check((await api(colleaguePage, '/author/lesson-library')).data.length === 0, 'Другому автору видна чужая библиотека');
     check((await api(colleaguePage, `/author/courses/${id}/lessons/${lesson.id}/library`, 'POST', { stamp: saved.draftStamp })).status === 404, 'Другой автор сохранил чужой урок');
-    await page.goto(base + '/courses/teaching');
+    await page.goto(base + '/profile');
+    await page.getByRole('region', { name: 'Настройки' }).getByRole('link', { name: /Преподавание/ }).press('Enter');
+    await page.waitForURL(base + '/courses/teaching');
     await page.getByRole('heading', { name: 'Преподавание', exact: true }).waitFor();
     const teaching = page.getByRole('navigation', { name: 'Разделы преподавания' });
     const switcher = teaching.locator('.cv-teaching-switch');
@@ -278,8 +767,10 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.locator('[aria-controls="courses-menu"]').hover();
-    await page.locator('#courses-menu').getByRole('link', { name: 'Преподавание', exact: true }).waitFor({ state: 'visible' });
-    check(true, 'Подменю преподавания открывается по наведению');
+    const courseMenu = page.locator('#courses-menu');
+    await courseMenu.getByRole('link', { name: 'Мои курсы', exact: true }).waitFor({ state: 'visible' });
+    check(await courseMenu.getByRole('link', { name: 'Преподавание', exact: true }).count() === 0,
+      'В меню курсов осталась ссылка на преподавание');
     await page.goto(base + '/author/courses/' + id);
     await page.getByLabel('Название урока', { exact: true }).waitFor();
     const exerciseCard = page.locator('.cs-block').filter({ has: page.locator('.cs-block-body').filter({ hasText: fixture.phraseTitle }) });
@@ -373,17 +864,37 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(await student.locator('#exercise-picked button').textContent() === selectedWord, 'Выбранное слово не восстановилось');
     await student.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
     await student.locator('#exercise-result.is-incorrect').waitFor();
+    check(await student.locator('#exercise-picked.is-correct').count() === 0, 'Неверная фраза подсвечена зелёным');
     const repeated = await api(student, `/course-sessions/${sessionId}/answers`, 'POST', { blockId: lesson.blocks[1].id, tokenIndices: [0] });
     check(repeated.status === 200 && repeated.data.alreadySubmitted, 'Повтор ответа создал новый результат');
     check((await api(student, `/course-sessions/${sessionId}/next`, 'POST', { blockId: lesson.blocks[1].id })).status === 409, 'Неверный ответ завершил блок');
     await student.getByRole('button', { name: 'Попробовать снова', exact: true }).click();
     await student.getByRole('button', { name: 'Проверить ответ', exact: true }).waitFor();
     for (const word of fixture.expected.split(/\s+/)) await student.locator('#exercise-tiles').getByRole('button', { name: word, exact: true }).first().click();
+    const phraseResult = student.locator('#exercise-result');
+    check(await student.locator('#exercise-picked.is-correct').count() === 0, 'Фраза подсвечена до проверки');
+    const feedbackOffset = () => phraseResult.evaluate(el =>
+      el.getBoundingClientRect().top - el.closest('.cv-exercise-block').getBoundingClientRect().top);
+    const beforeFeedback = await feedbackOffset();
     await student.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
     await student.locator('#exercise-result.is-correct').waitFor();
+    check(await student.locator('#exercise-picked.is-correct + #exercise-result.is-correct').isVisible() &&
+      (await phraseResult.innerText()).includes('Отлично! Фраза собрана верно.') &&
+      !(await student.locator('#exercise-result').innerText()).includes('Правильный ответ:') &&
+      !await student.locator('#exercise-submit').isVisible(), 'Верный ответ в уроке показывается отдельно от собранной фразы');
+    check(Math.abs((await feedbackOffset()) - beforeFeedback) < 1, 'Результат меняет положение после проверки');
     const phraseUrl = `/course-sessions/${sessionId}?block=${lesson.blocks[1].id}`;
     const completedPhrase = (await api(student, phraseUrl)).data;
-    const replay = student.getByRole('button', { name: 'Собрать заново', exact: true });
+    const exerciseFooter = student.locator('.cv-exercise-block > .cv-exercise-actions');
+    const replay = exerciseFooter.getByRole('button', { name: 'Собрать заново', exact: true });
+    check(await replay.isVisible() && await exerciseFooter.getByRole('button', { name: 'Продолжить', exact: true }).isVisible() &&
+      await student.locator('#exercise-result button').count() === 0,
+      'Действия после ответа должны остаться в нижней панели');
+    await student.reload();
+    await student.locator('#exercise-result.is-correct').waitFor();
+    check(await phraseResult.evaluate(el => el.getAnimations().length === 0 &&
+      !el.previousElementSibling.classList.contains('show-correct-transition')),
+      'Восстановленный результат проигрывает анимацию снова');
     await replay.press('Enter');
     await student.locator('#exercise-result.is-correct').waitFor({ state: 'hidden' });
     const replayedPhrase = (await api(student, phraseUrl)).data;
@@ -441,13 +952,18 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const myCourse = student.locator('.cm-list').getByRole('progressbar', { name: 'Прогресс: Проверка курса Ӕ/ӕ', exact: true });
     await myCourse.waitFor();
     check(await myCourse.getAttribute('aria-valuetext') === '100%, 2 из 2 блоков', 'Прогресс моих курсов');
-    const phoneCoursesMenu = student.locator('.cm-phone-menu');
-    await phoneCoursesMenu.locator('summary').focus();
-    await student.keyboard.press('Enter');
-    check(await phoneCoursesMenu.getByRole('link', { name: 'Каталог курсов' }).isVisible(), 'На телефоне нет перехода из личной страницы в каталог');
-    await phoneCoursesMenu.getByRole('link', { name: 'Каталог курсов' }).click();
+    await student.goto(base + '/profile');
+    await student.getByRole('heading', { name: 'Профиль', exact: true }).waitFor();
+    check(await student.getByRole('link', { name: /Преподавание/ }).count() === 0, 'У ученика виден преподавательский раздел');
+    await student.goto(base + '/my-courses?level=' + encodeURIComponent('Продвинутый'));
+    await myCourse.waitFor();
+    check(await student.getByRole('radiogroup', { name: 'Уровень курса' }).count() === 0 &&
+      !new URL(student.url()).searchParams.has('level'), 'Личные курсы всё ещё фильтруются по уровню');
+    const phoneCourseNav = student.getByRole('navigation', { name: 'Навигация по курсам' });
+    check(await phoneCourseNav.getByRole('link', { name: 'Мои курсы', exact: true }).getAttribute('aria-current') === 'page', 'Личные курсы не отмечены в мобильной навигации');
+    await phoneCourseNav.getByRole('link', { name: 'Каталог', exact: true }).press('Enter');
     await student.getByRole('heading', { name: 'Каталог курсов', exact: true }).waitFor();
-    check(await student.locator('.cv-tabs').count() === 0, 'В каталоге осталась дублирующая панель вкладок');
+    check(await phoneCourseNav.getByRole('link', { name: 'Каталог', exact: true }).getAttribute('aria-current') === 'page', 'Каталог не отмечен в мобильной навигации');
     await student.setViewportSize({ width: 768, height: 840 });
     await student.getByRole('button', { name: 'Открыть меню' }).click();
     await student.locator('.tablet-navigation').getByRole('link', { name: 'Мои курсы' }).click();
@@ -753,10 +1269,10 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     });
     await shared.goto(base + '/courses/sessions/' + practice.data.id);
     const audioOptions = shared.locator('#exercise-options');
-    await audioOptions.getByRole('button', { name: 'А', exact: true }).click();
-    check(await audioOptions.getByRole('button', { name: 'А', exact: true }).isDisabled() &&
+    await audioOptions.getByRole('button', { name: 'а', exact: true }).click();
+    check(await audioOptions.getByRole('button', { name: 'а', exact: true }).isDisabled() &&
       await shared.locator('#exercise-hint').isVisible(), 'Аудиопазл не обрабатывает неверный выбор по шагам');
-    await audioOptions.getByRole('button', { name: 'Ӕ', exact: true }).click();
+    await audioOptions.getByRole('button', { name: 'ӕ', exact: true }).click();
     await audioOptions.getByRole('button', { name: 'ӕ', exact: true }).click();
     await shared.locator('#exercise-result.is-correct').waitFor();
     const nextShared = shared.getByRole('button', { name: 'Продолжить', exact: true });
@@ -765,9 +1281,11 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const match = (side, name) => shared.locator('#matching-' + side).getByRole('button', { name, exact: true });
     await match('left', 'А').click();
     await match('right', 'Б').click();
-    await shared.locator('#matching-threads .game-thread-matched').waitFor();
+    const matchedThread = shared.locator('#matching-threads .game-thread-matched');
+    // A horizontal SVG path has a zero-height bounding box, even with a visible stroke.
+    await matchedThread.waitFor({ state: 'attached' });
     await shared.reload();
-    await shared.locator('#matching-threads .game-thread-matched').waitFor();
+    await matchedThread.waitFor({ state: 'attached' });
     check(await match('left', 'А').isDisabled(), 'Сохранённая пара потерялась после перезагрузки');
     await match('left', 'В').click();
     await match('right', 'Г').click();
@@ -777,6 +1295,23 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await picture.getByRole('textbox', { name: 'Осетинское слово' }).fill('Ӕ');
     await picture.getByRole('button', { name: 'Проверить ответ' }).click();
     await picture.locator('#picture-result.is-correct').waitFor();
+    await nextShared.click();
+
+    const grouping = shared.locator('#grouping-play');
+    const putWord = async (word, group) => {
+      await grouping.getByRole('button', { name: word, exact: true }).click();
+      await grouping.getByRole('button', { name: 'Положить выбранное слово в группу «' + group + '»' }).click();
+    };
+    await putWord('один', 'Б');
+    await grouping.getByText('Не подходит. Попробуйте другую группу.').waitFor();
+    check(!await nextShared.isVisible(), 'Неверный ответ открыл переход к следующему шагу');
+    await putWord('один', 'А');
+    await grouping.getByText('Разложено: 1 из 4', { exact: true }).waitFor();
+    await shared.reload();
+    await grouping.getByText('Разложено: 1 из 4', { exact: true }).waitFor();
+    for (const [word, group] of [['два', 'А'], ['три', 'Б'], ['четыре', 'Б']])
+      await putWord(word, group);
+    await grouping.getByText('Разложено: 4 из 4', { exact: true }).waitFor();
     await nextShared.click();
 
     const grammar = shared.locator('#grammar-play');
@@ -802,5 +1337,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     console.error('Состояние занятия:', await student.locator('#courses-workspace').innerText().catch(() => 'Страница недоступна'));
     await student.screenshot({ path: path.join(out, 'failure-student.png'), fullPage: true }).catch(() => {});
     throw e;
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+    for (const file of draftMediaFiles) fs.rmSync(file, { force: true });
+  }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

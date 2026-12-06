@@ -3,6 +3,9 @@
   const status = el('words-status');
   const art = ['family', 'home', 'nature', 'weather', 'table', 'garden', 'pets', 'wildlife', 'person', 'clothing'];
   const signedIn = window.AdamAuthenticated;
+  const flip = el('topic-flip');
+  const front = flip.querySelector('.topic-card-front');
+  const back = flip.querySelector('.topic-card-back');
   const reveal = el('topic-reveal');
   const known = el('topic-known');
   const unknown = el('topic-unknown');
@@ -24,17 +27,38 @@
     el('topic-progress').value = position;
     el('topic-prompt').textContent = AdamWordText(card.ossetian);
     el('topic-translation').textContent = '';
+    flip.classList.add('is-resetting');
+    setFace(false);
+    void flip.offsetWidth;
+    flip.classList.remove('is-resetting');
     reveal.hidden = false;
     known.hidden = unknown.hidden = next.hidden = true;
-    if (focus) el('topic-prompt').focus();
+    if (focus) flip.focus();
   }
 
-  reveal.onclick = () => {
+  function setFace(translated) {
+    flip.classList.toggle('is-flipped', translated);
+    front.setAttribute('aria-hidden', String(translated));
+    back.setAttribute('aria-hidden', String(!translated));
+    flip.setAttribute('aria-pressed', String(translated));
+    flip.setAttribute('aria-describedby', translated ? 'topic-translation' : 'topic-prompt');
+  }
+
+  function showTranslation(moveFocus) {
+    if (busy) return;
     el('topic-translation').textContent = AdamWordText(cards[position].russian);
+    setFace(true);
     reveal.hidden = true;
     known.hidden = unknown.hidden = !signedIn;
     next.hidden = signedIn;
-    (signedIn ? unknown : next).focus();
+    if (moveFocus) (signedIn ? unknown : next).focus();
+  }
+
+  reveal.onclick = () => showTranslation(true);
+  flip.onclick = () => {
+    if (busy) return;
+    if (flip.classList.contains('is-flipped')) setFace(false);
+    else showTranslation(false);
   };
 
   async function rate(isKnown) {

@@ -28,6 +28,7 @@ public sealed record ReviewWrite(bool Award, bool MarkKnown = false, bool Introd
 
 public interface IWordReviewRepository
 {
+    Task<(Guid WordId, bool Created)> AddPersonalWord(Guid userId, string ossetian, string russian, DateTimeOffset now, CancellationToken ct);
     Task<ReviewCounts> Counts(Guid userId, DateTimeOffset now, CancellationToken ct);
     Task<MasteryDay[]> MasteryWeek(Guid userId, DateOnly today, CancellationToken ct);
     Task RateTopicWord(Guid userId, Guid wordId, int stage, DateTimeOffset dueAt, bool known, DateTimeOffset now, CancellationToken ct);
@@ -53,7 +54,7 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
 {
     private IQueryable<VocabularyItem> Items(Guid userId) =>
         from saved in db.SavedWords.AsNoTracking()
-        where saved.UserId == userId && saved.Word.Published && !saved.Word.Archived
+        where saved.UserId == userId && !saved.Word.Archived && (saved.Word.Published || saved.Word.PersonalOwnerId == userId)
         join forward in db.WordReviewStates.Where(x => !x.Reverse) on new { saved.UserId, saved.WordId } equals new { forward.UserId, forward.WordId } into fs
         from f in fs.DefaultIfEmpty()
         join backward in db.WordReviewStates.Where(x => x.Reverse) on new { saved.UserId, saved.WordId } equals new { backward.UserId, backward.WordId } into bs
@@ -140,7 +141,7 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
     public async Task<List<ReviewSource>> Sources(Guid userId, CancellationToken ct)
     {
         var words = await db.SavedWords.AsNoTracking().Include(x => x.Word)
-            .Where(x => x.UserId == userId && x.Word.Published && !x.Word.Archived).OrderBy(x => x.AddedAt).ThenBy(x => x.WordId).ToListAsync(ct);
+            .Where(x => x.UserId == userId && !x.Word.Archived && (x.Word.Published || x.Word.PersonalOwnerId == userId)).OrderBy(x => x.AddedAt).ThenBy(x => x.WordId).ToListAsync(ct);
         var states = await db.WordReviewStates.AsNoTracking().Where(x => x.UserId == userId).ToListAsync(ct);
         var byKey = states.ToDictionary(x => (x.WordId, x.Reverse));
         return words.Select(x => new ReviewSource(x, byKey.GetValueOrDefault((x.WordId, false)), byKey.GetValueOrDefault((x.WordId, true)))).ToList();
@@ -151,6 +152,21 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
 
     private Task Lock(Guid userId, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"word-review:" + userId}, 0))", ct);
+
+    public async Task<(Guid WordId, bool Created)> AddPersonalWord(Guid userId, string ossetian, string russian, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Lock(userId, ct);
+        var existing = await db.Words.Where(x => x.PersonalOwnerId == userId && x.Ossetian == ossetian && x.Russian == russian)
+            .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        if (existing is Guid id) return (id, false);
+
+        var word = new WordEntry { PersonalOwnerId = userId, Ossetian = ossetian, Russian = russian };
+        db.SavedWords.Add(new SavedWord { UserId = userId, Word = word, WordId = word.Id, AddedAt = now });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (word.Id, true);
+    }
 
     private async Task RecordMastery(Guid userId, Guid wordId, DateTimeOffset now, CancellationToken ct)
     {

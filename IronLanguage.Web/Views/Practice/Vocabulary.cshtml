@@ -4,6 +4,7 @@
     <a class="back-link" href="/vocabulary">← Слова</a>
     <header class="words-heading">
         <h1>Мои слова</h1>
+        <button id="words-add" class="button secondary" type="button">Добавить слово</button>
     </header>
     <nav class="words-tabs" id="words-counts" aria-label="Состояние слов"></nav>
     <form id="words-search" class="words-tools" role="search">
@@ -17,6 +18,21 @@
     <div class="words-table-head" aria-hidden="true"><span>Слово</span><span>Перевод</span><span>Статус</span><span></span></div>
     <div id="words-results" class="words-rows" aria-live="polite"></div>
     <nav id="words-pagination" class="words-pagination" aria-label="Страницы словаря"></nav>
+    <dialog id="words-add-dialog" class="builder-dialog words-add-dialog" aria-labelledby="words-add-title">
+        <form id="words-add-form" class="editor-form">
+            <h2 id="words-add-title">Добавить слово</h2>
+            <div class="editor-field">
+                <label for="words-add-ossetian">Слово на осетинском</label>
+                <input id="words-add-ossetian" name="ossetian" required maxlength="100" autocomplete="off" data-ossetian autofocus />
+            </div>
+            <label>Перевод на русский <input name="russian" required maxlength="100" /></label>
+            <p id="words-add-error" class="form-error" role="alert"></p>
+            <div class="words-dialog-actions">
+                <button class="button secondary" id="words-add-cancel" type="button">Отмена</button>
+                <button class="button primary" type="submit">Добавить</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="words-remove-dialog" class="words-dialog"><form method="dialog"><h2>Удалить слово?</h2><p id="words-remove-copy"></p><p class="words-secondary">Прогресс повторения этого слова будет сброшен.</p><div class="words-dialog-actions"><button class="button secondary" value="cancel">Оставить</button><button class="button primary" id="words-remove-confirm" value="confirm">Удалить</button></div></form></dialog>
 </section>
-@section Scripts { <script src="~/js/word-display.js" asp-append-version="true" defer></script><script src="~/js/my-words.js" asp-append-version="true" defer></script> }
+@section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/word-display.js" asp-append-version="true" defer></script><script src="~/js/my-words.js" asp-append-version="true" defer></script> }

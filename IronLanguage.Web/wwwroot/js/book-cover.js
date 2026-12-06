@@ -45,7 +45,7 @@
     target.classList.toggle('book-cover-long-title', title.length > 30);
     const author = document.createElement('span'); author.className = 'book-cover-author'; author.textContent = item.authors || 'Автор';
     const heading = document.createElement('span'); heading.className = 'book-cover-title'; heading.textContent = title;
-    const mark = document.createElement('span'); mark.className = 'book-cover-mark'; mark.textContent = 'Адам';
+    const mark = document.createElement('span'); mark.className = 'book-cover-mark'; mark.textContent = 'Адӕм';
     target.replaceChildren(author, heading, mark);
     return target;
   }

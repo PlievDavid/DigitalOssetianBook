@@ -47,6 +47,7 @@ public sealed class EfCourseAdministrationRepository(AdamDbContext db) : ICourse
         var materials = (await db.Exercises.Select(x => new { x.Kind, x.Id, Title = x.RussianPrompt }).ToArrayAsync(ct)).AsEnumerable()
             .Concat(await db.Matchings.Select(x => new { Kind = "matching", x.Id, x.Title }).ToArrayAsync(ct))
             .Concat(await db.PictureMatchings.Select(x => new { Kind = "picture", x.Id, x.Title }).ToArrayAsync(ct))
+            .Concat(await db.Groupings.Select(x => new { Kind = "grouping", x.Id, x.Title }).ToArrayAsync(ct))
             .Concat(await db.Grammars.Select(x => new { Kind = "grammar", x.Id, x.Title }).ToArrayAsync(ct))
             .Concat(await db.Dialogues.Select(x => new { Kind = "dialogue", x.Id, x.Title }).ToArrayAsync(ct));
         return materials.Select(x =>
@@ -65,7 +66,7 @@ public sealed class EfCourseAdministrationRepository(AdamDbContext db) : ICourse
             where account.Id == user && !account.IsBlocked && (role.Name == "Editor" || role.Name == "Admin")
             select account.Id).AnyAsync(ct)) return false;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
+        await EfCourseMaterialRepository.LockAccess(db, kind, id, ct);
         var row = await db.CourseMaterialAccesses.SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
         if (row is null)
         {

@@ -9,7 +9,7 @@ namespace IronLanguage.Web.Areas.Admin.Controllers;
 public sealed class AdminChangeInput
 {
     [Required] public string Action { get; set; } = "";
-    [Required, StringLength(500, MinimumLength = 3, ErrorMessage = "Укажите причину от 3 до 500 символов.")] public string Reason { get; set; } = "";
+    public string? Reason { get; set; }
     [Required] public string Stamp { get; set; } = "";
 }
 public sealed record AdminUserModel(AdminUserDetails Details, string Stamp);

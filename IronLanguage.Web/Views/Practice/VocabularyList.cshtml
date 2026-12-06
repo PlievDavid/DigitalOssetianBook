@@ -7,11 +7,18 @@
     <div id="words-topics" class="words-topic-grid"></div>
     <section id="topic-detail" hidden aria-label="Карточки темы">
         <div class="topic-card-progress"><span id="topic-position"></span><progress id="topic-progress" value="0" max="1" aria-label="Просмотрено карточек"></progress></div>
-        <div class="topic-study-card">
-            <p>По-осетински</p>
-            <h2 id="topic-prompt" tabindex="-1"></h2>
-            <p id="topic-translation" aria-live="polite"></p>
-        </div>
+        <button type="button" class="topic-study-card" id="topic-flip" aria-label="Перевернуть карточку" aria-describedby="topic-prompt" aria-pressed="false">
+            <span class="topic-card-inner">
+                <span class="topic-card-face topic-card-front">
+                    <span>По-осетински</span>
+                    <strong id="topic-prompt" lang="os"></strong>
+                </span>
+                <span class="topic-card-face topic-card-back" aria-hidden="true">
+                    <span>По-русски</span>
+                    <strong id="topic-translation"></strong>
+                </span>
+            </span>
+        </button>
         <div class="topic-card-actions">
             <button class="button primary" id="topic-reveal" type="button">Показать перевод</button>
             <button class="button secondary" id="topic-unknown" type="button" hidden>Не знаю</button>

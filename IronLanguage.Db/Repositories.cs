@@ -41,6 +41,8 @@ public sealed class EfAccountRepository(AdamDbContext db) : IAccountRepository
 
 public interface ICatalogRepository
 {
+    Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default);
+    Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default);
     Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default);
     Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default);
     Task<List<WordEntry>> Words(CancellationToken ct = default);
@@ -72,10 +74,35 @@ public interface ICatalogRepository
 
 public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
 {
+    public async Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default)
+    {
+        if (ids.Length == 0) return [];
+        var names = await (from access in db.CourseMaterialAccesses.AsNoTracking()
+                           join author in db.Users.AsNoTracking() on access.OwnerId equals (Guid?)author.Id
+                           where ids.Contains(access.MaterialId) && author.PublicName != null
+                           select new { access.Kind, access.MaterialId, author.PublicName }).ToListAsync(ct);
+        return names.Where(x => !string.IsNullOrWhiteSpace(x.PublicName))
+            .ToDictionary(x => (x.Kind, x.MaterialId), x => x.PublicName!.Trim());
+    }
+
+    public Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default) =>
+        CatalogExercises.Select(x => x.Kind)
+            .Concat(CatalogDialogues.Select(x => "dialogue"))
+            .Concat(CatalogMatchings.Select(x => "matching"))
+            .Concat(CatalogPictures.Select(x => "picture"))
+            .Concat(CatalogGrammars.Select(x => "grammar"))
+            .Concat(CatalogGroupings.Select(x => "grouping"))
+            .GroupBy(kind => kind)
+            .Select(group => new { Kind = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(x => x.Kind, x => x.Count, ct);
+
+    private IQueryable<Exercise> CatalogExercises => db.Exercises.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == x.Kind && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
+
     public Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default) =>
-        db.Exercises.AsNoTracking().Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == x.Kind && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)) && (kind == null || x.Kind == kind)).OrderBy(x => x.RussianPrompt).ToListAsync(ct);
+        CatalogExercises.Where(x => kind == null || x.Kind == kind).OrderBy(x => x.RussianPrompt).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default) =>
-        db.Exercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (includeDraft || (x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == x.Kind && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)))), ct);
+        (includeDraft ? db.Exercises.AsNoTracking() : CatalogExercises).SingleOrDefaultAsync(x => x.Id == id, ct);
     public Task<List<WordEntry>> Words(CancellationToken ct = default) =>
         db.Words.AsNoTracking().Where(x => x.Published && !x.Archived && x.DictionarySenseId == null).OrderBy(x => x.Ossetian).ToListAsync(ct);
     public Task<WordEntry?> Word(Guid id, CancellationToken ct = default) =>
@@ -97,29 +124,39 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
         db.Books.AsNoTracking().Where(x => x.Published && !x.Archived).OrderBy(x => x.Title).ToListAsync(ct);
     public Task<Book?> Book(Guid id, CancellationToken ct = default) =>
         db.Books.AsNoTracking().Include(x => x.Chapters).SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived, ct);
+    private IQueryable<Dialogue> CatalogDialogues => db.Dialogues.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "dialogue" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<Dialogue>> Dialogues(CancellationToken ct = default) =>
-        db.Dialogues.AsNoTracking().Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "dialogue" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked))).OrderBy(x => x.Title).ToListAsync(ct);
+        CatalogDialogues.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Dialogue?> Dialogue(Guid id, CancellationToken ct = default) =>
-        db.Dialogues.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "dialogue" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)), ct);
+        CatalogDialogues.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<Matching> CatalogMatchings => db.Matchings.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "matching" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<Matching>> Matchings(CancellationToken ct = default) =>
-        db.Matchings.AsNoTracking().Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "matching" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked))).OrderBy(x => x.Title).ToListAsync(ct);
+        CatalogMatchings.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Matching?> Matching(Guid id, CancellationToken ct = default) =>
-        db.Matchings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "matching" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)), ct);
+        CatalogMatchings.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<PictureMatching> CatalogPictures => db.PictureMatchings.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "picture" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<PictureMatching>> Pictures(CancellationToken ct = default) =>
-        db.PictureMatchings.AsNoTracking().Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "picture" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked))).OrderBy(x => x.Title).ToListAsync(ct);
+        CatalogPictures.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<PictureMatching?> Picture(Guid id, CancellationToken ct = default) =>
-        db.PictureMatchings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "picture" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)), ct);
+        CatalogPictures.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<Grammar> CatalogGrammars => db.Grammars.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grammar" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<Grammar>> Grammars(CancellationToken ct = default) =>
-        db.Grammars.AsNoTracking().Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grammar" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked))).OrderBy(x => x.Title).ToListAsync(ct);
+        CatalogGrammars.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Grammar?> Grammar(Guid id, CancellationToken ct = default) =>
-        db.Grammars.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grammar" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)), ct);
+        CatalogGrammars.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<Grouping> CatalogGroupings => db.Groupings.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grouping" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<Grouping>> Groupings(CancellationToken ct = default) =>
-        db.Groupings.AsNoTracking().Where(x => x.Published && !x.Archived).OrderBy(x => x.Title).ToListAsync(ct);
+        CatalogGroupings.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Grouping?> Grouping(Guid id, CancellationToken ct = default) =>
-        db.Groupings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived, ct);
+        CatalogGroupings.SingleOrDefaultAsync(x => x.Id == id, ct);
     public Task<List<Exercise>> DraftExercises(CancellationToken ct = default) => db.Exercises.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
     public Task<List<Book>> DraftBooks(CancellationToken ct = default) => db.Books.AsNoTracking().Include(x => x.Chapters).Where(x => !x.Published).ToListAsync(ct);
-    public Task<List<WordEntry>> DraftWords(CancellationToken ct = default) => db.Words.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
+    public Task<List<WordEntry>> DraftWords(CancellationToken ct = default) => db.Words.AsNoTracking().Where(x => !x.Published && x.PersonalOwnerId == null).ToListAsync(ct);
     public async Task AddExercise(Exercise exercise, CancellationToken ct = default, Guid? owner = null) {
         db.Exercises.Add(exercise);
         if (owner is Guid user)
@@ -137,7 +174,7 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
     public async Task AddWord(WordEntry word, CancellationToken ct = default) { db.Words.Add(word); await db.SaveChangesAsync(ct); }
     public async Task<bool> PublishExercise(Guid id, CancellationToken ct = default) => await db.Exercises.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
     public async Task<bool> PublishBook(Guid id, CancellationToken ct = default) => await db.Books.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
-    public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
+    public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published && x.PersonalOwnerId == null).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
 }
 
 public interface IProgressRepository
@@ -194,7 +231,7 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         DailyActivityWriter.Record(db, userId, day, now, 10, ct);
 
     public Task<List<SavedWord>> SavedWords(Guid userId, CancellationToken ct = default) =>
-        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && x.Word.Published)
+        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && (x.Word.Published || x.Word.PersonalOwnerId == userId))
             .OrderByDescending(x => x.Errors).ThenBy(x => x.ReviewedAt).ThenBy(x => x.AddedAt).ToListAsync(ct);
     public async Task<bool> AddWord(Guid userId, Guid wordId, CancellationToken ct = default)
     {
@@ -203,8 +240,11 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         db.SavedWords.Add(new SavedWord { UserId = userId, WordId = wordId });
         try { await db.SaveChangesAsync(ct); return true; } catch (DbUpdateException) { return true; }
     }
-    public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default) =>
-        await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+    public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default)
+    {
+        if (await db.Words.Where(x => x.Id == wordId && x.PersonalOwnerId == userId).ExecuteDeleteAsync(ct) > 0) return true;
+        return await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+    }
     public async Task<bool> ReviewWord(Guid userId, Guid wordId, bool correct, CancellationToken ct = default) =>
         await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId)
             .ExecuteUpdateAsync(x => x.SetProperty(p => p.ReviewedAt, DateTimeOffset.UtcNow)

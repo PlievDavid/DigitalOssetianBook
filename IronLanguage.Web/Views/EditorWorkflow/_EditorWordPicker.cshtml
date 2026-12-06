@@ -1,0 +1,18 @@
+@model IronLanguage.Web.Models.EditorFormModel
+<section class="editor-word-picker" aria-labelledby="word-picker-title">
+    <header>
+        <h2 id="word-picker-title">Связанные слова из словаря</h2>
+        <p class="field-help" id="word-picker-help">Ученик сможет сохранить эти слова после упражнения.</p>
+    </header>
+    @if (Model.Kind is "audio" or "translation")
+    {
+        <label class="editor-auto-link"><input asp-for="AutoLinkWords" /> Подбирать слова из фразы автоматически</label>
+        <p class="field-help">При сохранении также добавятся однозначные совпадения из словаря чтения.</p>
+    }
+    <input id="word-search" type="search" placeholder="Найти слово или перевод" aria-label="Найти слово или перевод" aria-describedby="word-picker-help" autocomplete="off" data-ossetian />
+    <p id="word-search-status" class="field-help" role="status" hidden></p>
+    <div id="word-results" class="editor-word-results"></div>
+    <div id="selected-words" class="editor-selected-words"></div>
+    <input asp-for="WordIdsCsv" type="hidden" />
+    <span asp-validation-for="WordIdsCsv" class="form-error"></span>
+</section>

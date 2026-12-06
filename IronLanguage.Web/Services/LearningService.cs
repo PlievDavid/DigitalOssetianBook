@@ -14,12 +14,27 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
     {
         UserId = userId, ExerciseId = exercise.Id, ExerciseVersion = exercise.Version,
         ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
-        TokensJson = exercise.TokensJson, DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
+        TokensJson = AttemptTokens(exercise), DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
         RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath
     };
 
     public Task<ExerciseCard> SnapshotCard(string kind, ExerciseAttempt attempt, CancellationToken ct, string? tokensJson = null) =>
         Card(new Exercise { Id = attempt.ExerciseId, Kind = kind }, attempt, ct, tokensJson);
+
+    private static string AttemptTokens(Exercise exercise)
+    {
+        if (exercise.Kind != "translation") return exercise.TokensJson;
+
+        var tokens = ParseTokens(exercise.TokensJson);
+        Random.Shared.Shuffle(tokens);
+        if (tokens.Length > 1 && Normalize(string.Join(' ', tokens)) == Normalize(exercise.OssetianAnswer))
+        {
+            var first = Normalize(tokens[0]);
+            var other = Array.FindIndex(tokens, token => Normalize(token) != first);
+            if (other > 0) (tokens[0], tokens[other]) = (tokens[other], tokens[0]);
+        }
+        return JsonSerializer.Serialize(tokens);
+    }
 
     public static string[] ParseTokens(string json) => JsonSerializer.Deserialize<string[]>(json) ?? [];
     public static string Normalize(string value) => string.Join(' ', value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
@@ -34,10 +49,7 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
             attempt = await progress.ActiveAttempt(id, exerciseId, ct);
             if (attempt is null)
             {
-                attempt = new ExerciseAttempt { UserId = id, ExerciseId = exerciseId, ExerciseVersion = exercise.Version,
-                    ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
-                    TokensJson = exercise.TokensJson, DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
-                    RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath };
+                attempt = CreateSnapshot(exercise, id);
                 await progress.CreateAttempt(attempt, ct);
             }
         }
@@ -104,13 +116,7 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
     {
         var exercise = await catalog.Exercise(exerciseId, ct: ct);
         if (exercise is null || exercise.Kind is not ("audio" or "translation")) return null;
-        var attempt = new ExerciseAttempt
-        {
-            ExerciseId = exerciseId, ExerciseVersion = exercise.Version,
-            ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
-            TokensJson = exercise.TokensJson, DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
-            RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath
-        };
+        var attempt = CreateSnapshot(exercise, Guid.Empty);
         var card = await Card(exercise, attempt, ct);
         guests.Add(owner, attempt.Id, attempt);
         return (card, attempt);

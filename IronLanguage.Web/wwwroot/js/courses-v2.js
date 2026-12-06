@@ -2,7 +2,7 @@
   'use strict';
   const root = document.querySelector('#courses-workspace');
   if (!root) return;
-  const api = window.AdamApi, path = location.pathname, editor = root.dataset.editor === 'true';
+  const api = window.AdamApi, path = location.pathname;
   let dirty = false;
   const node = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
   const append = (parent, ...children) => { parent.append(...children.filter(Boolean)); return parent; };
@@ -29,6 +29,7 @@
     const wrapper = node('label', null, 'cv-field'); wrapper.append(node('span', label));
     const input = document.createElement(options.multiline ? 'textarea' : options.values ? 'select' : 'input');
     input.setAttribute('aria-label', label);
+    if (!options.values) input.spellcheck = false;
     if (options.values) options.values.forEach(v => { const o = node('option', v.label ?? v); o.value = v.value ?? v; input.append(o); });
     input.value = value ?? ''; if (options.max) input.maxLength = options.max;
     if (options.type) input.type = options.type;
@@ -67,7 +68,9 @@
       input.value = value;
       input.checked = value === level;
       input.addEventListener('change', () => { if (input.checked) onChange(value); });
-      group.append(append(node('label', null, 'cv-level-option'), input, node('span', value || 'Все уровни')));
+      const chip = append(node('span', null, 'cv-level-chip'),
+        icon('m5 12 4 4L19 6'), node('span', value || 'Все уровни', 'cv-level-label'));
+      group.append(append(node('label', null, 'cv-level-option'), input, chip));
     }
     return group;
   }
@@ -78,30 +81,21 @@
     done: 'm8 12 3 3 5-6m5 3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
     arrow: 'M4 12h15m-6-6 6 6-6 6'
   };
-  function coursePhoneMenu() {
+  function coursePhoneNavigation() {
     if (!window.AdamAuthenticated) return null;
-    const menu = node('details', null, 'cm-phone-menu');
-    const summary = append(node('summary', 'Курсы'), icon('m6 9 6 6 6-6'));
-    const links = node('nav', null, 'cm-phone-links');
-    links.setAttribute('aria-label', 'Навигация по курсам');
-    const destinations = [['Каталог курсов', '/courses'], ['Мои курсы', '/my-courses']];
-    if (editor) destinations.push(['Преподавание', '/courses/teaching']);
-    for (const [label, href] of destinations) {
+    const nav = node('nav', null, 'cm-phone-navigation');
+    nav.setAttribute('aria-label', 'Навигация по курсам');
+    for (const [label, href] of [['Каталог', '/courses'], ['Мои курсы', '/my-courses']]) {
       const item = link(label, href, '');
       if (path === href) item.setAttribute('aria-current', 'page');
-      links.append(item);
+      nav.append(item);
     }
-    menu.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && menu.open) { menu.open = false; summary.focus(); }
-    });
-    menu.addEventListener('focusout', event => {
-      if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
-    });
-    return append(menu, summary, links);
+    return nav;
   }
   function courseIntro(title, description, discovery = false) {
     const copy = append(node('div', null, 'cm-intro-copy'), node('h1', title), node('p', description));
-    return append(node('header', null, discovery ? 'cm-intro cm-discover' : 'cm-intro'), copy, coursePhoneMenu());
+    const classes = discovery ? 'cm-intro cm-discover catalog-heading catalog-heading--compact' : 'cm-intro catalog-heading';
+    return append(node('header', null, classes), copy, coursePhoneNavigation());
   }
   function myCourseState(course) {
     if (course.totalBlocks > 0 && course.completedBlocks >= course.totalBlocks) return 'done';
@@ -138,10 +132,9 @@
   }
   function myCourseAction(course, featured) {
     const state = myCourseState(course);
-    const title = { new: 'Начать курс', active: 'Продолжить', done: 'Повторить курс' }[state];
+    const title = { new: 'Начать курс', active: 'Продолжить', done: featured ? 'Продолжить' : 'Повторить курс' }[state];
     const control = button(title, e => run(e.currentTarget, () => continueCourse(course.id, null, state === 'active' ? null : 'first')), featured ? 'cm-cta' : 'cm-row-action');
     control.setAttribute('aria-label', title + ': ' + course.title);
-    control.append(icon(myCourseIcons.arrow));
     return control;
   }
   function myCourseOverview(rows) {
@@ -205,7 +198,7 @@
     if (!authored) root.classList.add('cv-material-catalog');
     if (authored) {
       root.classList.add('cv-teaching');
-      root.replaceChildren(message, link('← Каталог курсов', '/courses', 'back-link'));
+      root.replaceChildren(message);
     } else shell();
     if (mine) {
       root.classList.add('cm-home');
@@ -268,7 +261,7 @@
     const grid = node('div', null, mine ? 'cm-list' : authored ? 'cv-author-list' : 'cm-catalog-grid'); const params = new URLSearchParams(location.search);
     let query = params.get('q') || '', level = params.get('level') || '';
     let status = mine && ['active', 'done'].includes(params.get('status')) ? params.get('status') : '';
-    if (authored || !courseLevels.includes(level)) level = '';
+    if (mine || authored || !courseLevels.includes(level)) level = '';
     let searchTimer, displayed, resultMotion;
     const input = node('input');
     input.type = 'search';
@@ -303,7 +296,7 @@
     }
     searchField.append(searchLabel, append(node('div', null, 'cv-search-control'), input, clear));
     const tools = append(node('div', null, 'cv-tools'), searchField);
-    const levels = authored ? null : levelFilter(level, value => { level = value; draw(); });
+    const levels = mine || authored ? null : levelFilter(level, value => { level = value; draw(); });
     const resultsStatus = node('div', null, 'cv-results-status');
     resultsStatus.setAttribute('role', 'status');
     const catalogPanel = authored
@@ -329,7 +322,7 @@
       title.id = 'cm-library-title';
       library.setAttribute('aria-labelledby', title.id);
       append(library, append(node('header', null, 'cm-library-heading'), title,
-        append(node('div', null, 'cm-library-toolbar'), filters, tools, levels)), resultsStatus, grid);
+        append(node('div', null, 'cm-library-toolbar'), filters, tools)), resultsStatus, grid);
       root.append(library);
     } else {
       const title = node('h2', 'Все курсы');
@@ -409,9 +402,25 @@
         return;
       }
       if (!filtered.length) {
-        grid.append(empty(rows.length ? 'Курсы не найдены' : authored ? 'Здесь появится ваш первый курс' : 'Курсы готовятся',
-          rows.length ? 'Измените запрос или сбросьте фильтры.' : authored ? 'Начните с названия, затем добавьте модули и уроки.' : 'Опубликованные курсы появятся здесь.',
-          rows.length && !authored ? link('Сбросить фильтры', '/courses') : null));
+        if (authored) {
+          grid.append(empty(rows.length ? 'Курсы не найдены' : 'Здесь появится ваш первый курс',
+            rows.length ? 'Измените запрос или сбросьте фильтры.' : 'Начните с названия, затем добавьте модули и уроки.'));
+          return;
+        }
+        const reset = rows.length ? button('Сбросить фильтры', () => {
+          input.value = query = '';
+          level = '';
+          levels.querySelector('input[value=""]').checked = true;
+          syncClear();
+          draw();
+          input.focus();
+        }, 'cm-empty-reset') : null;
+        const panel = empty(rows.length ? 'Курсы не найдены' : 'Курсы готовятся',
+          rows.length ? 'Попробуйте другое название или уровень.' : 'Опубликованные курсы появятся здесь.', reset);
+        panel.classList.add('cm-catalog-empty');
+        panel.prepend(append(node('span', null, 'cm-catalog-empty-icon'),
+          icon('M15.5 15.5 20 20 M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')));
+        grid.append(panel);
         return;
       }
       filtered.forEach(c => {
@@ -557,11 +566,36 @@
       table(['Блок', 'Открыли', 'Завершили', 'Попытки', 'Верно с первого ответа'], report.blocks.map(b =>
         [b.title, b.opened, b.completed, b.attempts, b.firstCorrectPercent == null ? '—' : b.firstCorrectPercent + '%']), 'Блоки актуальной программы')));
   }
+  function programModule(title, lessons, number, className) {
+    const group = node('details', null, className);
+    group.open = true;
+    const completed = lessons.filter(lesson => lesson.completed).length;
+    const count = node('span', completed + '/' + lessons.length, 'cv-program-count');
+    count.setAttribute('aria-label', 'Пройдено ' + completed + ' из ' + lessons.length + ' уроков');
+    const label = append(node('span', null, 'cv-program-module-name'),
+      node('small', 'Модуль ' + number), node('strong', title));
+    group.append(append(node('summary', null, 'cv-program-module-summary'), label, count));
+    return group;
+  }
+
+  function lessonProgress(row, lesson, total) {
+    const completed = lesson.completedBlocks;
+    const started = lesson.started || completed > 0;
+    row.classList.toggle('is-lesson-complete', lesson.completed);
+    row.classList.toggle('is-lesson-started', started && !lesson.completed);
+    row.style.setProperty('--cv-lesson-fill', (total ? 100 * completed / total : 0) + '%');
+    const marker = node('span', lesson.completed ? '✓' : started ? '◐' : '○', 'cv-program-marker');
+    marker.setAttribute('aria-hidden', 'true');
+    const count = node('span', completed + '/' + total, 'cv-program-count');
+    count.setAttribute('aria-label', 'Пройдено ' + completed + ' из ' + total + ' блоков');
+    return { marker, count };
+  }
+
   async function details(id) {
     await import('/js/course-rich-text.js');
     const c = await api(`/courses/${id}`); shell(); root.append(link('← Каталог курсов', '/courses', 'back-link'));
     root.classList.add('cv-course-detail');
-    const lessons = c.modules.flatMap(m => m.lessons), completed = lessons.filter(l => l.completed).length;
+    const lessons = c.modules.flatMap(m => m.lessons);
     const first = lessons.find(l => l.available);
     const next = lessons.find(l => l.id === c.resumeLessonId && l.available) || lessons.find(l => l.available && !l.completed) || first;
     const repeat = c.totalBlocks > 0 && c.completedBlocks === c.totalBlocks;
@@ -586,25 +620,28 @@
     if (c.coverPath) { const img = node('img', null, 'cv-hero-image'); img.src = c.coverPath; img.alt = ''; hero.append(img); }
     root.append(hero);
     const program = append(node('section', null, 'cv-course-program'), node('h2', 'Программа курса'));
-    let number = 0;
-    c.modules.forEach(m => {
-      const section = append(node('section', null, 'cv-material-module'), node('h3', m.title));
-      m.lessons.forEach(l => {
-        number++;
-        const entryStep = l.completed ? 'last' : l.started ? null : 'first';
-        const row = l.available ? button(null, start(l, entryStep), 'cv-material-lesson') : node('div', null, 'cv-material-lesson');
-        const marker = node('span', l.completed ? '✓' : String(number), 'cv-lesson-marker' + (l.completed ? ' is-complete' : ''));
-        marker.setAttribute('aria-hidden', 'true');
-        const title = node('span', l.title, 'cv-lesson-title');
-        const progress = node('span', l.completed ? 'Завершён' : l.started ? 'Можно продолжить' : l.available ? 'Не начат' : 'Сначала завершите предыдущий урок', 'cv-meta');
-        if (l.available) {
-          title.id = 'cv-lesson-title-' + l.id;
-          progress.id = 'cv-lesson-state-' + l.id;
+    c.modules.forEach((module, index) => {
+      const section = programModule(module.title, module.lessons, index + 1, 'cv-material-module');
+      module.lessons.forEach(lesson => {
+        const entryStep = lesson.completed ? 'last' : lesson.started ? null : 'first';
+        const row = lesson.available
+          ? button(null, start(lesson, entryStep), 'cv-material-lesson')
+          : node('div', null, 'cv-material-lesson');
+        const { marker, count } = lessonProgress(row, lesson, lesson.blocks);
+        const title = node('span', lesson.title, 'cv-lesson-title');
+        const state = lesson.completed ? 'Завершён' : lesson.started || lesson.completedBlocks > 0 ? 'В процессе'
+          : lesson.available ? 'Не начат' : 'Сначала завершите предыдущий урок';
+        const progress = node('span', state, 'cv-meta');
+        if (lesson.available) {
+          title.id = 'cv-lesson-title-' + lesson.id;
+          progress.id = 'cv-lesson-state-' + lesson.id;
+          count.id = 'cv-lesson-count-' + lesson.id;
           row.setAttribute('aria-labelledby', title.id);
-          row.setAttribute('aria-describedby', progress.id);
+          row.setAttribute('aria-describedby', progress.id + ' ' + count.id);
         }
-        section.append(append(row, marker, append(node('span', null, 'cv-lesson-copy'), title, progress)));
-      }); program.append(section);
+        section.append(append(row, marker, append(node('span', null, 'cv-lesson-copy'), title, progress), count));
+      });
+      program.append(section);
     });
     root.append(program);
   }
@@ -614,7 +651,7 @@
   }
   async function player(id) {
     await import('/js/course-rich-text.js');
-    const { renderTheoryMedia } = await import('/js/course-theory-media.js');
+    const { renderTheoryGallery } = await import('/js/course-theory-media.js');
     const entry = new URLSearchParams(location.search);
     let state, disposePlayer, refreshing = false, pendingExerciseRequests = 0;
     shell(); root.classList.add('cv-lesson-page'); const area = node('div', null, 'cv-player'); root.append(area);
@@ -647,7 +684,51 @@
         post(`/course-sessions/${id}/view`, { blockId: state.block.id }).catch(() => {});
       } finally { refreshing = false; }
     }
-    function mountExercise(host, block, next) {
+    function mountExercise(host, block, next, replay) {
+      if (block.kind === 'word') {
+        const word = block.practice.board;
+        let revealed = block.practice.complete;
+        host.classList.add('cv-word-card');
+        const front = append(node('span', null, 'cv-word-face'), node('span', 'Слово'),
+          node('strong', word.ossetian), node('span', 'Показать перевод'));
+        const back = append(node('span', null, 'cv-word-face cv-word-back'), node('span', 'Перевод'),
+          node('strong', word.russian), node('span', 'Показать слово'));
+        const flip = button('', () => { revealed = !revealed; renderCard(); }, 'cv-word-flip');
+        flip.append(append(node('span', null, 'cv-word-faces'), front, back));
+        const details = node('div', null, 'cv-word-details');
+        if (word.example) details.append(node('p', word.example));
+        if (word.exampleRussian) {
+          const translation = node('p', word.exampleRussian);
+          translation.lang = 'ru';
+          details.append(translation);
+        }
+        if (word.audioPath) {
+          const audio = new Audio(word.audioPath);
+          audio.preload = 'none';
+          details.append(button('Прослушать слово', async () => {
+            audio.currentTime = 0;
+            try { await audio.play(); }
+            catch { if (host.isConnected) showError(new Error('Не удалось воспроизвести запись.')); }
+          }, 'button secondary'));
+          disposePlayer = () => audio.pause();
+        }
+        const complete = button('Продолжить', e => run(e.currentTarget, async () => {
+          const result = await post(`/course-sessions/${id}/practice`, { blockId: block.id, revision: block.practice.revision });
+          if (result.stale) { await refresh(block.id); return; }
+          state.steps[state.viewStep].completed = true;
+          next.disabled = false;
+          next.click();
+        }), 'button primary cv-word-continue');
+        complete.hidden = block.practice.complete;
+        function renderCard() {
+          flip.classList.toggle('is-flipped', revealed);
+          flip.setAttribute('aria-expanded', String(revealed));
+          flip.setAttribute('aria-label', revealed ? `Перевод: ${word.russian}. Показать слово` : `${word.ossetian}. Показать перевод`);
+          front.setAttribute('aria-hidden', String(revealed)); back.setAttribute('aria-hidden', String(!revealed));
+        }
+        host.append(flip, details, complete); renderCard();
+        return;
+      }
       const template = document.getElementById('course-exercise-' + block.kind);
       const player = window.AdamExercisePlayers?.[block.kind];
       if (!template || !player) throw new Error('Не удалось загрузить задание.');
@@ -672,8 +753,9 @@
         next.disabled = next.hidden = false;
       }
       function offerRetry(action) {
-        if (!host.isConnected || host.querySelector('.cv-exercise-retry')) return;
-        host.append(button('Попробовать снова', event => run(event.currentTarget, action), 'button primary cv-exercise-retry'));
+        const footer = next.parentElement;
+        if (!host.isConnected || footer.querySelector('.cv-exercise-retry')) return;
+        footer.prepend(button('Попробовать снова', event => run(event.currentTarget, action), 'button primary cv-exercise-retry'));
       }
       const reload = () => refresh(block.id);
       if (block.result && !block.result.correct) offerRetry(retryAttempt);
@@ -681,13 +763,15 @@
         await post(sessionPath + '/retry', { blockId: block.id, attemptId: block.attemptId });
         await reload();
       }
+      if (replay) {
+        replay.hidden = !block.result?.correct;
+        replay.addEventListener('click', event => run(event.currentTarget, async () => {
+          await retryAttempt();
+          area.querySelector('#exercise-tiles button')?.focus({ preventScroll: true });
+        }));
+      }
       const embedded = {
-        replay: block.kind === 'translation' ? async event => {
-          await run(event.currentTarget, async () => {
-            await retryAttempt();
-            area.querySelector('#exercise-tiles button')?.focus();
-          });
-        } : null,
+        preview: state.preview,
         load: () => block.practice ? practiceData(block.practice) : {
           card: block.card, attemptId: block.attemptId, draftIndices: block.draftIndices,
           completed: Boolean(block.result), result: block.result
@@ -711,14 +795,17 @@
               result = latest.block?.result;
               if (!result) throw new Error('Не удалось обновить результат аудирования.');
             }
-            if (result.correct) allowNext();
-            else offerRetry(retryAttempt);
+            if (result.correct) {
+              allowNext();
+              if (replay && host.isConnected) replay.hidden = false;
+            } else offerRetry(retryAttempt);
             return result;
           }
           let input;
           if (block.kind === 'matching') input = { pair: payload };
           if (block.kind === 'picture') input = { choice: { index: payload.optionIndex, text: payload.answer } };
           if (block.kind === 'grammar') input = { choice: { index: payload.optionIndex } };
+          if (block.kind === 'grouping') input = { grouping: payload };
           if (block.kind === 'dialogue') input = { dialogue: payload };
           const result = await post(sessionPath + '/practice', { blockId: block.id, revision, ...input });
           if (result.stale) {
@@ -770,33 +857,30 @@
           else if (mouseEntered) closeDrawer();
         }
         drawer.addEventListener('cancel', e => { e.preventDefault(); closeDrawer(); });
-        let moduleId, group;
+        const modules = new Map();
         state.lessons.forEach(lesson => {
-          const moduleKey = lesson.moduleId ?? lesson.module;
-          if (!group || moduleId !== moduleKey) {
-            moduleId = moduleKey;
-            group = node('section'); group.append(node('h3', lesson.module)); drawer.append(group);
-          }
-          const item = button(null, e => run(e.currentTarget, async () => {
-            if (lesson.id === state.lessonId) { await closeDrawer(); return; }
-            await continueCourse(state.courseId, lesson.id, 'first');
-          }), 'cv-drawer-lesson');
-          item.append(node('span', lesson.title, 'cv-drawer-lesson-name'));
-          if (lesson.totalBlocks != null) {
-            const meter = node('span', null, 'cv-drawer-lesson-meter');
-            meter.style.setProperty('--cv-lesson-fill', (lesson.totalBlocks ? 100 * lesson.completedBlocks / lesson.totalBlocks : 0) + '%');
-            meter.setAttribute('aria-hidden', 'true');
-            const count = node('span', `${lesson.completedBlocks}/${lesson.totalBlocks}`, 'cv-drawer-lesson-count');
-            count.setAttribute('aria-hidden', 'true');
-            item.prepend(meter);
-            item.append(count);
-            item.setAttribute('aria-label', `${lesson.title}. Пройдено ${lesson.completedBlocks} из ${lesson.totalBlocks} блоков`);
-          }
-          item.disabled = !lesson.available;
-          if (lesson.id === state.lessonId) item.setAttribute('aria-current', 'page');
-          if (!lesson.available) item.title = 'Сначала завершите предыдущие уроки';
-          group.append(item);
+          const key = lesson.moduleId ?? lesson.module;
+          if (!modules.has(key)) modules.set(key, []);
+          modules.get(key).push(lesson);
         });
+        let moduleNumber = 0;
+        for (const lessons of modules.values()) {
+          const group = programModule(lessons[0].module, lessons, ++moduleNumber, 'cv-drawer-module');
+          lessons.forEach(lesson => {
+            const item = button(null, e => run(e.currentTarget, async () => {
+              if (lesson.id === state.lessonId) { await closeDrawer(); return; }
+              await continueCourse(state.courseId, lesson.id, 'first');
+            }), 'cv-drawer-lesson');
+            const { marker, count } = lessonProgress(item, lesson, lesson.totalBlocks);
+            item.append(marker, node('span', lesson.title, 'cv-drawer-lesson-name'), count);
+            item.setAttribute('aria-label', lesson.title + '. Пройдено ' + lesson.completedBlocks + ' из ' + lesson.totalBlocks + ' блоков');
+            item.disabled = !lesson.available;
+            if (lesson.id === state.lessonId) item.setAttribute('aria-current', 'page');
+            if (!lesson.available) item.title = 'Сначала завершите предыдущие уроки';
+            group.append(item);
+          });
+          drawer.append(group);
+        }
         drawer.addEventListener('close', () => { document.removeEventListener('pointermove', trackDrawerMouse); toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); });
         drawer.addEventListener('click', e => { if (e.target === drawer) { const r = drawer.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDrawer(); } });
         area.append(drawer, toggle);
@@ -814,18 +898,24 @@
           : link('К программе курса', `/courses/${state.courseId}`, 'button primary');
         area.append(empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
       }
-      const b = state.block, card = append(node('section', null, 'cv-player-card'), node('h2', b.title));
+      const b = state.block, card = append(node('section', null, 'cv-player-card'),
+        b.kind === 'theory' ? node('h2', b.title) : window.AdamCourseExerciseHeading(b));
       const next = button('Продолжить', e => run(e.currentTarget, async () => {
         const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
         if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
         await refresh(nextBlock, !nextBlock);
+        const heading = area.querySelector('h2');
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
       }), 'button primary');
       if (b.unavailable) {
         card.append(node('p', 'Материал недоступен. Вы можете открыть другой блок урока.', 'cv-notice'));
         next.hidden = true;
       }
       else if (b.kind === 'theory') {
-        const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(b), renderTheoryMedia(b.theoryMedia, node));
+        const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(b), renderTheoryGallery(b.theoryImages ?? (b.theoryMedia ? [b.theoryMedia] : []), node));
         body.dataset.alignment = b.alignment || '';
         card.append(body);
       }
@@ -833,9 +923,13 @@
         const host = node('div', null, 'cv-course-exercise');
         card.classList.add('cv-exercise-block');
         next.disabled = next.hidden = !state.steps[state.viewStep].completed;
-        card.append(host, actions(next));
+        const replay = b.kind === 'translation' ? node('button', 'Собрать заново', 'button secondary') : null;
+        if (replay) { replay.type = 'button'; replay.hidden = true; }
+        const footer = actions(next, replay);
+        footer.classList.add('cv-exercise-actions');
+        card.append(host, footer);
         area.append(card);
-        mountExercise(host, b, next);
+        mountExercise(host, b, next, replay);
         return;
       }
       card.append(actions(next)); area.append(card);

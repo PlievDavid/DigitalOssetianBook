@@ -9,13 +9,14 @@ public sealed record ReviewStartInput(string Mode);
 public sealed record ReviewSettingsInput(bool DirectInput);
 public sealed record TopicSaveInput(Guid[] SenseIds);
 public sealed record TopicRatingInput(bool? Known);
+public sealed record PersonalWordInput(string? Ossetian, string? Russian);
 
 [ApiController, Authorize, AutoValidateAntiforgeryToken, Route("api/v1/word-review")]
 public sealed class WordReviewController(IWordReviewRepository repository, WordReviewService service, TimeProvider clock, VocabularyTopicService topics) : ControllerBase
 {
     private Guid Owner => User.UserId()!.Value;
 
-    [AllowAnonymous, HttpGet("topics")]
+    [HttpGet("topics")]
     public async Task<IActionResult> Topics(CancellationToken ct) => Ok(await topics.Topics(User.UserId(), ct));
 
     [HttpPost("topics/{id:int}/words")]
@@ -40,6 +41,22 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [HttpPost("words")]
+    public async Task<IActionResult> AddPersonalWord(PersonalWordInput input, CancellationToken ct)
+    {
+        if (input.Ossetian is not { Length: > 0 and <= 100 } ossetian ||
+            input.Russian is not { Length: > 0 and <= 100 } russian)
+            return BadRequest(new { error = "Введите слово и перевод, до 100 символов в каждом поле." });
+
+        ossetian = WordReviewRules.Normalize(ossetian);
+        russian = WordReviewRules.Normalize(russian);
+        if (ossetian.Length == 0 || russian.Length == 0 || ossetian.Contains('\0') || russian.Contains('\0'))
+            return BadRequest(new { error = "Проверьте слово и перевод." });
+
+        var (wordId, created) = await repository.AddPersonalWord(Owner, ossetian, russian, clock.GetUtcNow(), ct);
+        return Ok(new { wordId, created });
+    }
+
     [HttpGet("words")]
     public async Task<IActionResult> Words(string search = "", string status = "all", string sort = "due", int page = 1, int size = 30, CancellationToken ct = default)
     {
@@ -55,7 +72,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
         return Ok(new { settings.DirectInput });
     }
 
-    [AllowAnonymous, HttpGet("available")]
+    [HttpGet("available")]
     public async Task<IActionResult> Available(string search = "", int page = 1, CancellationToken ct = default)
     {
         if (search.Length > 100) return BadRequest();

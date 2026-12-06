@@ -7,6 +7,7 @@ namespace IronLanguage.Web.Services;
 // unsupported blocks must never be silently published as theory.
 public sealed record CourseDraft(string Title, string Description, CourseDraftModule[] Modules)
 {
+    public string? AuthorName { get; init; }
     public string? CoverPath { get; init; }
     public string Theme { get; init; } = "sage";
     public JsonElement? DescriptionRichText { get; init; }
@@ -28,6 +29,12 @@ public sealed record CourseDraftBlock(Guid Id, string Kind, string Title, string
     public JsonElement? RichText { get; init; }
     public string? Alignment { get; init; }
     public CourseTheoryMedia? TheoryMedia { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CourseTheoryMedia[]? TheoryImages { get; init; }
+
+    public IReadOnlyList<CourseTheoryMedia> Attachments() =>
+        TheoryImages ?? (TheoryMedia is { } single ? [single] : []);
 }
 public sealed record CoursePublicationIssue(string Message, Guid? LessonId = null, Guid? BlockId = null);
 
@@ -39,6 +46,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
 
     public static void Validate(CourseDraft draft, bool publishing)
     {
+        if (draft.AuthorName?.Length > 150) throw new ArgumentException("Имя автора должно содержать не более 150 символов.");
         if (draft.Theme is not ("sage" or "sky" or "sand") || draft.CoverPath is not null && !System.Text.RegularExpressions.Regex.IsMatch(draft.CoverPath, @"^/media/course-covers/[a-f0-9]{32}\.(png|jpg|jpeg|webp)$")) throw new ArgumentException("Проверьте главное фото и оформление курса.");
         if (draft.Level is not ("Начальный" or "Средний" or "Продвинутый") || draft.Outcomes is null || draft.Outcomes.Length > 3000 ||
             CourseRichText.PlainText(new CourseDraftBlock(Guid.Empty, "theory", "", draft.Outcomes) { RichText = draft.OutcomesRichText }).Length > 3000)
@@ -81,15 +89,20 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                         throw new ArgumentException("Проверьте выравнивание содержимого блока.");
                     if (text is null || text.Length > 20_000)
                         throw new ArgumentException("Текст теории должен содержать не более 20 000 символов.");
-                    if (publishing && block.Kind == "theory" && block.TheoryMedia is null && string.IsNullOrWhiteSpace(text))
+                    if (block.TheoryImages is { } images && (block.TheoryMedia is not null ||
+                        images.Length is < 2 or > 10 || images.Any(image => image is null || !CourseTheoryMediaStore.ValidName(image.File) ||
+                            CourseTheoryMediaStore.IsVideo(image.File)) || images.Select(image => image.File).Distinct().Count() != images.Length))
+                        throw new ArgumentException("Добавьте от двух до десяти разных изображений или одно вложение.");
+                    var attachments = block.Attachments();
+                    if (publishing && block.Kind == "theory" && attachments.Count == 0 && string.IsNullOrWhiteSpace(text))
                         throw new ArgumentException("Добавьте текст, фото или видео.");
-                    if (block.TheoryMedia is { } media)
+                    foreach (var media in attachments)
                     {
                         if (block.Kind != "theory" || !CourseTheoryMediaStore.ValidName(media.File) ||
-                            media.Caption is null || media.Caption.Length > 300 || media.Alt is null || media.Alt.Length > 300)
-                            throw new ArgumentException("Проверьте вложение, подпись и описание изображения.");
-                        if (publishing && !CourseTheoryMediaStore.IsVideo(media.File) && string.IsNullOrWhiteSpace(media.Alt))
-                            throw new ArgumentException("Добавьте описание изображения.");
+                            media.Caption is null || media.Caption.Length > 300 || media.Alt?.Length > 300 ||
+                            media.Alignment is not (null or "left" or "center" or "right") ||
+                            media.Alignment is not null && CourseTheoryMediaStore.IsVideo(media.File))
+                            throw new ArgumentException("Проверьте вложение, подпись, описание и выравнивание изображения.");
                     }
                 }
             }
@@ -251,6 +264,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                 var picture = JsonSerializer.Deserialize<PictureMaterial>(activity.PayloadJson, JsonOptions);
                 CheckFile(picture?.PicturePath, $"Изображение блока «{block.Title}»", required: true);
             }
+            if (block.Kind == "word") CheckFile(JsonSerializer.Deserialize<WordMaterial>(activity.PayloadJson, JsonOptions)?.AudioPath, $"Запись блока «{block.Title}»", required: false);
             return block with { PublishedActivity = activity };
         }
         var exercise = materials is null ? null : await materials.Exercise(owner, block.Kind, materialId, ct);
@@ -270,7 +284,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
 
     private void CheckTheoryFile(CourseDraftBlock block, Guid owner)
     {
-        if (block.TheoryMedia is { } media && theoryMedia?.Exists(owner, media.File) != true)
+        if (block.Attachments().Any(media => theoryMedia?.Exists(owner, media.File) != true))
             throw new ArgumentException($"Вложение блока «{block.Title}» недоступно. Замените или удалите файл.");
     }
 

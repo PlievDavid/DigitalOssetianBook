@@ -48,6 +48,7 @@
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
       if (AdamAuthenticated) {
         const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; save.textContent = 'В мой словарь';
+        AdamSavedWordButton(save, path);
         save.onclick = async () => {
           save.disabled = true;
           try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; }
@@ -58,11 +59,15 @@
       definition.append(entry);
     };
     const word = words.find(item => item.id === token.wordId) || words.find(item => key(item.ossetian) === key(token.text));
-    if (word) appendMeaning(`${word.ossetian} — ${word.russian}`, word.example, `/vocabulary/${word.id}`, word.audioPath);
+    if (word) appendMeaning(key(word.ossetian) === key(token.text) ? word.russian : `${word.ossetian} — ${word.russian}`,
+      word.example, `/vocabulary/${word.id}`, word.audioPath);
     for (const match of token.matches || []) {
       const meaning = meanings.get(match.senseId);
-      if (meaning) appendMeaning(`${match.approximate ? 'Возможно: ' : ''}${meaning.ossetian} — ${meaning.russianHeadword}`,
-        meaning.note, `/vocabulary/dictionary/${meaning.id}`);
+      if (!meaning) continue;
+      const heading = !match.approximate && key(meaning.ossetian) === key(token.text)
+        ? meaning.russianHeadword
+        : `${match.approximate ? 'Возможно: ' : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
+      appendMeaning(heading, meaning.note, `/vocabulary/dictionary/${meaning.id}`);
     }
     if (!definition.childElementCount) definition.textContent = 'Перевод пока не найден в словаре.';
     else if (definition.childElementCount > 1) {
@@ -110,7 +115,7 @@
       if (illustration.chapterId !== chapter.id || illustration.afterLine !== afterLine) continue;
       const figure = document.createElement('figure'); figure.className = 'reading-illustration';
       const image = document.createElement('img'); image.src = illustration.imagePath;
-      image.alt = illustration.description; image.loading = 'lazy'; image.decoding = 'async';
+      image.alt = illustration.description || ''; image.loading = 'lazy'; image.decoding = 'async';
       image.width = 1536; image.height = 1024;
       figure.append(image); container.append(figure);
     }

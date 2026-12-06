@@ -14,7 +14,20 @@ var count = 0;
 void Check(bool value, string message) { if (!value) throw new Exception(message); count++; }
 var draft = new CourseDraft("Проверка Ӕ/ӕ", "Описание", [new(Guid.NewGuid(), "Модуль", [new(Guid.NewGuid(), "Урок", [new(Guid.NewGuid(), "theory", "Теория", "Текст")])])]);
 CourseAuthoringService.Validate(draft, true);
-foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title = "" }, draft with { Modules = [draft.Modules[0], draft.Modules[0]] } })
+var describedExercise = new CourseDraftBlock(Guid.NewGuid(), "audio", "Авторское название", "Описание Ӕ")
+    { MaterialId = Guid.NewGuid() };
+var exerciseDraft = draft with { Modules = [draft.Modules[0] with {
+    Lessons = [draft.Modules[0].Lessons[0] with { Blocks = [describedExercise] }]
+}] };
+CourseAuthoringService.Validate(exerciseDraft, true);
+var reopenedExercise = JsonSerializer.Deserialize<CourseDraft>(
+    JsonSerializer.Serialize(exerciseDraft, CourseAuthoringService.JsonOptions),
+    CourseAuthoringService.JsonOptions)!.Modules[0].Lessons[0].Blocks[0];
+Check(reopenedExercise.Title == describedExercise.Title && reopenedExercise.Text == describedExercise.Text,
+    "Название и описание упражнения должны сохраняться в JSON курса");
+Check(CourseRichText.PlainText(reopenedExercise) == describedExercise.Text,
+    "Подготовка публикации должна сохранять описание упражнения");
+foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title = "" }, draft with { AuthorName = new string('а', 151) }, draft with { Modules = [draft.Modules[0], draft.Modules[0]] } })
 {
     var rejected = false;
     try { CourseAuthoringService.Validate(invalid, true); } catch (ArgumentException) { rejected = true; }
@@ -23,6 +36,66 @@ foreach (var invalid in new[] { draft with { Modules = [] }, draft with { Title 
 var module = draft.Modules[0];
 var lesson = module.Lessons[0];
 var block = lesson.Blocks[0];
+var fingerprintMethod = typeof(CourseLearningService).GetMethod("Fingerprint",
+    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+string Fingerprint(CourseDraftBlock value) => (string)fingerprintMethod.Invoke(null, [value])!;
+var publishedExercise = describedExercise with { PublishedExercise = new Exercise {
+    RussianPrompt = "Подсказка", OssetianAnswer = "Ӕз", TokensJson = "[\"Ӕз\"]"
+} };
+Check(Fingerprint(publishedExercise) == Fingerprint(publishedExercise with { Text = "Новое описание", Title = "Новое название" }),
+    "Описание и название упражнения не должны сбрасывать зачёт");
+Check(Fingerprint(publishedExercise) != Fingerprint(publishedExercise with { MaterialId = Guid.NewGuid() }),
+    "Замена упражнения должна сбрасывать зачёт");
+Check(Fingerprint(publishedExercise) != Fingerprint(publishedExercise with {
+    PublishedExercise = new Exercise { RussianPrompt = "Подсказка", OssetianAnswer = "Другое", TokensJson = "[\"Ӕз\"]" }
+}), "Изменение ответа должно сбрасывать зачёт");
+var publishedActivity = describedExercise with {
+    Kind = "picture", PublishedActivity = new EditorMaterial("picture", Guid.NewGuid(), true, 1, "{\"word\":\"Ӕз\"}")
+};
+Check(Fingerprint(publishedActivity) != Fingerprint(publishedActivity with {
+    PublishedActivity = publishedActivity.PublishedActivity! with { PayloadJson = "{\"word\":\"Другое\"}" }
+}), "Изменение содержимого задания должно сбрасывать зачёт");
+Check(Fingerprint(block) != Fingerprint(block with { Text = "Изменённая теория" }),
+    "Изменение текста теории должно сбрасывать зачёт");
+var formatting = JsonSerializer.Deserialize<JsonElement>("""{"ops":[{"insert":"Текст","attributes":{"bold":true}}]}""");
+Check(Fingerprint(publishedExercise) == Fingerprint(publishedExercise with { RichText = formatting }),
+    "Оформление описания упражнения не должно сбрасывать зачёт");
+Check(Fingerprint(block) != Fingerprint(block with { RichText = formatting }),
+    "Изменение форматирования теории должно сбрасывать зачёт");
+var photo = new CourseTheoryMedia(new string('a', 32) + ".png", "Подпись", "Описание");
+var otherPhoto = new CourseTheoryMedia(new string('b', 32) + ".jpg", Alt: "Второе изображение");
+var video = new CourseTheoryMedia(new string('c', 32) + ".mp4");
+CourseDraft WithTheory(CourseDraftBlock theory) => draft with { Modules = [module with {
+    Lessons = [lesson with { Blocks = [theory] }]
+}] };
+var legacyTheory = block with { TheoryMedia = photo };
+var galleryTheory = block with { TheoryImages = [photo, otherPhoto] };
+foreach (var mediaBlock in new[] { legacyTheory, galleryTheory,
+    galleryTheory with { Text = "", TheoryImages = [photo with { Alt = "" }, otherPhoto with { Alt = "", Caption = "" }] },
+    block with { TheoryMedia = video } })
+{
+    var mediaDraft = WithTheory(mediaBlock);
+    CourseAuthoringService.Validate(mediaDraft, true);
+    var restored = JsonSerializer.Deserialize<CourseDraft>(
+        JsonSerializer.Serialize(mediaDraft, CourseAuthoringService.JsonOptions), CourseAuthoringService.JsonOptions)!
+        .Modules[0].Lessons[0].Blocks[0];
+    Check(mediaBlock.Attachments().SequenceEqual(restored.Attachments()), "Вложения меняются при сохранении снимка");
+    Check(Fingerprint(mediaBlock) == Fingerprint(restored), "Перечитывание вложений не должно сбрасывать зачёт");
+}
+Check(Fingerprint(galleryTheory) == Fingerprint(galleryTheory with { TheoryImages = [otherPhoto, photo with { Caption = "Новая подпись" }] }),
+    "Порядок и подпись изображений не должны сбрасывать зачёт");
+Check(Fingerprint(galleryTheory) != Fingerprint(legacyTheory), "Изменение набора изображений должно влиять на зачёт");
+foreach (var invalidGallery in new[] {
+    galleryTheory with { TheoryImages = [photo, video] },
+    galleryTheory with { TheoryImages = [photo, photo] },
+    galleryTheory with { TheoryMedia = video },
+    galleryTheory with { TheoryImages = [photo, otherPhoto with { File = "../escape.jpg" }] }
+})
+{
+    var rejected = false;
+    try { CourseAuthoringService.Validate(WithTheory(invalidGallery), true); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Некорректная карусель прошла проверку");
+}
 var rich = block with { RichText = JsonSerializer.SerializeToElement(new { ops = new[] { new { insert = "Ӕ ӕ\n", attributes = new { bold = true, color = "#173f32", size = "22px" } } } }) };
 Check(CourseRichText.PlainText(rich) == "Ӕ ӕ", "Форматирование потеряло осетинские символы");
 var formatted = JsonSerializer.Deserialize<JsonElement>("""{"ops":[{"insert":"Ӕ ӕ"},{"insert":"\n","attributes":{"align":"center","indent":2}}]}""");
@@ -95,6 +168,29 @@ try
     db.Users.AddRange(owner, other, learner); await db.SaveChangesAsync();
     var repo = new EfCourseRepository(db);
     var ct = CancellationToken.None;
+    var reviewRepository = new EfWordReviewRepository(db);
+    var reviewService = new WordReviewService(reviewRepository, TimeProvider.System);
+    var wordClock = DateTimeOffset.UtcNow;
+    var personal = await reviewRepository.AddPersonalWord(learner.Id, "ӕвзаг", "язык", wordClock, ct);
+    var duplicate = await reviewRepository.AddPersonalWord(learner.Id, "ӕвзаг", "язык", wordClock, ct);
+    Check(personal.Created && !duplicate.Created && personal.WordId == duplicate.WordId, "Повторное сохранение создало дубликат личного слова");
+    Check((await reviewRepository.Page(learner.Id, "", "all", "recent", 1, 30, ct)).Items.Any(w => w.WordId == personal.WordId)
+        && (await reviewRepository.Page(other.Id, "", "all", "recent", 1, 30, ct)).Items.All(w => w.WordId != personal.WordId),
+        "Нарушена видимость личного слова в словаре");
+    Check((await reviewService.Start(learner.Id, "new", ct)).Card?.WordId == personal.WordId
+        && (await reviewRepository.Sources(other.Id, ct)).Count == 0, "Личное слово попало в занятие не того пользователя");
+    var personalSession = (await reviewService.Current(learner.Id, ct))!;
+    Check((await reviewService.Command(learner.Id, personalSession.Id, new(personalSession.Index, "reveal"), ct))?.Card?.Translation == "язык",
+        "Тренировка не открыла перевод личного слова");
+    var personalEditor = new EfEditorRepository(db);
+    var personalProgress = new EfProgressRepository(db);
+    Check(await new EfCatalogRepository(db).Word(personal.WordId, ct) is null
+        && await personalEditor.Material("word", personal.WordId, ct) is null
+        && !await personalProgress.AddWord(other.Id, personal.WordId, ct)
+        && !await personalProgress.RemoveWord(other.Id, personal.WordId, ct),
+        "Личное слово доступно через общий словарь, редактор или чужой аккаунт");
+    Check(await personalProgress.RemoveWord(learner.Id, personal.WordId, ct)
+        && !await db.Words.AnyAsync(w => w.Id == personal.WordId, ct), "Личное слово не удалено из словаря");
     var mediaTest = Directory.CreateTempSubdirectory("adam-course-cleanup-");
     try
     {
@@ -150,6 +246,26 @@ try
     }
     Check((await Task.WhenAll(PublishAgain(), PublishAgain())).All(id => id == second.Id), "Гонка создала лишнюю публикацию");
     var catalog = new EfCatalogRepository(db);
+    var startingCount = (await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio");
+    var publicExercise = new Exercise { Kind = "audio", RussianPrompt = "Проверка счётчика" };
+    db.Exercises.Add(publicExercise);
+    await db.SaveChangesAsync(ct);
+    Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Черновик попал в счётчик");
+    publicExercise.Published = true;
+    await db.SaveChangesAsync(ct);
+    Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount + 1, "Публикация не попала в счётчик");
+    var exerciseAccess = new CourseMaterialAccess { Kind = "audio", MaterialId = publicExercise.Id, OwnerId = owner.Id, InCatalog = false };
+    db.CourseMaterialAccesses.Add(exerciseAccess);
+    await db.SaveChangesAsync(ct);
+    Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Скрытый материал попал в счётчик");
+    exerciseAccess.InCatalog = true;
+    exerciseAccess.Blocked = true;
+    await db.SaveChangesAsync(ct);
+    Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Заблокированный материал попал в счётчик");
+    exerciseAccess.Blocked = false;
+    publicExercise.Archived = true;
+    await db.SaveChangesAsync(ct);
+    Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Архивный материал попал в счётчик");
     var progress = new EfProgressRepository(db);
     using var guests = new GuestLearningStore();
     var learning = new LearningService(catalog, progress, guests);
@@ -187,17 +303,34 @@ try
     Check(await catalog.Exercise(audioExercise.Id, ct: ct) is null, "Личное упражнение доступно в общем каталоге");
     Check(!await materialAccess.CanReadMedia(audioExercise.AudioPath!, null, ct), "Аудио личного материала выдаётся напрямую");
     Check(await materialAccess.CanReadMedia(audioExercise.AudioPath!, owner.Id, ct), "Автор не может прослушать свой материал");
+    var publicWordAudio = $"/media/{Guid.NewGuid():N}.mp3";
+    var publishedWord = new WordEntry { Ossetian = "ӕвзаг", Russian = "язык", AudioPath = publicWordAudio, Published = true };
+    db.Words.Add(publishedWord);
+    await db.SaveChangesAsync(ct);
+    db.ContentRevisions.Add(new ContentRevision { Kind = "word", ContentId = publishedWord.Id, PayloadJson = JsonSerializer.Serialize(new WordMaterial("ӕвзаг", "язык", "", publicWordAudio)), Published = true, EditorId = owner.Id });
+    db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = "word", MaterialId = publishedWord.Id, OwnerId = owner.Id, InCatalog = true });
+    await db.SaveChangesAsync(ct);
+    Check(await materialAccess.CanReadMedia(publicWordAudio, null, ct), "Опубликованное слово не отдаёт аудио обычному ученику");
+    publishedWord.Archived = true;
+    await db.SaveChangesAsync(ct);
+    Check(!await materialAccess.CanReadMedia(publicWordAudio, null, ct), "Архивное слово отдаёт аудио обычному ученику");
     var listeningPreview = (await materialAccess.Search(owner.Id, "listening", "вопрос", true, 1, ct)).Items.Single();
     Check(listeningPreview.Id == audioExercise.Id && listeningPreview.Answers.SequenceEqual(["Вариант 3"]), "Предпросмотр аудирования не показывает правильный вариант");
     Check((await materialAccess.Selected(owner.Id, [audioExercise.Id], ct)).Single().Own, "Сохранённое упражнение владельца не найдено");
     Check((await materialAccess.Selected(other.Id, [audioExercise.Id], ct)).Length == 0, "Сведения о личном упражнении доступны другому автору");
     Check((await materialAccess.Search(other.Id, "listening", null, false, 1, ct)).Items.Length == 0, "Другой преподаватель видит личное упражнение");
+    var audioNumber = audioExercise.Id.ToString("D");
+    Check((await materialAccess.Search(owner.Id, "listening", audioNumber, false, 1, ct)).Items.Single().Id == audioExercise.Id &&
+        (await materialAccess.Search(other.Id, "listening", audioNumber, true, 1, ct)).Items.Length == 0,
+        "Поиск по номеру должен находить свой материал и соблюдать права доступа");
     Check(!await materialAccess.Configure(other.Id, "listening", audioExercise.Id, true, true, ct), "Чужой преподаватель поменял права");
     var audioAuthor = new CourseAuthoringService(repo, materialAccess, lessons);
     var audioCourse = await audioAuthor.Create(owner.Id, new CourseDraft("Проверка аудирования", "Описание", [new(Guid.NewGuid(), "Модуль", [audioLesson])]), ct);
     await audioAuthor.Publish(audioCourse.Id, owner.Id, audioCourse.DraftStamp, true, ct);
     var borrowedDraft = CourseLearningService.Read((await lessons.Version(audioCourse.Id, null, ct))!);
     await materialAccess.Configure(owner.Id, "listening", audioExercise.Id, false, true, ct);
+    Check((await materialAccess.Search(other.Id, "listening", audioNumber, true, 1, ct)).Items.Single().Id == audioExercise.Id,
+        "Общий материал должен находиться по номеру из любой вкладки");
     Check(!(await materialAccess.Selected(other.Id, [audioExercise.Id], ct)).Single().Own, "Общий материал не показан как чужой");
     var borrowed = await audioAuthor.Create(other.Id, borrowedDraft, ct);
     Check(await audioAuthor.Publish(borrowed.Id, other.Id, 0, true, ct) is not null, "Разрешённое упражнение не опубликовано");
@@ -235,6 +368,51 @@ try
     Check(await runner.Retry(guestAudio.Id, audioBlock.Id, guestAttempt, null, guestOwner, ct), "Гостевая повторная попытка недоступна");
     Check((await runner.Answer(guestAudio.Id, audioBlock.Id, [2], null, guestOwner, ct))!.Correct && await runner.Advance(guestAudio.Id, audioBlock.Id, null, guestOwner, ct), "Гость не завершил повторную попытку");
     var materialEditor = new EfEditorRepository(db);
+    var archivedBook = new Book { Title = "Проверка удаления из архива", Published = true, Archived = true,
+        Chapters = [new BookChapter { Number = 1 }] };
+    var protectedBook = new Book { Title = "Произведение с позицией чтения", Published = true, Archived = true };
+    var activeBook = new Book { Title = "Опубликованное произведение", Published = true };
+    db.Books.AddRange(archivedBook, protectedBook, activeBook);
+    db.ReadingPositions.Add(new ReadingPosition { UserId = learner.Id, BookId = protectedBook.Id, ChapterId = Guid.NewGuid() });
+    db.ContentRevisions.Add(new ContentRevision { Kind = "book", ContentId = archivedBook.Id, Published = true });
+    await db.SaveChangesAsync(ct);
+    Check(await materialEditor.DeleteArchived("book", protectedBook.Id, owner.Id, false, ct) == ArchiveDeletionResult.InUse &&
+        await db.ReadingPositions.AnyAsync(x => x.BookId == protectedBook.Id, ct), "Удаление должно сохранять книгу с позицией чтения");
+    Check(await materialEditor.DeleteArchived("book", activeBook.Id, owner.Id, false, ct) == ArchiveDeletionResult.Unavailable,
+        "Удаление из архива не должно удалять опубликованную книгу");
+    Check(await materialEditor.DeleteArchived("book", archivedBook.Id, owner.Id, false, ct) == ArchiveDeletionResult.Deleted &&
+        !await db.Chapters.AnyAsync(x => x.BookId == archivedBook.Id, ct) &&
+        !await db.ContentRevisions.AnyAsync(x => x.ContentId == archivedBook.Id, ct), "Удаление книги и версий из архива");
+    Check(await materialEditor.DeleteArchived("book", archivedBook.Id, owner.Id, false, ct) == ArchiveDeletionResult.Unavailable,
+        "Повторная отправка удаления должна быть безопасной");
+    var playedExercise = new Exercise { Kind = "audio", Published = true, Archived = true };
+    var rewardedDialogue = new Dialogue { Published = true, Archived = true };
+    var masteredWord = new WordEntry { Published = true, Archived = true };
+    var practicedMatching = new Matching { Published = true, Archived = true };
+    var unusedGrouping = new Grouping { Published = true, Archived = true };
+    db.Exercises.Add(playedExercise);
+    db.Dialogues.Add(rewardedDialogue);
+    db.Words.Add(masteredWord);
+    db.Matchings.Add(practicedMatching);
+    db.Groupings.Add(unusedGrouping);
+    db.Attempts.Add(new ExerciseAttempt { UserId = learner.Id, ExerciseId = playedExercise.Id });
+    db.DialogueRewards.Add(new DialogueReward { UserId = learner.Id, DialogueId = rewardedDialogue.Id });
+    db.WordReviewMasteries.Add(new WordReviewMastery { UserId = learner.Id, WordId = masteredWord.Id });
+    db.CoursePracticeRuns.Add(new CoursePracticeRun
+    {
+        UserId = learner.Id,
+        StateJson = JsonSerializer.Serialize(new { materialId = practicedMatching.Id, title = unusedGrouping.Id.ToString() })
+    });
+    db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = "grouping", MaterialId = unusedGrouping.Id, OwnerId = owner.Id });
+    await db.SaveChangesAsync(ct);
+    foreach (var (kind, id) in new[] { ("audio", playedExercise.Id), ("dialogue", rewardedDialogue.Id),
+        ("word", masteredWord.Id), ("matching", practicedMatching.Id) })
+        Check(await materialEditor.DeleteArchived(kind, id, owner.Id, true, ct) == ArchiveDeletionResult.InUse,
+            $"Материал {kind} используется и должен остаться в архиве");
+    Check(await materialEditor.DeleteArchived("grouping", unusedGrouping.Id, other.Id, false, ct) == ArchiveDeletionResult.Forbidden
+        && await db.Groupings.AnyAsync(x => x.Id == unusedGrouping.Id, ct), "Чужая группировка осталась в архиве");
+    Check(await materialEditor.DeleteArchived("grouping", unusedGrouping.Id, owner.Id, false, ct) == ArchiveDeletionResult.Deleted,
+        "Совпадение идентификатора с текстом заголовка не блокирует удаление владельцем");
     var groupingPayload = new GroupingMaterial("Группировка", ["А", "Б"],
         [new("один", 0), new("два", 0), new("три", 1), new("четыре", 1)], []);
     var groupingId = await materialEditor.Create("grouping", JsonSerializer.Serialize(groupingPayload, CourseAuthoringService.JsonOptions), ct, owner.Id);
@@ -254,8 +432,11 @@ try
     var kinds = new (string Kind, object Payload)[]
     {
         ("audio", new ExerciseMaterial("audio", "Проверка", "Ӕ ӕ", ["Ӕ", "ӕ"], [], "", [], "/media/test.mp3", [["А", "Б"], ["В", "Г"]])),
+        ("translation", new ExerciseMaterial("translation", "Проверка фразы", "Ӕ Б Ӕ", ["Ӕ", "Б", "Ӕ", "В"], [], "", [], null)),
+        ("word", new WordMaterial("Ӕ", "Перевод", "Ӕ ӕ", null, "Перевод примера")),
         ("matching", new MatchingMaterial("Пары", [new("А", "Б"), new("В", "Г")], [], [])),
         ("picture", new PictureMaterial("Картинка", "/media/test.png", "Ӕ", "free", [], [])),
+        ("grouping", groupingPayload),
         ("grammar", new GrammarMaterial("Форма", "А ___", "___", "ӕ", "Правило", ["А", "Б"], [])),
         ("dialogue", new DialogueMaterial("Диалог", "iron", 1, [new("npc", "Собеседник", "#203F34")],
             [new(1, "npc", "Ӕ"), new(2, "student", "")], [new(2, "choice", ["ӕ"], ["ӕ", "Б"], 2, false)]))
@@ -263,7 +444,8 @@ try
     var practiceBlocks = new List<CourseDraftBlock>();
     var previewAnswers = new Dictionary<string, string[]>
     {
-        ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
+        ["translation"] = ["Ӕ Б Ӕ"], ["word"] = ["Перевод"], ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
+        ["grouping"] = ["один — А", "два — А", "три — Б", "четыре — Б"],
         ["grammar"] = ["ӕ"], ["dialogue"] = ["2: ӕ"]
     };
     foreach (var (kind, payload) in kinds)
@@ -288,10 +470,23 @@ try
             var deck = exerciseState.GetProperty("card").GetProperty("tokens").EnumerateArray().Select(x => x.GetString()).ToArray();
             Check((await runner.Answer(practiceSession.Id, exercise.Id, [Array.IndexOf(deck, "Ӕ"), Array.IndexOf(deck, "ӕ")], learner.Id, guestOwner, ct))!.Correct, "Аудиопазл не проверен");
         }
+        else if (exercise.Kind == "translation")
+        {
+            var deck = exerciseState.GetProperty("card").GetProperty("tokens").EnumerateArray().Select(x => x.GetString()).ToArray();
+            Check(deck.Order().SequenceEqual(new[] { "Ӕ", "Б", "Ӕ", "В" }.Order()), "Перемешивание потеряло повтор или отвлекающее слово");
+            var firstWordIndex = Array.IndexOf(deck, "Ӕ");
+            var indices = new[] { firstWordIndex, Array.IndexOf(deck, "Б"), Array.LastIndexOf(deck, "Ӕ") };
+            Check((await runner.Answer(practiceSession.Id, exercise.Id, indices, learner.Id, guestOwner, ct))!.Correct,
+                "Сервер не принял фразу из перемешанных плиток");
+        }
         else
         {
             var board = exerciseState.GetProperty("practice").GetProperty("board");
             var input = new CoursePracticeInput(exercise.Id, 0, null, null, null);
+            if (exercise.Kind == "word")
+                Check(board.GetProperty("example").GetString() == "Ӕ ӕ" &&
+                    board.GetProperty("exampleRussian").GetString() == "Перевод примера",
+                    "Карточка курса потеряла пример или его перевод");
             if (exercise.Kind == "matching")
             {
                 int Right(string word) => board.GetProperty("right").EnumerateArray().Single(x => x.GetProperty("text").GetString() == word).GetProperty("index").GetInt32();
@@ -299,13 +494,38 @@ try
                 Check(!await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct), "Одна пара завершила соотнесение");
                 input = input with { Revision = 1, Pair = new(1, Right("Г")) };
             }
+            else if (exercise.Kind == "grouping")
+            {
+                var groups = groupingPayload.Words.ToDictionary(word => word.Text, word => word.Group);
+                var tiles = board.GetProperty("tiles").EnumerateArray().ToArray();
+                var tileIndex = tiles[0].GetProperty("index").GetInt32();
+                var tileGroup = groups[tiles[0].GetProperty("text").GetString()!];
+                var wrong = input with { Grouping = new(tileIndex, 1 - tileGroup) };
+                Check(await runner.PracticeAnswer(practiceSession.Id, wrong, other.Id, guestOwner, ct) is null,
+                    "Чужая группировка приняла ответ");
+                await runner.PracticeAnswer(practiceSession.Id, wrong, learner.Id, guestOwner, ct);
+                var stale = JsonSerializer.SerializeToElement(
+                    await runner.PracticeAnswer(practiceSession.Id, wrong, learner.Id, guestOwner, ct));
+                Check(stale.GetProperty("stale").GetBoolean(), "Повторный запрос группировки принят");
+                Check(!await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct),
+                    "Неверный ответ завершил группировку");
+                for (var i = 0; i < tiles.Length; i++)
+                    await runner.PracticeAnswer(practiceSession.Id, input with
+                    {
+                        Revision = i + 1,
+                        Grouping = new(tiles[i].GetProperty("index").GetInt32(), groups[tiles[i].GetProperty("text").GetString()!])
+                    }, learner.Id, guestOwner, ct);
+                Check(await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct),
+                    "Курс не зачёл разложенные слова");
+                continue;
+            }
             else if (exercise.Kind == "picture") input = input with { Choice = new(null, "Ӕ") };
             else if (exercise.Kind == "grammar")
             {
                 var answerOptions = board.GetProperty("options").EnumerateArray().Select(x => x.GetString()).ToArray();
                 input = input with { Choice = new(Array.IndexOf(answerOptions, "ӕ"), null) };
             }
-            else input = input with { Dialogue = new DialogueAnswerInput(2, "ӕ", false) };
+            else if (exercise.Kind == "dialogue") input = input with { Dialogue = new DialogueAnswerInput(2, "ӕ", false) };
             Check(await runner.PracticeAnswer(practiceSession.Id, input, other.Id, guestOwner, ct) is null, "Чужое упражнение приняло ответ");
             await runner.PracticeAnswer(practiceSession.Id, input, learner.Id, guestOwner, ct);
         }
@@ -403,16 +623,19 @@ try
     var revised = draft with { Modules = [module with { Lessons = [lesson with { Blocks = [block, extra] }] }] };
     await service.Save(evolving.Id, owner.Id, 0, revised, ct);
     var latest = (await service.Publish(evolving.Id, owner.Id, 1, true, ct))!;
-    var counts = await runner.BlockProgress(evolving.Id, latest, learner.Id, guestOwner, ct);
-    Check(counts.Completed == 1 && counts.Total == 2, "Добавленный блок не изменил знаменатель прогресса");
+    var counts = await runner.LessonBlockProgress(latest, learner.Id, guestOwner, ct);
+    Check(counts[lesson.Id] == 1, "Неизменённый блок потерял зачёт после публикации");
     var refreshed = JsonSerializer.SerializeToElement(await runner.State(evolvingSession.Id, learner.Id, guestOwner, ct), CourseAuthoringService.JsonOptions);
     Check(refreshed.GetProperty("count").GetInt32() == 2 && refreshed.GetProperty("steps")[0].GetProperty("completed").GetBoolean() && !refreshed.GetProperty("steps")[1].GetProperty("completed").GetBoolean(), "Старая ссылка не обновила программу и прогресс");
+    var lessonProgress = refreshed.GetProperty("lessons")[0];
+    Check(lessonProgress.GetProperty("completedBlocks").GetInt32() == 1 && lessonProgress.GetProperty("totalBlocks").GetInt32() == 2,
+        "Программа не показывает частичный прогресс после добавления блока");
     var refreshedGuest = JsonSerializer.SerializeToElement(await runner.State(guestEvolution.Id, null, guestOwner, ct), CourseAuthoringService.JsonOptions);
     Check(refreshedGuest.GetProperty("count").GetInt32() == 2 && refreshedGuest.GetProperty("steps")[0].GetProperty("completed").GetBoolean(), "Гостевая программа не обновилась");
     var altered = revised with { Modules = [module with { Lessons = [lesson with { Blocks = [block with { Text = "Изменённый текст" }, extra] }] }] };
     await service.Save(evolving.Id, owner.Id, 1, altered, ct);
     var alteredVersion = (await service.Publish(evolving.Id, owner.Id, 2, true, ct))!;
-    Check((await runner.BlockProgress(evolving.Id, alteredVersion, learner.Id, guestOwner, ct)).Completed == 0, "Изменённый блок сохранил зачёт");
+    Check((await runner.LessonBlockProgress(alteredVersion, learner.Id, guestOwner, ct))[lesson.Id] == 0, "Изменённый блок сохранил зачёт");
     Check(await runner.State(evolvingSession.Id, other.Id, guestOwner, ct) is null, "Обновление открыло чужую попытку");
     if (args.Contains("--browser"))
     {
@@ -437,12 +660,34 @@ try
             u.UserName = u.Email; u.NormalizedEmail = u.Email!.ToUpperInvariant(); u.NormalizedUserName = u.NormalizedEmail;
             u.PasswordHash = new PasswordHasher<UserAccount>().HashPassword(u, password); u.PublicName = "Проверка курсов";
         }
+        var linkedSense = new DictionarySense
+        {
+            SourceRow = 345678, SourceColumn = 4, Ossetian = "дзурын",
+            Russian = "говорить", RussianHeadword = "говорить"
+        };
+        db.DictionaryForms.Add(new DictionaryForm { Sense = linkedSense, SearchKey = "дзурын" });
         var role = await db.Roles.FirstAsync(x => x.Name == "Editor");
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = owner.Id, RoleId = role.Id });
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = other.Id, RoleId = role.Id });
         var adminRole = await db.Roles.FirstAsync(x => x.Name == "Admin");
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = browserAdmin.Id, RoleId = adminRole.Id });
         await db.SaveChangesAsync();
+        Check((await new DictionaryService(db).UnambiguousSenses(["ДЗУРЫН"], ct)).SequenceEqual([linkedSense.Id]),
+            "Словарь чтения не нашёл однозначную осетинскую форму");
+        var archiveBrowserBook = new Book { Title = "Книга для проверки кнопки удаления", Published = true, Archived = true };
+        db.Books.Add(archiveBrowserBook);
+        db.WordReviewMasteries.Add(new WordReviewMastery
+        {
+            UserId = owner.Id, WordId = Guid.NewGuid(), Day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3)
+        });
+        await db.SaveChangesAsync(ct);
+        var previewMatching = await materialEditor.Create("matching", JsonSerializer.Serialize(
+            new MatchingMaterial("Дом", [new("Дом", "хӕдзар"), new("Кровать", "хуыссӕн")], ["дуар"], []),
+            CourseAuthoringService.JsonOptions), ct, owner.Id);
+        var previewDialogue = await materialEditor.Create("dialogue",
+            JsonSerializer.Serialize(kinds.Single(test => test.Kind == "dialogue").Payload, CourseAuthoringService.JsonOptions), ct, owner.Id);
+        var previewGrouping = await materialEditor.Create("grouping",
+            JsonSerializer.Serialize(groupingPayload, CourseAuthoringService.JsonOptions), ct, owner.Id);
         var browserPracticeCourse = await practiceAuthor.Create(owner.Id, draft with
         {
             Title = "Проверка общих проигрывателей",
@@ -487,14 +732,27 @@ try
         using var http = new HttpClient(); var ready = false;
         for (var i = 0; i < 80; i++) { if (site.HasExited) throw new Exception("Тестовый сайт остановился"); try { ready = (await http.GetAsync(url + "/account/login")).IsSuccessStatusCode; if (ready) break; } catch (HttpRequestException) { } await Task.Delay(250); }
         Check(ready, "Тестовый сайт не запустился");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Groupings\" RENAME TO \"Groupings_CountTest\"", ct);
+        try
+        {
+            var fallback = System.Net.WebUtility.HtmlDecode(await http.GetStringAsync(url + "/exercises", ct));
+            Check(fallback.Split("Количество заданий недоступно").Length == 9 && fallback.Contains("href=\"/grouping\""),
+                "Сбой подсчёта скрыл ссылки или показал ложные нули");
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Groupings_CountTest\" RENAME TO \"Groupings\"", ct);
+        }
         var browser = new ProcessStartInfo("node") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         browser.ArgumentList.Add("tests/courses-v2-browser.cjs"); browser.Environment["ADAM_TEST_URL"] = url;
         browser.Environment["ADAM_COURSE_FIXTURE"] = JsonSerializer.Serialize(new { owner = owner.Email, learner = learner.Email, other = other.Email, password, phraseId = phrase.Id, tokens = LearningService.ParseTokens(phrase.TokensJson), expected = phrase.OssetianAnswer,
-            practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id,
+            practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id, previewMatchingId = previewMatching, previewDialogueId = previewDialogue, previewGroupingId = previewGrouping, archiveBookId = archiveBrowserBook.Id,
             admin = browserAdmin.Email, phraseTitle = phrase.RussianPrompt, missingAudioId = audioExercise.Id, playableAudioId = playable.Id, audioPath = playable.AudioPath });
         using var process = Process.Start(browser)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync(); Console.Write(await output); Console.Error.Write(await error); Check(process.ExitCode == 0, "Браузерная проверка не прошла");
+        Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
+            "Новое слово должно храниться в авторском регистре");
     }
     Console.WriteLine($"Проверок пройдено: {count}. Изолированная схема будет удалена.");
 }

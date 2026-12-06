@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IronLanguage.Db;
+using IronLanguage.Web.Services;
 using Microsoft.AspNetCore.Http;
 
 namespace IronLanguage.Web.Models;
@@ -12,6 +13,7 @@ public sealed class EditorFormModel
     public string Ossetian { get; set; } = "";
     public string Russian { get; set; } = "";
     public string Example { get; set; } = "";
+    public string? ExampleRussian { get; set; }
     public string LiteraryTranslation { get; set; } = "";
     public bool TranslationReviewed { get; set; }
     public string IllustrationsJson { get; set; } = "[]";
@@ -31,10 +33,13 @@ public sealed class EditorFormModel
     public string RussianPrompt { get; set; } = "";
     public string OssetianAnswer { get; set; } = "";
     public string TokensText { get; set; } = "";
+    public string TranslationDistractorsText { get; set; } = "";
+    public bool AutoLinkWords { get; set; } = true;
     public string AlternativesText { get; set; } = "";
     public string DistractorsText { get; set; } = "";
     public string ListeningOptionsText { get; set; } = "";
-    public int CorrectOption { get; set; } = 1;
+    public string[] ListeningOptions { get; set; } = [];
+    public int CorrectOption { get; set; }
     public string Transcript { get; set; } = "";
     public string Explanation { get; set; } = "";
     public string WordIdsCsv { get; set; } = "";
@@ -49,6 +54,7 @@ public sealed class EditorFormModel
     public string PairsText { get; set; } = "";
     public string PictureTitle { get; set; } = "";
     public string PicturePath { get; set; } = "";
+    public string? PictureCaption { get; set; }
     public string? ExistingPicturePath { get; set; }
     public IFormFile? PictureImage { get; set; }
     public string PictureWord { get; set; } = "";
@@ -76,20 +82,37 @@ public sealed class EditorFormModel
         if (kind == "word")
         {
             var p = JsonSerializer.Deserialize<WordMaterial>(json, options)!;
-            model.Ossetian = p.Ossetian; model.Russian = p.Russian; model.Example = p.Example; model.ExistingAudioPath = p.AudioPath;
+            model.Ossetian = OssetianText.FixAe(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExampleRussian = p.ExampleRussian; model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind is "audio" or "translation")
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            model.TokensText = string.Join('\n', p.Tokens); model.AlternativesText = string.Join('\n', p.Alternatives);
+            if (kind == "audio") model.TokensText = OssetianText.FixAe(string.Join(' ', p.Tokens));
+            else
+            {
+                var remaining = p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                    .GroupBy(LearningService.Normalize).ToDictionary(group => group.Key, group => group.Count());
+                var distractors = new List<string>();
+                foreach (var token in p.Tokens)
+                {
+                    var key = LearningService.Normalize(token);
+                    if (remaining.TryGetValue(key, out var count) && count > 0) remaining[key] = count - 1;
+                    else distractors.Add(token);
+                }
+                model.TranslationDistractorsText = distractors.Any(word => word.Contains(','))
+                    ? string.Join('\n', distractors) + "\n"
+                    : string.Join(", ", distractors);
+            }
+            model.AutoLinkWords = false;
+            model.AlternativesText = string.Join('\n', p.Alternatives);
             model.DistractorsText = string.Join('\n', (p.Distractors ?? []).Select(d => string.Join(" | ", d)));
             model.Explanation = p.Explanation; model.WordIdsCsv = string.Join(',', p.WordIds); model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind == "listening")
         {
             var p = JsonSerializer.Deserialize<ListeningMaterial>(json, options)!;
-            model.RussianPrompt = p.Question; model.ListeningOptionsText = string.Join('\n', p.Options);
+            model.RussianPrompt = p.Question; model.ListeningOptions = p.Options;
             model.CorrectOption = p.CorrectOption + 1; model.Transcript = p.Transcript;
             model.Explanation = p.Explanation; model.ExistingAudioPath = p.AudioPath;
         }
@@ -135,6 +158,7 @@ public sealed class EditorFormModel
         else if (kind == "picture")
         {
             var p = JsonSerializer.Deserialize<PictureMaterial>(json, options)!;
+            model.PictureCaption = p.Caption;
             model.PictureTitle = p.Title;
             model.PicturePath = p.PicturePath;
             model.ExistingPicturePath = p.PicturePath;

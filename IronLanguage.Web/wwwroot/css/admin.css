@@ -216,3 +216,6 @@ dialog h2{font-size:20px}
 
 
 .admin-heading h1, .section-bar h2 { min-width: 0; overflow-wrap: anywhere; }
+
+[data-admin-linked-row]{cursor:pointer}
+[data-admin-linked-row]:is(:hover,:focus-within){background:var(--admin-line)}

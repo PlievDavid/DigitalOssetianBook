@@ -81,24 +81,20 @@
   };
 
   async function load() {
-    status.textContent = "Загрузка…";
+    window.AdamExerciseUx.catalogLoading(status);
     try {
       const [dialogs, history] = await Promise.all([AdamApi("/dialogs"), (AdamAuthenticated ? AdamApi("/dialogs/sessions/history") : Promise.resolve([]))]);
       list.replaceChildren();
       for (const item of dialogs) {
-        const card = document.createElement("article"); card.className = "exercise-entry";
-        const copy = document.createElement("div"); copy.className = "exercise-entry-copy";
-        const eyebrow = document.createElement("span"); eyebrow.className = "eyebrow";
-        eyebrow.textContent = `ДИАЛОГ · ${dialectLabel(item.dialect).toUpperCase()} · УРОВЕНЬ ${item.level}`;
-        const title = document.createElement("h2"); title.textContent = item.title;
-        const description = document.createElement("p");
-        description.textContent = "Отвечайте на реплики собеседника: выбирайте готовый ответ или пишите своим текстом.";
-        copy.append(eyebrow, title, description, button("Начать диалог →", () => start(item.id), "button primary"));
-        card.append(copy); list.append(card);
+        const subtitle = `ДИАЛОГ · ${dialectLabel(item.dialect).toUpperCase()} · УРОВЕНЬ ${item.level}`;
+        list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id), subtitle));
       }
       renderHistory(history);
-      status.textContent = dialogs.length ? "Выберите диалог." : "Пока нет опубликованных диалогов.";
-    } catch (error) { status.textContent = error.message; }
+      window.AdamExerciseUx.catalog(status, dialogs.length ? "" : "Пока нет опубликованных диалогов.");
+    } catch (error) {
+      console.error(error);
+      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+    }
   }
 
   function renderHistory(history) {
@@ -177,7 +173,8 @@
           save.textContent = "Сохранено"; save.disabled = true;
         } catch (error) { status.textContent = error.message; }
       }, "book-text-button");
-      if (AdamAuthenticated) entry.append(save);
+      AdamSavedWordButton(save, `/vocabulary/dictionary/${meaning.id}`);
+      if (AdamAuthenticated && !embedded?.preview) entry.append(save);
       wordPopup.append(entry);
     }
     if (!entries.length) {
@@ -227,14 +224,29 @@
     return row;
   }
 
-  function renderLines(lines, correct, all) {
+  const atLatest = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
+
+  function renderLines(lines, correct, all, pendingRow = null) {
     const items = lines || [];
     const answerIndex = items.findIndex(line => line.side === "student");
-    const markedIndex = answerIndex >= 0 ? answerIndex : items.length - 1;
+    const follow = all || atLatest();
     items.forEach((line, index) => {
-      feed.append(lineElement(line, all ? null : index === markedIndex ? correct : null));
+      const isAnswer = !all && index === answerIndex;
+      if (isAnswer && pendingRow) {
+        const bubble = pendingRow.querySelector(".dialog-bubble");
+        bubble.replaceChildren();
+        appendWords(bubble, line);
+        pendingRow.classList.remove("is-pending");
+        pendingRow.classList.toggle("is-right", correct === true);
+        pendingRow.classList.toggle("is-wrong", correct === false);
+        return;
+      }
+      const row = lineElement(line, isAnswer ? correct : null);
+      if (!all) row.classList.add("dialog-line--new");
+      feed.append(row);
     });
-    feed.scrollTop = feed.scrollHeight;
+    if (answerIndex < 0) pendingRow?.remove();
+    if (follow) feed.scrollTop = feed.scrollHeight;
   }
 
   function updateCounters() {
@@ -242,7 +254,7 @@
     $("dialog-counters").textContent = `Попытки: ${c.attempts} · Ошибки: ${c.errors} · Подсказки: ${c.hints}`;
   }
 
-  function renderTurn() {
+  function renderTurn(previousLine) {
     hintBox.hidden = true;
     if (!session || session.finished) { composer.hidden = true; renderSummary(); return; }
     const turn = session.turn;
@@ -254,7 +266,7 @@
     input.hidden = isChoice;
     sendButton.hidden = isChoice;
     skipButton.hidden = !turn.skippable;
-    if (isChoice) {
+    if (isChoice && previousLine !== turn.line) {
       const shuffled = turn.options.map((text, index) => ({ text, index }))
         .sort(() => Math.random() - 0.5);
       optionsBox.replaceChildren(...shuffled.map(entry => {
@@ -262,7 +274,7 @@
         b.dataset.index = String(entry.index);
         return b;
       }));
-    } else {
+    } else if (!isChoice) {
       input.value = ""; input.focus();
     }
     setBusy(false);
@@ -345,7 +357,17 @@
     const current = new AbortController();
     controller = current;
     setBusy(true);
-    result.textContent = "";
+    result.classList.add("is-pending");
+    result.textContent = "Отправляем…";
+    const text = skip ? "" : (value || "").trim();
+    let pendingRow = null;
+    if (text) {
+      const follow = atLatest();
+      pendingRow = lineElement({ side: "student", text }, null);
+      pendingRow.classList.add("dialog-line--new", "is-pending");
+      feed.append(pendingRow);
+      if (follow) feed.scrollTop = feed.scrollHeight;
+    }
     try {
       const payload = { turnId: captured.turnId, value, skip };
       const response = embedded ? await embedded.answer(payload) : await AdamApi(`/dialogs/sessions/${captured.sessionId}/answer`, {
@@ -354,7 +376,9 @@
         body: JSON.stringify(payload)
       });
       if (isStale(token)) return;
-      lastValue = skip ? "" : (value || "").trim();
+      result.classList.remove("is-pending");
+      result.textContent = "";
+      lastValue = text;
       session.lines = session.lines.concat(response.lines);
       session.turn = response.turn;
       session.finished = response.finished;
@@ -362,13 +386,15 @@
       session.counters = response.counters;
       closeWord();
       rememberDictionary(response);
-      renderLines(response.lines, response.correct, false);
+      renderLines(response.lines, response.correct, false, pendingRow);
       updateCounters();
-      if (response.finished) renderSummary(); else renderTurn();
+      if (response.finished) renderSummary(); else renderTurn(captured.turnId);
       if (response.correct) hintBox.hidden = true;
       else if (response.hint) showHint(response.hint);
     } catch (error) {
+      pendingRow?.remove();
       if (isStale(token) || error.name === "AbortError") return;
+      result.classList.remove("is-pending");
       controller = null;
       if (error.status === 409) {
         result.textContent = error.message;
@@ -404,5 +430,5 @@
 };
 (() => {
   const root = document.getElementById("dialog-app");
-  if (root) window.AdamExercisePlayers.dialogue(root);
+  if (root && !root.closest('[data-practice-preview]')) window.AdamExercisePlayers.dialogue(root);
 })();

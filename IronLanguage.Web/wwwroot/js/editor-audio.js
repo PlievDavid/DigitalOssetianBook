@@ -5,14 +5,30 @@
   const input = get('editor-audio'), player = get('editor-audio-preview');
   const record = get('audio-record'), stop = get('audio-stop'), edit = get('audio-edit'), replace = get('audio-replace');
   const status = get('audio-studio-status'), trim = get('audio-trim');
+  const listen = get('audio-trim-listen');
+  const playIcon = get('audio-fragment-play'), pauseIcon = get('audio-fragment-pause');
   const start = get('audio-trim-start'), end = get('audio-trim-end');
   const rangeStart = get('audio-range-start'), rangeEnd = get('audio-range-end');
   const waveform = get('audio-waveform'), canvas = get('audio-waveform-canvas');
   const original = player.getAttribute('src');
   const maxSeconds = 120, sampleRate = 24000;
   let recorder, stream, timer, buffer, sourceFile, objectUrl, audioContext;
-  let busy = false, recording = false, dirty = false, generation = 0, fragmentEnd = null, previewIsSource = true;
-  let cropFrom = 0;
+  let busy = false, recording = false, generation = 0, fragmentEnd = null, previewIsSource = true;
+  let cropFrom = 0, auditionRequest = 0;
+  const updateListen = () => {
+    const playing = fragmentEnd !== null && !player.paused;
+    const label = playing ? 'Приостановить фрагмент'
+      : fragmentEnd === null ? 'Прослушать фрагмент' : 'Продолжить фрагмент';
+    listen.setAttribute('aria-label', label);
+    listen.dataset.tooltip = label;
+    playIcon.hidden = playing;
+    pauseIcon.hidden = !playing;
+  };
+  const clearFragment = () => {
+    auditionRequest++;
+    fragmentEnd = null;
+    updateListen();
+  };
   let replacing = false;
   const message = text => { status.textContent = text; };
   const time = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -23,6 +39,8 @@
   const update = () => {
     const hasAudio = Boolean(input.files[0] || original);
     record.hidden = recording || (hasAudio && !replacing);
+    const filePicker = get('audio-file-picker');
+    if (filePicker) filePicker.hidden = recording || (hasAudio && !replacing);
     if (replace) { replace.hidden = !hasAudio || recording || replacing; replace.disabled = busy; }
     record.disabled = busy || recording || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
     stop.hidden = !recording;
@@ -31,8 +49,17 @@
     studio.querySelectorAll('#audio-trim button, #audio-trim input').forEach(el => { el.disabled = busy || recording; });
     studio.dataset.recording = String(recording);
   };
+  const setTrimOpen = open => {
+    trim.hidden = !open;
+    edit.setAttribute('aria-expanded', String(open));
+    if (open) drawWaveform();
+    else {
+      if (fragmentEnd !== null) player.pause();
+      clearFragment();
+    }
+  };
   const preview = file => {
-    player.pause(); fragmentEnd = null;
+    player.pause(); clearFragment();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = file ? URL.createObjectURL(file) : null;
     if (objectUrl || original) player.src = objectUrl || original;
@@ -53,17 +80,18 @@
     try { return await audioContext.decodeAudioData(await blob.arrayBuffer()); }
     finally { await audioContext.close(); audioContext = null; }
   };
+  const seconds = field => Number(field.value.trim().replace(',', '.'));
   const bounds = () => {
-    const from = Number(start.value), to = Number(end.value);
-    if (start.value === '' || end.value === '' || !Number.isFinite(from) || !Number.isFinite(to) ||
-        from < 0 || to > buffer.duration + 0.001 || to - from < 0.1)
+    const from = seconds(start), to = seconds(end);
+    if (!start.value.trim() || !end.value.trim() || !Number.isFinite(from) || !Number.isFinite(to) ||
+        from < 0 || to > buffer.duration + 0.001 || to - from < Math.min(0.1, buffer.duration) - 0.000001)
       throw new Error('Укажите начало и конец: фрагмент должен быть не короче 0,1 секунды и находиться внутри записи.');
     return [from, Math.min(to, buffer.duration)];
   };
   const syncSelection = () => {
     if (!buffer || !waveform) return;
-    const from = Math.max(0, Math.min(Number(start.value) || 0, buffer.duration));
-    const to = Math.max(from, Math.min(Number(end.value) || 0, buffer.duration));
+    const from = Math.max(0, Math.min(seconds(start) || 0, buffer.duration));
+    const to = Math.max(from, Math.min(seconds(end) || 0, buffer.duration));
     rangeStart.max = rangeEnd.max = String(buffer.duration);
     rangeStart.value = String(from); rangeEnd.value = String(to);
     const format = value => `${value.toLocaleString('ru', { maximumFractionDigits: 2 })} сек.`;
@@ -112,10 +140,10 @@
     samples.forEach((value, i) => { const v = Math.max(-1, Math.min(1, value)); view.setInt16(44 + i * 2, Math.round(v * (v < 0 ? 32768 : 32767)), true); });
     return new File([bytes], 'ossetian-recording.wav', { type: 'audio/wav' });
   };
-  const showTrim = () => {
-    start.value = '0'; end.value = String(Math.floor(buffer.duration * 1000) / 1000);
-    start.max = end.max = String(buffer.duration); dirty = false; trim.hidden = false;
-    drawWaveform();
+  const resetBounds = () => {
+    start.value = '0';
+    end.value = String(buffer.duration);
+    syncSelection();
   };
   const report = error => message(/[а-яё]/i.test(error.message || '') ? error.message : 'Не удалось обработать запись. Попробуйте другой файл.');
   const stopRecording = () => {
@@ -145,12 +173,12 @@
           buffer = decoded;
           const file = await wav(0, Math.min(buffer.duration, maxSeconds));
           buffer = await decode(file);
-          attach(file); sourceFile = file; previewIsSource = true; replacing = false; showTrim();
+          attach(file); sourceFile = file; previewIsSource = true; replacing = false; resetBounds();
           message('Запись готова. Прослушайте её или оставьте нужный фрагмент.');
         } catch (error) { report(error); }
         finally { busy = false; update(); }
       });
-      recorder.start(250); busy = false; recording = true; trim.hidden = true; player.pause(); update();
+      recorder.start(250); busy = false; recording = true; setTrimOpen(false); player.pause(); update();
       const began = performance.now();
       const tick = () => {
         const elapsed = (performance.now() - began) / 1000;
@@ -165,14 +193,18 @@
     }
   });
   stop.addEventListener('click', stopRecording);
-  replace?.addEventListener('click', () => { replacing = true; update(); record.focus(); });
+  replace?.addEventListener('click', () => {
+    replacing = true;
+    update();
+    (record.disabled ? input : record).focus();
+  });
   input.addEventListener('change', () => {
-    generation++; buffer = null; sourceFile = input.files[0]; dirty = false; replacing = false; trim.hidden = true;
+    generation++; buffer = null; sourceFile = input.files[0]; replacing = false; setTrimOpen(false);
     preview(sourceFile); previewIsSource = true; message('');
     update();
   });
   edit.addEventListener('click', async () => {
-    if (buffer) { trim.hidden = !trim.hidden; drawWaveform(); return; }
+    if (buffer) { setTrimOpen(trim.hidden); return; }
     busy = true; update(); message('Открываем запись для обрезки…');
     const current = generation;
     try {
@@ -181,28 +213,44 @@
       if (file.size > 10_000_000) throw new Error('Для обрезки выберите файл до 10 МБ.');
       const decoded = await decode(file);
       if (current !== generation) return;
-      buffer = decoded; showTrim(); message('Выберите границы фрагмента.');
+      buffer = decoded; resetBounds(); setTrimOpen(true); message('Выберите границы фрагмента.');
     } catch (error) { report(error); }
     finally { busy = false; update(); }
   });
-  const selectionChanged = () => { dirty = true; fragmentEnd = null; player.pause(); syncSelection(); message('Прослушайте фрагмент и примените обрезку.'); };
+  const selectionChanged = () => { player.pause(); clearFragment(); syncSelection(); message('Новые границы сохранятся после применения обрезки.'); };
   [start, end].forEach(field => field.addEventListener('input', selectionChanged));
-  rangeStart?.addEventListener('input', () => { start.value = String(Math.max(0, Math.min(Number(rangeStart.value), Number(end.value) - .1))); selectionChanged(); });
-  rangeEnd?.addEventListener('input', () => { end.value = String(Math.min(buffer.duration, Math.max(Number(rangeEnd.value), Number(start.value) + .1))); selectionChanged(); });
-  get('audio-trim-listen').addEventListener('click', async () => {
+  rangeStart?.addEventListener('input', () => { start.value = String(Math.max(0, Math.min(Number(rangeStart.value), seconds(end) - .1))); selectionChanged(); });
+  rangeEnd?.addEventListener('input', () => { end.value = String(Math.min(buffer.duration, Math.max(Number(rangeEnd.value), seconds(start) + .1))); selectionChanged(); });
+  listen.addEventListener('click', async () => {
+    if (fragmentEnd !== null && !player.paused) { player.pause(); return; }
+    let request = auditionRequest;
     try {
-      const [from, to] = bounds();
-      // The preview may currently contain a cropped file: audition the full source.
-      if (!previewIsSource) { preview(sourceFile); previewIsSource = true; }
-      if (player.readyState < 1) await new Promise((resolve, reject) => {
-        player.addEventListener('loadedmetadata', resolve, { once: true });
-        player.addEventListener('error', () => reject(new Error('Не удалось прослушать запись.')), { once: true });
-      });
-      player.currentTime = from; fragmentEnd = to; await player.play();
-    } catch (error) { report(error); }
+      if (fragmentEnd === null || player.currentTime >= fragmentEnd) {
+        const [from, to] = bounds();
+        if (!previewIsSource) { preview(sourceFile); previewIsSource = true; }
+        request = ++auditionRequest;
+        if (player.readyState < 1) await new Promise((resolve, reject) => {
+          const ready = () => { player.removeEventListener('error', failed); resolve(); };
+          const failed = () => { player.removeEventListener('loadedmetadata', ready); reject(new Error('Не удалось прослушать запись.')); };
+          player.addEventListener('loadedmetadata', ready, { once: true });
+          player.addEventListener('error', failed, { once: true });
+        });
+        if (request !== auditionRequest) return;
+        player.currentTime = from;
+        fragmentEnd = to;
+      }
+      await player.play();
+    } catch (error) {
+      if (request === auditionRequest) { clearFragment(); report(error); }
+    }
   });
+  for (const event of ['play', 'pause']) player.addEventListener(event, updateListen);
+  player.addEventListener('ended', clearFragment);
   player.addEventListener('timeupdate', () => {
-    if (fragmentEnd !== null && player.currentTime >= fragmentEnd) { player.pause(); fragmentEnd = null; }
+    if (fragmentEnd !== null && player.currentTime >= fragmentEnd) {
+      player.pause();
+      clearFragment();
+    }
     if (buffer && waveform) {
       const head = get('audio-waveform-playhead'); head.hidden = false;
       const position = Math.min(1, (player.currentTime + (previewIsSource ? 0 : cropFrom)) / buffer.duration);
@@ -210,22 +258,31 @@
     }
   });
   get('audio-trim-apply').addEventListener('click', async () => {
+    let applied = false;
     try {
       const [from, to] = bounds(); busy = true; update(); player.pause();
-      attach(await wav(from, to)); cropFrom = from; dirty = false;
+      attach(await wav(from, to)); cropFrom = from;
+      setTrimOpen(false);
+      applied = true;
       message(`Оставлен фрагмент ${from.toLocaleString('ru')}–${to.toLocaleString('ru')} сек. Сохраните черновик.`);
     } catch (error) { report(error); }
-    finally { busy = false; update(); }
+    finally {
+      busy = false; update();
+      if (applied) edit.focus({ preventScroll: true });
+    }
   });
   get('audio-trim-reset').addEventListener('click', () => {
-    start.value = '0'; end.value = String(Math.floor(buffer.duration * 1000) / 1000); dirty = true;
-    syncSelection();
-    message('Выбрана вся запись. Нажмите «Применить обрезку», чтобы сохранить её целиком.');
+    resetBounds();
+    if (sourceFile) attach(sourceFile);
+    else { input.value = ''; preview(null); }
+    previewIsSource = true;
+    message('Восстановлена полная запись.');
   });
   studio.closest('form').addEventListener('submit', event => {
-    if (recording || busy || dirty) {
-      event.preventDefault(); message(recording ? 'Сначала остановите запись.' : busy ? 'Подождите окончания обработки записи.' : 'Сначала примените выбранные границы обрезки.');
-      (recording ? stop : dirty ? get('audio-trim-apply') : status).focus();
+    if (recording || busy) {
+      event.preventDefault();
+      message(recording ? 'Сначала остановите запись.' : 'Подождите окончания обработки записи.');
+      (recording ? stop : status).focus();
     }
   });
   const cleanup = () => { generation++; releaseMic(); if (recorder?.state === 'recording') recorder.stop(); if (objectUrl) URL.revokeObjectURL(objectUrl); };

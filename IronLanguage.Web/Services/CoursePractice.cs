@@ -4,14 +4,15 @@ using IronLanguage.Web.Models;
 
 namespace IronLanguage.Web.Services;
 
-public sealed record CoursePracticeInput(Guid BlockId, int Revision, CoursePairInput? Pair, CourseChoiceInput? Choice, DialogueAnswerInput? Dialogue);
+public sealed record CoursePracticeInput(Guid BlockId, int Revision, CoursePairInput? Pair, CourseChoiceInput? Choice, DialogueAnswerInput? Dialogue, CourseGroupingInput? Grouping = null);
+public sealed record CourseGroupingInput(int WordIndex, int GroupIndex);
 public sealed record CoursePairInput(int Left, int Right);
 public sealed record CourseChoiceInput(int? Index, string? Text);
 
 internal static class CoursePractice
 {
     private static readonly JsonSerializerOptions Json = CourseAuthoringService.JsonOptions;
-    internal static bool Supports(string kind) => kind is "matching" or "picture" or "grammar" or "dialogue";
+    internal static bool Supports(string kind) => kind is "word" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     private static T Read<T>(string value)
     {
@@ -23,9 +24,11 @@ internal static class CoursePractice
     {
         object state = material.Kind switch
         {
+            "word" => Read<WordMaterial>(material.PayloadJson),
             "matching" => MatchingService.CreateState(material.Id, material.Version, Read<MatchingMaterial>(material.PayloadJson)),
             "picture" => Picture(material, Read<PictureMaterial>(material.PayloadJson)),
             "grammar" => Grammar(material, Read<GrammarMaterial>(material.PayloadJson)),
+            "grouping" => GroupingService.CreateState(material.Id, material.Version, Read<GroupingMaterial>(material.PayloadJson)),
             "dialogue" => DialogueService.CreateSnapshot(new Dialogue { Id = material.Id, Version = material.Version,
                 Title = Read<DialogueMaterial>(material.PayloadJson).Title, ScriptJson = material.PayloadJson }, user),
             _ => throw new ArgumentException("Тип упражнения недоступен.")
@@ -35,7 +38,7 @@ internal static class CoursePractice
 
     private static PictureService.PictureState Picture(EditorMaterial material, PictureMaterial payload) => new()
     {
-        MaterialId = material.Id, Version = material.Version, Title = payload.Title, PicturePath = payload.PicturePath,
+        MaterialId = material.Id, Version = material.Version, Title = payload.Title, PicturePath = payload.PicturePath, Caption = payload.Caption,
         Mode = payload.Mode, CorrectWord = payload.Word, WordIds = payload.WordIds ?? [],
         Options = payload.Mode == PictureScript.ChoiceMode ? PictureService.Shuffle([payload.Word, .. payload.Distractors]) : []
     };
@@ -53,6 +56,10 @@ internal static class CoursePractice
         object board;
         switch (kind)
         {
+            case "word":
+                var word = Read<WordMaterial>(run.StateJson);
+                board = new { word.Ossetian, word.Russian, word.Example, word.ExampleRussian, audioPath = word.AudioPath is null ? null : media };
+                break;
             case "matching":
                 var matching = Read<MatchingService.MatchingState>(run.StateJson);
                 var wordIds = material is null ? [] : Read<MatchingMaterial>(material.PayloadJson).WordIds;
@@ -63,7 +70,7 @@ internal static class CoursePractice
                 break;
             case "picture":
                 var picture = Read<PictureService.PictureState>(run.StateJson);
-                board = new { picturePath = media, picture.Mode, picture.Options, picture.Title, answered = run.Complete, correct = run.Complete,
+                board = new { picturePath = media, picture.Caption, picture.Mode, picture.Options, picture.Title, answered = run.Complete, correct = run.Complete,
                     correctWord = run.Complete ? picture.CorrectWord : null, words = run.Complete ? await Words(catalog, picture.WordIds, ct) : [] };
                 break;
             case "grammar":
@@ -73,6 +80,12 @@ internal static class CoursePractice
                     rule = grammar.Attempts > 0 ? grammar.Rule : null, correctForm = run.Complete ? grammar.CorrectForm : null,
                     words = run.Complete ? await Words(catalog, grammar.WordIds, ct) : [],
                     sentence = GrammarService.Tokenize(grammar.Prompt, grammar.Blank, run.Complete ? grammar.CorrectForm : null) };
+                break;
+            case "grouping":
+                var grouping = Read<GroupingService.GroupingState>(run.StateJson);
+                var linkedWords = await Words(catalog, grouping.WordIds, ct);
+                board = GroupingService.Board(run.Id, grouping,
+                    [.. linkedWords.Select(word => new GroupingLinkedWord(word.Id, word.Ossetian, word.Russian))]);
                 break;
             case "dialogue":
                 board = DialogueService.View(Read<DialogueSession>(run.StateJson));
@@ -94,6 +107,9 @@ internal static class CoursePractice
     {
         switch (kind)
         {
+            case "word":
+                run.Complete = true;
+                return (new { correct = true, finished = true }, true);
             case "matching" when input.Pair is { } pair:
                 var matching = Read<MatchingService.MatchingState>(run.StateJson);
                 var match = MatchingService.CheckState(matching, pair.Left, pair.Right);
@@ -120,6 +136,12 @@ internal static class CoursePractice
                 if (finished && !accepted) grammar.Attempts = 0;
                 run.StateJson = JsonSerializer.Serialize(grammar, Json);
                 return (grammarReply, accepted);
+            case "grouping" when input.Grouping is { } groupInput:
+                var grouping = Read<GroupingService.GroupingState>(run.StateJson);
+                var grouped = GroupingService.CheckState(grouping, groupInput.WordIndex, groupInput.GroupIndex);
+                run.Complete = grouped.Finished;
+                run.StateJson = JsonSerializer.Serialize(grouping, Json);
+                return (grouped, grouped.Correct);
             case "dialogue" when input.Dialogue is { } dialogueInput:
                 var dialogue = Read<DialogueSession>(run.StateJson);
                 var reply = await DialogueService.AnswerSnapshot(dialogue, dialogueInput);

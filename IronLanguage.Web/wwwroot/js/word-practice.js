@@ -59,8 +59,10 @@
       el('review-finish-title').focus();
       return;
     }
-    setText('review-step', `${session.index + 1} из ${session.total}`);
-    el('review-progress-bar').max = session.total; el('review-progress-bar').value = session.index;
+    setText('review-step', `Шаг ${session.index + 1}`);
+    const progress = el('review-word-progress');
+    progress.max = Math.max(1, session.totalWords);
+    progress.value = session.seenWords;
     const flash = card.kind === 'cards', pairs = card.kind === 'pairs', done = !!session.result;
     el('review-study').dataset.kind = card.kind;
     el('review-flashcard').hidden = !flash; el('review-check-form').hidden = flash || pairs;el('review-pairs').hidden = !pairs;

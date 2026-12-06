@@ -26,16 +26,21 @@ public sealed class GrammarService(ICatalogRepository catalog, GuestLearningStor
         if (material is null) return null;
         var payload = JsonSerializer.Deserialize<GrammarMaterial>(material.ScriptJson, JsonOptions)
             ?? throw new InvalidOperationException("Некорректный материал «форма слова».");
+        return await Start(owner, sessionId, material.Id, material.Version, material.Title, payload, ct);
+    }
+
+    internal async Task<GrammarSessionState> Start(Guid owner, Guid sessionId, Guid materialId, int version, string title, GrammarMaterial payload, CancellationToken ct)
+    {
         var state = new GrammarState
         {
-            MaterialId = material.Id, Version = material.Version, Title = material.Title,
+            MaterialId = materialId, Version = version, Title = title,
             Prompt = payload.Prompt, Blank = payload.Blank,
             CorrectForm = payload.Correct, Rule = payload.Rule,
             Options = Shuffle([payload.Correct, .. payload.Distractors]),
             WordIds = payload.WordIds
         };
         guests.Add(owner, sessionId, state);
-        return await Board(owner, sessionId, ct);
+        return (await Board(owner, sessionId, ct))!;
     }
 
     public async Task<GrammarCheckResult?> Check(Guid owner, Guid sessionId, int? optionIndex, Guid? submissionId, CancellationToken ct)

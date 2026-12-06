@@ -1,14 +1,12 @@
 using System.Diagnostics;
-using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 using IronLanguage.Db;
 using IronLanguage.Web.Services;
 using IronLanguage.Web.Controllers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var passed = 0;
@@ -182,6 +180,15 @@ var directory = new DirectoryInfo(AppContext.BaseDirectory);
 while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "IronLanguage.slnx"))) directory = directory.Parent;
 var root = directory!.FullName;
 var accounts = new[] { new UserAccount { Email = $"review-{Guid.NewGuid():N}@example.invalid" }, new UserAccount { Email = $"review-{Guid.NewGuid():N}@example.invalid" } };
+var browserPassword = args.Contains("--browser") ? "aA1!" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)) : null;
+if (browserPassword is not null)
+{
+    var user = accounts[0];
+    user.UserName = user.Email;
+    user.NormalizedEmail = user.NormalizedUserName = user.Email!.ToUpperInvariant();
+    user.SecurityStamp = Guid.NewGuid().ToString();
+    user.PasswordHash = new PasswordHasher<UserAccount>().HashPassword(user, browserPassword);
+}
 var owners = accounts.Select(x => x.Id).ToArray();
 using var source = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "IronLanguage.Web/Data/wordle/words.json")));
 // Fixture copies confirmed project vocabulary, never creates invented translations.
@@ -281,11 +288,9 @@ try {
         var topicKeys = topicData.SelectMany(x => x.Words).Concat(additions.Values.SelectMany(x => x)).Select(x => x.Key).Distinct().ToArray();
         var alreadyExisting = await db.Words.Where(x => topicKeys.Contains(x.Id)).Select(x => x.Id).ToArrayAsync();
         extraIds.AddRange(topicKeys.Except(alreadyExisting));
-        var protection = DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(root,"IronLanguage.Web/.data-protection-keys")), cfg => cfg.SetApplicationName("Adam"));
-        var protector = protection.CreateProtector("Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware","Cookies","v2");
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,owners[0].ToString()),new Claim(ClaimTypes.Name,"Проверка повторения")],"Cookies")),new AuthenticationProperties { IssuedUtc=DateTimeOffset.UtcNow,ExpiresUtc=DateTimeOffset.UtcNow.AddHours(1) },"Cookies");
         var start = new ProcessStartInfo("node","tests/word-review-browser.cjs") { WorkingDirectory=root, UseShellExecute=false };
-        start.Environment["ADAM_REVIEW_COOKIE"] = new TicketDataFormat(protector).Protect(ticket);
+        start.Environment["ADAM_REVIEW_EMAIL"] = accounts[0].Email!;
+        start.Environment["ADAM_REVIEW_PASSWORD"] = browserPassword!;
         start.Environment["ADAM_REVIEW_WORDS"] = JsonSerializer.Serialize(entries.Select(x=>new{id=x.Id,ossetian=x.Ossetian,russian=x.Russian}));
         using var process = Process.Start(start)!; await process.WaitForExitAsync(); Check(process.ExitCode == 0,"Browser scenario");
     }

@@ -18,7 +18,7 @@
       ['TurnsText', 'Ходы: № реплики | choice или free | эталоны через ; | варианты через ; | порог подсказки | да или нет']]) {
       const input = el(id), label = document.createElement('label'), textarea = document.createElement('textarea');
       label.className = 'editor-field-label'; label.textContent = title;
-      textarea.id = id; textarea.name = input.name; textarea.value = input.value; textarea.rows = 6;
+      textarea.id = id; textarea.name = input.name; textarea.value = input.value; textarea.rows = 6; textarea.spellcheck = false;
       label.append(textarea); input.replaceWith(label);
     }
     return;
@@ -92,7 +92,9 @@
   const editCharacter = (index, trigger) => {
     characterIndex = index;
     el('character-name').value = characters[index]?.name || '';
-    el('character-color').value = characters[index]?.color || '#203f34';
+    const palette = el('character-color');
+    const color = characters[index]?.color.toLowerCase();
+    palette.value = [...palette.options].some(option => option.value === color) ? color : palette.options[0].value;
     el('character-error').textContent = '';
     el('character-dialog-title').textContent = index < 0 ? 'Добавить персонажа' : 'Настройки персонажа';
     el('save-character').textContent = index < 0 ? 'Добавить персонажа' : 'Сохранить изменения';

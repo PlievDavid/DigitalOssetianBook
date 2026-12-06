@@ -19,8 +19,9 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     public async Task<IActionResult> Catalog(CancellationToken ct)
     {
         var exercises = await catalog.Exercises(ct: ct);
+        var authors = await catalog.ExerciseAuthors(exercises.Select(x => x.Id).ToArray(), ct);
         var books = await catalog.Books(ct);
-        return Ok(new { exercises = exercises.Select(x => new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath }),
+        return Ok(new { exercises = exercises.Select(x => new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, Author = authors.GetValueOrDefault((x.Kind, x.Id)) }),
             books = books.Select(x => new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath }) });
     }
 
@@ -81,6 +82,13 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
 
     [HttpGet("words")]
     public async Task<IActionResult> Words(CancellationToken ct) => Ok((await catalog.Words(ct)).Select(x => new { x.Id, x.Ossetian, x.Russian, x.Example, x.AudioPath }));
+
+    [Authorize, HttpGet("vocabulary/saved-ids")]
+    public async Task<IActionResult> SavedVocabularyIds([FromServices] IWordReviewRepository review, CancellationToken ct)
+    {
+        var owner = User.UserId()!.Value;
+        return Ok(new { words = await review.SavedWordIds(owner, ct), senses = await review.SavedSenseIds(owner, ct) });
+    }
 
     [Authorize, HttpGet("vocabulary")]
     public async Task<IActionResult> Vocabulary(CancellationToken ct) => Ok((await progress.SavedWords(User.UserId()!.Value, ct)).Select(x =>

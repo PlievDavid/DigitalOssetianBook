@@ -33,7 +33,8 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
     }
     internal static string Fingerprint(CourseDraftBlock b) => JsonSerializer.Serialize(new
     {
-        b.Kind, b.Text, b.RichText, b.MaterialId, b.TheoryMedia,
+        b.Kind, Text = b.Kind == "theory" ? b.Text : null, RichText = b.Kind == "theory" ? b.RichText : null, b.MaterialId,
+        theoryFiles = b.Attachments().Select(media => media.File).Order(StringComparer.Ordinal),
         exercise = b.PublishedExercise is not { } e ? null : new { e.RussianPrompt, e.OssetianAnswer, e.TokensJson,
             e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath },
         activity = b.PublishedActivity?.PayloadJson
@@ -107,11 +108,16 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         var versions = await repository.Snapshots(sessions.Select(s => s.VersionId).Distinct().ToArray(), ct);
         return FirstCompletion(sessions, versions.ToDictionary(v => v.Id));
     }
-    public async Task<(int Completed, int Total)> BlockProgress(Guid course, CourseVersion version, Guid? user, Guid owner, CancellationToken ct)
+    public async Task<Dictionary<Guid, int>> LessonBlockProgress(CourseVersion version, Guid? user, Guid owner, CancellationToken ct)
     {
-        var credits = await Credits(course, version, user, owner, ct);
-        return (credits.Count(x => x.Value.Done), Read(version).Modules.Sum(m => m.Lessons.Sum(l => l.Blocks.Length)));
+        var credits = await Credits(version.CourseId, version, user, owner, ct);
+        return Read(version).Modules.SelectMany(m => m.Lessons)
+            .ToDictionary(l => l.Id, l => CountCompletedBlocks(l, credits));
     }
+
+    private static int CountCompletedBlocks(CourseDraftLesson lesson, Dictionary<Guid, (bool Done, Guid? Attempt)> credits) =>
+        lesson.Blocks.Count(b => credits.TryGetValue(b.Id, out var credit) && credit.Done);
+
     public async Task<HashSet<Guid>> Completed(Guid course, Guid version, Guid? user, Guid owner, CancellationToken ct)
     {
         var snapshot = await repository.Snapshot(version, ct);
@@ -282,12 +288,13 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                     }
                 }
             }
-            var theoryMedia = block.TheoryMedia is { } attachment ? new
+            var attachments = block.Attachments().Select((attachment, index) => new
             {
-                video = CourseTheoryMediaStore.IsVideo(attachment.File), attachment.Alt, attachment.Caption,
-                url = $"/api/v1/course-sessions/{id}/theory-media/{block.Id}"
-            } : null;
-            blockData = new { block.Id, block.Kind, block.Title, block.Text, block.RichText, block.Alignment, theoryMedia,
+                video = CourseTheoryMediaStore.IsVideo(attachment.File), attachment.Alt, attachment.Caption, attachment.Alignment,
+                url = $"/api/v1/course-sessions/{id}/theory-media/{block.Id}" + (index == 0 ? "" : $"?index={index}")
+            }).ToArray();
+            blockData = new { block.Id, block.Kind, block.Title, block.Text, block.RichText, block.Alignment,
+                theoryMedia = attachments.FirstOrDefault(), theoryImages = attachments.Length > 1 ? attachments : null,
                 attemptId = Attempts(session)[viewStep], card, result, draftIndices, practice, unavailable };
         }
         var history = isPreview ? [] : await History(session.CourseId, user, owner, ct);
@@ -296,11 +303,11 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         var unlocked = true;
         var lessons = draft.Modules.SelectMany(m => m.Lessons.Select(l => {
             var available = !draft.Sequential || unlocked || opened.Contains(l.Id);
-            var completedBlocks = l.Blocks.Count(b => credits.TryGetValue(b.Id, out var credit) && credit.Done);
+            var completedBlocks = CountCompletedBlocks(l, credits);
             var totalBlocks = l.Blocks.Length;
             var completed = completedBlocks == totalBlocks;
             if (!completed) unlocked = false;
-            return new { l.Id, l.Title, moduleId = m.Id, module = m.Title, completed, available, completedBlocks, totalBlocks };
+            return new { l.Id, l.Title, moduleId = m.Id, module = m.Title, completed, started = opened.Contains(l.Id), available, completedBlocks, totalBlocks };
         })).ToArray();
         var courseProgress = new { completedBlocks = lessons.Sum(l => l.completedBlocks), totalBlocks = lessons.Sum(l => l.totalBlocks) };
         return new { draft.Theme, session.Id, session.CourseId, session.LessonId, lesson.Title, session.Step, count = lesson.Blocks.Length,
@@ -504,16 +511,21 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         var block = Lesson(found.Version, found.Session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
         if (block is null || !await CanUse(found.Session.CourseId, block, found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview, ct)) return null;
         if (block.PublishedExercise is { } exercise) return exercise.AudioPath;
+        if (block.Kind == "word" && block.PublishedActivity is { } word)
+            return JsonSerializer.Deserialize<WordMaterial>(word.PayloadJson, CourseAuthoringService.JsonOptions)?.AudioPath;
         if (block.Kind == "picture" && block.PublishedActivity is { } picture)
             return JsonSerializer.Deserialize<PictureMaterial>(picture.PayloadJson, CourseAuthoringService.JsonOptions)?.PicturePath;
         return null;
     }
 
-    public async Task<(Guid Owner, string File)?> TheoryMedia(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct)
+    public async Task<(Guid Owner, string File)?> TheoryMedia(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct, int index = 0)
     {
         if (await Find(id, user, owner, ct) is not { } found) return null;
         var block = Lesson(found.Version, found.Session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
-        if (block is not { Kind: "theory", TheoryMedia: { } attachment }) return null;
+        if (block is not { Kind: "theory" } || index < 0) return null;
+        var attachments = block.Attachments();
+        if (index >= attachments.Count) return null;
+        var attachment = attachments[index];
         var preview = found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview;
         if (!await CanUse(found.Session.CourseId, block, preview, ct)) return null;
         return await courses.Owner(found.Session.CourseId, ct) is Guid author ? (author, attachment.File) : null;

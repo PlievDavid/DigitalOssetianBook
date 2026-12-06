@@ -42,7 +42,7 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         if (string.IsNullOrWhiteSpace(ossetian) || string.IsNullOrWhiteSpace(russian)) return BadRequest();
         var audioPath = audio is null ? null : await SaveAudio(audio, ct);
         if (audio is not null && audioPath is null) return BadRequest("Неверный аудиофайл.");
-        await catalog.AddWord(new WordEntry { Ossetian = ossetian.Trim(), Russian = russian.Trim(), Example = (example ?? "").Trim(), AudioPath = audioPath }, ct);
+        await catalog.AddWord(new WordEntry { Ossetian = OssetianText.FixAe(ossetian.Trim()), Russian = russian.Trim(), Example = (example ?? "").Trim(), AudioPath = audioPath }, ct);
         return RedirectToAction(nameof(Index));
     }
 
@@ -89,13 +89,13 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
             if (kind == "listening")
             {
                 var options = JsonSerializer.Deserialize<string[]>(exercise.OptionsJson) ?? [];
-                if (options.Length != 4 || options.Any(string.IsNullOrWhiteSpace) || exercise.CorrectOption is < 0 or > 3)
-                    return BadRequest("Проверьте вопрос, четыре варианта ответа и правильный вариант.");
+                if (!ListeningService.IsValidOptions(options, exercise.CorrectOption))
+                    return BadRequest("Проверьте вопрос, варианты ответа и выбранный правильный ответ.");
             }
             if (kind is "audio" or "translation")
             {
-                var publishedWords = (await catalog.Words(ct)).Select(x => x.Id).ToHashSet();
-                if ((JsonSerializer.Deserialize<Guid[]>(exercise.WordIdsJson) ?? []).Any(x => !publishedWords.Contains(x)))
+                var linkedIds = (JsonSerializer.Deserialize<Guid[]>(exercise.WordIdsJson) ?? []).Distinct().ToArray();
+                if ((await catalog.WordsByIds(linkedIds, ct)).Count != linkedIds.Length)
                     return BadRequest("Сначала опубликуйте связанные слова.");
             }
         }
@@ -106,8 +106,9 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
             if (book.Chapters.Count == 0 || book.Chapters.Any(x => !ValidTokens(x.TokensJson))) return BadRequest("Проверьте разметку глав.");
             if (book.LiteraryTranslation.Contains('⚠') || book.DraftTranslation.Contains('⚠') || book.Chapters.Any(chapter => chapter.Translation.Contains('⚠')))
                 return BadRequest("Сначала исправьте отмеченные строки перевода.");
-            var publishedWords = (await catalog.Words(ct)).Select(x => x.Id).ToHashSet();
-            if (book.Chapters.SelectMany(x => JsonSerializer.Deserialize<BookToken[]>(x.TokensJson) ?? []).Any(x => x.WordId is Guid wordId && !publishedWords.Contains(wordId)))
+            var linkedIds = book.Chapters.SelectMany(chapter => JsonSerializer.Deserialize<BookToken[]>(chapter.TokensJson) ?? [])
+                .Select(token => token.WordId).OfType<Guid>().Distinct().ToArray();
+            if ((await catalog.WordsByIds(linkedIds, ct)).Count != linkedIds.Length)
                 return BadRequest("Сначала опубликуйте слова, на которые ссылается текст.");
         }
         else if (kind is "word" or "dialogue" or "matching" or "picture" or "grammar" or "grouping")

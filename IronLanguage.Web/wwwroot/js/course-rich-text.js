@@ -59,6 +59,7 @@
     const quill = new window.Quill(surface, { formats: ['bold', 'italic', 'underline', 'strike', 'font', 'size', 'color', 'background', 'align', 'indent'], modules: { toolbar: false, history: { userOnly: true } } });
     quill.root.setAttribute('role', 'textbox'); quill.root.setAttribute('aria-label', name); quill.root.setAttribute('aria-multiline', 'true');
     quill.root.setAttribute('aria-keyshortcuts', 'Alt+F10');
+    quill.root.spellcheck = false;
     if (block.richText) quill.setContents(block.richText, 'silent'); else quill.setText(block.text || '', 'silent');
     quill.history.clear();
     quill.on('text-change', () => onChange(quill.getText().replace(/\n$/, ''), quill.getContents()));

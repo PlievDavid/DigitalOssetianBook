@@ -42,7 +42,10 @@ public interface ICourseMaterialRepository
 public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMaterialRepository
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    public static bool Supports(string kind) => kind is "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue";
+    internal static Task LockAccess(AdamDbContext db, string kind, Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
+
+    public static bool Supports(string kind) => kind is "word" or "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     public Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct) =>
         db.CourseMaterialAccesses.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
@@ -66,22 +69,29 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         if (editor is Guid uid && access.Any(a => a.OwnerId == uid || a.Shared && !a.Blocked)) return true;
         var publicIds = access.Where(a => !a.Blocked && a.InCatalog).Select(a => a.MaterialId).ToArray();
         return await db.Exercises.AnyAsync(e => publicIds.Contains(e.Id) && e.Published && !e.Archived && e.AudioPath != null && e.AudioPath.ToLower() == normalized, ct)
-            || await db.PictureMatchings.AnyAsync(p => publicIds.Contains(p.Id) && p.Published && !p.Archived && p.ScriptJson.ToLower().Contains(jsonValue), ct);
+            || await db.PictureMatchings.AnyAsync(p => publicIds.Contains(p.Id) && p.Published && !p.Archived && p.ScriptJson.ToLower().Contains(jsonValue), ct)
+            || await db.Words.AnyAsync(w => publicIds.Contains(w.Id) && w.Published && !w.Archived && w.AudioPath != null && w.AudioPath.ToLower() == normalized, ct);
     }
 
     public async Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct)
     {
         const int size = 15;
+        var term = query?.Trim();
+        var byNumber = Guid.TryParseExact(term, "D", out var materialId);
         var source = Inventory();
         var choices = from material in source
                       join access in db.CourseMaterialAccesses on new { material.Kind, MaterialId = material.Id } equals new { access.Kind, access.MaterialId }
                       join author in db.Users on access.OwnerId equals (Guid?)author.Id
                       where !access.Blocked && (kind == null || material.Kind == kind)
-                          && (own ? access.OwnerId == owner : access.OwnerId != owner && access.Shared)
+                          && (byNumber ? access.OwnerId == owner || access.Shared
+                              : own ? access.OwnerId == owner : access.OwnerId != owner && access.Shared)
                       select new { material.Id, material.Kind, material.Title, material.ScriptJson, material.AudioPath, material.Fragment,
                           Author = author.PublicName ?? "Преподаватель", Own = access.OwnerId == owner };
-        var term = query?.Trim();
-        if (!string.IsNullOrEmpty(term))
+        if (byNumber)
+        {
+            choices = choices.Where(x => x.Id == materialId);
+        }
+        else if (!string.IsNullOrEmpty(term))
         {
             var pattern = "%" + term.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
             choices = choices.Where(x => x.Kind == "grammar" || EF.Functions.ILike(x.Title, pattern) ||
@@ -94,7 +104,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
             var preview = ReadPreview(row.Kind, row.ScriptJson);
             if (preview is null) continue;
             var (fragment, image, answers) = preview.Value;
-            if (row.Kind == "grammar" && !string.IsNullOrEmpty(term) &&
+            if (!byNumber && row.Kind == "grammar" && !string.IsNullOrEmpty(term) &&
                 !row.Title.Contains(term, StringComparison.OrdinalIgnoreCase) &&
                 fragment?.Contains(term, StringComparison.OrdinalIgnoreCase) != true) continue;
             if (skip > 0) { skip--; continue; }
@@ -113,6 +123,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         {
             switch (kind)
             {
+                case "word" when JsonSerializer.Deserialize<WordMaterial>(payload, Json) is { } word:
+                    return (string.Join(" — ", new[] { word.Example, word.ExampleRussian }.Where(text => !string.IsNullOrWhiteSpace(text))), null, [word.Russian]);
                 case "matching" when JsonSerializer.Deserialize<MatchingMaterial>(payload, Json)?.Pairs is { Length: > 0 } pairs &&
                     pairs.All(pair => pair is not null && !string.IsNullOrWhiteSpace(pair.Left) && !string.IsNullOrWhiteSpace(pair.Right)):
                     return (null, null, pairs.Select(pair => $"{pair.Left} — {pair.Right}").ToArray());
@@ -122,6 +134,9 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                         .Select(turn => $"{turn.LineNumber}: {string.Join(" / ", turn.References)}").ToArray());
                 case "picture" when JsonSerializer.Deserialize<PictureMaterial>(payload, Json) is { Word.Length: > 0, PicturePath.Length: > 0 } picture:
                     return (null, picture.PicturePath, [picture.Word]);
+                case "grouping" when JsonSerializer.Deserialize<GroupingMaterial>(payload, Json) is { Groups.Length: > 0, Words.Length: > 0 } grouping &&
+                    grouping.Words.All(word => word is not null && word.Group >= 0 && word.Group < grouping.Groups.Length):
+                    return (null, null, grouping.Words.Select(word => $"{word.Text} — {grouping.Groups[word.Group]}").ToArray());
                 case "grammar" when JsonSerializer.Deserialize<GrammarMaterial>(payload, Json) is { Correct.Length: > 0, Prompt.Length: > 0 } grammar:
                     return (grammar.Prompt, null, [grammar.Correct]);
                 case "audio" or "translation" or "listening":
@@ -157,11 +172,15 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
             "AudioPath", "RussianPrompt" AS "Fragment"
         FROM "Exercises" WHERE "Published" AND NOT "Archived"
         UNION ALL
+        SELECT "Id", 'word', "Ossetian", json_build_object('ossetian', "Ossetian", 'russian', "Russian", 'example', "Example", 'exampleRussian', "ExampleRussian", 'audioPath', "AudioPath")::text, "AudioPath", "Russian" FROM "Words" WHERE "Published" AND NOT "Archived"
+        UNION ALL
         SELECT "Id", 'matching', "Title", "ScriptJson", NULL, NULL FROM "Matchings" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'picture', "Title", "ScriptJson", NULL, NULL FROM "PictureMatchings" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'grammar', "Title", "ScriptJson", NULL, NULL FROM "Grammars" WHERE "Published" AND NOT "Archived"
+        UNION ALL
+        SELECT "Id", 'grouping', "Title", "ScriptJson", NULL, NULL FROM "Groupings" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'dialogue', "Title", "ScriptJson", NULL, NULL FROM "Dialogues" WHERE "Published" AND NOT "Archived"
         """);

@@ -46,6 +46,8 @@ builder.Services.AddScoped<VocabularyTopicService>();
 builder.Services.AddScoped<LearningService>();
 builder.Services.AddScoped<ListeningService>();
 builder.Services.AddSingleton<GuestLearningStore>();
+builder.Services.AddKeyedSingleton<GuestLearningStore>("editor-preview", (_, _) => new GuestLearningStore());
+builder.Services.AddScoped<EditorPracticePreviews>();
 builder.Services.AddScoped<DialogueService>();
 builder.Services.AddScoped<MatchingService>();
 builder.Services.AddScoped<PictureService>();
@@ -271,15 +273,17 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseStaticFiles(); // Uploaded media is added after build, outside the static asset manifest.
-app.MapStaticAssets();
+if (!app.Environment.IsDevelopment())
+    app.MapStaticAssets();
 
 foreach (var (legacyPath, webpPath) in ReadingArtwork.LegacyPaths)
     app.MapMethods(legacyPath, ["GET", "HEAD"], () => Results.Redirect(webpPath, permanent: true));
 
-app.MapControllerRoute(
+var controllerRoute = app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+if (!app.Environment.IsDevelopment())
+    controllerRoute.WithStaticAssets();
 
 
 app.Run();

@@ -123,6 +123,7 @@ Check(mixedForm.LiteraryTranslation == mixedSample.LiteraryTranslation, "Общ�
 Check(!ReadingContent.ValidIllustrations([illustration with { AfterLine = -1 }], sample.Chapters), "Принята отрицательная строка рисунка.");
 Check(!ReadingContent.ValidIllustrations([illustration with { ChapterId = Guid.NewGuid() }], sample.Chapters), "Принята чужая глава рисунка.");
 Check(!ReadingContent.ValidIllustrations([illustration with { AfterLine = 50000 }], sample.Chapters), "Принята строка за концом текста.");
+Check(ReadingContent.ValidIllustrations([illustration with { Description = "" }], sample.Chapters), "Пустое описание рисунка не должно мешать сохранению.");
 Check(!ReadingContent.ValidImagePath("https://example.com/image.png"), "Принят внешний путь рисунка.");
 Check(!ReadingContent.ValidImagePath("/media/books/../escape.png"), "Принят выход из каталога картинок.");
 Check(!ReadingContent.ValidImagePath("/images/reading/schoolboy-interior-v1.png?x=1"), "Принят query в пути картинки.");

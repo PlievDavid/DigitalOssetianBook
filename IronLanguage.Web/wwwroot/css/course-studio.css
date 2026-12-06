@@ -1,11 +1,28 @@
 .course-studio { --cs-canvas:var(--theme-sage); --cs-line:var(--theme-border); padding-top:12px; }
+.green-theme .courses-v2.course-studio { padding-bottom:0; }
 .course-studio svg,.cs-dialog svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 .cs-context { display:flex; justify-content:space-between; gap:20px; align-items:center; padding:6px 0 22px; }
 .cs-back { color:var(--theme-muted); font-size:14px; }
-.cs-save-state { color:var(--theme-muted); font-size:13px; display:flex; align-items:center; gap:7px; }
-.cs-save-state:before { content:''; width:6px; height:6px; border-radius:50%; background:var(--theme-success); }
-.cs-save-state[data-state="pending"]:before { background:var(--theme-amber); }
-.cs-save-state[data-state="error"] { color:var(--theme-error); }
+.cs-save-state { display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 8px; border-radius:999px; font-size:12px; font-weight:600; line-height:1.4; color:var(--theme-success); background:color-mix(in srgb,var(--theme-success) 11%,transparent); }
+.cs-save-state svg { width:14px; height:14px; stroke-width:2; }
+.cs-save-state-icon { display:inline-flex; }
+.cs-save-state > span:last-child { min-width:0; }
+.cs-save-state[data-state="pending"] { color:var(--theme-amber); background:color-mix(in srgb,var(--theme-amber) 14%,transparent); }
+.cs-save-state[data-state="pending"] svg { animation:cs-save-spin .9s linear infinite; }
+.cs-save-state[data-state="error"] { color:var(--theme-error); background:color-mix(in srgb,var(--theme-error) 12%,transparent); }
+@keyframes cs-save-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .cs-save-state[data-state="pending"] svg { animation:none; } }
+.cs-save-bar { position:sticky; bottom:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:8px; padding:10px 0; border-top:1px solid var(--cs-line); background:color-mix(in srgb,var(--theme-surface) 88%,transparent); backdrop-filter:blur(8px); }
+.cs-save-bar-state { min-width:0; }
+.cs-save-bar .cs-save-state { text-align:left; }
+.cs-save-bar .cs-save-bar-button { background:var(--theme-green); border-color:var(--theme-green); color:#fff; padding-inline:20px; }
+.cs-save-bar .cs-save-bar-button:hover { background:var(--theme-green-hover); }
+@media(max-width:700px) {
+  .cs-save-bar { justify-content:flex-end; padding:8px 0; border-top:0; background:transparent; backdrop-filter:none; }
+  .cs-save-bar-state { display:none; }
+  .cs-save-bar .cs-save-bar-button { box-shadow:0 6px 18px #172c2326; }
+}
+@media(max-width:599px) { .cs-save-bar { bottom:calc(var(--theme-bottom-height) + env(safe-area-inset-bottom)); padding-inline:2px; } }
 .cs-header { display:flex; align-items:center; justify-content:space-between; gap:28px; padding-bottom:26px; }
 .cs-course-title { font:600 28px/1.25 var(--theme-heading-font); margin:0 0 10px; max-width:650px; overflow-wrap:anywhere; letter-spacing:-.025em; }
 .green-theme .courses-v2.course-studio .cs-course-title { font-size:28px; line-height:1.25; margin:0 0 10px; }
@@ -22,9 +39,27 @@
 .cs-delete-course { background:var(--theme-error); }
 .cs-delete-course:hover { background:color-mix(in srgb,var(--theme-error) 88%,black); }
 .cs-delete-dialog p { overflow-wrap:anywhere; }
-.cs-tabs { display:flex; align-items:center; gap:24px; border-bottom:1px solid var(--cs-line); margin-bottom:0; }
-.cs-tabs > button { border-radius:0; padding:16px 0; color:var(--theme-muted); }
-.cs-tabs > button[aria-current="true"] { color:var(--theme-green); box-shadow:inset 0 -3px var(--theme-green); }
+.cs-tabs { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--cs-line); }
+.cs-tab-list { display:flex; align-self:stretch; }
+.cs-tab-list > [role="tab"] {
+    position:relative;
+    min-height:48px;
+    padding:10px 18px;
+    border-radius:12px 12px 0 0;
+    color:var(--theme-muted);
+    white-space:nowrap;
+}
+.cs-tab-list > [role="tab"]:is(:hover, :focus-visible) { background:var(--theme-sage); }
+.cs-tab-list > [aria-selected="true"] { color:var(--theme-green); font-weight:700; }
+.cs-tab-list > [aria-selected="true"]::after {
+    content:"";
+    position:absolute;
+    inset-inline:16px;
+    bottom:-1px;
+    height:3px;
+    border-radius:4px 4px 0 0;
+    background:currentColor;
+}
 .cs-tabs > .cs-program-toggle { display:none; }
 .cs-workspace { display:grid; grid-template-columns:260px minmax(0,1fr); min-height:650px; border-bottom:1px solid var(--cs-line); }
 .cs-program { padding:24px 16px 24px 0; border-right:1px solid var(--cs-line); min-width:0; }
@@ -102,7 +137,7 @@
 @media(max-width:700px) {
   .course-studio { padding-top:4px; }
   .cs-context { gap:12px; align-items:flex-start; padding-bottom:20px; }
-  .cs-save-state { font-size:11px; text-align:right; max-width:150px; line-height:1.5; }
+  .cs-save-state { font-size:11px; max-width:100%; line-height:1.45; }
   .cs-header { flex-direction:column; gap:16px; padding-bottom:12px; }
   .cs-header > .cv-actions { width:100%; max-width:none; justify-content:flex-start; gap:6px; }
   .cs-header .cs-save-button { display:none; }
@@ -110,9 +145,10 @@
   .cs-header button[aria-label="Предпросмотр"] span { display:none; }
   .cs-header .cs-primary { margin-left:auto; padding-inline:12px; }
   .green-theme .courses-v2.course-studio .cs-course-title { font-size:25px; }
-  .cs-tabs { gap:20px; flex-wrap:wrap; }
+  .cs-tabs { gap:8px; flex-wrap:wrap; }
   .cs-tabs > .cs-program-toggle { display:flex; align-items:center; margin-left:auto; font-size:12px; gap:5px; background:transparent; border:0; color:var(--theme-green); }
-  .cs-tabs > button { font-size:14px; }
+  .cs-tab-list > [role="tab"] { padding-inline:12px; }
+  .cs-tab-list > [aria-selected="true"]::after { inset-inline:10px; }
   .cs-workspace { display:block; min-height:400px; }
   .cs-program { display:none; border-right:0; padding-right:0; }
   .cs-workspace[data-program="true"] .cs-program { display:block; }
@@ -165,11 +201,33 @@
 .cs-material-item { min-width: 0; padding: .85rem; border: 1px solid var(--line, #dce4df); border-radius: .75rem; overflow-wrap: anywhere; }
 .cs-material-item details { margin-block: .5rem; }
 .cs-material-item img, .cs-material-item audio { max-width: 100%; }
-.cs-theory-media { display: grid; gap: 10px; margin-block: 16px; padding: 16px; border: 1px solid var(--cv-line, var(--theme-border)); border-radius: 12px; background: var(--theme-surface); min-width: 0; }
+.cs-theory-media { display: grid; gap: 8px; margin-block: 16px; padding-block-start: 12px; min-width: 0; }
+.cs-theory-media h3 { font-size: 1rem; }
+.cs-lesson-name { margin-block-start: 4px; }
 .cs-theory-media h3, .cs-theory-media p, .cs-theory-media figure { margin: 0; }
 .cs-theory-media .cv-actions { flex-wrap: wrap; }
 .cs-theory-media progress { width: 100%; max-width: 360px; accent-color: var(--theme-green); }
 .cs-theory-media-feedback { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .cs-theory-media-feedback:empty, .cs-theory-media-fields:empty, .cs-theory-media [hidden] { display: none; }
-.cs-theory-media-fields { display: grid; gap: 10px; }
+.cs-theory-media-fields { display: grid; }
 .cs-dialog .cs-action[aria-pressed="true"] { background: var(--course-tonal, #edf2e7); }
+
+.cs-theory-media-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-areas: "preview name" "preview caption" ". actions";
+  align-items: start;
+  gap: 4px 12px;
+  min-width: 0;
+  padding-block: 10px;
+}
+.cs-theory-media-item .cv-theory-media { grid-area: preview; align-self: center; }
+.cs-theory-media-item .cv-theory-media img { width: 64px; height: 64px; background: var(--theme-bg); }
+.cs-theory-media-item:has(video) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "preview" "caption" "actions"; }
+.cs-theory-media-item video { max-width: 320px; }
+.cs-theory-media-name { grid-area: name; font-size: .875rem; }
+.cs-theory-media-item .cv-field { grid-area: caption; margin: 0; }
+.cs-theory-media-item .cv-actions { grid-area: actions; margin: 0; gap: 4px; }
+@media (max-width: 520px) {
+  .cs-theory-media-item:not(:has(video)) { grid-template-areas: "preview name" "preview caption" "actions actions"; }
+}

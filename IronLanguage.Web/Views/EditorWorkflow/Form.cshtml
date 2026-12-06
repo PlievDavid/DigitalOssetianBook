@@ -1,53 +1,93 @@
 @model IronLanguage.Web.Models.EditorFormModel
 @inject IronLanguage.Db.ICatalogRepository Catalog
 @using System.Text.Json
+@using IronLanguage.Web.Services
 @{
-    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Разбить слова на группы", _ => "Произведение" };
+    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
     ViewData["Title"] = Model.ContentId is null ? $"Добавить: {title}" : $"Изменить: {title}";
     ViewData["PageClass"] = "editor-page";
     var action = Model.RevisionId is Guid revisionId ? $"/editor/revisions/{revisionId}/edit"
         : Model.ContentId is Guid contentId ? $"/editor/draft/{Model.Kind}/{contentId}" : $"/editor/new/{Model.Kind}";
     var courseReturn = ViewData["CourseReturnUrl"] as string;
     action += ViewData["CourseReturnQuery"] as string;
-    var words = (await Catalog.Words()).Select(x => new { id = x.Id, ossetian = x.Ossetian, russian = x.Russian }).ToArray();
+    var selectedIds = (Model.WordIdsCsv ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToArray();
+    var selectedWords = await Catalog.WordsByIds(selectedIds, Context.RequestAborted);
+    var words = (await Catalog.Words(Context.RequestAborted)).Concat(selectedWords).DistinctBy(x => x.Id)
+        .Select(x => new { id = x.Id, ossetian = x.Ossetian, russian = x.Russian }).ToArray();
 }
 <section class="feature-shell editor-form-shell" id="editor-form-app" data-kind="@Model.Kind">
     <header class="editor-page-heading">
         <a class="back-link" href="@(courseReturn ?? "/editor")">← @(courseReturn is null ? "К материалам" : "В конструктор курса")</a>
-        <h1>@(Model.ContentId is null ? "Добавить" : "Изменить") @(Model.Kind switch { "book" => "произведение", "picture" => "задание «Картинка и слово»", "translation" => "задание «Собери фразу»", "grammar" => "задание «Форма слова»", "grouping" => "задание «Разбить слова на группы»", _ => title.ToLowerInvariant() })</h1>
+        <h1>@(Model.ContentId is null ? "Добавить" : "Изменить") @(Model.Kind switch { "book" => "произведение", "picture" => "задание «Картинка и слово»", "translation" => "задание «Собери фразу»", "grammar" => "задание «Форма слова»", "grouping" => "задание «Группировка слов»", _ => title.ToLowerInvariant() })</h1>
         <p>Сохраните заполненный материал как черновик. Перед публикацией вы сможете проверить его в предпросмотре.</p>
     </header>
     <form method="post" action="@action" enctype="multipart/form-data" class="editor-form">
         @Html.AntiForgeryToken()
-        <div asp-validation-summary="ModelOnly" class="form-error"></div>
+        <p class="field-help editor-required-note"><span class="editor-required" aria-hidden="true">*</span> Обязательные поля</p>
+        <div asp-validation-summary="All" class="form-error" role="alert"></div>
         @if (Model.Kind == "word")
         {
             <label>Осетинское слово <input asp-for="Ossetian" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="Ossetian" class="form-error"></span></label>
             <label>Русский перевод <input asp-for="Russian" autocomplete="off" required maxlength="200" /><span asp-validation-for="Russian" class="form-error"></span></label>
-            <label>Пример употребления <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
+            <label>Пример на осетинском <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
+            <label>Перевод примера на русский <textarea asp-for="ExampleRussian" rows="3"></textarea></label>
         }
         else if (Model.Kind is "audio" or "translation")
         {
             @if (Model.Kind == "audio")
             {
                 <label>Перевод предложения <span class="field-help">Показывается ученику всегда, во время прохождения.</span><input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
-                <label>Правильное предложение <span class="field-help">По одному слову на строке, от 2 до 30 слов.</span><textarea asp-for="TokensText" rows="6" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
-                <div class="editor-steps"><span class="editor-field-label">Варианты ответа</span><p class="field-help">К каждому слову — два отвлекающих варианта. Ученик выбирает слово из трёх, порядок вариантов сайт перемешивает.</p><div id="editor-steps"></div><input asp-for="DistractorsText" type="hidden" /><span asp-validation-for="DistractorsText" class="form-error"></span></div>
+                <label>Правильное предложение <span class="field-help">Введите предложение целиком. Слова разделятся по пробелам.</span><textarea asp-for="TokensText" rows="2" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
+                <div class="editor-steps"><span class="editor-field-label">Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></span><p class="field-help">Подставляем похожие слова из словаря. Любой вариант можно заменить вручную.</p><div id="editor-steps"></div><input asp-for="DistractorsText" type="hidden" /><span asp-validation-for="DistractorsText" class="form-error"></span></div>
             }
             else
             {
                 <label>Фраза на русском <input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
                 <label>Фраза на осетинском <input asp-for="OssetianAnswer" required data-ossetian /><span asp-validation-for="OssetianAnswer" class="form-error"></span></label>
-                <label>Слова для сборки <span class="field-help">Каждое слово — с новой строки. Добавьте также отвлекающие слова, если нужно.</span><textarea asp-for="TokensText" rows="6" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
+                <details class="editor-piece-options" open="@(!string.IsNullOrWhiteSpace(Model.TranslationDistractorsText) || ViewData.ModelState.ContainsKey(nameof(Model.TranslationDistractorsText)))">
+                    <summary>Отвлекающие слова</summary>
+                    <label class="editor-field" for="TranslationDistractorsText">Дополнительные слова
+                        <span class="field-help">Необязательно. Разделяйте запятыми или переносами строк. Слова из правильной фразы добавятся автоматически.</span>
+                        <textarea asp-for="TranslationDistractorsText" rows="2" data-ossetian></textarea>
+                        <span asp-validation-for="TranslationDistractorsText" class="form-error"></span>
+                    </label>
+                    <div id="editor-piece-preview" class="word-tiles" aria-label="Слова, которые увидит ученик" hidden></div>
+                </details>
             }
             <label>Пояснение после ответа <textarea asp-for="Explanation" rows="3"></textarea></label>
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "listening")
         {
-            <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
-            <label>Четыре варианта ответа <span class="field-help">По одному варианту на строке. Порядок сохранится таким, как вы его укажете.</span><textarea asp-for="ListeningOptionsText" rows="5" required data-ossetian></textarea><span asp-validation-for="ListeningOptionsText" class="form-error"></span></label>
-            <label>Правильный вариант <span class="field-help">Выберите номер строки с верным ответом.</span><select asp-for="CorrectOption"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select><span asp-validation-for="CorrectOption" class="form-error"></span></label>
+            <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" spellcheck="false" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
+            <fieldset class="editor-listening-options" id="listening-options-editor" data-min="@ListeningService.MinimumOptions" data-max="@ListeningService.MaximumOptions">
+                <legend>Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></legend>
+                <p class="field-help">Отметьте верный ответ. Варианты будут показаны в этом порядке.</p>
+                <div id="listening-option-rows">
+                @for (var i = 0; i < Math.Clamp(Model.ListeningOptions.Length, ListeningService.MinimumOptions, ListeningService.MaximumOptions); i++)
+                {
+                    var optionId = $"listening-option-{i + 1}";
+                    <div class="editor-listening-option">
+                        <label for="@optionId">Вариант @(i + 1)</label>
+                        <input id="@optionId" name="ListeningOptions[@i]" value="@Model.ListeningOptions.ElementAtOrDefault(i)" required maxlength="300" autocomplete="off" data-ossetian />
+                        <label class="editor-correct-option"><input type="radio" name="CorrectOption" value="@(i + 1)" checked="@(Model.CorrectOption == i + 1)" required aria-label="Вариант @(i + 1) — правильный" /> Верный</label>
+                        <button type="button" class="editor-icon-button listening-remove" aria-label="Удалить вариант @(i + 1)" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
+                    </div>
+                }
+                </div>
+                <button type="button" class="button secondary" id="listening-add-option">Добавить вариант</button>
+                <template id="listening-option-template">
+                    <div class="editor-listening-option">
+                        <label></label>
+                        <input required maxlength="300" autocomplete="off" data-ossetian />
+                        <label class="editor-correct-option"><input type="radio" name="CorrectOption" required /> Верный</label>
+                        <button type="button" class="editor-icon-button listening-remove" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
+                    </div>
+                </template>
+                <span asp-validation-for="ListeningOptionsText" class="form-error"></span>
+                <span asp-validation-for="CorrectOption" class="form-error"></span>
+            </fieldset>
             <label>Текст записи <span class="field-help">Необязательно. Ученик увидит его только после ответа — для разбора.</span><textarea asp-for="Transcript" rows="6" maxlength="5000" data-ossetian></textarea><span asp-validation-for="Transcript" class="form-error"></span></label>
             <label>Пояснение после ответа <span class="field-help">Необязательно.</span><textarea asp-for="Explanation" rows="3" maxlength="1000"></textarea><span asp-validation-for="Explanation" class="form-error"></span></label>
         }
@@ -78,11 +118,15 @@
                     <input asp-for="InteriorImage" type="file" class="editor-file-input" aria-describedby="interior-image-help interior-image-file-name" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
                     <span id="interior-image-file-name" class="field-help" role="status">Файл не выбран</span>
                     <img id="interior-image-preview" class="editor-interior-preview" alt="Предпросмотр новой иллюстрации" hidden />
+                    <button type="button" class="button secondary editor-crop-open" id="picture-crop-open" hidden>
+                        <partial name="_MaterialNavigationIcon" model='("crop")' /> Обрезать картинку
+                    </button>
                     <span asp-validation-for="InteriorImage" class="form-error"></span>
                 </div>
+                <partial name="_ImageCropDialog" model='("InteriorImage", "interior-image-preview")' />
                 <label>Часть произведения <select asp-for="IllustrationChapterId"></select></label>
                 <label>После строки <input asp-for="IllustrationAfterLine" type="number" min="0" /></label>
-                <label>Описание рисунка <input asp-for="IllustrationDescription" maxlength="400" /></label>
+                <label>Описание рисунка <span class="field-help">Необязательно. Поможет тем, кто пользуется озвучиванием страницы.</span><input asp-for="IllustrationDescription" maxlength="400" /></label>
             </section>
         }
         else if (Model.Kind == "dialogue")
@@ -97,35 +141,35 @@
         {
             <label>Название задания <input asp-for="MatchingTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="MatchingTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_MatchingBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "picture")
         {
             <label>Название задания <input asp-for="PictureTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="PictureTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_PictureBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "grouping")
         {
             <label>Название задания <input asp-for="GroupingTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="GroupingTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_GroupingBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "grammar")
         {
             <label>Название задания <input asp-for="GrammarTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_GrammarBuilder", Model)
-            <div class="editor-word-picker"><label for="word-search">Связанные слова из словаря</label><p class="field-help">Ученик сможет добавить их после упражнения.</p><input id="word-search" type="search" placeholder="Найти слово или перевод" autocomplete="off" data-ossetian /><div id="word-results" class="editor-word-results"></div><div id="selected-words" class="editor-selected-words"></div><input asp-for="WordIdsCsv" type="hidden" /><span asp-validation-for="WordIdsCsv" class="form-error"></span></div>
+            <partial name="_EditorWordPicker" model="Model" />
         }
         @if (Model.Kind is "word" or "audio" or "listening")
         {
             var audioRequired = Model.Kind is "audio" or "listening";
             <div class="editor-audio-field" id="editor-audio-studio">
-                <span class="editor-field-label">Осетинская запись @(audioRequired ? "(обязательно)" : "(необязательно)")</span>
+                <span class="editor-field-label">Осетинская запись @if (audioRequired) { <span class="editor-required" aria-label="Обязательно">*</span> } else { <span class="field-help">Необязательно</span> }</span>
                 <div class="editor-audio-actions">
-                    <button type="button" class="button secondary" id="audio-record">Записать с микрофона</button>
-                    <button type="button" class="button secondary" id="audio-stop" hidden>Остановить запись</button>
-                    <label class="editor-file-button" for="editor-audio">Выбрать файл</label>
+                    <button type="button" class="button secondary" id="audio-record"><partial name="_MaterialNavigationIcon" model='("mic")' /> Записать с микрофона</button>
+                    <button type="button" class="button secondary" id="audio-stop" hidden><partial name="_MaterialNavigationIcon" model='("stop")' /> Остановить запись</button>
+                    <label class="editor-file-button" for="editor-audio" id="audio-file-picker"><partial name="_MaterialNavigationIcon" model='("upload_file")' /> Выбрать файл</label>
                     <input asp-for="Audio" id="editor-audio" type="file" accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav" class="editor-file-input" />
                 </div>
                 <span id="editor-file-name" class="field-help">@(Model.ExistingAudioPath is null ? "Файл не выбран" : "Текущая запись сохранена")</span>
@@ -133,7 +177,7 @@
                 <p id="audio-studio-status" class="field-help" role="status" aria-live="polite"></p>
                 @if (Model.ExistingAudioPath is null) { <audio id="editor-audio-preview" controls hidden></audio> }
                 else { <audio id="editor-audio-preview" controls src="@Model.ExistingAudioPath"></audio> }
-                <button type="button" class="button secondary" id="audio-edit" hidden>Обрезать запись</button>
+                <button type="button" class="button secondary audio-trim-toggle" id="audio-edit" aria-expanded="false" aria-controls="audio-trim" hidden><partial name="_MaterialNavigationIcon" model='("content_cut")' /><span class="audio-trim-label">Обрезка <span class="audio-trim-note">Необязательно</span></span><span class="audio-trim-chevron" aria-hidden="true"></span></button>
                 <fieldset id="audio-trim" class="editor-audio-trim" aria-label="Обрезка аудио" hidden>
                     <p class="field-help audio-trim-hint">Перетащите края выделения, чтобы оставить нужный фрагмент.</p>
                     <div class="audio-waveform" id="audio-waveform">
@@ -145,14 +189,17 @@
                     </div>
                     <div id="audio-waveform-ruler" class="audio-waveform-ruler" aria-hidden="true"></div>
                     <div class="editor-audio-bounds">
-                        <label>Начало, сек.<input type="number" id="audio-trim-start" min="0" step="0.1" value="0" /></label>
-                        <label>Конец, сек.<input type="number" id="audio-trim-end" min="0.1" step="0.1" /></label>
+                        <label>Начало, сек.<input type="text" id="audio-trim-start" inputmode="decimal" value="0" /></label>
+                        <label>Конец, сек.<input type="text" id="audio-trim-end" inputmode="decimal" /></label>
                         <output id="audio-selection-duration" aria-live="off"></output>
                     </div>
                     <div class="editor-audio-actions">
-                        <button type="button" class="button secondary" id="audio-trim-listen">Прослушать фрагмент</button>
-                        <button type="button" class="button primary" id="audio-trim-apply">Применить обрезку</button>
-                        <button type="button" class="button secondary" id="audio-trim-reset">Вся запись</button>
+                        <button type="button" class="button secondary editor-icon-button" id="audio-trim-listen" aria-label="Прослушать фрагмент" data-tooltip="Прослушать фрагмент">
+                            <span id="audio-fragment-play"><partial name="_MaterialNavigationIcon" model='("play_arrow")' /></span>
+                            <span id="audio-fragment-pause" hidden><partial name="_MaterialNavigationIcon" model='("pause")' /></span>
+                        </button>
+                        <button type="button" class="button primary editor-icon-button" id="audio-trim-apply" aria-label="Применить обрезку" data-tooltip="Применить обрезку"><partial name="_MaterialNavigationIcon" model='("check")' /></button>
+                        <button type="button" class="button secondary editor-icon-button" id="audio-trim-reset" aria-label="Вся запись" data-tooltip="Вся запись"><partial name="_MaterialNavigationIcon" model='("replay")' /></button>
                     </div>
                 </fieldset>
                 <span asp-validation-for="Audio" class="form-error"></span>
@@ -164,10 +211,12 @@
 <script id="editor-words-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(words))</script>
 @section Styles {
     @if (Model.Kind == "book") { <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" /> }
+    @if (Model.Kind == "grouping") { <link rel="stylesheet" href="~/css/grouping.css" asp-append-version="true" /> }
 }
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "book") { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/book-cover-builder.js" asp-append-version="true" defer></script> }
+    @if (Model.Kind is "picture" or "book") { <script src="~/js/picture-crop.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "dialogue") { <script src="~/js/dialogue-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "matching") { <script src="~/js/matching-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "grouping") { <script src="~/js/grouping-builder.js" asp-append-version="true" defer></script> }

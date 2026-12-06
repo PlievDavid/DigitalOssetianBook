@@ -1,25 +1,28 @@
 @model IronLanguage.Web.Models.EditorFormModel
 <section id="grammar-editor" class="editor-grammar-fields">
-    <label class="editor-field">Метка пропуска
-        <input asp-for="GrammarBlank" maxlength="10" required autocomplete="off" />
-        <span class="field-help">Строка, которая заменяет слово в предложении, например «___».</span>
-        <span asp-validation-for="GrammarBlank" class="form-error"></span>
+    <input asp-for="GrammarBlank" type="hidden" />
+    <input asp-for="GrammarPrompt" type="hidden" />
+    <input asp-for="GrammarCorrect" type="hidden" />
+    <label class="editor-field">Предложение
+        <textarea id="grammar-sentence" rows="3" maxlength="300" required data-ossetian aria-describedby="grammar-selection-help"></textarea>
     </label>
-    <label class="editor-field">Предложение с пропуском
-        <textarea asp-for="GrammarPrompt" rows="3" maxlength="300" required data-ossetian></textarea>
-        <span class="field-help">Вставьте метку пропуска ровно один раз в том месте, где должно стоять слово.</span>
-        <span asp-validation-for="GrammarPrompt" class="form-error"></span>
-    </label>
-    <label class="editor-field">Правильная форма слова
-        <input asp-for="GrammarCorrect" autocomplete="off" required maxlength="200" data-ossetian />
-        <span asp-validation-for="GrammarCorrect" class="form-error"></span>
-    </label>
+    <p id="grammar-selection-help" class="field-help">Выделите буквы или слово в предложении и нажмите «Скрыть выделенное».</p>
+    <div class="editor-grammar-actions">
+        <button type="button" id="grammar-insert-blank" class="button secondary" aria-describedby="grammar-selection-help" disabled>Скрыть выделенное</button>
+        <span id="grammar-selection-status" class="field-help" role="status"></span>
+    </div>
+    <div id="grammar-word-preview" class="editor-grammar-preview" aria-label="Предложение с пропуском" hidden></div>
+    <span asp-validation-for="GrammarBlank" class="form-error"></span>
+    <span asp-validation-for="GrammarPrompt" class="form-error"></span>
+    <span asp-validation-for="GrammarCorrect" class="form-error"></span>
     <section class="editor-grammar-distractors" aria-labelledby="grammar-distractors-title">
-        <h2 id="grammar-distractors-title" class="editor-field-label">Отвлекающие формы</h2>
-        <p class="field-help">Ровно три формы с другими окончаниями. Порядок вариантов сайт перемешивает.</p>
-        <label class="editor-field">Отвлекающая форма 1 <input asp-for="GrammarDistractor1" maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor1" class="form-error"></span></label>
-        <label class="editor-field">Отвлекающая форма 2 <input asp-for="GrammarDistractor2" maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor2" class="form-error"></span></label>
-        <label class="editor-field">Отвлекающая форма 3 <input asp-for="GrammarDistractor3" maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor3" class="form-error"></span></label>
+        <header>
+            <h2 id="grammar-distractors-title">Отвлекающие формы</h2>
+            <p class="field-help">Добавьте три других варианта. Для пропуска части слова вводите только варианты этой части. Порядок вариантов сайт перемешивает.</p>
+        </header>
+        <label class="editor-field">Отвлекающая форма 1 <input asp-for="GrammarDistractor1" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor1" class="form-error"></span></label>
+        <label class="editor-field">Отвлекающая форма 2 <input asp-for="GrammarDistractor2" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor2" class="form-error"></span></label>
+        <label class="editor-field">Отвлекающая форма 3 <input asp-for="GrammarDistractor3" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarDistractor3" class="form-error"></span></label>
     </section>
     <label class="editor-field">Подсказка
         <textarea asp-for="GrammarRule" rows="2" maxlength="300"></textarea>

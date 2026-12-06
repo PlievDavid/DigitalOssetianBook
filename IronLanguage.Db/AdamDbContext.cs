@@ -105,6 +105,9 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<UserAccount>().Property(x => x.AvatarJson).HasMaxLength(2048);
         model.Entity<UserAccount>().Property(x => x.PublicName).HasMaxLength(100);
         model.Entity<LessonRun>().HasIndex(x => new { x.UserId, x.LessonId }).IsUnique().HasFilter("\"CompletedAt\" IS NULL");
+        model.Entity<WordEntry>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.PersonalOwnerId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<WordEntry>().ToTable(table => table.HasCheckConstraint("CK_Words_PersonalUnpublished",
+            "\"PersonalOwnerId\" IS NULL OR NOT \"Published\""));
         model.Entity<WordEntry>().HasIndex(x => x.Ossetian);
         model.Entity<WordEntry>().HasIndex(x => x.DictionarySenseId).IsUnique();
         model.Entity<DictionarySense>().HasIndex(x => new { x.SourceRow, x.SourceColumn });

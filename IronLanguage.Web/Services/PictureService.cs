@@ -5,7 +5,7 @@ namespace IronLanguage.Web.Services;
 
 public sealed record PictureWord(Guid Id, string Ossetian, string Russian);
 public sealed record PictureSessionState(Guid SessionId, Guid MaterialId, int Version, string Title,
-    string PicturePath, string Mode, string[] Options, bool Answered, bool Correct, string? CorrectWord, PictureWord[] Words);
+    string PicturePath, string Mode, string[] Options, bool Answered, bool Correct, string? CorrectWord, PictureWord[] Words, string? Caption = null);
 public sealed record PictureCheckResult(bool Correct, string CorrectWord, bool Finished, string[]? Options, PictureWord[] Words);
 
 public sealed class PictureService(ICatalogRepository catalog, GuestLearningStore guests)
@@ -18,18 +18,23 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         if (material is null) return null;
         var payload = JsonSerializer.Deserialize<PictureMaterial>(material.ScriptJson, JsonOptions)
             ?? throw new InvalidOperationException("Некорректный материал «картинка и слово».");
+        return await Start(owner, sessionId, material.Id, material.Version, material.Title, payload, ct);
+    }
+
+    internal async Task<PictureSessionState> Start(Guid owner, Guid sessionId, Guid materialId, int version, string title, PictureMaterial payload, CancellationToken ct)
+    {
         var options = payload.Mode == PictureScript.ChoiceMode
             ? Shuffle([payload.Word, .. payload.Distractors])
             : [];
         var state = new PictureState
         {
-            MaterialId = material.Id, Version = material.Version, Title = material.Title,
-            PicturePath = payload.PicturePath, Mode = payload.Mode,
+            MaterialId = materialId, Version = version, Title = title,
+            PicturePath = payload.PicturePath, Mode = payload.Mode, Caption = payload.Caption,
             CorrectWord = payload.Word, Options = options,
             WordIds = payload.WordIds
         };
         guests.Add(owner, sessionId, state);
-        return await Board(owner, sessionId, ct);
+        return (await Board(owner, sessionId, ct))!;
     }
 
     public async Task<PictureCheckResult?> Check(Guid owner, Guid sessionId, int? optionIndex, string? answer, CancellationToken ct)
@@ -67,7 +72,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
             var options = state.Answered || state.Mode != PictureScript.ChoiceMode ? [] : state.Options;
             return new PictureSessionState(sessionId, state.MaterialId, state.Version, state.Title,
                 state.PicturePath, state.Mode, options, state.Answered, state.Correct,
-                state.Answered ? state.CorrectWord : null, words);
+                state.Answered ? state.CorrectWord : null, words, state.Caption);
         }
         finally { entry.Gate.Release(); }
     }
@@ -118,6 +123,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         public int Version { get; init; }
         public string Title { get; init; } = "";
         public string PicturePath { get; init; } = "";
+        public string? Caption { get; init; }
         public string Mode { get; init; } = PictureScript.ChoiceMode;
         public string CorrectWord { get; init; } = "";
         public string[] Options { get; init; } = [];

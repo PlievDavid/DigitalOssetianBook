@@ -41,6 +41,9 @@ const output = async page => page.locator('#editor-audio').evaluate(async input 
     assert.equal(await page.locator('#audio-record').isVisible(), false);
     await page.waitForTimeout(1500);
     await page.locator('#audio-stop').click();
+    await page.locator('#audio-edit').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#audio-trim').isVisible(), false);
+    await page.locator('#audio-edit').click();
     await page.locator('#audio-trim').waitFor({ state: 'visible' });
     await page.locator('#audio-range-start').focus(); await page.keyboard.press('ArrowRight');
     assert(Number(await page.locator('#audio-trim-start').inputValue()) > 0);
@@ -58,17 +61,32 @@ const output = async page => page.locator('#editor-audio').evaluate(async input 
     assert.equal(full.riff, 'RIFF'); assert.equal(full.rate, 24000); assert.equal(full.channels, 1);
     assert(full.seconds >= 1 && full.seconds < 5);
     assert(await page.evaluate(() => testStream.getTracks().every(t => t.readyState === 'ended')));
+    await page.locator('#audio-trim-start').fill('0.1'); await page.locator('#audio-trim-end').fill('1.1');
+    const listen = page.locator('#audio-trim-listen');
+    await listen.click();
+    await page.getByRole('button', { name: 'Приостановить фрагмент' }).waitFor();
+    assert.equal(await page.locator('#audio-fragment-pause').getAttribute('hidden'), null);
+    await listen.click();
+    await page.getByRole('button', { name: 'Продолжить фрагмент' }).waitFor();
+    assert.equal(await page.locator('#audio-fragment-play').getAttribute('hidden'), null);
+    await listen.click();
+    await page.getByRole('button', { name: 'Приостановить фрагмент' }).waitFor();
+    await page.getByRole('button', { name: 'Прослушать фрагмент' }).waitFor();
+    assert.equal(await page.locator('audio').evaluate(player => player.paused), true);
     await page.locator('#audio-trim-start').fill('0.2'); await page.locator('#audio-trim-end').fill('0.6');
-    await page.locator('#audio-trim-listen').click();
-    await page.waitForFunction(() => document.querySelector('audio').paused, { timeout: 5000 });
     await page.locator('#audio-trim-apply').click();
     await page.waitForFunction(() => document.querySelector('#audio-studio-status').textContent.includes('Оставлен фрагмент'));
     assert(Math.abs((await output(page)).seconds - 0.4) < .001);
+    assert.equal(await page.locator('#audio-trim').isVisible(), false);
+    assert.equal(await page.locator('#audio-edit').getAttribute('aria-expanded'), 'false');
+    assert(await page.locator('#audio-edit').evaluate(button => document.activeElement === button));
     // A second trim uses the original source, rather than cropping the crop.
+    await page.locator('#audio-edit').click();
     await page.locator('#audio-trim-start').fill('0.8'); await page.locator('#audio-trim-end').fill('1.1');
     await page.locator('#audio-trim-apply').click();
     await page.waitForFunction(() => document.querySelector('#audio-studio-status').textContent.includes('0,8'));
     assert(Math.abs((await output(page)).seconds - .3) < .001);
+    await page.locator('#audio-edit').click();
     const unchanged = (await output(page)).size;
     await page.locator('#audio-trim-end').fill('0.1'); await page.locator('#audio-trim-apply').click();
     assert.match(await page.locator('#audio-studio-status').textContent(), /не короче/);
@@ -85,9 +103,11 @@ const output = async page => page.locator('#editor-audio').evaluate(async input 
     const uploaded = await page.locator('form').evaluate(form => { const f = new FormData(form).get('Audio'); return { name: f.name, size: f.size }; });
     assert.equal(uploaded.name, 'uploaded.wav'); assert(uploaded.size > 44);
     assert(await page.locator('form').evaluate(form => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))));
-    await page.locator('#audio-trim-start').fill('0.1');
-    const blocked = await page.locator('form').evaluate(form => !form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })));
-    assert(blocked); assert.match(await page.locator('#audio-studio-status').textContent(), /примените/);
+    await page.locator('#audio-trim-start').fill('0,14');
+    const allowed = await page.locator('form').evaluate(form => form.checkValidity() &&
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })));
+    assert(allowed, 'Необязательная обрезка не должна блокировать черновик');
+    assert.equal((await output(page)).name, 'uploaded.wav');
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

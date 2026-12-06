@@ -1,12 +1,12 @@
 @model IronLanguage.Web.Models.EditorFormModel
 <div id="dialogue-builder">
     <section aria-labelledby="characters-heading">
-        <div class="builder-heading"><h2 id="characters-heading">Персонажи</h2><button type="button" class="button secondary" id="add-character">Добавить персонажа</button></div>
+        <div class="builder-heading"><h2 id="characters-heading">Персонажи <span class="editor-required" aria-label="Обязательно">*</span></h2><button type="button" class="button secondary" id="add-character">Добавить персонажа</button></div>
         <p class="field-help">Добавьте собеседников. Ученик уже доступен при создании реплики.</p>
         <div id="builder-characters" class="builder-list"></div>
     </section>
     <section aria-labelledby="lines-heading">
-        <div class="builder-heading"><h2 id="lines-heading">Диалог</h2><button type="button" class="button secondary" id="add-line">Добавить реплику</button></div>
+        <div class="builder-heading"><h2 id="lines-heading">Диалог <span class="editor-required" aria-label="Обязательно">*</span></h2><button type="button" class="button secondary" id="add-line">Добавить реплику</button></div>
         <p class="field-help">Соберите разговор по порядку. Для ученика настройте ответ прямо в реплике.</p>
         <div id="builder-lines" class="builder-list"></div>
     </section>
@@ -19,7 +19,15 @@
 <dialog id="character-dialog" class="builder-dialog" aria-labelledby="character-dialog-title">
     <div class="builder-heading"><h2 id="character-dialog-title">Добавить персонажа</h2><button type="button" data-close aria-label="Закрыть настройки персонажа">×</button></div>
     <label>Имя персонажа<input id="character-name" data-ossetian maxlength="100" autocomplete="off" /></label>
-    <label>Цвет персонажа<input id="character-color" type="color" value="#203f34" /></label>
+    <label>Цвет персонажа
+        <select id="character-color">
+            <option value="#203f34">Тёмно-зелёный</option>
+            <option value="#275775">Синий</option>
+            <option value="#853f38">Терракотовый</option>
+            <option value="#645022">Охра</option>
+            <option value="#43515e">Графитовый</option>
+        </select>
+    </label>
     <p class="form-error" id="character-error" role="alert"></p>
     <div class="builder-actions"><button type="button" class="button primary" id="save-character">Добавить персонажа</button><button type="button" class="button secondary" data-close>Отмена</button></div>
 </dialog>
