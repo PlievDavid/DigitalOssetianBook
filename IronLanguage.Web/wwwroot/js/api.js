@@ -1,12 +1,16 @@
 window.AdamAuthenticated = document.body.dataset.authenticated === 'true';
 const savedIds = { words: null, senses: null };
 let savedIdsRequest = null;
+const forgetSavedIds = () => { savedIds.words = savedIds.senses = null; };
 const rememberSavedId = (path, saved) => {
   const ids = path.includes('/dictionary/') ? savedIds.senses : savedIds.words;
   if (!ids) return;
   const id = path.split('/').pop();
   if (saved) ids.add(id); else ids.delete(id);
 };
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') forgetSavedIds();
+});
 window.AdamApi = async (path, options = {}) => {
   const token = document.querySelector('#api-antiforgery input[name="__RequestVerificationToken"]')?.value;
   const response = await fetch(`/api/v1${path}`, {
@@ -24,9 +28,7 @@ window.AdamApi = async (path, options = {}) => {
     rememberSavedId(path, true);
     document.dispatchEvent(new CustomEvent('adam-word-saved', { detail: path }));
   }
-  if (options.method === 'DELETE' && /^\/vocabulary\/[0-9a-f-]+$/i.test(path)) {
-    savedIds.words = savedIds.senses = null;
-  }
+  if (options.method === 'DELETE' && /^\/vocabulary\/[0-9a-f-]+$/i.test(path)) forgetSavedIds();
   const body = await response.text();
   return body.trim() ? JSON.parse(body) : null;
 };
