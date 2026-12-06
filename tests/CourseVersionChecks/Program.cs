@@ -303,6 +303,17 @@ try
     Check(await catalog.Exercise(audioExercise.Id, ct: ct) is null, "Личное упражнение доступно в общем каталоге");
     Check(!await materialAccess.CanReadMedia(audioExercise.AudioPath!, null, ct), "Аудио личного материала выдаётся напрямую");
     Check(await materialAccess.CanReadMedia(audioExercise.AudioPath!, owner.Id, ct), "Автор не может прослушать свой материал");
+    var publicWordAudio = $"/media/{Guid.NewGuid():N}.mp3";
+    var publishedWord = new WordEntry { Ossetian = "ӕвзаг", Russian = "язык", AudioPath = publicWordAudio, Published = true };
+    db.Words.Add(publishedWord);
+    await db.SaveChangesAsync(ct);
+    db.ContentRevisions.Add(new ContentRevision { Kind = "word", ContentId = publishedWord.Id, PayloadJson = JsonSerializer.Serialize(new WordMaterial("ӕвзаг", "язык", "", publicWordAudio)), Published = true, EditorId = owner.Id });
+    db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = "word", MaterialId = publishedWord.Id, OwnerId = owner.Id, InCatalog = true });
+    await db.SaveChangesAsync(ct);
+    Check(await materialAccess.CanReadMedia(publicWordAudio, null, ct), "Опубликованное слово не отдаёт аудио обычному ученику");
+    publishedWord.Archived = true;
+    await db.SaveChangesAsync(ct);
+    Check(!await materialAccess.CanReadMedia(publicWordAudio, null, ct), "Архивное слово отдаёт аудио обычному ученику");
     var listeningPreview = (await materialAccess.Search(owner.Id, "listening", "вопрос", true, 1, ct)).Items.Single();
     Check(listeningPreview.Id == audioExercise.Id && listeningPreview.Answers.SequenceEqual(["Вариант 3"]), "Предпросмотр аудирования не показывает правильный вариант");
     Check((await materialAccess.Selected(owner.Id, [audioExercise.Id], ct)).Single().Own, "Сохранённое упражнение владельца не найдено");

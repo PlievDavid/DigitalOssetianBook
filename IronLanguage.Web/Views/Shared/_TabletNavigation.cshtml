@@ -6,9 +6,7 @@
         ("Курсы", "school", signedIn ? [("Каталог курсов", "/courses"), ("Мои курсы", "/my-courses")] : [("Каталог курсов", "/courses")]),
         ("Задания", "assignment", [("Все задания", "/exercises")]),
         ("Слова", "library_books", [("Мои слова", "/vocabulary"), ("Тренировка слов", "/word-practice")]),
-        ("Игры", "sports_esports", signedIn
-            ? [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle")]
-            : [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle"), ("Подбор пар", "/game")]),
+        ("Игры", "sports_esports", [("Кроссворды", "/games/crosswords"), ("Пять букв", "/games/wordle"), ("Подбор пар", "/game")]),
         ("Чтение", "menu_book", [("Произведения", "/reading")]),
         ("Преподавание", "school", [("Курсы и материалы", "/courses/teaching")])
     };

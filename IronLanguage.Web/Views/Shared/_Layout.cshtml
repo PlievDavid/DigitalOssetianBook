@@ -64,9 +64,7 @@
                 <div id="games-menu" class="nav-menu-panel" aria-label="Игры">
                     <a class="nav-menu-item" href="/games/crosswords">Кроссворды</a>
                     <a class="nav-menu-item" href="/games/wordle">Пять букв</a>
-                    @if (User.Identity?.IsAuthenticated != true) {
-                        <a class="nav-menu-item" href="/game">Подбор пар</a>
-                    }
+                    <a class="nav-menu-item" href="/game">Подбор пар</a>
                     <span class="nav-menu-item nav-menu-item-placeholder"><span>Переводилка</span><small>В разработке</small></span>
                 </div>
             </div>
