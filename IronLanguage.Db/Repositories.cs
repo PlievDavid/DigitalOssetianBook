@@ -156,7 +156,7 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
         CatalogGroupings.SingleOrDefaultAsync(x => x.Id == id, ct);
     public Task<List<Exercise>> DraftExercises(CancellationToken ct = default) => db.Exercises.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
     public Task<List<Book>> DraftBooks(CancellationToken ct = default) => db.Books.AsNoTracking().Include(x => x.Chapters).Where(x => !x.Published).ToListAsync(ct);
-    public Task<List<WordEntry>> DraftWords(CancellationToken ct = default) => db.Words.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
+    public Task<List<WordEntry>> DraftWords(CancellationToken ct = default) => db.Words.AsNoTracking().Where(x => !x.Published && x.PersonalOwnerId == null).ToListAsync(ct);
     public async Task AddExercise(Exercise exercise, CancellationToken ct = default, Guid? owner = null) {
         db.Exercises.Add(exercise);
         if (owner is Guid user)
@@ -174,7 +174,7 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
     public async Task AddWord(WordEntry word, CancellationToken ct = default) { db.Words.Add(word); await db.SaveChangesAsync(ct); }
     public async Task<bool> PublishExercise(Guid id, CancellationToken ct = default) => await db.Exercises.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
     public async Task<bool> PublishBook(Guid id, CancellationToken ct = default) => await db.Books.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
-    public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
+    public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published && x.PersonalOwnerId == null).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
 }
 
 public interface IProgressRepository
@@ -231,7 +231,7 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         DailyActivityWriter.Record(db, userId, day, now, 10, ct);
 
     public Task<List<SavedWord>> SavedWords(Guid userId, CancellationToken ct = default) =>
-        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && x.Word.Published)
+        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && (x.Word.Published || x.Word.PersonalOwnerId == userId))
             .OrderByDescending(x => x.Errors).ThenBy(x => x.ReviewedAt).ThenBy(x => x.AddedAt).ToListAsync(ct);
     public async Task<bool> AddWord(Guid userId, Guid wordId, CancellationToken ct = default)
     {
@@ -240,8 +240,11 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         db.SavedWords.Add(new SavedWord { UserId = userId, WordId = wordId });
         try { await db.SaveChangesAsync(ct); return true; } catch (DbUpdateException) { return true; }
     }
-    public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default) =>
-        await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+    public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default)
+    {
+        if (await db.Words.Where(x => x.Id == wordId && x.PersonalOwnerId == userId).ExecuteDeleteAsync(ct) > 0) return true;
+        return await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+    }
     public async Task<bool> ReviewWord(Guid userId, Guid wordId, bool correct, CancellationToken ct = default) =>
         await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId)
             .ExecuteUpdateAsync(x => x.SetProperty(p => p.ReviewedAt, DateTimeOffset.UtcNow)

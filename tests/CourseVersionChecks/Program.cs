@@ -95,6 +95,29 @@ try
     db.Users.AddRange(owner, other, learner); await db.SaveChangesAsync();
     var repo = new EfCourseRepository(db);
     var ct = CancellationToken.None;
+    var reviewRepository = new EfWordReviewRepository(db);
+    var reviewService = new WordReviewService(reviewRepository, TimeProvider.System);
+    var wordClock = DateTimeOffset.UtcNow;
+    var personal = await reviewRepository.AddPersonalWord(learner.Id, "ӕвзаг", "язык", wordClock, ct);
+    var duplicate = await reviewRepository.AddPersonalWord(learner.Id, "ӕвзаг", "язык", wordClock, ct);
+    Check(personal.Created && !duplicate.Created && personal.WordId == duplicate.WordId, "Повторное сохранение создало дубликат личного слова");
+    Check((await reviewRepository.Page(learner.Id, "", "all", "recent", 1, 30, ct)).Items.Any(w => w.WordId == personal.WordId)
+        && (await reviewRepository.Page(other.Id, "", "all", "recent", 1, 30, ct)).Items.All(w => w.WordId != personal.WordId),
+        "Нарушена видимость личного слова в словаре");
+    Check((await reviewService.Start(learner.Id, "new", ct)).Card?.WordId == personal.WordId
+        && (await reviewRepository.Sources(other.Id, ct)).Count == 0, "Личное слово попало в занятие не того пользователя");
+    var personalSession = (await reviewService.Current(learner.Id, ct))!;
+    Check((await reviewService.Command(learner.Id, personalSession.Id, new(personalSession.Index, "reveal"), ct))?.Card?.Translation == "язык",
+        "Тренировка не открыла перевод личного слова");
+    var personalEditor = new EfEditorRepository(db);
+    var personalProgress = new EfProgressRepository(db);
+    Check(await new EfCatalogRepository(db).Word(personal.WordId, ct) is null
+        && await personalEditor.Material("word", personal.WordId, ct) is null
+        && !await personalProgress.AddWord(other.Id, personal.WordId, ct)
+        && !await personalProgress.RemoveWord(other.Id, personal.WordId, ct),
+        "Личное слово доступно через общий словарь, редактор или чужой аккаунт");
+    Check(await personalProgress.RemoveWord(learner.Id, personal.WordId, ct)
+        && !await db.Words.AnyAsync(w => w.Id == personal.WordId, ct), "Личное слово не удалено из словаря");
     var mediaTest = Directory.CreateTempSubdirectory("adam-course-cleanup-");
     try
     {

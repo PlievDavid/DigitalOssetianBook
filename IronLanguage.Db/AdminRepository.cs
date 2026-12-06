@@ -88,7 +88,7 @@ public sealed class EfAdminRepository(AdamDbContext db) : IAdminRepository
     }
     public async Task<List<MaterialCount>> Materials(CancellationToken ct)
     {
-        var rows = await db.Words.Where(x => x.DictionarySenseId == null).Select(x => new { Kind = "word", x.Published, x.Archived, Draft = !x.Published || db.ContentRevisions.Any(r => r.Kind == "word" && r.ContentId == x.Id && !r.Published) })
+        var rows = await db.Words.Where(x => x.DictionarySenseId == null && x.PersonalOwnerId == null).Select(x => new { Kind = "word", x.Published, x.Archived, Draft = !x.Published || db.ContentRevisions.Any(r => r.Kind == "word" && r.ContentId == x.Id && !r.Published) })
             .Concat(db.Exercises.Select(x => new { Kind = x.Kind, x.Published, x.Archived, Draft = !x.Published || db.ContentRevisions.Any(r => r.Kind == x.Kind && r.ContentId == x.Id && !r.Published) }))
             .Concat(db.Books.Select(x => new { Kind = "book", x.Published, x.Archived, Draft = !x.Published || db.ContentRevisions.Any(r => r.Kind == "book" && r.ContentId == x.Id && !r.Published) }))
             .Concat(db.Dialogues.Select(x => new { Kind = "dialogue", x.Published, x.Archived, Draft = !x.Published || db.ContentRevisions.Any(r => r.Kind == "dialogue" && r.ContentId == x.Id && !r.Published) }))

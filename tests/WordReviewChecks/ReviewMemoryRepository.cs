@@ -53,6 +53,7 @@ internal sealed class ReviewMemoryRepository : IWordReviewRepository
     public Task<DictionarySense[]> TopicSenses(int[] rows, CancellationToken ct) => Task.FromResult(Array.Empty<DictionarySense>());
     public Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct) => Task.FromResult(Array.Empty<Guid>());
     public Task<Guid[]> SavedWordIds(Guid userId, CancellationToken ct) => Task.FromResult(Array.Empty<Guid>());
+    public Task<(Guid WordId, bool Created)> AddPersonalWord(Guid userId, string ossetian, string russian, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
     public Task<int> AddTopicWords(Guid userId, WordEntry[] words, CancellationToken ct) => throw new NotSupportedException();
     public Task<Guid> EnsureTopicWord(WordEntry word, CancellationToken ct) => Task.FromResult(word.Id);
     public Task<MasteryDay[]> MasteryWeek(Guid userId, DateOnly today, CancellationToken ct) => throw new NotSupportedException();

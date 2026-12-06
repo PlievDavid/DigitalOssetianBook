@@ -54,7 +54,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
 
     public async Task<List<EditorItem>> Items(CancellationToken ct = default)
     {
-        var words = await db.Words.AsNoTracking().Where(x => x.DictionarySenseId == null).ToListAsync(ct);
+        var words = await db.Words.AsNoTracking().Where(x => x.DictionarySenseId == null && x.PersonalOwnerId == null).ToListAsync(ct);
         var exercises = await db.Exercises.AsNoTracking().ToListAsync(ct);
         var books = await db.Books.AsNoTracking().ToListAsync(ct);
         var dialogues = await db.Dialogues.AsNoTracking().ToListAsync(ct);
@@ -83,7 +83,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     {
         if (kind == "word")
         {
-            var word = await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+            var word = await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.PersonalOwnerId == null, ct);
             return word is null ? null : new(kind, id, word.Published, word.Version, Capture(word));
         }
         if (kind is "audio" or "translation" or "listening")
@@ -205,7 +205,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     {
         if (kind == "word")
         {
-            var word = await db.Words.SingleOrDefaultAsync(x => x.Id == id && !x.Published, ct);
+            var word = await db.Words.SingleOrDefaultAsync(x => x.Id == id && !x.Published && x.PersonalOwnerId == null, ct);
             if (word is null) return false;
             Apply(word, Parse<WordMaterial>(payloadJson));
         }
@@ -412,7 +412,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (kind == "word")
         {
-            var word = await db.Words.SingleOrDefaultAsync(x => x.Id == id && !x.Published && x.DictionarySenseId == null, ct);
+            var word = await db.Words.SingleOrDefaultAsync(x => x.Id == id && !x.Published && x.DictionarySenseId == null && x.PersonalOwnerId == null, ct);
             if (word is null) return false;
             db.Words.Remove(word);
         }

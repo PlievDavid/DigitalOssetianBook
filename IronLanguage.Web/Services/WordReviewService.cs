@@ -260,7 +260,7 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
             {
                 if (batch.Results[i] is not null) continue;
                 var (state, saved) = entries[i]; var pair = pairs[i];
-                if (saved is null || !saved.Word.Published || saved.Word.Archived || state is null) throw new InvalidOperationException("Слово недоступно. Пропустите это задание.");
+                if (saved is null || (!saved.Word.Published && saved.Word.PersonalOwnerId != userId) || saved.Word.Archived || state is null) throw new InvalidOperationException("Слово недоступно. Пропустите это задание.");
                 if (state.Stage != pair.Stage || state.DueAt != pair.DueAt) throw new InvalidOperationException("Расписание изменилось. Начните новое занятие.");
             }
             var awards = new bool[pairs.Length];
@@ -307,7 +307,7 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
                 DeferImmediatePractice(current);
                 return false;
             }
-            if(saved is null||!saved.Word.Published||saved.Word.Archived)throw new InvalidOperationException("Слово больше недоступно. Пропустите его.");
+            if(saved is null||(!saved.Word.Published && saved.Word.PersonalOwnerId != userId)||saved.Word.Archived)throw new InvalidOperationException("Слово больше недоступно. Пропустите его.");
             if(command.Action=="reveal")
             {
                 if(item.Kind!="cards")throw new ArgumentException("Переворот доступен только для знакомства со словом.");current.Revealed=true;return false;
