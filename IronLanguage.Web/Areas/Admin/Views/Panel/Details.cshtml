@@ -18,7 +18,7 @@ if (User.UserId() == user.Id && action is "block" or "revoke-admin") { continue;
 <option value="@action">@AdminLabels.Action(action)</option>
 }
 </select></div>
-<div class="field"><label for="reason">Причина</label><textarea id="reason" name="Reason" rows="3" minlength="3" maxlength="500" aria-describedby="reason-hint change-errors" aria-invalid="@(invalid ? "true" : null)" required>@ViewData["Reason"]</textarea><small id="reason-hint">От 3 до 500 символов. Не указывайте пароли и другие секреты.</small></div>
+<div class="field" data-reason-field><label for="reason">Причина</label><textarea id="reason" name="Reason" rows="3" minlength="3" maxlength="500" aria-describedby="reason-hint change-errors" aria-invalid="@(invalid ? "true" : null)" required>@ViewData["Reason"]</textarea><small id="reason-hint">От 3 до 500 символов. Не указывайте пароли и другие секреты.</small></div>
 <button class="primary" type="submit">Проверить и подтвердить</button>
 </form></section>
 <dialog id="admin-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-description"><h2 id="confirm-title">Подтвердите изменение доступа</h2><p id="confirm-description"></p><p>Текущие сеансы пользователя будут завершены. Изменение появится в журнале.</p><div class="dialog-actions"><button type="button" data-cancel autofocus>Отмена</button><button type="button" class="danger" data-confirm>Подтвердить</button></div></dialog>

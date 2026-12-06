@@ -12,7 +12,7 @@ public sealed record CourseChoiceInput(int? Index, string? Text);
 internal static class CoursePractice
 {
     private static readonly JsonSerializerOptions Json = CourseAuthoringService.JsonOptions;
-    internal static bool Supports(string kind) => kind is "matching" or "picture" or "grammar" or "dialogue" or "grouping";
+    internal static bool Supports(string kind) => kind is "word" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     private static T Read<T>(string value)
     {
@@ -24,6 +24,7 @@ internal static class CoursePractice
     {
         object state = material.Kind switch
         {
+            "word" => Read<WordMaterial>(material.PayloadJson),
             "matching" => MatchingService.CreateState(material.Id, material.Version, Read<MatchingMaterial>(material.PayloadJson)),
             "picture" => Picture(material, Read<PictureMaterial>(material.PayloadJson)),
             "grammar" => Grammar(material, Read<GrammarMaterial>(material.PayloadJson)),
@@ -55,6 +56,10 @@ internal static class CoursePractice
         object board;
         switch (kind)
         {
+            case "word":
+                var word = Read<WordMaterial>(run.StateJson);
+                board = new { word.Ossetian, word.Russian, word.Example, word.ExampleRussian, audioPath = word.AudioPath is null ? null : media };
+                break;
             case "matching":
                 var matching = Read<MatchingService.MatchingState>(run.StateJson);
                 var wordIds = material is null ? [] : Read<MatchingMaterial>(material.PayloadJson).WordIds;
@@ -102,6 +107,9 @@ internal static class CoursePractice
     {
         switch (kind)
         {
+            case "word":
+                run.Complete = true;
+                return (new { correct = true, finished = true }, true);
             case "matching" when input.Pair is { } pair:
                 var matching = Read<MatchingService.MatchingState>(run.StateJson);
                 var match = MatchingService.CheckState(matching, pair.Left, pair.Right);

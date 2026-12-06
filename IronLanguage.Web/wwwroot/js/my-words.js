@@ -101,6 +101,37 @@
     else if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {event.preventDefault();sortMenu.open=true;const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?(index+1)%buttons.length:(index<0?buttons.length-1:(index-1+buttons.length)%buttons.length);buttons[next].focus();}
   });
   document.addEventListener('click',event=>{if(!sortMenu.contains(event.target))sortMenu.open=false;});
+  const addButton = $('words-add');
+  const addDialog = $('words-add-dialog');
+  const addForm = $('words-add-form');
+  const addError = $('words-add-error');
+  addButton.addEventListener('click', () => {
+    addError.textContent = '';
+    addDialog.showModal();
+  });
+  $('words-add-cancel').addEventListener('click', () => addDialog.close());
+  addDialog.addEventListener('close', () => addButton.focus());
+  addForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = addForm.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    addError.textContent = '';
+    try {
+      const result = await AdamApi('/word-review/words', {
+        method: 'POST',
+        body: JSON.stringify(Object.fromEntries(new FormData(addForm)))
+      });
+      addForm.reset();
+      addDialog.close();
+      await navigate(location.pathname + '?sort=recent');
+      message(result.created ? 'Слово добавлено. Оно появится в новом занятии с новыми словами.' : 'Это слово уже есть в вашем словаре.');
+    } catch (error) {
+      addError.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
   $('words-remove-dialog').addEventListener('close',async()=>{
     if($('words-remove-dialog').returnValue!=='confirm'||!pendingRemoval)return;
     const word=pendingRemoval;pendingRemoval=null;

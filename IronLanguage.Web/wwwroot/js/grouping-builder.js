@@ -26,6 +26,7 @@
       textarea.name = input.name;
       textarea.value = input.value;
       textarea.rows = 8;
+      textarea.spellcheck = false;
       input.replaceWith(label);
       label.append(textarea);
     }

@@ -14,7 +14,7 @@
     for (const [id, title] of [['PairsText', 'Пары: слово | его пара'], ['DistractorsText', 'Отвлекающие слова (каждое с новой строки)']]) {
       const input = el(id), label = document.createElement('label'), textarea = document.createElement('textarea');
       label.className = 'editor-field-label'; label.textContent = title;
-      textarea.id = id; textarea.name = input.name; textarea.value = input.value; textarea.rows = 6;
+      textarea.id = id; textarea.name = input.name; textarea.value = input.value; textarea.rows = 6; textarea.spellcheck = false;
       label.append(textarea); input.replaceWith(label);
     }
     return;

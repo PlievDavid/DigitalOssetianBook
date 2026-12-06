@@ -48,6 +48,7 @@
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
       if (AdamAuthenticated) {
         const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; save.textContent = 'В мой словарь';
+        AdamSavedWordButton(save, path);
         save.onclick = async () => {
           save.disabled = true;
           try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; }
@@ -114,7 +115,7 @@
       if (illustration.chapterId !== chapter.id || illustration.afterLine !== afterLine) continue;
       const figure = document.createElement('figure'); figure.className = 'reading-illustration';
       const image = document.createElement('img'); image.src = illustration.imagePath;
-      image.alt = illustration.description; image.loading = 'lazy'; image.decoding = 'async';
+      image.alt = illustration.description || ''; image.loading = 'lazy'; image.decoding = 'async';
       image.width = 1536; image.height = 1024;
       figure.append(image); container.append(figure);
     }

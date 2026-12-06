@@ -18,7 +18,7 @@
       ['TurnsText', 'Ходы: № реплики | choice или free | эталоны через ; | варианты через ; | порог подсказки | да или нет']]) {
       const input = el(id), label = document.createElement('label'), textarea = document.createElement('textarea');
       label.className = 'editor-field-label'; label.textContent = title;
-      textarea.id = id; textarea.name = input.name; textarea.value = input.value; textarea.rows = 6;
+      textarea.id = id; textarea.name = input.name; textarea.value = input.value; textarea.rows = 6; textarea.spellcheck = false;
       label.append(textarea); input.replaceWith(label);
     }
     return;

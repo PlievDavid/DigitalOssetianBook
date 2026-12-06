@@ -157,11 +157,8 @@
 .cv-course-detail .cv-course-status .cv-meta { font-size:13px; }
 .cv-course-program > h2 { font-size:24px; margin:0 0 20px; }
 .cv-material-module { background:var(--theme-surface); border:1px solid var(--theme-border); border-radius:16px; overflow:hidden; margin-bottom:16px; }
-.cv-material-module > h3 { font-size:16px; font-weight:600; margin:0; padding:20px 24px 12px; }
 .cv-material-lesson { display:flex; align-items:center; gap:16px; padding:16px 24px; min-height:72px; box-sizing:border-box; }
 .cv-material-lesson + .cv-material-lesson { border-top:1px solid var(--theme-border); }
-.cv-lesson-marker { display:grid; place-items:center; flex:0 0 40px; height:40px; border-radius:50%; background:var(--theme-sage); color:var(--theme-green); font-size:16px; }
-.cv-lesson-marker.is-complete { background:var(--theme-green); color:white; }
 .cv-lesson-copy { min-width:0; flex:1; }
 .cv-lesson-title { display:block; font-size:16px; line-height:1.4; margin:0 0 3px; font-weight:600; overflow-wrap:anywhere; }
 .courses-v2 button.cv-material-lesson { width:100%; min-height:72px; border:0; border-radius:0; background:transparent; color:inherit; text-align:start; }
@@ -177,7 +174,6 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
  .green-theme .cv-material-hero .cv-heading h1 { font-size:28px; }
  .cv-course-detail .cv-course-status { align-items:flex-start; gap:16px; }
  .cv-course-detail .cv-course-status > .button { width:auto; }
- .cv-material-module > h3 { padding:16px 16px 8px; }
  .cv-material-lesson { padding:12px 16px; gap:12px; }
 }
 /* Catalog and enrolled courses share the Material course-page treatment. */
@@ -273,7 +269,6 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 .cv-course-drawer::backdrop { background:#10241c66; }
 .cv-course-drawer > header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .cv-course-drawer h2 { font-size:20px; margin:0; }
-.cv-course-drawer h3 { font-size:14px; color:var(--theme-muted); margin:28px 12px 12px; }
 .cv-drawer-progress { display:grid; gap:10px; margin-block-start:16px; padding:14px 16px; border-radius:16px; background:var(--theme-sage); }
 .cv-drawer-progress-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:14px; color:var(--theme-muted); }
 .cv-drawer-progress-summary strong { color:var(--theme-ink); font-variant-numeric:tabular-nums; }
@@ -282,9 +277,7 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 .cv-drawer-course-progress::-webkit-progress-value { background:var(--theme-success); border-radius:8px; }
 .cv-drawer-course-progress::-moz-progress-bar { background:var(--theme-success); border-radius:8px; }
 .cv-drawer-lesson { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-radius:16px; padding:10px 12px; margin:4px 0; background:transparent; color:var(--theme-ink); overflow-wrap:anywhere; }
-.cv-drawer-lesson-meter { flex:0 0 5px; height:24px; border-radius:5px; background:linear-gradient(to top,var(--theme-success) var(--cv-lesson-fill),var(--theme-border) var(--cv-lesson-fill)); }
 .cv-drawer-lesson-name { flex:1; min-width:0; }
-.cv-drawer-lesson-count { flex:none; color:var(--theme-muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .cv-drawer-lesson:hover:not(:disabled),.cv-drawer-lesson[aria-current] { background:var(--theme-sage); color:var(--theme-green); }
 .cv-drawer-lesson[aria-current] { font-weight:600; }
 .cv-course-drawer :focus-visible { outline:2px solid var(--theme-green); outline-offset:2px; }
@@ -325,7 +318,7 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 }
 [data-theme="sky"] { --theme-green:#245777; --theme-green-hover:#1b4560; --theme-green-active:#14384f; --theme-sage:#e8f0f7; --theme-border:#ccdce7; }
 [data-theme="sand"] { --theme-green:#6c4b27; --theme-green-hover:#563a1b; --theme-green-active:#402a13; --theme-sage:#f5eddf; --theme-border:#e5d9c7; }
-.cv-player-header .cv-step.is-complete,.cv-lesson-marker.is-complete { background:var(--theme-success); }
+.cv-player-header .cv-step.is-complete { background:var(--theme-success); }
 .cv-report { display:grid; gap:20px; }
 .cv-report > .back-link { justify-self:start; }
 .cv-report-banner { padding:clamp(20px,4vw,38px); border-radius:28px; background:var(--theme-sage); }
@@ -664,6 +657,95 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
     display:block; min-height:1.6em; line-height:1.6;
 }
 
+.cv-word-card {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  text-align: center;
+}
+.cv-word-flip {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--theme-ink);
+  font: inherit;
+  cursor: pointer;
+  perspective: 1200px;
+}
+.cv-word-faces {
+  display: grid;
+  min-height: 12rem;
+  transform-style: preserve-3d;
+  transition: transform 350ms ease;
+}
+.cv-word-flip.is-flipped .cv-word-faces { transform: rotateY(180deg); }
+.cv-word-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 16px;
+  border: 1px solid var(--cv-line);
+  border-radius: 16px;
+  background: var(--theme-surface);
+  backface-visibility: hidden;
+  overflow-wrap: anywhere;
+}
+.cv-word-face strong {
+  max-width: 100%;
+  font: 600 clamp(24px, 5vw, 40px)/1.2 var(--theme-heading-font);
+}
+.cv-word-face > span { color: var(--theme-muted); font-size: 14px; }
+.cv-word-back { transform: rotateY(180deg); background: var(--theme-sage); }
+.cv-word-details { overflow-wrap: anywhere; }
+/* Keep room for the example and actions on both sides of the card. */
+.cv-word-flip:not(.is-flipped) ~ :is(.cv-word-details, .cv-word-continue) {
+  visibility: hidden;
+}
+.cv-word-card .button { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .cv-word-faces { transition: none; }
+}
+
+.cv-program-module-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.cv-program-module-summary::-webkit-details-marker { display: none; }
+.cv-program-module-summary::after { content: '▸'; color: var(--theme-muted); }
+details[open] > .cv-program-module-summary::after { transform: rotate(90deg); }
+.cv-program-module-name { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cv-program-module-name small, .cv-program-count {
+  color: var(--theme-muted);
+  font-size: 13px;
+}
+.cv-program-count { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cv-program-marker { flex: 0 0 1.15em; color: var(--theme-muted); text-align: center; }
+:is(.cv-material-lesson, .cv-drawer-lesson).is-lesson-complete {
+  background-image: linear-gradient(var(--theme-sage), var(--theme-sage));
+}
+.is-lesson-complete .cv-program-marker { color: var(--theme-green); }
+:is(.cv-material-lesson, .cv-drawer-lesson).is-lesson-started {
+  background-image: linear-gradient(to right, var(--theme-border) var(--cv-lesson-fill), transparent var(--cv-lesson-fill));
+}
+.cv-drawer-lesson[aria-current] { outline: 1px solid var(--theme-green); outline-offset: -1px; }
+.cv-drawer-module { border-top: 1px solid var(--theme-border); margin-top: 8px; }
+
+.cv-theory-media[data-alignment="center"] { text-align: center; }
+.cv-theory-media[data-alignment="center"] img { margin-inline: auto; }
+.cv-theory-media[data-alignment="right"] { text-align: right; }
+.cv-theory-media[data-alignment="right"] img { margin-inline-start: auto; }
+
 .course-exercise-heading { min-width:0; }
 .course-exercise-heading h2, .course-exercise-heading h3 { display:flex; align-items:flex-start; gap:10px; margin:0; overflow-wrap:anywhere; }
 .course-exercise-heading svg { width:1em; height:1em; flex:none; margin-top:.2em; fill:none; stroke:currentColor; stroke-width:1.8; }
@@ -702,8 +784,12 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
   height: 100%;
   max-height: 100%;
   border-radius: 0;
+  object-fit: contain;
+  object-position: left center;
   animation: cv-theory-gallery-appear 180ms ease-out;
 }
+.cv-theory-gallery .cv-theory-media[data-alignment="center"] .cv-theory-gallery-frame > img { object-position: center; }
+.cv-theory-gallery .cv-theory-media[data-alignment="right"] .cv-theory-gallery-frame > img { object-position: right center; }
 .cv-theory-gallery-frame > .cv-theory-media-error { margin: 12px; }
 .cv-theory-gallery .cv-theory-media figcaption { margin: 8px 8px 0; }
 .cv-theory-gallery-controls {

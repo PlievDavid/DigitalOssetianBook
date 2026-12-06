@@ -30,7 +30,8 @@
         {
             <label>Осетинское слово <input asp-for="Ossetian" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="Ossetian" class="form-error"></span></label>
             <label>Русский перевод <input asp-for="Russian" autocomplete="off" required maxlength="200" /><span asp-validation-for="Russian" class="form-error"></span></label>
-            <label>Пример употребления <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
+            <label>Пример на осетинском <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
+            <label>Перевод примера на русский <textarea asp-for="ExampleRussian" rows="3"></textarea></label>
         }
         else if (Model.Kind is "audio" or "translation")
         {
@@ -59,7 +60,7 @@
         }
         else if (Model.Kind == "listening")
         {
-            <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
+            <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" spellcheck="false" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
             <fieldset class="editor-listening-options" id="listening-options-editor" data-min="@ListeningService.MinimumOptions" data-max="@ListeningService.MaximumOptions">
                 <legend>Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></legend>
                 <p class="field-help">Отметьте верный ответ. Варианты будут показаны в этом порядке.</p>
@@ -125,7 +126,7 @@
                 <partial name="_ImageCropDialog" model='("InteriorImage", "interior-image-preview")' />
                 <label>Часть произведения <select asp-for="IllustrationChapterId"></select></label>
                 <label>После строки <input asp-for="IllustrationAfterLine" type="number" min="0" /></label>
-                <label>Описание рисунка <input asp-for="IllustrationDescription" maxlength="400" /></label>
+                <label>Описание рисунка <span class="field-help">Необязательно. Поможет тем, кто пользуется озвучиванием страницы.</span><input asp-for="IllustrationDescription" maxlength="400" /></label>
             </section>
         }
         else if (Model.Kind == "dialogue")

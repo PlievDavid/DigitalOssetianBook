@@ -1205,9 +1205,15 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ExampleRussian")
+                        .HasColumnType("text");
+
                     b.Property<string>("Ossetian")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("PersonalOwnerId")
+                        .HasColumnType("uuid");
 
                     b.Property<bool>("Published")
                         .HasColumnType("boolean");
@@ -1226,7 +1232,12 @@ namespace IronLanguage.Db.Migrations
 
                     b.HasIndex("Ossetian");
 
-                    b.ToTable("Words");
+                    b.HasIndex("PersonalOwnerId");
+
+                    b.ToTable("Words", t =>
+                        {
+                            t.HasCheckConstraint("CK_Words_PersonalUnpublished", "\"PersonalOwnerId\" IS NULL OR NOT \"Published\"");
+                        });
                 });
 
             modelBuilder.Entity("IronLanguage.Db.WordReviewMastery", b =>
@@ -1669,6 +1680,14 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired();
 
                     b.Navigation("Word");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.WordEntry", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("PersonalOwnerId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("IronLanguage.Db.WordReviewMastery", b =>

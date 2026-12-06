@@ -90,13 +90,13 @@
       const caption = document.createElement('figcaption');
       caption.textContent = 'Здесь будет отдельная иллюстрация';
       const description = document.createElement('p');
-      description.textContent = draft.illustrationDescription;
+      description.textContent = draft.illustrationDescription || '';
       figure.append(caption, description);
       return figure;
     }
     const image = document.createElement('img');
     image.src = draft.illustrationImagePath;
-    image.alt = draft.illustrationDescription;
+    image.alt = draft.illustrationDescription || '';
     image.width = 1536;
     image.height = 1024;
     image.loading = 'lazy';

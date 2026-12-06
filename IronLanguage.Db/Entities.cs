@@ -17,6 +17,8 @@ public sealed class WordEntry
     public string Ossetian { get; set; } = "";
     public string Russian { get; set; } = "";
     public string Example { get; set; } = "";
+    public string? ExampleRussian { get; set; }
+    public Guid? PersonalOwnerId { get; set; }
     public string? AudioPath { get; set; }
     public bool Published { get; set; }
     public bool Archived { get; set; }

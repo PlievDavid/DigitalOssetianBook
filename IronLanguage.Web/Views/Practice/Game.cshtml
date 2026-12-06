@@ -1,8 +1,7 @@
 @{
     ViewData["Title"] = "Подбор пар";
-    var signedIn = User.Identity?.IsAuthenticated == true;
-    var returnUrl = signedIn ? "/vocabulary" : "/games";
-    var returnLabel = signedIn ? "К словарю" : "К играм";
+    var returnUrl = "/games";
+    var returnLabel = "К играм";
 }
 <section class="feature-shell game-shell" id="game-app">
     <a class="back-link" href="@returnUrl">← @returnLabel</a>

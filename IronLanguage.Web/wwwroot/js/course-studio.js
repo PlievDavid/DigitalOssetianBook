@@ -9,12 +9,12 @@ window.AdamCourseStudio = async function (ui) {
   const id = location.pathname.split('/').pop();
   const course = await api(`/author/courses/${id}`);
   const materials = new Map((course.materials ?? []).map(material => [material.id, material]));
-  const exerciseTypes = { translation: 'Собери фразу', listening: 'Аудирование', audio: 'Аудиопазл',
+  const exerciseTypes = { word: 'Слово', translation: 'Собери фразу', listening: 'Аудирование', audio: 'Аудиопазл',
     matching: 'Соотнесение', picture: 'Картинка и слово', grammar: 'Форма слова', grouping: 'Группировка слов', dialogue: 'Диалог' };
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   let tab = 'program', selectedLesson = new URLSearchParams(location.search).get('lesson') ?? draft.modules[0]?.lessons[0]?.id, selectedBlock = null, showProgram = false;
   const icon = name => {
-    const paths = { plus: 'M12 5v14M5 12h14', dots: 'M5 12h.01M12 12h.01M19 12h.01', text: 'M5 5h14M12 5v14M8 19h8', tiles: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', book: 'M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4zM14 7h6v12h-6', check: 'M5 12l4 4L19 6', arrow: 'M14 6l-6 6 6 6', chevron: 'M8 10l4 4 4-4', up: 'M12 19V5m-6 6 6-6 6 6', down: 'M12 5v14m-6-6 6 6 6-6', close: 'M6 6l12 12M18 6 6 18' };
+    const paths = { plus: 'M12 5v14M5 12h14', dots: 'M5 12h.01M12 12h.01M19 12h.01', text: 'M5 5h14M12 5v14M8 19h8', tiles: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', book: 'M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4zM14 7h6v12h-6', check: 'M5 12l4 4L19 6', arrow: 'M14 6l-6 6 6 6', chevron: 'M8 10l4 4 4-4', next: 'M5 12h14M13 6l6 6-6 6', alert: 'M12 4l9 16H3zM12 10v4M12 17h.01', spinner: 'M21 12a9 9 0 1 1-6.2-8.6', up: 'M12 19V5m-6 6 6-6 6 6', down: 'M12 5v14m-6-6 6 6 6-6', close: 'M6 6l12 12M18 6 6 18' };
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', paths[name] || paths.book); svg.append(p); return svg;
   };
@@ -32,7 +32,25 @@ window.AdamCourseStudio = async function (ui) {
     return wrapper;
   }
   const uuid = () => crypto.randomUUID();
-  const status = node('span', 'Все изменения сохранены', 'cs-save-state'); status.setAttribute('role', 'status');
+  const saveStates = [];
+  const saveGlyph = state => icon(state === 'pending' ? 'spinner' : state === 'error' ? 'alert' : 'check');
+  const saveStatus = (text = 'Все изменения сохранены', state = 'saved') => {
+    const el = node('span', null, 'cs-save-state'), glyph = node('span', null, 'cs-save-state-icon'), label = node('span');
+    label.textContent = text;
+    if (state) el.dataset.state = state;
+    glyph.append(saveGlyph(state));
+    el.append(glyph, label);
+    saveStates.push({ el, glyph, label });
+    return el;
+  };
+  const setSaveState = (text, state) => {
+    for (const { el, glyph, label } of saveStates) {
+      label.textContent = text;
+      if (state) el.dataset.state = state; else delete el.dataset.state;
+      glyph.replaceChildren(saveGlyph(state));
+    }
+  };
+  const status = saveStatus(); status.setAttribute('role', 'status');
   const canvas = node('div', null, 'cs-canvas'), sidebar = node('aside', null, 'cs-program'), content = node('div', null, 'cs-workspace');
   const title = node('h1', draft.title, 'cs-course-title');
   const recovery = node('div', null, 'cv-notice error'); recovery.hidden = true;
@@ -58,7 +76,7 @@ window.AdamCourseStudio = async function (ui) {
     }).catch(() => { /* A temporary failure leaves the last confirmed status visible. */ }).finally(() => { accessRequest = null; });
   }
   const dirty = () => {
-    changed++; setDirty(true); status.textContent = 'Сохраняем изменения…'; status.dataset.state = 'pending';
+    changed++; setDirty(true); setSaveState('Сохраняем изменения…', 'pending');
     clearTimeout(timer); timer = setTimeout(() => save().catch(showError), 900);
   };
   async function save() {
@@ -69,8 +87,8 @@ window.AdamCourseStudio = async function (ui) {
     const revision = changed;
     saving = api(`/author/courses/${id}/draft`, { method: 'PATCH', body: JSON.stringify({ stamp, draft }) }).then(result => {
       stamp = result.draftStamp; saved = revision; setDirty(saved !== changed);
-      status.textContent = saved === changed ? 'Все изменения сохранены' : 'Сохраняем изменения…'; status.dataset.state = saved === changed ? 'saved' : 'pending';
-    }).catch(e => { status.textContent = 'Не удалось сохранить'; status.dataset.state = 'error'; conflict = e.status === 409; if (conflict) recovery.hidden = false; throw e; }).finally(() => saving = null);
+      setSaveState(saved === changed ? 'Все изменения сохранены' : 'Сохраняем изменения…', saved === changed ? 'saved' : 'pending');
+    }).catch(e => { setSaveState('Не удалось сохранить', 'error'); conflict = e.status === 409; if (conflict) recovery.hidden = false; throw e; }).finally(() => saving = null);
     await saving; if (saved !== changed) return save();
   }
   function modal(titleText, build) {
@@ -120,10 +138,10 @@ window.AdamCourseStudio = async function (ui) {
   function newModule() {
     let name = 'Новый модуль';
     modal('Добавить модуль', (d, close) => {
-      d.append(requiredField('Название модуля', name, v => name = v, { max: 150 }), node('p', 'Объедините в модуль уроки одной темы.', 'cs-help'), action('Добавить модуль', () => {
+      d.append(requiredField('Название модуля', name, v => name = v, { max: 150 }), node('p', 'Объедините в модуль уроки одной темы.', 'cs-help'), action('Продолжить', () => {
         if (!name.trim()) return;
         mutate(() => { const module = { id: uuid(), title: name.trim(), lessons: [] }; draft.modules.push(module); const lesson = { id: uuid(), title: 'Первый урок', blocks: [] }; module.lessons.push(lesson); selectedLesson = lesson.id; showProgram = false; }); close();
-      }, 'plus', 'cs-primary'));
+      }, 'next', 'cs-primary'));
     });
   }
   function moduleSettings(module) {
@@ -403,7 +421,7 @@ window.AdamCourseStudio = async function (ui) {
         block.kind === 'theory' ? theoryContent(block) : null)));
       return;
     }
-    const lessonTitle = document.createElement('input'); lessonTitle.value = lesson.title; lessonTitle.maxLength = 150; lessonTitle.className = 'cs-lesson-title'; lessonTitle.setAttribute('aria-label', 'Название урока');
+    const lessonTitle = document.createElement('input'); lessonTitle.value = lesson.title; lessonTitle.maxLength = 150; lessonTitle.className = 'cs-lesson-title'; lessonTitle.setAttribute('aria-label', 'Название урока'); lessonTitle.spellcheck = false;
     lessonTitle.addEventListener('input', () => { lesson.title = lessonTitle.value; dirty(); const active = sidebar.querySelector('.cs-lesson[aria-current="true"] span:last-child'); if (active) active.textContent = lesson.title; });
     const lessonLabel = node('span', 'Название урока');
     markRequired(lessonLabel, lessonTitle);
@@ -478,6 +496,8 @@ window.AdamCourseStudio = async function (ui) {
     form.append(window.AdamCourseRichText.editor(
       { text: draft.outcomes, richText: draft.outcomesRichText },
       (text, richText) => { draft.outcomes = text; draft.outcomesRichText = richText; dirty(); }, 'Результаты обучения'));
+    form.append(field('Имя автора', draft.authorName || '', v => { draft.authorName = v; dirty(); }, { max: 150 }));
+    form.append(node('p', 'Если поле пустое, показывается имя из профиля.', 'cs-help'));
     heading.append(node('p', '* Обязательно для публикации. Черновик можно сохранить с пустым описанием.', 'cs-required-note'));
     const options = node('div', null, 'cs-settings-options');
     options.append(field('Уровень', draft.level || 'Начальный', v => { draft.level = v; dirty(); }, { values: ['Начальный', 'Средний', 'Продвинутый'] }), field('Порядок уроков', draft.sequential ? 'sequential' : 'free', v => { draft.sequential = v === 'sequential'; dirty(); }, { values: [{ value: 'free', label: 'Любой урок' }, { value: 'sequential', label: 'Строго по порядку' }] })); form.append(options);
@@ -536,6 +556,16 @@ window.AdamCourseStudio = async function (ui) {
   const previewButton = action('Предпросмотр', preview, 'eye');
   previewButton.setAttribute('aria-label', 'Предпросмотр'); previewButton.title = 'Предпросмотр';
   const saveButton = action('Сохранить', e => run(e.currentTarget, save), null, 'cs-save-button');
+  const bottomStatus = saveStatus();
+  // Визуальный дубль статуса: единственная live-область остаётся в шапке.
+  bottomStatus.setAttribute('aria-hidden', 'true');
+  const bottomSaveButton = action('Сохранить', e => run(e.currentTarget, save), 'check', 'cs-save-button cs-save-bar-button');
+  // Отличимое доступное имя, чтобы верхняя и нижняя кнопки не путались в тестах и скринридерах.
+  bottomSaveButton.setAttribute('aria-label', 'Сохранить изменения');
+  const saveBar = append(node('footer', null, 'cs-save-bar'),
+    append(node('div', null, 'cs-save-bar-state'), bottomStatus),
+    actions(bottomSaveButton));
+  saveBar.setAttribute('aria-label', 'Сохранение курса');
   function confirmCourseDeletion() {
     modal('Удалить курс навсегда?', (dialog, close) => {
       dialog.classList.add('cs-delete-dialog');
@@ -623,7 +653,7 @@ window.AdamCourseStudio = async function (ui) {
   recovery.append(node('p', 'Этот курс изменён в другой вкладке. Скачайте свои правки перед загрузкой актуальной версии.'), actions(action('Скачать правки', () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' })); const a = link('Скачать', url); a.download = 'course-draft.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }), action('Загрузить сохранённое', async () => { if (await confirm('Загрузить сохранённый курс?', 'Локальные изменения будут заменены. Убедитесь, что скачали нужные правки.', 'Загрузить')) { setDirty(false); location.reload(); } })));
-  append(content, sidebar, canvas); root.append(recovery, content);
+  append(content, sidebar, canvas); root.append(recovery, content, saveBar);
   if (!draft.modules.length) tab = 'settings';
   draw();
   const returnUrl = new URL(location.href);

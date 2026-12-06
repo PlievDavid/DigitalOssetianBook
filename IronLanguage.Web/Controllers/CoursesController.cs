@@ -154,7 +154,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
     private static object CourseCard(CourseVersion version, CourseLearningService.CourseCounts progress, string? author)
     {
         var draft = CourseLearningService.Read(version);
-        return new { id = version.CourseId, draft.Title, draft.Description, draft.CoverPath, draft.Theme, draft.Level, author,
+        return new { id = version.CourseId, draft.Title, draft.Description, draft.CoverPath, draft.Theme, draft.Level, author = string.IsNullOrWhiteSpace(draft.AuthorName) ? author : draft.AuthorName.Trim(),
             lessons = draft.Modules.Sum(m => m.Lessons.Length), completed = progress.CompletedLessons,
             progress.CompletedBlocks, progress.TotalBlocks, progress.Percent, version = version.Number };
     }
@@ -167,21 +167,28 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         var v = await learning.Version(id, User.UserId(), owner, ct);
         if (v is null) return NotFound();
         var d = CourseLearningService.Read(v);
-        var done = await learning.Completed(id, v.Id, User.UserId(), owner, ct);
+        var lessonProgress = await learning.LessonBlockProgress(v, User.UserId(), owner, ct);
         var active = await learning.Opened(id, User.UserId(), owner, ct);
         var unlocked = true;
         var modules = d.Modules.Select(m => new { m.Id, m.Title, lessons = m.Lessons.Select(l => {
-            var available = !d.Sequential || unlocked || active.Any(s => s.LessonId == l.Id);
-            if (!done.Contains(l.Id)) unlocked = false;
-            return new { l.Id, l.Title, blocks = l.Blocks.Length, completed = done.Contains(l.Id), started = active.Any(s => s.LessonId == l.Id), available };
+            var started = active.Any(s => s.LessonId == l.Id);
+            var available = !d.Sequential || unlocked || started;
+            var completedBlocks = lessonProgress[l.Id];
+            var completed = completedBlocks == l.Blocks.Length;
+            if (!completed) unlocked = false;
+            return new { l.Id, l.Title, blocks = l.Blocks.Length, completedBlocks, completed, started, available };
         }).ToArray() }).ToArray();
-        var blocks = await learning.BlockProgress(id, v, User.UserId(), owner, ct);
+        var lessons = modules.SelectMany(m => m.lessons).ToArray();
+        var totalBlocks = lessons.Sum(l => l.blocks);
+        var completedBlocks = lessons.Sum(l => l.completedBlocks);
+        var unfinished = lessons.Where(l => !l.completed).Select(l => l.Id).ToHashSet();
         var firstCompletedAt = await learning.FirstCompletion(id, User.UserId(), owner, ct);
-        var author = (await repository.AuthorNames([id], ct)).GetValueOrDefault(id, "Автор курса");
-        return Json(new { totalBlocks = blocks.Total, completedBlocks = blocks.Completed, percent = blocks.Total == 0 ? 0 : blocks.Completed * 100 / blocks.Total,
+        var author = string.IsNullOrWhiteSpace(d.AuthorName)
+            ? (await repository.AuthorNames([id], ct)).GetValueOrDefault(id, "Автор курса") : d.AuthorName.Trim();
+        return Json(new { totalBlocks, completedBlocks, percent = totalBlocks == 0 ? 0 : completedBlocks * 100 / totalBlocks,
             firstCompletedAt, id, d.Title, d.Description, d.DescriptionRichText, d.CoverPath, d.Theme, d.Outcomes, d.OutcomesRichText, d.Level, d.Sequential, author, version = v.Number, modules,
-            started = active.Length > 0 || done.Count > 0,
-            resumeLessonId = active.FirstOrDefault(s => !done.Contains(s.LessonId) && modules.SelectMany(m => m.lessons).Any(l => l.Id == s.LessonId))?.LessonId });
+            started = active.Length > 0 || lessons.Any(l => l.completed),
+            resumeLessonId = active.FirstOrDefault(s => unfinished.Contains(s.LessonId))?.LessonId });
     }
 
     [HttpGet("api/v1/author/courses"), Authorize(Roles = "Editor")]

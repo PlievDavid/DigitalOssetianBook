@@ -221,18 +221,19 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         var exercise = JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions);
         if (exercise is null) return UnprocessableEntity(new { error = "Не удалось открыть материал." });
-        var attempt = new ExerciseAttempt
+        var attempt = LearningService.CreateSnapshot(new Exercise
         {
-            ExerciseId = id,
-            ExerciseVersion = version,
+            Id = id,
+            Kind = kind,
+            Version = version,
             RussianPrompt = exercise.RussianPrompt,
-            ExpectedAnswer = exercise.OssetianAnswer,
+            OssetianAnswer = exercise.OssetianAnswer,
             TokensJson = JsonSerializer.Serialize(exercise.Tokens),
             AlternativesJson = JsonSerializer.Serialize(exercise.Alternatives),
             DistractorsJson = JsonSerializer.Serialize(exercise.Distractors ?? []),
             AudioPath = exercise.AudioPath,
             Explanation = exercise.Explanation
-        };
+        }, Guid.Empty);
         try { previews.Add(owner, attempt.Id, attempt); }
         catch (GuestCapacityException)
         { return StatusCode(503, new { error = "Не удалось начать предпросмотр. Попробуйте позже." }); }
@@ -361,7 +362,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             if (ModelState.IsValid)
             {
                 var audio = model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath;
-                payload = JsonSerializer.Serialize(new WordMaterial(model.Ossetian.Trim(), model.Russian.Trim(), model.Example.Trim(), audio), JsonOptions);
+                payload = JsonSerializer.Serialize(new WordMaterial(model.Ossetian.Trim(), model.Russian.Trim(), model.Example.Trim(), audio, model.ExampleRussian?.Trim()), JsonOptions);
             }
         }
         else if (kind is "audio" or "translation")
@@ -494,14 +495,14 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             try { illustrations = JsonSerializer.Deserialize<ReadingIllustration[]>(model.IllustrationsJson ?? "[]", JsonOptions) ?? []; }
             catch (JsonException) { ModelState.AddModelError(nameof(model.IllustrationsJson), "Не удалось прочитать список иллюстраций."); }
             if (ModelState.IsValid && !ReadingContent.ValidIllustrations(illustrations, chapters))
-                ModelState.AddModelError(nameof(model.IllustrationsJson), "Проверьте описания, главы и номера строк иллюстраций (не более 20). Пути картинок должны быть локальными.");
+                ModelState.AddModelError(nameof(model.IllustrationsJson), "Проверьте главы и номера строк иллюстраций (не более 20). Пути картинок должны быть локальными.");
             if (model.InteriorImage is { Length: > 0 } interior &&
                 (interior.Length > 5_000_000 || Path.GetExtension(interior.FileName).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".webp")))
                 ModelState.AddModelError(nameof(model.InteriorImage), "Выберите PNG, JPEG или WebP до 5 МБ.");
             if (model.InteriorImage is { Length: > 0 } && ModelState.IsValid &&
                 !ReadingContent.ValidIllustrations([new(model.IllustrationChapterId ?? Guid.Empty, model.IllustrationAfterLine,
                     "/media/books/00000000000000000000000000000000.png", model.IllustrationDescription ?? "")], chapters))
-                ModelState.AddModelError(nameof(model.InteriorImage), "Выберите главу, номер строки и описание для нового рисунка.");
+                ModelState.AddModelError(nameof(model.InteriorImage), "Выберите главу и номер строки для нового рисунка.");
             if (chapters.Any(chapter => (chapter.Translation?.Length ?? 0) > 50000))
                 ModelState.AddModelError(nameof(model.ChaptersJson), "Перевод главы должен содержать не более 50 000 символов.");
             if (model.InteriorImage is { Length: > 0 } && illustrations.Length >= 20)

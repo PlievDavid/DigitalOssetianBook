@@ -83,6 +83,13 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     [HttpGet("words")]
     public async Task<IActionResult> Words(CancellationToken ct) => Ok((await catalog.Words(ct)).Select(x => new { x.Id, x.Ossetian, x.Russian, x.Example, x.AudioPath }));
 
+    [Authorize, HttpGet("vocabulary/saved-ids")]
+    public async Task<IActionResult> SavedVocabularyIds([FromServices] IWordReviewRepository review, CancellationToken ct)
+    {
+        var owner = User.UserId()!.Value;
+        return Ok(new { words = await review.SavedWordIds(owner, ct), senses = await review.SavedSenseIds(owner, ct) });
+    }
+
     [Authorize, HttpGet("vocabulary")]
     public async Task<IActionResult> Vocabulary(CancellationToken ct) => Ok((await progress.SavedWords(User.UserId()!.Value, ct)).Select(x =>
         new { x.WordId, x.Word.Ossetian, x.Word.Russian, x.Word.Example, x.Word.AudioPath, x.Word.DictionaryNote, x.Errors, x.ReviewedAt }));

@@ -9,7 +9,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   const open = async () => { await page.goto(base + url); await page.getByRole('button', { name: 'Редактировать', exact: true }).click(); };
   const save = async () => {
     await page.getByRole('button', { name: 'Готово', exact: true }).click();
-    await page.getByText('Все изменения сохранены', { exact: true }).waitFor();
+    await page.locator('.cs-context').getByText('Все изменения сохранены', { exact: true }).waitFor();
     return (await api(page, url)).data;
   };
   const publish = saved => api(page, url + '/publish', 'POST', { stamp: saved.draftStamp, reviewed: true });
@@ -29,7 +29,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await media.getByRole('status').filter({ hasText: 'Фото добавлено.' }).waitFor();
   let saved = await save();
   const issues = (await api(page, url + '/publication-issues')).data;
-  check(!issues.some(issue => issue.blockId === block.id), 'Фото без подписи должно быть готово к публикации');
+  check(!issues.some(issue => issue.blockId === block.id), 'Фото без подписи и описания должно быть готово к публикации');
   const storedImage = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryMedia;
   const authorImage = base + '/api/v1/author/theory-media/' + storedImage.file;
   check((await author.request.get(authorImage)).status() === 200, 'Автор не может открыть своё фото');
@@ -45,14 +45,22 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
     delete block.theoryMedia;
   } finally { await other.close(); }
   await open();
+  await media.getByLabel('Описание изображения').fill('Изображение для проверки');
   await media.getByLabel('Подпись (необязательно)').fill('Подпись к фото');
+  await media.getByLabel('Положение изображения').selectOption('right');
+  await media.getByRole('button', { name: 'Обрезать изображение' }).click();
+  await media.getByRole('button', { name: 'Применить кадр' }).click();
+  await media.getByText('Кадр применён.').waitFor();
+  check(await media.getByLabel('Положение изображения').inputValue() === 'right', 'Обрезка сбросила положение изображения');
   saved = await save();
-  check((await publish(saved)).status === 200, 'Фото с описанием не публикуется без текста');
+  check((await publish(saved)).status === 200, 'Фото с описанием не публикуется');
   await student.goto(base + '/courses/sessions/' + await start());
   const image = student.locator('.cv-theory-media img');
   await student.getByText('Подпись к фото', { exact: true }).waitFor();
   await image.waitFor();
   await student.waitForFunction(() => document.querySelector('.cv-theory-media img')?.naturalWidth > 0);
+  check(await image.locator('..').getAttribute('data-alignment') === 'right', 'Положение изображения не попало в опубликованный урок');
+  check(await image.evaluate(el => el.naturalWidth === el.naturalHeight), 'В уроке показано изображение без обрезки');
   const imageUrl = await image.getAttribute('src');
   check((await guest.request.get(base + imageUrl)).status() === 404, 'Чужая сессия открывает фото');
 

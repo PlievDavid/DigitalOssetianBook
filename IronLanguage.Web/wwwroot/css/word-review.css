@@ -355,3 +355,8 @@
  .review-card-controls,.review-options label { transition:none; }
  .review-options label:active:has(input:not(:disabled)) { transform:none; }
 }
+
+#words-add-form { margin: 0; gap: 16px; }
+#words-add-form h2, #words-add-error, #words-add-form .words-dialog-actions { margin: 0; }
+#words-add-form .words-dialog-actions { flex-wrap: wrap; }
+.words-heading:has(#words-add) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

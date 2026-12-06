@@ -45,7 +45,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
     internal static Task LockAccess(AdamDbContext db, string kind, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
 
-    public static bool Supports(string kind) => kind is "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
+    public static bool Supports(string kind) => kind is "word" or "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     public Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct) =>
         db.CourseMaterialAccesses.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
@@ -69,7 +69,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         if (editor is Guid uid && access.Any(a => a.OwnerId == uid || a.Shared && !a.Blocked)) return true;
         var publicIds = access.Where(a => !a.Blocked && a.InCatalog).Select(a => a.MaterialId).ToArray();
         return await db.Exercises.AnyAsync(e => publicIds.Contains(e.Id) && e.Published && !e.Archived && e.AudioPath != null && e.AudioPath.ToLower() == normalized, ct)
-            || await db.PictureMatchings.AnyAsync(p => publicIds.Contains(p.Id) && p.Published && !p.Archived && p.ScriptJson.ToLower().Contains(jsonValue), ct);
+            || await db.PictureMatchings.AnyAsync(p => publicIds.Contains(p.Id) && p.Published && !p.Archived && p.ScriptJson.ToLower().Contains(jsonValue), ct)
+            || await db.Words.AnyAsync(w => publicIds.Contains(w.Id) && w.Published && !w.Archived && w.AudioPath != null && w.AudioPath.ToLower() == normalized, ct);
     }
 
     public async Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct)
@@ -122,6 +123,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         {
             switch (kind)
             {
+                case "word" when JsonSerializer.Deserialize<WordMaterial>(payload, Json) is { } word:
+                    return (string.Join(" — ", new[] { word.Example, word.ExampleRussian }.Where(text => !string.IsNullOrWhiteSpace(text))), null, [word.Russian]);
                 case "matching" when JsonSerializer.Deserialize<MatchingMaterial>(payload, Json)?.Pairs is { Length: > 0 } pairs &&
                     pairs.All(pair => pair is not null && !string.IsNullOrWhiteSpace(pair.Left) && !string.IsNullOrWhiteSpace(pair.Right)):
                     return (null, null, pairs.Select(pair => $"{pair.Left} — {pair.Right}").ToArray());
@@ -168,6 +171,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                 'correct', "CorrectOption")::text AS "ScriptJson",
             "AudioPath", "RussianPrompt" AS "Fragment"
         FROM "Exercises" WHERE "Published" AND NOT "Archived"
+        UNION ALL
+        SELECT "Id", 'word', "Ossetian", json_build_object('ossetian', "Ossetian", 'russian', "Russian", 'example', "Example", 'exampleRussian', "ExampleRussian", 'audioPath', "AudioPath")::text, "AudioPath", "Russian" FROM "Words" WHERE "Published" AND NOT "Archived"
         UNION ALL
         SELECT "Id", 'matching', "Title", "ScriptJson", NULL, NULL FROM "Matchings" WHERE "Published" AND NOT "Archived"
         UNION ALL

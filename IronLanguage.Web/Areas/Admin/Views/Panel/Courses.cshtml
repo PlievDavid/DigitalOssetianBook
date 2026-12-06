@@ -25,7 +25,7 @@
         @foreach (var row in Model)
         {
             var course = row.Item.Course;
-            <tr role="row"><th scope="row" role="rowheader"><a class="user-link" href="/admin/courses/@course.Id">@row.Draft.Title</a></th><td role="cell">@row.Item.Author</td>
+            <tr role="row" data-admin-linked-row><th scope="row" role="rowheader"><a class="user-link" href="/admin/courses/@course.Id">@row.Draft.Title</a></th><td role="cell">@row.Item.Author</td>
                 <td role="cell"><span class="badge @(course.BlockReason is not null ? "blocked-badge" : null)">@(course.BlockReason != null ? "Заблокирован" : course.Archived ? "В архиве" : course.PublishedVersionId != null ? "Опубликован" : "Черновик")</span></td></tr>
         }
         </tbody>

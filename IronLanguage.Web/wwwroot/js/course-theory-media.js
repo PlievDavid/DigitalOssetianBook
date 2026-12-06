@@ -1,3 +1,5 @@
+import { cropCoursePhoto } from './course-cover-crop.js';
+
 const imageLimit = 5 * 1024 * 1024;
 const videoLimit = 80 * 1024 * 1024;
 const imagePattern = /\.(?:jpe?g|png|webp)$/i;
@@ -16,6 +18,7 @@ export function renderTheoryMedia(media, node, framed = false) {
     asset.preload = 'metadata';
     asset.setAttribute('aria-label', media.caption || 'Видео к объяснению');
   } else {
+    figure.dataset.alignment = media.alignment || 'left';
     asset.alt = media.alt?.trim() || (media.caption?.trim() ? '' : 'Изображение к объяснению');
     asset.decoding = 'async';
   }
@@ -101,6 +104,7 @@ export function authorTheoryMedia(items, node) {
 export function editTheoryMedia(courseId, initial, update, { node, action, iconButton, field, actions, busy }) {
   const items = [...initial];
   const section = node('section', null, 'cs-theory-media');
+  const cropEditor = node('div', null, 'cs-crop-editor');
   const metadata = node('div', null, 'cs-theory-media-fields');
   const feedback = node('p', null, 'cs-theory-media-feedback');
   feedback.setAttribute('role', 'status');
@@ -111,13 +115,13 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
   progress.max = 100;
   progress.setAttribute('aria-label', 'Загрузка вложения');
   progress.hidden = true;
-  let request;
+  let request, cropping;
   const choose = action('', () => input.click(), 'plus', 'cs-save-button');
   const cancel = action('Отменить загрузку', () => request?.abort());
   cancel.hidden = true;
   section.append(node('h3', 'Изображения или видео'),
     node('p', 'До 10 изображений по 5 МБ или одно видео до 80 МБ. Для публикации блока нужен текст или вложение.', 'cs-help'),
-    input, actions(choose, cancel), progress, feedback, metadata);
+    input, actions(choose, cancel), cropEditor, progress, feedback, metadata);
 
   function sync() { update(items.map(media => ({ ...media }))); }
 
@@ -141,6 +145,20 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
         sync();
       }, { max: 300 });
       group.append(figure, node('strong', name, 'cs-theory-media-name'), caption);
+      if (!video) {
+        const alignment = field('Положение изображения', media.alignment || 'left', value => {
+          media.alignment = value;
+          sync();
+          figure.dataset.alignment = value;
+        }, { values: [{ value: 'left', label: 'Слева' }, { value: 'center', label: 'По центру' }, { value: 'right', label: 'Справа' }] });
+        const alt = field('Описание изображения', media.alt, value => {
+          media.alt = value;
+          sync();
+          const image = figure.querySelector('img');
+          if (image) image.alt = value;
+        }, { max: 300 });
+        group.append(alignment, alt, node('p', 'Необязательно. Кратко опишите, что на изображении — это поможет тем, кто пользуется озвучиванием страницы.', 'cs-help'));
+      }
       const move = offset => {
         const target = index + offset;
         [items[index], items[target]] = [items[target], items[index]];
@@ -152,13 +170,14 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
       const down = iconButton('Ниже', () => move(1), 'down');
       up.disabled = index === 0;
       down.disabled = index === items.length - 1;
+      const crop = video ? null : action('Обрезать изображение', () => editCrop(index));
       const remove = iconButton('Убрать вложение', () => {
         items.splice(index, 1);
         sync();
         draw(Math.min(index, items.length - 1));
         status('Вложение убрано из черновика.');
       }, 'close');
-      group.append(actions(items.length > 1 ? up : null, items.length > 1 ? down : null, remove));
+      group.append(actions(items.length > 1 ? up : null, items.length > 1 ? down : null, crop, remove));
       metadata.append(group);
     });
     if (focusIndex != null) (metadata.children[focusIndex] || choose).focus();
@@ -172,7 +191,7 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
   input.addEventListener('change', () => {
     const file = input.files[0];
     input.value = '';
-    if (!file || request) return;
+    if (!file || request || cropping) return;
     const video = videoPattern.test(file.name);
     if (!video && !imagePattern.test(file.name)) { status('Выберите JPEG, PNG, WebP, MP4 или WebM.', true); return; }
     if (items.length >= 10 || (items.length && (video || videoPattern.test(items[0].file)))) {
@@ -183,16 +202,52 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
       status(video ? 'Выберите непустое видео размером до 80 МБ.' : 'Выберите непустое фото размером до 5 МБ.', true);
       return;
     }
+    uploadFile(file, video);
+  });
+
+  async function editCrop(index) {
+    const media = items[index];
+    if (!media || cropping || request || videoPattern.test(media.file)) return;
+    const controller = new AbortController();
+    cropping = controller;
+    setBusy(true);
+    try {
+      status('Открываем изображение…');
+      const response = await fetch('/api/v1/author/theory-media/' + encodeURIComponent(media.file), { signal: controller.signal });
+      if (!response.ok) throw new Error('Не удалось открыть изображение для обрезки.');
+      const image = await response.blob();
+      if (controller.signal.aborted) return;
+      status('');
+      const result = await cropCoursePhoto(image, cropEditor, controller.signal);
+      if (result && !controller.signal.aborted) {
+        uploadFile(new File([result], 'Кадр.jpg', { type: result.type }), false, index, true);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) status(error.message, true);
+    } finally {
+      cropping = null;
+      if (!request) {
+        setBusy(false);
+        if (section.isConnected) choose.focus();
+      }
+    }
+  }
+
+  function setBusy(value) {
+    busy(value);
+    choose.disabled = value;
+    metadata.inert = value;
+  }
+
+  function uploadFile(file, video, targetIndex = null, cropped = false) {
     const payload = new FormData();
     payload.append('file', file);
     const upload = new XMLHttpRequest();
     request = upload;
-    busy(true);
+    setBusy(true);
     upload.open('POST', `/api/v1/author/courses/${courseId}/theory-media`);
     const token = document.querySelector('#api-antiforgery input[name="__RequestVerificationToken"]')?.value;
     if (token) upload.setRequestHeader('RequestVerificationToken', token);
-    choose.disabled = true;
-    metadata.inert = true;
     cancel.hidden = false;
     progress.hidden = false;
     progress.removeAttribute('value');
@@ -205,24 +260,31 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
         status(response?.error ?? 'Не удалось загрузить файл. Выберите его ещё раз.', true);
         return;
       }
-      items.push({ file: response.file, caption: '', alt: '' });
-      sync();
-      status(video ? 'Видео добавлено.' : 'Фото добавлено.');
+      if (targetIndex == null) {
+        items.push({ file: response.file, caption: '', alt: '' });
+        sync();
+        status(video ? 'Видео добавлено.' : 'Фото добавлено.');
+      } else {
+        const media = items[targetIndex] ?? {};
+        items[targetIndex] = { file: response.file, caption: media.caption ?? '', alt: cropped ? media.alt ?? '' : '',
+          alignment: video ? null : media.alignment ?? null };
+        sync();
+        status(cropped ? 'Кадр применён.' : video ? 'Видео добавлено.' : 'Фото добавлено.');
+      }
     });
     upload.addEventListener('error', () => status('Связь прервалась. Попробуйте загрузить файл ещё раз.', true));
     upload.addEventListener('abort', () => status('Загрузка отменена.'));
     upload.addEventListener('loadend', () => {
       request = null;
-      busy(false);
-      metadata.inert = false;
-      draw(items.length - 1);
+      setBusy(false);
       cancel.hidden = true;
       progress.hidden = true;
+      draw(targetIndex ?? items.length - 1);
       if (section.isConnected && document.activeElement === document.body) choose.focus();
     });
     upload.send(payload);
-  });
+  }
 
   draw();
-  return { section, abort: () => request?.abort() };
+  return { section, abort: () => { cropping?.abort(); request?.abort(); } };
 }

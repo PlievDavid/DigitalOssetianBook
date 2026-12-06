@@ -5,10 +5,13 @@ namespace IronLanguage.Web.Services;
 public sealed class AdminService(IAdminRepository repository, UserManager<UserAccount> users)
 {
     public static readonly string[] Actions = ["grant-admin", "revoke-admin", "grant-editor", "revoke-editor", "block", "unblock", "signout"];
-    public async Task Change(Guid? actor, Guid target, string action, string reason, string expectedStamp, CancellationToken ct, bool bootstrap = false)
+    public static bool RequiresReason(string action) => action is "block" or "revoke-admin" or "revoke-editor";
+    public async Task Change(Guid? actor, Guid target, string action, string? reason, string expectedStamp, CancellationToken ct, bool bootstrap = false)
     {
-        reason = reason.Trim();
-        if (!Actions.Contains(action) || reason.Length is < 3 or > 500) throw new ArgumentException("Выберите действие и укажите причину от 3 до 500 символов.");
+        if (!Actions.Contains(action)) throw new ArgumentException("Выберите действие.");
+        reason = reason?.Trim() ?? "";
+        if (RequiresReason(action) && reason.Length is < 3 or > 500) throw new ArgumentException("Укажите причину от 3 до 500 символов.");
+        if (!RequiresReason(action) && !bootstrap) reason = "";
         if (bootstrap && (actor is not null || action != "grant-admin")) throw new InvalidOperationException("Недопустимая серверная операция.");
         await repository.Mutate(async () =>
         {
