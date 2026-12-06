@@ -516,16 +516,19 @@ try
     var revised = draft with { Modules = [module with { Lessons = [lesson with { Blocks = [block, extra] }] }] };
     await service.Save(evolving.Id, owner.Id, 0, revised, ct);
     var latest = (await service.Publish(evolving.Id, owner.Id, 1, true, ct))!;
-    var counts = await runner.BlockProgress(evolving.Id, latest, learner.Id, guestOwner, ct);
-    Check(counts.Completed == 1 && counts.Total == 2, "Добавленный блок не изменил знаменатель прогресса");
+    var counts = await runner.LessonBlockProgress(latest, learner.Id, guestOwner, ct);
+    Check(counts[lesson.Id] == 1, "Неизменённый блок потерял зачёт после публикации");
     var refreshed = JsonSerializer.SerializeToElement(await runner.State(evolvingSession.Id, learner.Id, guestOwner, ct), CourseAuthoringService.JsonOptions);
     Check(refreshed.GetProperty("count").GetInt32() == 2 && refreshed.GetProperty("steps")[0].GetProperty("completed").GetBoolean() && !refreshed.GetProperty("steps")[1].GetProperty("completed").GetBoolean(), "Старая ссылка не обновила программу и прогресс");
+    var lessonProgress = refreshed.GetProperty("lessons")[0];
+    Check(lessonProgress.GetProperty("completedBlocks").GetInt32() == 1 && lessonProgress.GetProperty("totalBlocks").GetInt32() == 2,
+        "Программа не показывает частичный прогресс после добавления блока");
     var refreshedGuest = JsonSerializer.SerializeToElement(await runner.State(guestEvolution.Id, null, guestOwner, ct), CourseAuthoringService.JsonOptions);
     Check(refreshedGuest.GetProperty("count").GetInt32() == 2 && refreshedGuest.GetProperty("steps")[0].GetProperty("completed").GetBoolean(), "Гостевая программа не обновилась");
     var altered = revised with { Modules = [module with { Lessons = [lesson with { Blocks = [block with { Text = "Изменённый текст" }, extra] }] }] };
     await service.Save(evolving.Id, owner.Id, 1, altered, ct);
     var alteredVersion = (await service.Publish(evolving.Id, owner.Id, 2, true, ct))!;
-    Check((await runner.BlockProgress(evolving.Id, alteredVersion, learner.Id, guestOwner, ct)).Completed == 0, "Изменённый блок сохранил зачёт");
+    Check((await runner.LessonBlockProgress(alteredVersion, learner.Id, guestOwner, ct))[lesson.Id] == 0, "Изменённый блок сохранил зачёт");
     Check(await runner.State(evolvingSession.Id, other.Id, guestOwner, ct) is null, "Обновление открыло чужую попытку");
     if (args.Contains("--browser"))
     {

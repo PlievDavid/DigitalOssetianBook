@@ -107,11 +107,16 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         var versions = await repository.Snapshots(sessions.Select(s => s.VersionId).Distinct().ToArray(), ct);
         return FirstCompletion(sessions, versions.ToDictionary(v => v.Id));
     }
-    public async Task<(int Completed, int Total)> BlockProgress(Guid course, CourseVersion version, Guid? user, Guid owner, CancellationToken ct)
+    public async Task<Dictionary<Guid, int>> LessonBlockProgress(CourseVersion version, Guid? user, Guid owner, CancellationToken ct)
     {
-        var credits = await Credits(course, version, user, owner, ct);
-        return (credits.Count(x => x.Value.Done), Read(version).Modules.Sum(m => m.Lessons.Sum(l => l.Blocks.Length)));
+        var credits = await Credits(version.CourseId, version, user, owner, ct);
+        return Read(version).Modules.SelectMany(m => m.Lessons)
+            .ToDictionary(l => l.Id, l => CountCompletedBlocks(l, credits));
     }
+
+    private static int CountCompletedBlocks(CourseDraftLesson lesson, Dictionary<Guid, (bool Done, Guid? Attempt)> credits) =>
+        lesson.Blocks.Count(b => credits.TryGetValue(b.Id, out var credit) && credit.Done);
+
     public async Task<HashSet<Guid>> Completed(Guid course, Guid version, Guid? user, Guid owner, CancellationToken ct)
     {
         var snapshot = await repository.Snapshot(version, ct);
@@ -296,11 +301,11 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         var unlocked = true;
         var lessons = draft.Modules.SelectMany(m => m.Lessons.Select(l => {
             var available = !draft.Sequential || unlocked || opened.Contains(l.Id);
-            var completedBlocks = l.Blocks.Count(b => credits.TryGetValue(b.Id, out var credit) && credit.Done);
+            var completedBlocks = CountCompletedBlocks(l, credits);
             var totalBlocks = l.Blocks.Length;
             var completed = completedBlocks == totalBlocks;
             if (!completed) unlocked = false;
-            return new { l.Id, l.Title, moduleId = m.Id, module = m.Title, completed, available, completedBlocks, totalBlocks };
+            return new { l.Id, l.Title, moduleId = m.Id, module = m.Title, completed, started = opened.Contains(l.Id), available, completedBlocks, totalBlocks };
         })).ToArray();
         var courseProgress = new { completedBlocks = lessons.Sum(l => l.completedBlocks), totalBlocks = lessons.Sum(l => l.totalBlocks) };
         return new { draft.Theme, session.Id, session.CourseId, session.LessonId, lesson.Title, session.Step, count = lesson.Blocks.Length,
