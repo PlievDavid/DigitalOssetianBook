@@ -96,6 +96,7 @@
 .cs-block-type > small { font-size:12px; opacity:.65; margin-left:6px; }
 .cs-block-head .cs-action { font-size:13px; padding:8px; }
 .cs-block h3 { font-size:22px; font-weight:600; margin:0 0 14px; line-height:1.4; overflow-wrap:anywhere; }
+.cs-block .course-exercise-heading .block-glyph { width:20px; height:20px; font-size:20px; }
 .cs-block-body { font-size:17px; line-height:1.75; white-space:pre-wrap; margin:0; overflow-wrap:anywhere; }
 .cs-block-edit { border-color:var(--theme-green); }
 .cs-block-edit .cv-field { font-size:13px; }
@@ -125,8 +126,8 @@
 .cs-dialog button:disabled { opacity:.5; cursor:default; }
 .cs-block-choice { display:flex; align-items:center; gap:18px; width:100%; background:white; border:1px solid var(--theme-border); border-radius:12px; padding:20px; text-align:left; margin:12px 0; cursor:pointer; color:var(--theme-ink); }
 .cs-block-choice > svg { width:28px; height:28px; color:var(--theme-green); }
-.cs-block-choice > .cs-block-glyph { width:28px; height:28px; display:grid; place-items:center; flex-shrink:0; font-size:26px; font-weight:600; line-height:1; color:var(--theme-green); }
-.cs-block-type > .cs-block-glyph { min-width:20px; display:grid; place-items:center; font-size:16px; font-weight:600; line-height:1; }
+.cs-block-choice > .block-glyph { width:28px; height:28px; display:grid; place-items:center; flex-shrink:0; font-size:26px; font-weight:600; line-height:1; color:var(--theme-green); }
+.cs-block-type > .block-glyph { min-width:20px; display:grid; place-items:center; font-size:16px; font-weight:600; line-height:1; }
 .cs-block-choice strong { display:block; font-size:17px; margin-bottom:7px; }
 .cs-block-choice small { display:block; color:var(--theme-muted); line-height:1.5; font-size:13px; }
 .cs-block-choice:hover { background:var(--theme-sage); border-color:var(--theme-green); }

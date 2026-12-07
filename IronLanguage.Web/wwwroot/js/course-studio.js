@@ -18,23 +18,7 @@ window.AdamCourseStudio = async function (ui) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', paths[name] || paths.book); svg.append(p); return svg;
   };
-  const exerciseGlyphs = { word: 'Ӕ', audio: '♫', translation: '↔', listening: '◉', dialogue: '⇄' };
-  const exerciseShapes = {
-    matching: '<rect x="1.5" y="3.5" width="6" height="5" rx="1.5"/><rect x="1.5" y="15.5" width="6" height="5" rx="1.5"/><rect x="16.5" y="3.5" width="6" height="5" rx="1.5"/><rect x="16.5" y="15.5" width="6" height="5" rx="1.5"/><path d="M7.5 6c4.5 0 4.5 12 9 12M7.5 18c4.5 0 4.5-12 9-12"/>',
-    picture: '<rect x="2" y="4" width="20" height="14" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M2 15.5 8 10l5 5 3-3 6 6"/>',
-    grammar: '<path d="M4 5h16M4 19h16M8 9l4 6 4-6"/>',
-    grouping: '<rect x="2" y="3" width="8" height="7" rx="2"/><rect x="14" y="3" width="8" height="7" rx="2"/><rect x="2" y="14" width="8" height="7" rx="2"/><path d="M14 17.5h8m-3-3 3 3-3 3"/>'
-  };
-  const blockIcon = kind => {
-    if (kind === 'theory') return icon('text');
-    if (exerciseGlyphs[kind]) return node('span', exerciseGlyphs[kind], 'cs-block-glyph');
-    if (!exerciseShapes[kind]) return icon('tiles');
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = exerciseShapes[kind];
-    return svg;
-  };
+  const blockIcon = kind => window.AdamBlockIcon ? window.AdamBlockIcon(kind) : icon(kind === 'theory' ? 'text' : 'tiles');
   const action = (label, handler, glyph, cls = 'cs-action') => { const b = button('', handler, cls); if (glyph) b.append(icon(glyph)); b.append(node('span', label)); return b; };
   const iconButton = (label, handler, glyph = 'dots') => { const b = button('', handler, 'cs-icon'); b.setAttribute('aria-label', label); b.title = label; b.append(icon(glyph)); return b; };
   function markRequired(label, control) {
