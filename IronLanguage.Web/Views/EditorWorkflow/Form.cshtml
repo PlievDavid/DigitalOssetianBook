@@ -131,7 +131,7 @@
         }
         else if (Model.Kind == "dialogue")
         {
-            <label>Название диалога <input asp-for="DialogueTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="DialogueTitle" class="form-error"></span></label>
+            <label>Название диалога <input asp-for="DialogueTitle" autocomplete="off" required maxlength="200" data-ossetian data-spellcheck="off" /><span asp-validation-for="DialogueTitle" class="form-error"></span></label>
             <label>Диалект <select asp-for="Dialect" required><option value="Iron">Иронский</option><option value="Dval">Дигорский</option></select></label>
             <label>Уровень <select asp-for="Level" required>@for (var level = 1; level <= 5; level++) { <option value="@level">@level</option> }</select></label>
             @await Html.PartialAsync("_DialogueBuilder", Model)
@@ -139,25 +139,25 @@
         }
         else if (Model.Kind == "matching")
         {
-            <label>Название задания <input asp-for="MatchingTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="MatchingTitle" class="form-error"></span></label>
+            <label>Название задания <input asp-for="MatchingTitle" autocomplete="off" required maxlength="200" data-ossetian data-spellcheck="off" /><span asp-validation-for="MatchingTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_MatchingBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "picture")
         {
-            <label>Название задания <input asp-for="PictureTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="PictureTitle" class="form-error"></span></label>
+            <label>Название задания <input asp-for="PictureTitle" autocomplete="off" required maxlength="200" data-ossetian data-spellcheck="off" /><span asp-validation-for="PictureTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_PictureBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "grouping")
         {
-            <label>Название задания <input asp-for="GroupingTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="GroupingTitle" class="form-error"></span></label>
+            <label>Название задания <input asp-for="GroupingTitle" autocomplete="off" required maxlength="200" data-ossetian data-spellcheck="off" /><span asp-validation-for="GroupingTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_GroupingBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
         else if (Model.Kind == "grammar")
         {
-            <label>Название задания <input asp-for="GrammarTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="GrammarTitle" class="form-error"></span></label>
+            <label>Название задания <input asp-for="GrammarTitle" autocomplete="off" required maxlength="200" data-ossetian data-spellcheck="off" /><span asp-validation-for="GrammarTitle" class="form-error"></span></label>
             @await Html.PartialAsync("_GrammarBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
@@ -213,7 +213,7 @@
     @if (Model.Kind == "book") { <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" /> }
     @if (Model.Kind == "grouping") { <link rel="stylesheet" href="~/css/grouping.css" asp-append-version="true" /> }
 }
-@section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
+@section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/ossetian-spellcheck.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "book") { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/book-cover-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind is "picture" or "book") { <script src="~/js/picture-crop.js" asp-append-version="true" defer></script> }

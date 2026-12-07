@@ -57,9 +57,10 @@
     node.addEventListener('click', action);
     return node;
   };
-  const field = (value, onInput, placeholder, ariaLabel, maxLength) => {
+  const field = (value, onInput, placeholder, ariaLabel, maxLength, spellcheck = true) => {
     const input = document.createElement('input');
     input.dataset.ossetian = '';
+    if (!spellcheck) input.dataset.spellcheck = 'off';
     input.value = value;
     input.maxLength = maxLength;
     input.placeholder = placeholder;
@@ -116,7 +117,7 @@
       actions.append(remove);
       heading.append(actions);
       card.append(heading);
-      card.append(field(title, value => { groups[index] = value; sync(); refreshGroupOptions(); }, 'Например: Существительные', `Название группы ${index + 1}`, 100));
+      card.append(field(title, value => { groups[index] = value; sync(); refreshGroupOptions(); }, 'Например: Существительные', `Название группы ${index + 1}`, 100, false));
       container.append(card);
     });
     refreshLimits();
