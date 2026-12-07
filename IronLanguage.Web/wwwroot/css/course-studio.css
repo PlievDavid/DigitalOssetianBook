@@ -215,19 +215,21 @@
 .cs-theory-media-item {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
-  grid-template-areas: "preview name" "preview caption" ". actions";
+  grid-template-areas: "preview name" "preview fields" ". actions";
   align-items: start;
   gap: 4px 12px;
   min-width: 0;
   padding-block: 10px;
 }
-.cs-theory-media-item .cv-theory-media { grid-area: preview; align-self: center; }
+.cs-theory-media-item .cv-theory-media { grid-area: preview; align-self: start; }
 .cs-theory-media-item .cv-theory-media img { width: 64px; height: 64px; background: var(--theme-bg); }
-.cs-theory-media-item:has(video) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "preview" "caption" "actions"; }
+.cs-theory-media-item:has(video) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "preview" "fields" "actions"; }
 .cs-theory-media-item video { max-width: 320px; }
 .cs-theory-media-name { grid-area: name; font-size: .875rem; }
-.cs-theory-media-item .cv-field { grid-area: caption; margin: 0; }
+.cs-theory-media-item-fields { grid-area: fields; display: grid; gap: 8px; min-width: 0; align-content: start; }
+.cs-theory-media-item .cv-field { grid-area: auto; margin: 0; }
+.cs-theory-media-item .cs-help { margin: 0; }
 .cs-theory-media-item .cv-actions { grid-area: actions; margin: 0; gap: 4px; }
 @media (max-width: 520px) {
-  .cs-theory-media-item:not(:has(video)) { grid-template-areas: "preview name" "preview caption" "actions actions"; }
+  .cs-theory-media-item:not(:has(video)) { grid-template-areas: "preview name" "preview fields" "actions actions"; }
 }
