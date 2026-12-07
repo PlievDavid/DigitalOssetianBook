@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using IronLanguage.Db;
+using IronLanguage.Web.Services;
 
 namespace IronLanguage.Web.Controllers;
 
@@ -8,17 +10,49 @@ public sealed class PracticeController : Controller
     [HttpGet("translate")]
     public IActionResult Translate() => View("Index", "translation");
 
-    [HttpGet("vocabulary")]
-    public IActionResult Vocabulary() => View();
+    [Authorize, HttpGet("vocabulary")]
+    public async Task<IActionResult> Vocabulary([FromServices] IWordReviewRepository review, [FromServices] TimeProvider clock, CancellationToken ct)
+    {
+        if (User.UserId() is not Guid owner) return Challenge();
+        if (Request.Query.ContainsKey("status") || Request.Query.ContainsKey("search") ||
+            Request.Query.ContainsKey("sort") || Request.Query.ContainsKey("page"))
+            return Redirect("/vocabulary/all" + Request.QueryString);
+        var week = await review.MasteryWeek(owner, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), ct);
+        return View("WordsHome", week);
+    }
 
-    [HttpGet("word-practice")]
-    public IActionResult WordPractice() => View();
+    [Authorize, HttpGet("vocabulary/all")]
+    public IActionResult AllWords() => View("Vocabulary");
+
+    [Authorize, HttpGet("vocabulary/available")]
+    public IActionResult AvailableWords() => View("VocabularyList", "available");
+
+    [Authorize, HttpGet("word-practice")]
+    public IActionResult WordPractice() => View("WordPractice");
 
     [HttpGet("books")]
-    public IActionResult Books() => View();
+    public IActionResult Books() => Redirect("/reading" + Request.QueryString);
+
+    [HttpGet("reading")]
+    public IActionResult Reading() => View();
 
     [HttpGet("dialogs")]
     public IActionResult Dialogs() => View();
+
+    [HttpGet("matching")]
+    public IActionResult Matching() => View();
+
+    [HttpGet("picture")]
+    public IActionResult Picture() => View();
+
+    [HttpGet("grammar")]
+    public IActionResult Grammar() => View();
+
+    [HttpGet("grouping")]
+    public IActionResult Grouping() => View();
+
+    [HttpGet("listening")]
+    public IActionResult Listening() => View();
 
     [HttpGet("game")]
     public IActionResult Game() => View();

@@ -1,11 +1,13 @@
+using Microsoft.AspNetCore.Identity;
+
 namespace IronLanguage.Db;
 
-public sealed class UserAccount
+public sealed class UserAccount : IdentityUser<Guid>
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public string Email { get; set; } = "";
-    public string PasswordHash { get; set; } = "";
-    public bool IsEditor { get; set; }
+    public UserAccount() { Id = Guid.NewGuid(); SecurityStamp = Guid.NewGuid().ToString(); }
+    public bool IsBlocked { get; set; }
+    public string? AvatarJson { get; set; }
+    public string? PublicName { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
@@ -15,6 +17,8 @@ public sealed class WordEntry
     public string Ossetian { get; set; } = "";
     public string Russian { get; set; } = "";
     public string Example { get; set; } = "";
+    public string? ExampleRussian { get; set; }
+    public Guid? PersonalOwnerId { get; set; }
     public string? AudioPath { get; set; }
     public bool Published { get; set; }
     public bool Archived { get; set; }
@@ -45,12 +49,15 @@ public sealed class DictionaryForm
 public sealed class Exercise
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public string Kind { get; set; } = ""; // audio or translation
+    public string Kind { get; set; } = ""; // audio, translation or listening
     public string RussianPrompt { get; set; } = "";
     public string OssetianAnswer { get; set; } = "";
     public string AlternativesJson { get; set; } = "[]";
     public string TokensJson { get; set; } = "[]";
     public string DistractorsJson { get; set; } = "[]"; // по два отвлекающих слова на каждый шаг (звуковой пазл)
+    public string OptionsJson { get; set; } = "[]"; // варианты ответа для аудирования
+    public int CorrectOption { get; set; } // индекс верного варианта (с нуля)
+    public string Transcript { get; set; } = "";
     public string WordIdsJson { get; set; } = "[]";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; }
@@ -67,7 +74,11 @@ public sealed class Book
     public string Difficulty { get; set; } = "";
     public string Description { get; set; } = "";
     public string? CoverImagePath { get; set; }
+    public string? CoverDesignJson { get; set; }
     public string LiteraryTranslation { get; set; } = "";
+    public bool TranslationReviewed { get; set; } = true;
+    public string DraftTranslation { get; set; } = "";
+    public string IllustrationsJson { get; set; } = "[]";
     public bool Published { get; set; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
@@ -82,6 +93,7 @@ public sealed class BookChapter
     public int Number { get; set; }
     public string Title { get; set; } = "";
     public string TokensJson { get; set; } = "[]";
+    public string Translation { get; set; } = "";
 }
 
 public sealed class SavedWord
@@ -98,12 +110,16 @@ public sealed class ExerciseAttempt
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid UserId { get; set; }
+    public Guid? LessonRunId { get; set; }
     public Guid ExerciseId { get; set; }
     public int ExerciseVersion { get; set; }
     public string ExpectedAnswer { get; set; } = "";
     public string AlternativesJson { get; set; } = "[]";
     public string TokensJson { get; set; } = "[]";
     public string DistractorsJson { get; set; } = "[]";
+    public string OptionsJson { get; set; } = "[]";
+    public int CorrectOption { get; set; }
+    public string Transcript { get; set; } = "";
     public string WordIdsJson { get; set; } = "[]";
     public string RussianPrompt { get; set; } = "";
     public string Explanation { get; set; } = "";
@@ -171,10 +187,51 @@ public sealed class Dialogue
     public int Version { get; set; } = 1;
 }
 
+public sealed class Matching
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "";
+    public string ScriptJson { get; set; } = "{}";
+    public bool Published { get; set; }
+    public bool Archived { get; set; }
+    public int Version { get; set; } = 1;
+}
+
+public sealed class PictureMatching
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "";
+    public string ScriptJson { get; set; } = "{}";
+    public bool Published { get; set; }
+    public bool Archived { get; set; }
+    public int Version { get; set; } = 1;
+}
+
+public sealed class Grammar
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "";
+    public string ScriptJson { get; set; } = "{}";
+    public bool Published { get; set; }
+    public bool Archived { get; set; }
+    public int Version { get; set; } = 1;
+}
+
+public sealed class Grouping
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "";
+    public string ScriptJson { get; set; } = "{}";
+    public bool Published { get; set; }
+    public bool Archived { get; set; }
+    public int Version { get; set; } = 1;
+}
+
 public sealed class DialogueSession
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid UserId { get; set; }
+    public Guid? LessonRunId { get; set; }
     public Guid DialogueId { get; set; }
     public int DialogueVersion { get; set; }
     public string DialogueTitle { get; set; } = "";

@@ -6,44 +6,64 @@ public interface IAccountRepository
 {
     Task<UserAccount?> FindByEmail(string email, CancellationToken ct = default);
     Task<UserAccount?> FindById(Guid id, CancellationToken ct = default);
+    Task<bool> CanEdit(Guid id, CancellationToken ct = default);
     Task<UserAccount?> FirstEditor(CancellationToken ct = default);
-    Task<bool> Create(UserAccount user, CancellationToken ct = default);
+    Task<bool> SaveAvatar(Guid id, string avatarJson, CancellationToken ct = default);
+    Task<bool> SavePublicName(Guid id, string? name, CancellationToken ct = default);
 }
 
 public sealed class EfAccountRepository(AdamDbContext db) : IAccountRepository
 {
+    public Task<bool> SavePublicName(Guid id, string? name, CancellationToken ct = default) => SaveName(id, name, ct);
+
+    private async Task<bool> SaveName(Guid id, string? name, CancellationToken ct) =>
+        await db.Users.Where(x => x.Id == id).ExecuteUpdateAsync(x => x.SetProperty(p => p.PublicName, name), ct) == 1;
+
+    public async Task<bool> SaveAvatar(Guid id, string avatarJson, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(avatarJson);
+        if (avatarJson.Length > 2048) throw new ArgumentException("Настройки аватара длиннее 2048 символов.", nameof(avatarJson));
+        return await db.Users.Where(x => x.Id == id).ExecuteUpdateAsync(x => x.SetProperty(p => p.AvatarJson, avatarJson), ct) == 1;
+    }
+
     public Task<UserAccount?> FindByEmail(string email, CancellationToken ct = default) =>
         db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Email == email, ct);
 
     public Task<UserAccount?> FindById(Guid id, CancellationToken ct = default) =>
         db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
 
-    public Task<UserAccount?> FirstEditor(CancellationToken ct = default) =>
-        db.Users.AsNoTracking().Where(x => x.IsEditor).OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(ct);
+    public Task<bool> CanEdit(Guid id, CancellationToken ct = default) => db.UserRoles.AnyAsync(ur => ur.UserId == id && db.Roles.Any(r => r.Id == ur.RoleId && (r.Name == "Editor" || r.Name == "Admin")), ct);
 
-    public async Task<bool> Create(UserAccount user, CancellationToken ct = default)
-    {
-        if (await db.Users.AnyAsync(x => x.Email == user.Email, ct)) return false;
-        db.Users.Add(user);
-        try { await db.SaveChangesAsync(ct); return true; }
-        catch (DbUpdateException) { db.Entry(user).State = EntityState.Detached; return false; }
-    }
+    public Task<UserAccount?> FirstEditor(CancellationToken ct = default) =>
+        db.Users.AsNoTracking().Where(x => db.UserRoles.Any(ur => ur.UserId == x.Id && db.Roles.Any(r => r.Id == ur.RoleId && (r.Name == "Editor" || r.Name == "Admin")))).OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(ct);
+
 }
 
 public interface ICatalogRepository
 {
+    Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default);
+    Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default);
     Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default);
     Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default);
     Task<List<WordEntry>> Words(CancellationToken ct = default);
     Task<WordEntry?> Word(Guid id, CancellationToken ct = default);
+    Task<List<WordEntry>> WordsByIds(Guid[] ids, CancellationToken ct = default);
     Task<List<Book>> Books(CancellationToken ct = default);
     Task<Book?> Book(Guid id, CancellationToken ct = default);
     Task<List<Dialogue>> Dialogues(CancellationToken ct = default);
     Task<Dialogue?> Dialogue(Guid id, CancellationToken ct = default);
+    Task<List<Matching>> Matchings(CancellationToken ct = default);
+    Task<Matching?> Matching(Guid id, CancellationToken ct = default);
+    Task<List<PictureMatching>> Pictures(CancellationToken ct = default);
+    Task<PictureMatching?> Picture(Guid id, CancellationToken ct = default);
+    Task<List<Grammar>> Grammars(CancellationToken ct = default);
+    Task<Grammar?> Grammar(Guid id, CancellationToken ct = default);
+    Task<List<Grouping>> Groupings(CancellationToken ct = default);
+    Task<Grouping?> Grouping(Guid id, CancellationToken ct = default);
     Task<List<Exercise>> DraftExercises(CancellationToken ct = default);
     Task<List<Book>> DraftBooks(CancellationToken ct = default);
     Task<List<WordEntry>> DraftWords(CancellationToken ct = default);
-    Task AddExercise(Exercise exercise, CancellationToken ct = default);
+    Task AddExercise(Exercise exercise, CancellationToken ct = default, Guid? owner = null);
     Task AddBook(Book book, CancellationToken ct = default);
     Task<bool> AddChapter(BookChapter chapter, CancellationToken ct = default);
     Task AddWord(WordEntry word, CancellationToken ct = default);
@@ -54,26 +74,95 @@ public interface ICatalogRepository
 
 public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
 {
+    public async Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default)
+    {
+        if (ids.Length == 0) return [];
+        var names = await (from access in db.CourseMaterialAccesses.AsNoTracking()
+                           join author in db.Users.AsNoTracking() on access.OwnerId equals (Guid?)author.Id
+                           where ids.Contains(access.MaterialId) && author.PublicName != null
+                           select new { access.Kind, access.MaterialId, author.PublicName }).ToListAsync(ct);
+        return names.Where(x => !string.IsNullOrWhiteSpace(x.PublicName))
+            .ToDictionary(x => (x.Kind, x.MaterialId), x => x.PublicName!.Trim());
+    }
+
+    public Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default) =>
+        CatalogExercises.Select(x => x.Kind)
+            .Concat(CatalogDialogues.Select(x => "dialogue"))
+            .Concat(CatalogMatchings.Select(x => "matching"))
+            .Concat(CatalogPictures.Select(x => "picture"))
+            .Concat(CatalogGrammars.Select(x => "grammar"))
+            .Concat(CatalogGroupings.Select(x => "grouping"))
+            .GroupBy(kind => kind)
+            .Select(group => new { Kind = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(x => x.Kind, x => x.Count, ct);
+
+    private IQueryable<Exercise> CatalogExercises => db.Exercises.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == x.Kind && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
+
     public Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default) =>
-        db.Exercises.AsNoTracking().Where(x => x.Published && !x.Archived && (kind == null || x.Kind == kind)).OrderBy(x => x.RussianPrompt).ToListAsync(ct);
+        CatalogExercises.Where(x => kind == null || x.Kind == kind).OrderBy(x => x.RussianPrompt).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default) =>
-        db.Exercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (includeDraft || (x.Published && !x.Archived)), ct);
+        (includeDraft ? db.Exercises.AsNoTracking() : CatalogExercises).SingleOrDefaultAsync(x => x.Id == id, ct);
     public Task<List<WordEntry>> Words(CancellationToken ct = default) =>
         db.Words.AsNoTracking().Where(x => x.Published && !x.Archived && x.DictionarySenseId == null).OrderBy(x => x.Ossetian).ToListAsync(ct);
     public Task<WordEntry?> Word(Guid id, CancellationToken ct = default) =>
         db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived, ct);
+
+    public async Task<List<WordEntry>> WordsByIds(Guid[] ids, CancellationToken ct = default)
+    {
+        if (ids.Length == 0) return [];
+        var found = await db.Words.AsNoTracking()
+            .Where(x => ids.Contains(x.Id) && x.Published && !x.Archived).ToListAsync(ct);
+        var byId = found.ToDictionary(x => x.Id);
+        // Порядок задаёт вызывающая сторона, отсутствующие слова пропускаются — как в цикле по Word.
+        var result = new List<WordEntry>(ids.Length);
+        foreach (var id in ids)
+            if (byId.TryGetValue(id, out var word)) result.Add(word);
+        return result;
+    }
     public Task<List<Book>> Books(CancellationToken ct = default) =>
         db.Books.AsNoTracking().Where(x => x.Published && !x.Archived).OrderBy(x => x.Title).ToListAsync(ct);
     public Task<Book?> Book(Guid id, CancellationToken ct = default) =>
         db.Books.AsNoTracking().Include(x => x.Chapters).SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived, ct);
+    private IQueryable<Dialogue> CatalogDialogues => db.Dialogues.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "dialogue" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
     public Task<List<Dialogue>> Dialogues(CancellationToken ct = default) =>
-        db.Dialogues.AsNoTracking().Where(x => x.Published && !x.Archived).OrderBy(x => x.Title).ToListAsync(ct);
+        CatalogDialogues.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
     public Task<Dialogue?> Dialogue(Guid id, CancellationToken ct = default) =>
-        db.Dialogues.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived, ct);
+        CatalogDialogues.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<Matching> CatalogMatchings => db.Matchings.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "matching" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
+    public Task<List<Matching>> Matchings(CancellationToken ct = default) =>
+        CatalogMatchings.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
+    public Task<Matching?> Matching(Guid id, CancellationToken ct = default) =>
+        CatalogMatchings.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<PictureMatching> CatalogPictures => db.PictureMatchings.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "picture" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
+    public Task<List<PictureMatching>> Pictures(CancellationToken ct = default) =>
+        CatalogPictures.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
+    public Task<PictureMatching?> Picture(Guid id, CancellationToken ct = default) =>
+        CatalogPictures.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<Grammar> CatalogGrammars => db.Grammars.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grammar" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
+    public Task<List<Grammar>> Grammars(CancellationToken ct = default) =>
+        CatalogGrammars.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
+    public Task<Grammar?> Grammar(Guid id, CancellationToken ct = default) =>
+        CatalogGrammars.SingleOrDefaultAsync(x => x.Id == id, ct);
+    private IQueryable<Grouping> CatalogGroupings => db.Groupings.AsNoTracking()
+        .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == "grouping" && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));
+    public Task<List<Grouping>> Groupings(CancellationToken ct = default) =>
+        CatalogGroupings.OrderBy(x => x.Title).ThenBy(x => x.Id).ToListAsync(ct);
+    public Task<Grouping?> Grouping(Guid id, CancellationToken ct = default) =>
+        CatalogGroupings.SingleOrDefaultAsync(x => x.Id == id, ct);
     public Task<List<Exercise>> DraftExercises(CancellationToken ct = default) => db.Exercises.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
     public Task<List<Book>> DraftBooks(CancellationToken ct = default) => db.Books.AsNoTracking().Include(x => x.Chapters).Where(x => !x.Published).ToListAsync(ct);
-    public Task<List<WordEntry>> DraftWords(CancellationToken ct = default) => db.Words.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
-    public async Task AddExercise(Exercise exercise, CancellationToken ct = default) { db.Exercises.Add(exercise); await db.SaveChangesAsync(ct); }
+    public Task<List<WordEntry>> DraftWords(CancellationToken ct = default) => db.Words.AsNoTracking().Where(x => !x.Published && x.PersonalOwnerId == null).ToListAsync(ct);
+    public async Task AddExercise(Exercise exercise, CancellationToken ct = default, Guid? owner = null) {
+        db.Exercises.Add(exercise);
+        if (owner is Guid user)
+            db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = exercise.Kind, MaterialId = exercise.Id, OwnerId = user });
+        await db.SaveChangesAsync(ct);
+    }
     public async Task AddBook(Book book, CancellationToken ct = default) { db.Books.Add(book); await db.SaveChangesAsync(ct); }
     public async Task<bool> AddChapter(BookChapter chapter, CancellationToken ct = default)
     {
@@ -85,7 +174,7 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
     public async Task AddWord(WordEntry word, CancellationToken ct = default) { db.Words.Add(word); await db.SaveChangesAsync(ct); }
     public async Task<bool> PublishExercise(Guid id, CancellationToken ct = default) => await db.Exercises.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
     public async Task<bool> PublishBook(Guid id, CancellationToken ct = default) => await db.Books.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
-    public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
+    public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published && x.PersonalOwnerId == null).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
 }
 
 public interface IProgressRepository
@@ -114,7 +203,7 @@ public interface IProgressRepository
 public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
 {
     public Task<ExerciseAttempt?> ActiveAttempt(Guid userId, Guid exerciseId, CancellationToken ct = default) =>
-        db.Attempts.AsNoTracking().Where(x => x.UserId == userId && x.ExerciseId == exerciseId && x.CompletedAt == null).OrderByDescending(x => x.StartedAt).FirstOrDefaultAsync(ct);
+        db.Attempts.AsNoTracking().Where(x => x.UserId == userId && x.ExerciseId == exerciseId && x.LessonRunId == null && x.CompletedAt == null).OrderByDescending(x => x.StartedAt).FirstOrDefaultAsync(ct);
     public Task<ExerciseAttempt?> Attempt(Guid userId, Guid attemptId, CancellationToken ct = default) =>
         db.Attempts.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId && x.Id == attemptId, ct);
     public async Task CreateAttempt(ExerciseAttempt attempt, CancellationToken ct = default) { db.Attempts.Add(attempt); await db.SaveChangesAsync(ct); }
@@ -138,19 +227,11 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         return true;
     }
 
-    private async Task AwardDailyAsync(Guid userId, DateOnly day, DateTimeOffset now, CancellationToken ct)
-    {
-        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"DailyActivities\" (\"UserId\", \"Day\", \"Points\") VALUES ({userId}, {day}, 10) ON CONFLICT (\"UserId\", \"Day\") DO UPDATE SET \"Points\" = \"DailyActivities\".\"Points\" + 10", ct);
-        var activityDays = await db.DailyActivities.AsNoTracking().Where(x => x.UserId == userId && x.Day <= day).Select(x => x.Day).ToListAsync(ct);
-        var days = activityDays.ToHashSet();
-        var streak = 0;
-        for (var cursor = day; days.Contains(cursor); cursor = cursor.AddDays(-1)) streak++;
-        foreach (var code in new[] { "first", streak >= 7 ? "streak-7" : "", streak >= 30 ? "streak-30" : "" }.Where(x => x.Length > 0))
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"Achievements\" (\"UserId\", \"Code\", \"AwardedAt\") VALUES ({userId}, {code}, {now}) ON CONFLICT (\"UserId\", \"Code\") DO NOTHING", ct);
-    }
+    private Task AwardDailyAsync(Guid userId, DateOnly day, DateTimeOffset now, CancellationToken ct) =>
+        DailyActivityWriter.Record(db, userId, day, now, 10, ct);
 
     public Task<List<SavedWord>> SavedWords(Guid userId, CancellationToken ct = default) =>
-        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && x.Word.Published)
+        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && (x.Word.Published || x.Word.PersonalOwnerId == userId))
             .OrderByDescending(x => x.Errors).ThenBy(x => x.ReviewedAt).ThenBy(x => x.AddedAt).ToListAsync(ct);
     public async Task<bool> AddWord(Guid userId, Guid wordId, CancellationToken ct = default)
     {
@@ -159,8 +240,11 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         db.SavedWords.Add(new SavedWord { UserId = userId, WordId = wordId });
         try { await db.SaveChangesAsync(ct); return true; } catch (DbUpdateException) { return true; }
     }
-    public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default) =>
-        await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+    public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default)
+    {
+        if (await db.Words.Where(x => x.Id == wordId && x.PersonalOwnerId == userId).ExecuteDeleteAsync(ct) > 0) return true;
+        return await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+    }
     public async Task<bool> ReviewWord(Guid userId, Guid wordId, bool correct, CancellationToken ct = default) =>
         await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId)
             .ExecuteUpdateAsync(x => x.SetProperty(p => p.ReviewedAt, DateTimeOffset.UtcNow)
@@ -176,7 +260,7 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
     public Task<List<Achievement>> Achievements(Guid userId, CancellationToken ct = default) => db.Achievements.AsNoTracking().Where(x => x.UserId == userId).ToListAsync(ct);
 
     public Task<DialogueSession?> ActiveSession(Guid userId, Guid dialogueId, CancellationToken ct = default) =>
-        db.DialogueSessions.AsNoTracking().Where(x => x.UserId == userId && x.DialogueId == dialogueId && x.CompletedAt == null).OrderByDescending(x => x.StartedAt).FirstOrDefaultAsync(ct);
+        db.DialogueSessions.AsNoTracking().Where(x => x.UserId == userId && x.DialogueId == dialogueId && x.LessonRunId == null && x.CompletedAt == null).OrderByDescending(x => x.StartedAt).FirstOrDefaultAsync(ct);
     public Task<DialogueSession?> Session(Guid userId, Guid sessionId, CancellationToken ct = default) =>
         db.DialogueSessions.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId && x.Id == sessionId, ct);
     public async Task CreateSession(DialogueSession session, CancellationToken ct = default)

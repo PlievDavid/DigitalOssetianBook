@@ -1,0 +1,47 @@
+@model IronLanguage.Db.MasteryDay[]
+@using System.Globalization
+@{
+    ViewData["Title"] = "Слова";
+    var total = Model.Sum(day => day.Count);
+    var peak = Math.Max(1, Model.Max(day => day.Count));
+    var culture = CultureInfo.GetCultureInfo("ru-RU");
+}
+@section Styles { <link rel="stylesheet" href="~/css/word-review.css" asp-append-version="true" /> }
+<section class="feature-shell words-page words-home">
+    <header class="words-home-hero">
+        <div>
+            <h1>Слова</h1>
+            <p>Открывай новые слова и закрепляй знакомые.</p>
+        </div>
+        <a class="button primary" href="/word-practice">К занятию</a>
+    </header>
+    <div class="words-home-lower">
+        <nav class="words-home-links" aria-label="Разделы словаря">
+            <a class="words-home-tile" href="/vocabulary/available">
+                <span class="words-home-icon">@await Html.PartialAsync("_MaterialNavigationIcon", "menu_book")</span>
+                <strong>Новые слова</strong>
+            </a>
+            <a class="words-home-tile" href="/vocabulary/all">
+                <span class="words-home-icon">@await Html.PartialAsync("_MaterialNavigationIcon", "library_books")</span>
+                <strong>Мои слова</strong>
+            </a>
+        </nav>
+        <section class="words-week" aria-labelledby="words-week-title">
+            <header><h2 id="words-week-title">Выучено за неделю</h2><strong class="words-week-total">@total</strong></header>
+            <ol class="words-week-chart" aria-label="Выученные слова за последние семь дней">
+                @for (var index = 0; index < Model.Length; index++)
+                {
+                    var day = Model[index];
+                    var today = index == Model.Length - 1;
+                    var date = day.Day.ToString("d MMMM", culture);
+                    <li class="@(today ? "words-week-today" : null) @(day.Count == 0 ? "words-week-empty" : null)" style="--day-delay: @(index * 35)ms" title="@(day.Count > 0 ? $"{date} — {day.Count}" : null)">
+                        <span class="words-sr">@date@(today ? ", сегодня" : ""): @day.Count</span>
+                        <div class="words-week-track" aria-hidden="true"><span style="--bar-height: @(day.Count * 100L / peak)%"></span></div>
+                        <span class="words-week-day" aria-hidden="true">@day.Day.ToString("ddd", culture)</span>
+                    </li>
+                }
+            </ol>
+            @if (total == 0) { <p>Здесь появятся слова, которые ты выучишь.</p> }
+        </section>
+    </div>
+</section>

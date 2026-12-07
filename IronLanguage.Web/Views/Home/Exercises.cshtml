@@ -1,0 +1,78 @@
+@model IReadOnlyDictionary<string, int>?
+@{
+    ViewData["Title"] = "Задания";
+
+    var groups = new (string Id, string Name, string Icon, (string Kind, string Path, string Title, string Description)[] Exercises)[]
+    {
+        ("listen", "На слух", "headphones", [
+            ("audio", "/audio-puzzles", "Собери фразу на слух", "Слушайте запись и выбирайте услышанные слова по порядку."),
+            ("listening", "/listening", "Ответь по записи", "Послушайте запись и выберите ответ на вопрос."),
+            ("dialogue", "/dialogs", "Диалоги", "Слушайте реплики и отвечайте собеседнику.")
+        ]),
+        ("phrases", "Фразы", "chat", [
+            ("translation", "/translate", "Переведи и собери фразу", "Составьте осетинскую фразу из слов по русской подсказке."),
+            ("grammar", "/grammar", "Вставь форму слова", "Выберите подходящую форму слова для пропуска в предложении.")
+        ]),
+        ("words", "Слова", "menu_book", [
+            ("matching", "/matching", "Найди соответствия", "Соедините подходящие друг другу элементы двух колонок."),
+            ("picture", "/picture", "Назови картинку", "Посмотрите на картинку и выберите или впишите слово."),
+            ("grouping", "/grouping", "Разложи слова по группам", "Распределите слова по группам с общим признаком.")
+        ])
+    };
+    var countWidth = Math.Max(3, Model?.Values.DefaultIfEmpty().Max().ToString().Length ?? 0);
+}
+@functions {
+    private static string CountDescription(int? count)
+    {
+        if (count is not int value) return "Количество заданий недоступно";
+        return $"{value} {CountNoun(value)}";
+    }
+
+    private static string CountNoun(int value) =>
+        value % 100 is >= 11 and <= 14 ? "заданий" : (value % 10) switch
+        {
+            1 => "задание",
+            >= 2 and <= 4 => "задания",
+            _ => "заданий"
+        };
+}
+
+<div class="exercises-shell" style="--exercise-count-digits: @countWidth">
+    <header class="exercises-heading catalog-heading catalog-heading--compact">
+        <h1>Задания</h1>
+        <p>Тренируйте осетинский на коротких заданиях.</p>
+    </header>
+
+    <div class="exercise-tracks">
+        @foreach (var group in groups)
+        {
+            <section class="exercise-category" aria-labelledby="category-@group.Id">
+                <div class="exercise-category-heading">
+                    @await Html.PartialAsync("_MaterialNavigationIcon", group.Icon)
+                    <h2 id="category-@group.Id">@group.Name</h2>
+                </div>
+                <ul class="exercise-catalog-list">
+                    @foreach (var exercise in group.Exercises)
+                    {
+                        var count = Model?.GetValueOrDefault(exercise.Kind);
+                        <li>
+                            <a class="exercise-catalog-link" href="@exercise.Path" aria-describedby="exercise-count-@exercise.Kind">
+                                <span class="exercise-catalog-copy"><span class="exercise-catalog-title">@exercise.Title</span><span class="exercise-catalog-description">@exercise.Description</span></span>
+                                <span class="exercise-quantity" aria-hidden="true">
+                                    <span class="exercise-catalog-count">@(count?.ToString() ?? "—")</span>
+                                    @if (count.HasValue)
+                                    {
+                                        <span>@CountNoun(count.Value)</span>
+                                    }
+                                </span>
+                            </a>
+                            <span hidden id="exercise-count-@exercise.Kind">@CountDescription(count)</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+</div>
+
+@section Styles { <link rel="stylesheet" href="~/css/exercise-catalog.css" asp-append-version="true" /> }

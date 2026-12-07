@@ -1,85 +1,120 @@
+@inject IronLanguage.Web.Services.AvatarService Avatars
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] · Адам</title>
+    <title>@ViewData["Title"] · Адӕм</title>
+    <partial name="~/Views/Shared/_Typography.cshtml" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/features.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/editor.css" asp-append-version="true" />
     <link rel="icon" type="image/svg+xml" href="~/images/adam-mark.svg" />
+    <link rel="stylesheet" href="~/css/theme-green.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/avatar.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/sections-green.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/mobile-sections.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/tablet-menu.css" asp-append-version="true" />
 </head>
-<body data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
-    @{ var currentPath = Context.Request.Path.Value?.ToLowerInvariant() ?? "/"; }
+<body class="green-theme @ViewData["PageClass"]" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
+    <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+    <div class="site-frame">
+    @{
+        var currentPath = Context.Request.Path;
+        var isExercisesPage = currentPath.Equals(new Microsoft.AspNetCore.Http.PathString("/exercises"));
+        var isExerciseSection = isExercisesPage || new[] { "/dialogs", "/audio-puzzles", "/translate", "/listening", "/matching", "/picture", "/grammar", "/grouping" }
+            .Any(path => currentPath.StartsWithSegments(path));
+        var normalizedPath = currentPath.Value?.ToLowerInvariant() ?? "/";
+        var isTeachingSection = currentPath.StartsWithSegments("/courses/teaching") || currentPath.StartsWithSegments("/author/courses") || currentPath.StartsWithSegments("/editor");
+        var isCourseSection = !isTeachingSection && (currentPath.StartsWithSegments("/courses") || currentPath.StartsWithSegments("/my-courses"));
+        var isReadingSection = currentPath.StartsWithSegments("/reading") || currentPath.StartsWithSegments("/books");
+        var isGamesSection = currentPath.StartsWithSegments("/games") || normalizedPath == "/game";
+        var isHomeSection = normalizedPath == "/" || isExerciseSection || isReadingSection || isGamesSection;
+    }
     <header class="site-header">
         <div class="header-inner">
-            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="Адам — главная">
+            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="Адӕм — главная">
                 <img class="brand-mark" src="~/images/adam-mark.svg" width="58" height="48" alt="" />
-                <span class="brand-copy"><strong>Адам</strong><small>Осетинский язык для всех</small></span>
+                <span class="brand-copy"><strong>Адӕм</strong><small>Осетинский язык для всех</small></span>
             </a>
-            <div class="header-actions">
-                @if (User.Identity?.IsAuthenticated == true) {
-                    <a id="header-streak" class="header-streak" href="/progress" aria-label="Серия занятий" hidden><img class="header-streak-icon" src="~/images/streak-flame.svg" asp-append-version="true" width="20" height="24" alt="" /><strong id="header-streak-value"></strong><span id="header-streak-label" class="header-streak-label">дней подряд</span></a>
-                    <a class="profile-action" href="/profile" aria-label="@(User.IsInRole("Editor") ? "Профиль редактора" : "Профиль")"><span class="profile-avatar" aria-hidden="true">@(User.Identity?.Name?.Substring(0, 1).ToUpperInvariant() ?? "Я")@if (User.IsInRole("Editor")) { <span class="profile-role-mark">Р</span> }</span><span class="profile-action-label">@(User.IsInRole("Editor") ? "Редактор · профиль" : "Профиль")</span></a>
-                } else { <a class="account-action" href="/account/login">Войти</a> }
-            </div>
-        </div>
-        <nav class="main-nav" aria-label="Разделы"><div class="nav-inner">
-            <div class="nav-menu">
-                <a class="nav-menu-link @(currentPath == "/" || currentPath.StartsWith("/audio-puzzles") || currentPath.StartsWith("/translate") || currentPath.StartsWith("/dialogs") ? "is-current" : "")" href="/">Задания</a>
-                <div class="nav-menu-panel">
-                    <a class="nav-menu-item" href="/">Все задания</a>
-                    <a class="nav-menu-item" href="/audio-puzzles">Аудиопазлы</a>
-                    <a class="nav-menu-item" href="/translate">Перевод фраз</a>
-                    <a class="nav-menu-item" href="/dialogs">Диалоги</a>
+        <nav id="main-navigation" class="main-nav" aria-label="Разделы"><div class="nav-inner">
+            <div class="nav-menu nav-menu-section">
+                <a class="nav-section-link nav-menu-trigger @(isCourseSection ? "is-current" : "")" href="/courses" aria-current="@(normalizedPath == "/courses" ? "page" : null)" aria-haspopup="true" aria-controls="courses-menu" aria-expanded="false">Курсы</a>
+                <div id="courses-menu" class="nav-menu-panel">
+                    <a class="nav-menu-item" href="/courses" aria-current="@(normalizedPath == "/courses" ? "page" : null)">Каталог курсов</a>
+                    @if (User.Identity?.IsAuthenticated == true) { <a class="nav-menu-item" href="/my-courses" aria-current="@(normalizedPath == "/my-courses" ? "page" : null)">Мои курсы</a> }
                 </div>
             </div>
-            <div class="nav-menu nav-menu-words">
-                <a class="nav-menu-link @(currentPath.StartsWith("/vocabulary") || currentPath.StartsWith("/word-practice") || currentPath.StartsWith("/game") ? "is-current" : "")" href="/vocabulary">Слова</a>
-                <div class="nav-menu-panel">
-                    <a class="nav-menu-item" href="/vocabulary">@(User.Identity?.IsAuthenticated == true ? "Мои слова" : "Словарь")</a>
-                    <a class="nav-menu-item" href="/word-practice">Тренировка слов</a>
-                    <a class="nav-menu-item" href="/game">Подбор пар</a>
+            <a class="nav-section-link @(isExerciseSection ? "is-current" : "")" href="/exercises" aria-current="@(isExercisesPage ? "page" : null)">Задания</a>
+            @if (User.Identity?.IsAuthenticated == true) {
+                <div class="nav-menu nav-menu-words nav-menu-section">
+                    <a class="nav-section-link nav-menu-trigger @(normalizedPath.StartsWith("/vocabulary") || normalizedPath.StartsWith("/word-practice") ? "is-current" : "")" href="/vocabulary" aria-controls="words-menu" aria-haspopup="true" aria-expanded="false">Слова</a>
+                    <div id="words-menu" class="nav-menu-panel">
+                        <a class="nav-menu-item" href="/vocabulary">Обзор</a>
+                        <a class="nav-menu-item" href="/vocabulary/all">Мои слова</a>
+                        <a class="nav-menu-item" href="/word-practice">Учить слова</a>
+                    </div>
                 </div>
-            </div>
+            }
             <div class="nav-menu nav-menu-games">
-                <button class="nav-menu-link nav-menu-trigger @(currentPath.StartsWith("/games") ? "is-current" : "")" type="button" aria-haspopup="true">Игры</button>
-                <div class="nav-menu-panel" aria-label="Игры">
-                    <span class="nav-menu-item nav-menu-item-placeholder"><span>Кроссворды</span><small>В разработке</small></span>
-                    <span class="nav-menu-item nav-menu-item-placeholder"><span>Вордли</span><small>В разработке</small></span>
+                <a class="nav-section-link nav-menu-trigger @(isGamesSection ? "is-current" : "")" href="/games" aria-controls="games-menu" aria-haspopup="true" aria-expanded="false">Игры</a>
+                <div id="games-menu" class="nav-menu-panel" aria-label="Игры">
+                    <a class="nav-menu-item" href="/games/crosswords">Кроссворды</a>
+                    <a class="nav-menu-item" href="/games/wordle">Пять букв</a>
+                    <a class="nav-menu-item" href="/game">Подбор пар</a>
                     <span class="nav-menu-item nav-menu-item-placeholder"><span>Переводилка</span><small>В разработке</small></span>
                 </div>
             </div>
-            <a class="@(currentPath.StartsWith("/books") ? "is-current" : "")" href="/books">Книги</a>
-        </div></nav>
+            <a class="@(isReadingSection ? "is-current" : "")" href="/reading" aria-current="@(normalizedPath == "/reading" ? "page" : isReadingSection ? "location" : null)">Чтение</a>
+            @if (User.IsInRole("Editor")) {
+                <a class="@(isTeachingSection ? "is-current" : "")" href="/courses/teaching" aria-current="@(normalizedPath == "/courses/teaching" ? "page" : isTeachingSection ? "location" : null)">Преподавание</a>
+            }
+            @if (User.Identity?.IsAuthenticated != true) {
+                <div class="mobile-account-links"><a class="button primary" href="/account/login">Войти</a><a href="/account/register">Создать аккаунт</a></div>
+            }
+        </div>@await Html.PartialAsync("_TabletNavigation")</nav>
+            <div class="header-actions">
+                @if (User.Identity?.IsAuthenticated == true) {
+                    <span class="header-streak-slot"><a id="header-streak" class="header-streak" href="/progress" aria-label="Серия занятий" hidden><img class="header-streak-icon" src="~/images/streak-flame.svg" asp-append-version="true" width="20" height="24" alt="" /><strong id="header-streak-value"></strong><span id="header-streak-label" class="header-streak-label">дней подряд</span></a></span>
+                    <a class="profile-action" href="/profile" aria-label="@(User.IsInRole("Editor") ? "Профиль редактора" : "Профиль")"><span class="profile-avatar" aria-hidden="true">@await Html.PartialAsync("_Avatar", new AvatarDisplayModel(await Avatars.Current(User), true))</span><span class="profile-action-label">@(User.IsInRole("Editor") ? "Редактор · профиль" : "Профиль")</span></a>
+                } else { <a class="account-action" href="/account/login">Войти</a> }
+            </div>
+            <button class="mobile-menu-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" aria-label="Открыть меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        </div>
     </header>
-        <main>
-        @if (User.Identity?.IsAuthenticated != true && new[] { "/audio-puzzles", "/translate", "/dialogs", "/books", "/vocabulary", "/word-practice", "/game" }.Contains(currentPath))
+    <button class="menu-backdrop" type="button" aria-label="Закрыть меню" tabindex="-1" hidden></button>
+    <main id="main-content" tabindex="-1">
+        @if (User.Identity?.IsAuthenticated != true && new[] { "/audio-puzzles", "/translate", "/listening", "/dialogs", "/matching", "/picture", "/grammar", "/grouping", "/books", "/game", "/games", "/games/crosswords", "/games/wordle" }.Contains(normalizedPath))
         {
-            <p class="guest-notice container">Занимайтесь без входа. Прогресс и слова не сохраняются. <a href="/account/login?ReturnUrl=@Uri.EscapeDataString(currentPath)">Войти, чтобы сохранять</a></p>
+            <p class="guest-notice container">@(isGamesSection ? "Без входа результаты не сохраняются." : "Занимайтесь без входа. Прогресс и слова не сохраняются.") <a href="/account/login?ReturnUrl=@Uri.EscapeDataString(normalizedPath)">Войти, чтобы сохранять</a></p>
         }
         @RenderBody()
     </main>
     <form hidden id="api-antiforgery">@Html.AntiForgeryToken()</form>
     <footer class="site-footer">
         <div class="footer-inner">
-            <div class="footer-about">
-                <a class="footer-brand" href="/" aria-label="Адам — главная">Адам</a>
-                <p>Осетинский язык для всех.<br />Читайте, учите слова и практикуйтесь.</p>
-            </div>
-            <nav class="footer-links" aria-label="Разделы в подвале">
-                <a href="/">Задания</a>
-                <a href="/books">Книги</a>
-                <a href="/vocabulary">@(User.Identity?.IsAuthenticated == true ? "Мои слова" : "Словарь")</a>
-                <a href="/word-practice">Тренировка слов</a>
-            </nav>
-            <span class="footer-copyright">© @DateTime.UtcNow.Year Адам</span>
+            <a class="footer-brand" href="/" aria-label="Адӕм — главная"><img src="/images/adam-mark.svg" width="32" height="28" alt="" />Адӕм</a>
+            <p>Изучайте осетинский в своём темпе</p>
+            <nav class="footer-links" aria-label="Информация о сайте"><a href="/home/privacy">Политика конфиденциальности</a><a href="/home/illustrations">Об иллюстрациях</a></nav>
         </div>
     </footer>
+    <nav class="mobile-bottom-nav" aria-label="Основные разделы">
+        <a class="@(isHomeSection ? "is-current" : "")" aria-current="@(normalizedPath == "/" ? "page" : null)" href="/">@await Html.PartialAsync("_MaterialNavigationIcon", "home")<span>Главная</span></a>
+        <a class="@(isCourseSection ? "is-current" : "")" aria-current="@(normalizedPath == "/courses" ? "page" : null)" href="/courses">@await Html.PartialAsync("_MaterialNavigationIcon", "school")<span>Курсы</span></a>
+        @if (User.Identity?.IsAuthenticated == true) {
+            <a class="@(normalizedPath.StartsWith("/vocabulary") || normalizedPath.StartsWith("/word-practice") ? "is-current" : "")" aria-current="@(normalizedPath == "/vocabulary" ? "page" : null)" href="/vocabulary">@await Html.PartialAsync("_MaterialNavigationIcon", "library_books")<span>Слова</span></a>
+        }
+        <a class="@(isTeachingSection || normalizedPath.StartsWith("/profile") || normalizedPath.StartsWith("/account") || normalizedPath.StartsWith("/progress") ? "is-current" : "")" aria-current="@(normalizedPath == "/profile" ? "page" : null)" href="/profile">@await Html.PartialAsync("_MaterialNavigationIcon", "account_circle")<span>Профиль</span></a>
+    </nav>
+    </div>
+    <script src="~/js/nav.js" asp-append-version="true" defer></script>
     <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/avatar.js" asp-append-version="true"></script>
     @if (User.Identity?.IsAuthenticated == true) { <script src="~/js/streak.js" asp-append-version="true" defer></script> }
+    <script src="~/js/exercise-ux.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -8,10 +8,15 @@ using Microsoft.AspNetCore.Mvc;
 namespace IronLanguage.Web.Controllers;
 
 [Authorize(Roles = "Editor"), Route("editor")]
-public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment) : Controller
+public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment, ICourseMaterialRepository materials) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken ct) => View(new EditorIndexModel(await editor.Items(ct)));
+    public async Task<IActionResult> Index(CancellationToken ct)
+    {
+        var items = await editor.Items(ct);
+        var owned = await materials.Editable(User.UserId()!.Value, ct);
+        return View(new EditorIndexModel(items.Where(x => !EfCourseMaterialRepository.Supports(x.Kind) || owned.Contains(x.Id)).ToList()));
+    }
 
     [HttpPost("exercise"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
     public async Task<IActionResult> Exercise(string kind, string russianPrompt, string ossetianAnswer, string tokens, string? alternatives, string? explanation, string? wordIds, IFormFile? audio, CancellationToken ct)
@@ -20,14 +25,14 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         if (kind != "translation" || string.IsNullOrWhiteSpace(russianPrompt) || string.IsNullOrWhiteSpace(ossetianAnswer)) return BadRequest();
         var pieces = tokens.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (pieces.Length < 2 || pieces.Length > 30 || pieces.Any(x => x.Length > 80)) return BadRequest("Укажите от 2 до 30 слов, каждое с новой строки.");
-        var accepted = (alternatives ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        // Поле «Другие допустимые ответы» убрано: параметр alternatives оставлен для совместимости и игнорируется.
         var linkedWords = (wordIds ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (linkedWords.Any(x => !Guid.TryParse(x, out _))) return BadRequest("Неверный идентификатор слова.");
         if (!CanAssemble(ossetianAnswer, pieces)) return BadRequest("Ответ должен собираться из указанных слов.");
         var audioPath = audio is null ? null : await SaveAudio(audio, ct);
         await catalog.AddExercise(new Exercise { Kind = kind, RussianPrompt = russianPrompt.Trim(), OssetianAnswer = ossetianAnswer.Trim(),
             TokensJson = JsonSerializer.Serialize(pieces), WordIdsJson = JsonSerializer.Serialize(linkedWords.Select(Guid.Parse)),
-            AlternativesJson = JsonSerializer.Serialize(accepted), Explanation = (explanation ?? "").Trim(), AudioPath = audioPath }, ct);
+            AlternativesJson = "[]", Explanation = (explanation ?? "").Trim(), AudioPath = audioPath }, ct, User.UserId());
         return RedirectToAction(nameof(Index));
     }
 
@@ -37,7 +42,7 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         if (string.IsNullOrWhiteSpace(ossetian) || string.IsNullOrWhiteSpace(russian)) return BadRequest();
         var audioPath = audio is null ? null : await SaveAudio(audio, ct);
         if (audio is not null && audioPath is null) return BadRequest("Неверный аудиофайл.");
-        await catalog.AddWord(new WordEntry { Ossetian = ossetian.Trim(), Russian = russian.Trim(), Example = (example ?? "").Trim(), AudioPath = audioPath }, ct);
+        await catalog.AddWord(new WordEntry { Ossetian = OssetianText.FixAe(ossetian.Trim()), Russian = russian.Trim(), Example = (example ?? "").Trim(), AudioPath = audioPath }, ct);
         return RedirectToAction(nameof(Index));
     }
 
@@ -68,34 +73,51 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
     }
 
     [HttpPost("publish/{kind}/{id:guid}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, CancellationToken ct)
+    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct)
     {
         if (!confirmReviewed) return BadRequest("Подтвердите проверку материала и прав на публикацию.");
         if (kind == "exercise") kind = (await catalog.Exercise(id, true, ct))?.Kind ?? kind;
-        if (kind is "audio" or "translation")
+        if (EfCourseMaterialRepository.Supports(kind))
+        {
+            var access = await materials.Access(kind, id, ct);
+            if (access?.OwnerId != User.UserId() && !(access?.OwnerId is null && User.IsInRole("Admin"))) return NotFound();
+        }
+        if (kind is "audio" or "translation" or "listening")
         {
             var exercise = await catalog.Exercise(id, true, ct);
-            if (exercise is null || (exercise.Kind == "audio" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
-            var publishedWords = (await catalog.Words(ct)).Select(x => x.Id).ToHashSet();
-            if ((JsonSerializer.Deserialize<Guid[]>(exercise.WordIdsJson) ?? []).Any(x => !publishedWords.Contains(x)))
-                return BadRequest("Сначала опубликуйте связанные слова.");
+            if (exercise is null || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
+            if (kind == "listening")
+            {
+                var options = JsonSerializer.Deserialize<string[]>(exercise.OptionsJson) ?? [];
+                if (!ListeningService.IsValidOptions(options, exercise.CorrectOption))
+                    return BadRequest("Проверьте вопрос, варианты ответа и выбранный правильный ответ.");
+            }
+            if (kind is "audio" or "translation")
+            {
+                var linkedIds = (JsonSerializer.Deserialize<Guid[]>(exercise.WordIdsJson) ?? []).Distinct().ToArray();
+                if ((await catalog.WordsByIds(linkedIds, ct)).Count != linkedIds.Length)
+                    return BadRequest("Сначала опубликуйте связанные слова.");
+            }
         }
         else if (kind == "book")
         {
             var book = (await catalog.DraftBooks(ct)).SingleOrDefault(x => x.Id == id);
             if (book is null) return NotFound();
             if (book.Chapters.Count == 0 || book.Chapters.Any(x => !ValidTokens(x.TokensJson))) return BadRequest("Проверьте разметку глав.");
-            var publishedWords = (await catalog.Words(ct)).Select(x => x.Id).ToHashSet();
-            if (book.Chapters.SelectMany(x => JsonSerializer.Deserialize<BookToken[]>(x.TokensJson) ?? []).Any(x => x.WordId is Guid wordId && !publishedWords.Contains(wordId)))
+            if (book.LiteraryTranslation.Contains('⚠') || book.DraftTranslation.Contains('⚠') || book.Chapters.Any(chapter => chapter.Translation.Contains('⚠')))
+                return BadRequest("Сначала исправьте отмеченные строки перевода.");
+            var linkedIds = book.Chapters.SelectMany(chapter => JsonSerializer.Deserialize<BookToken[]>(chapter.TokensJson) ?? [])
+                .Select(token => token.WordId).OfType<Guid>().Distinct().ToArray();
+            if ((await catalog.WordsByIds(linkedIds, ct)).Count != linkedIds.Length)
                 return BadRequest("Сначала опубликуйте слова, на которые ссылается текст.");
         }
-        else if (kind is "word" or "dialogue")
+        else if (kind is "word" or "dialogue" or "matching" or "picture" or "grammar" or "grouping")
         {
             if (!(await editor.Material(kind, id, ct) is { Published: false })) return NotFound();
         }
         else return NotFound();
         if (!await editor.PublishDraft(kind, id, User.UserId()!.Value, ct)) return Conflict();
-        return Redirect($"/editor/{kind}/{id}/preview");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }
 
     private static bool CanAssemble(string answer, string[] pieces)

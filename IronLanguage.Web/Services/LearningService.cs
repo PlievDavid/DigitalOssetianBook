@@ -10,32 +10,55 @@ public sealed record ProgressSummary(int Points, int Streak, string[] Achievemen
 
 public sealed class LearningService(ICatalogRepository catalog, IProgressRepository progress, GuestLearningStore guests)
 {
+    public static ExerciseAttempt CreateSnapshot(Exercise exercise, Guid userId) => new()
+    {
+        UserId = userId, ExerciseId = exercise.Id, ExerciseVersion = exercise.Version,
+        ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
+        TokensJson = AttemptTokens(exercise), DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
+        RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath
+    };
+
+    public Task<ExerciseCard> SnapshotCard(string kind, ExerciseAttempt attempt, CancellationToken ct, string? tokensJson = null) =>
+        Card(new Exercise { Id = attempt.ExerciseId, Kind = kind }, attempt, ct, tokensJson);
+
+    private static string AttemptTokens(Exercise exercise)
+    {
+        if (exercise.Kind != "translation") return exercise.TokensJson;
+
+        var tokens = ParseTokens(exercise.TokensJson);
+        Random.Shared.Shuffle(tokens);
+        if (tokens.Length > 1 && Normalize(string.Join(' ', tokens)) == Normalize(exercise.OssetianAnswer))
+        {
+            var first = Normalize(tokens[0]);
+            var other = Array.FindIndex(tokens, token => Normalize(token) != first);
+            if (other > 0) (tokens[0], tokens[other]) = (tokens[other], tokens[0]);
+        }
+        return JsonSerializer.Serialize(tokens);
+    }
+
     public static string[] ParseTokens(string json) => JsonSerializer.Deserialize<string[]>(json) ?? [];
     public static string Normalize(string value) => string.Join(' ', value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 
     public async Task<(ExerciseCard Card, ExerciseAttempt? Attempt)?> Start(Guid? userId, Guid exerciseId, CancellationToken ct)
     {
         var exercise = await catalog.Exercise(exerciseId, ct: ct);
-        if (exercise is null) return null;
+        if (exercise is null || exercise.Kind is not ("audio" or "translation")) return null;
         ExerciseAttempt? attempt = null;
         if (userId is Guid id)
         {
             attempt = await progress.ActiveAttempt(id, exerciseId, ct);
             if (attempt is null)
             {
-                attempt = new ExerciseAttempt { UserId = id, ExerciseId = exerciseId, ExerciseVersion = exercise.Version,
-                    ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
-                    TokensJson = exercise.TokensJson, DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
-                    RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath };
+                attempt = CreateSnapshot(exercise, id);
                 await progress.CreateAttempt(attempt, ct);
             }
         }
         return (await Card(exercise, attempt, ct), attempt);
     }
 
-    private async Task<ExerciseCard> Card(Exercise exercise, ExerciseAttempt? attempt, CancellationToken ct)
+    private async Task<ExerciseCard> Card(Exercise exercise, ExerciseAttempt? attempt, CancellationToken ct, string? tokensJson = null)
     {
-        var tokensJson = attempt?.TokensJson is { Length: > 2 } ? attempt.TokensJson : exercise.TokensJson;
+        tokensJson ??= attempt?.TokensJson is { Length: > 2 } ? attempt.TokensJson : exercise.TokensJson;
         var wordIdsJson = attempt?.WordIdsJson ?? exercise.WordIdsJson;
         var wordIds = JsonSerializer.Deserialize<Guid[]>(wordIdsJson) ?? [];
         var words = new List<ExerciseWord>();
@@ -70,16 +93,16 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         return steps;
     }
 
-    public async Task<AnswerResult?> Answer(Guid userId, Guid attemptId, int[] tokenIndices, CancellationToken ct)
+    public async Task<AnswerResult?> Answer(Guid userId, Guid attemptId, int[] tokenIndices, CancellationToken ct, bool withinLesson = false)
     {
         var attempt = await progress.Attempt(userId, attemptId, ct);
-        if (attempt is null) return null;
+        if (attempt is null || !withinLesson && attempt.LessonRunId is not null) return null;
         if (attempt.CompletedAt is not null)
             return new AnswerResult(attempt.Correct ?? false, attempt.ExpectedAnswer, attempt.Explanation, true);
         var tokens = ParseTokens(attempt.TokensJson);
         ValidateIndices(tokenIndices, tokens.Length);
         var answer = string.Join(' ', tokenIndices.Select(i => tokens[i]));
-        var correct = IsCorrect(attempt, answer);
+        var correct = attempt.OptionsJson is { Length: > 2 } ? tokenIndices.Length == 1 && tokenIndices[0] == attempt.CorrectOption : IsCorrect(attempt, answer);
         var saved = await progress.CompleteAttempt(userId, attemptId, answer, correct, ct);
         if (!saved)
         {
@@ -92,20 +115,14 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
     public async Task<(ExerciseCard Card, ExerciseAttempt Attempt)?> StartGuest(Guid owner, Guid exerciseId, CancellationToken ct)
     {
         var exercise = await catalog.Exercise(exerciseId, ct: ct);
-        if (exercise is null) return null;
-        var attempt = new ExerciseAttempt
-        {
-            ExerciseId = exerciseId, ExerciseVersion = exercise.Version,
-            ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
-            TokensJson = exercise.TokensJson, DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
-            RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath
-        };
+        if (exercise is null || exercise.Kind is not ("audio" or "translation")) return null;
+        var attempt = CreateSnapshot(exercise, Guid.Empty);
         var card = await Card(exercise, attempt, ct);
         guests.Add(owner, attempt.Id, attempt);
         return (card, attempt);
     }
 
-    public async Task<AnswerResult?> AnswerGuest(Guid owner, Guid attemptId, int[] tokenIndices, CancellationToken ct)
+    public async Task<AnswerResult?> AnswerGuest(Guid owner, Guid attemptId, int[] tokenIndices, CancellationToken ct, bool withinLesson = false)
     {
         var entry = guests.Find<ExerciseAttempt>(owner, attemptId);
         if (entry is null) return null;
@@ -113,13 +130,17 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         try
         {
             var attempt = entry.Value;
+            if (!withinLesson && attempt.LessonRunId is not null) return null;
             if (attempt.CompletedAt is not null)
                 return new AnswerResult(attempt.Correct ?? false, attempt.ExpectedAnswer, attempt.Explanation, true);
             var tokens = ParseTokens(attempt.TokensJson);
             ValidateIndices(tokenIndices, tokens.Length);
             var answer = string.Join(' ', tokenIndices.Select(i => tokens[i]));
-            attempt.Correct = IsCorrect(attempt, answer);
+            attempt.Correct = attempt.OptionsJson is { Length: > 2 } ? tokenIndices.Length == 1 && tokenIndices[0] == attempt.CorrectOption : IsCorrect(attempt, answer);
+            attempt.SubmittedAnswer = answer;
+            attempt.DraftIndicesJson = JsonSerializer.Serialize(tokenIndices);
             attempt.CompletedAt = DateTimeOffset.UtcNow;
+            guests.Completed(entry);
             return new AnswerResult(attempt.Correct.Value, attempt.ExpectedAnswer, attempt.Explanation, false);
         }
         finally { entry.Gate.Release(); }
@@ -138,7 +159,7 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
     public async Task<bool?> SaveDraft(Guid userId, Guid attemptId, int[] tokenIndices, CancellationToken ct)
     {
         var attempt = await progress.Attempt(userId, attemptId, ct);
-        if (attempt is null) return null;
+        if (attempt is null || attempt.LessonRunId is not null) return null;
         if (attempt.CompletedAt is not null) return false;
         var length = ParseTokens(attempt.TokensJson).Length;
         if (tokenIndices.Length > length || tokenIndices.Distinct().Count() != tokenIndices.Length || tokenIndices.Any(i => i < 0 || i >= length))
