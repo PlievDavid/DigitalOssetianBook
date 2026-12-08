@@ -24,6 +24,16 @@ Require(limited.Count == 50, $"Ограничение количества сл�
 var issue = checker.CheckTexts(["фӕндырр"]).Single();
 Require(issue.Suggestions.Count > 0, "Для неизвестного слова не предложены варианты.");
 
+var markedText = "фӕндырр, фӕндыр, ззз";
+var marks = checker.FindMarks(markedText);
+Require(marks.Count == 2, $"Позиции ошибок: ожидалось 2, получено {marks.Count}.");
+Require(markedText.Substring(marks[0].Start, marks[0].Length) == "фӕндырр", "Первая позиция указывает на неверное слово.");
+Require(markedText.Substring(marks[1].Start, marks[1].Length) == "ззз", "Вторая позиция указывает на неверное слово.");
+
+var latinMarks = checker.FindMarks("фæндырр фæндыр");
+Require(latinMarks.Count == 1, "Позиции с латинской æ: ожидалась одна ошибка.");
+Require(latinMarks[0] is { Start: 0, Length: 7 }, "Позиция с латинской æ не совпадает с исходным текстом.");
+
 Console.WriteLine("Spellcheck checks passed.");
 
 void Check(string name, string text, int expected)

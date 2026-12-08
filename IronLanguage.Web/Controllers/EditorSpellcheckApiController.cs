@@ -17,13 +17,16 @@ public sealed class EditorSpellcheckApiController(OssetianSpellChecker checker) 
         if (texts.Sum(t => t?.Length ?? 0) > 100000) return BadRequest(new { error = "Текст для проверки слишком большой." });
 
         var issues = checker.CheckTexts(texts);
+        var marks = texts.SelectMany((text, index) => checker.FindMarks(text)
+            .Select(mark => new { text = index, start = mark.Start, length = mark.Length }));
         return Ok(new
         {
             issues = issues.Select(issue => new
             {
                 word = issue.Word,
                 suggestions = issue.Suggestions
-            })
+            }),
+            marks
         });
     }
 }

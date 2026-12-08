@@ -6,6 +6,8 @@ namespace IronLanguage.Web.Services;
 
 public sealed record SpellcheckIssue(string Word, IReadOnlyList<string> Suggestions);
 
+public sealed record SpellcheckMark(int Start, int Length);
+
 /// <summary>
 /// Проверка осетинской орфографии по словарю Hunspell. Словарь загружается один раз
 /// и используется только редактором материалов, поэтому проверка не влияет на учеников.
@@ -13,6 +15,7 @@ public sealed record SpellcheckIssue(string Word, IReadOnlyList<string> Suggesti
 public sealed class OssetianSpellChecker
 {
     private const int MaxIssues = 50;
+    private const int MaxMarks = 500;
     private readonly Lazy<WordList?> _words;
     private readonly ILogger<OssetianSpellChecker> _logger;
 
@@ -33,7 +36,7 @@ public sealed class OssetianSpellChecker
         {
             foreach (var token in Tokenize(text))
             {
-                var word = OssetianText.FixAe(token).Normalize(NormalizationForm.FormC);
+                var word = OssetianText.FixAe(token.Value).Normalize(NormalizationForm.FormC);
                 if (word.Length == 0 || !seen.Add(word)) continue;
                 if (IsKnown(words, word)) continue;
 
@@ -43,6 +46,28 @@ public sealed class OssetianSpellChecker
         }
 
         return issues;
+    }
+
+    /// <summary>
+    /// Возвращает позиции всех слов с ошибками в исходном тексте. Клиент использует их,
+    /// чтобы подчеркнуть слова прямо в поле, не повторяя правила токенизации.
+    /// </summary>
+    public IReadOnlyList<SpellcheckMark> FindMarks(string? text)
+    {
+        var words = _words.Value;
+        if (words is null) return [];
+
+        var marks = new List<SpellcheckMark>();
+        foreach (var token in Tokenize(text))
+        {
+            var word = OssetianText.FixAe(token.Value).Normalize(NormalizationForm.FormC);
+            if (word.Length == 0 || IsKnown(words, word)) continue;
+
+            marks.Add(new SpellcheckMark(token.Start, token.Value.Length));
+            if (marks.Count >= MaxMarks) break;
+        }
+
+        return marks;
     }
 
     private static bool IsKnown(WordList words, string word) =>
@@ -85,30 +110,39 @@ public sealed class OssetianSpellChecker
         }
     }
 
-    private static IEnumerable<string> Tokenize(string? text)
+    private static IEnumerable<Token> Tokenize(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) yield break;
         var current = new StringBuilder();
-        foreach (var character in text)
+        var tokenStart = 0;
+        for (var index = 0; index < text.Length; index++)
         {
-            if (IsWordChar(character)) { current.Append(character); continue; }
-            if (TakeToken(current) is { } token) yield return token;
+            var character = text[index];
+            if (IsWordChar(character))
+            {
+                if (current.Length == 0) tokenStart = index;
+                current.Append(character);
+                continue;
+            }
+            if (TakeToken(current, tokenStart) is { } token) yield return token;
         }
-        if (TakeToken(current) is { } last) yield return last;
+        if (TakeToken(current, tokenStart) is { } last) yield return last;
     }
 
-    private static string? TakeToken(StringBuilder builder)
+    private static Token? TakeToken(StringBuilder builder, int start)
     {
         if (builder.Length == 0) return null;
         var value = builder.ToString();
         builder.Clear();
 
-        var start = 0;
+        var offset = 0;
         var end = value.Length;
-        while (start < end && !char.IsLetter(value[start])) start++;
-        while (end > start && !char.IsLetter(value[end - 1])) end--;
-        return start < end ? value[start..end] : null;
+        while (offset < end && !char.IsLetter(value[offset])) offset++;
+        while (end > offset && !char.IsLetter(value[end - 1])) end--;
+        return offset < end ? new Token(value[offset..end], start + offset) : null;
     }
+
+    private readonly record struct Token(string Value, int Start);
 
     private static bool IsWordChar(char character) =>
         char.IsLetter(character)
