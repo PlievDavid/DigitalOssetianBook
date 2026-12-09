@@ -1,7 +1,7 @@
 @{ ViewData["Title"] = "Выбор варианта ответа"; ViewData["ChoicePlayer"] = true; }
 <section class="feature-shell">
     <a class="back-link" href="/exercises">← К заданиям</a>
-    @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel("Выбор варианта ответа", "Прочитайте вопрос и выберите один верный вариант.", "chat", Material: true))
+    @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel("Выбор варианта ответа", "Прочитайте вопрос и отметьте все верные варианты.", "chat", Material: true))
     <partial name="_ListeningPlayer" />
 </section>
 @section Scripts { <script src="~/js/listening.js" asp-append-version="true" defer></script> }
