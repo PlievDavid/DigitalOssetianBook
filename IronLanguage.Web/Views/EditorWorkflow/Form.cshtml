@@ -161,6 +161,17 @@
             @await Html.PartialAsync("_GrammarBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
+        @if (Model.Kind is not ("word" or "book"))
+        {
+            <div class="editor-audio-field editor-image-field" id="editor-illustration-field">
+                <span class="editor-field-label">Иллюстрация к заданию <span class="field-help">Необязательно. Показывается перед выполнением и не влияет на проверку ответа.</span></span>
+                <label class="editor-file-button" for="IllustrationImage">Выбрать картинку</label>
+                <input asp-for="IllustrationImage" type="file" class="editor-file-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
+                <span id="editor-illustration-file-name" class="field-help" role="status">@(Model.ExistingIllustrationPath is null ? "Файл не выбран" : "Текущая иллюстрация сохранена")</span>
+                <img id="editor-illustration-preview" class="editor-interior-preview" alt="Предпросмотр иллюстрации" src="@Model.ExistingIllustrationPath" hidden="@(Model.ExistingIllustrationPath is null)" />
+                <span asp-validation-for="IllustrationImage" class="form-error"></span>
+            </div>
+        }
         @if (Model.Kind is "word" or "audio" or "listening")
         {
             var audioRequired = Model.Kind is "audio" or "listening";

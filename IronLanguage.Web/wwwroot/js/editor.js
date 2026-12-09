@@ -487,4 +487,21 @@
     formRoot.querySelector('form').addEventListener('submit', sync);
     render();
   }
+
+  const illustrationInput = document.getElementById('IllustrationImage');
+  if (illustrationInput) {
+    let illustrationUrl;
+    illustrationInput.addEventListener('change', event => {
+      if (illustrationUrl) URL.revokeObjectURL(illustrationUrl);
+      const file = event.target.files[0];
+      const preview = document.getElementById('editor-illustration-preview');
+      const label = document.getElementById('editor-illustration-file-name');
+      if (label) label.textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toLocaleString('ru', { maximumFractionDigits: 1 })} МБ` : 'Файл не выбран';
+      illustrationUrl = file ? URL.createObjectURL(file) : null;
+      if (preview) {
+        preview.hidden = !file;
+        if (illustrationUrl) preview.src = illustrationUrl; else preview.removeAttribute('src');
+      }
+    });
+  }
 })();
