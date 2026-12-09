@@ -1,6 +1,7 @@
 (() => {
   const names = {
     audio: ['Собери фразу на слух', 'Аудиопазл'],
+    choice: ['Прочитай и выбери ответ', 'Выбор варианта ответа'],
     listening: ['Ответь по записи', 'Аудирование'],
     dialogue: ['Диалоги', 'Диалог'],
     translation: ['Переведи и собери фразу', 'Собери фразу'],
@@ -11,7 +12,7 @@
     word: ['Слово']
   };
 
-  const glyphs = { word: 'Ӕ', audio: '♫', translation: '↔', listening: '◉', dialogue: '⇄' };
+  const glyphs = { word: 'Ӕ', audio: '♫', translation: '↔', listening: '◉', choice: '✓', dialogue: '⇄' };
   const shapes = {
     theory: '<path d="M5 5h14M12 5v14M8 19h8"/>',
     matching: '<rect x="1.5" y="3.5" width="6" height="5" rx="1.5"/><rect x="1.5" y="15.5" width="6" height="5" rx="1.5"/><rect x="16.5" y="3.5" width="6" height="5" rx="1.5"/><rect x="16.5" y="15.5" width="6" height="5" rx="1.5"/><path d="M7.5 6c4.5 0 4.5 12 9 12M7.5 18c4.5 0 4.5-12 9-12"/>',

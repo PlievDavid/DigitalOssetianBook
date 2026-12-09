@@ -74,7 +74,7 @@
     });
   };
 
-  if (kind === 'listening') {
+  if (kind === 'listening' || kind === 'choice') {
     const section = document.getElementById('listening-options-editor');
     const rows = document.getElementById('listening-option-rows');
     const template = document.getElementById('listening-option-template');
@@ -84,9 +84,9 @@
     const syncOptions = () => {
       [...rows.children].forEach((row, index) => {
         const position = index + 1;
-        const input = row.querySelector('input:not([type=radio])');
+        const input = row.querySelector('input:not([type=radio]):not([type=checkbox])');
         const label = row.firstElementChild;
-        const radio = row.querySelector('input[type=radio]');
+        const radio = row.querySelector('input[type=radio], input[type=checkbox]');
         const remove = row.querySelector('.listening-remove');
         input.id = `listening-option-${position}`;
         input.name = `ListeningOptions[${index}]`;

@@ -16,7 +16,7 @@ public sealed class CurriculumService(ICurriculumRepository repository, ICatalog
     {
         if (kind == "course")
             return (await repository.ListOwned("lesson", editor, false, ct)).Select(x => new CurriculumChoice(x.ContentId, "lesson", Parse(x).Title, x.Published)).OrderBy(x => x.Title).ToArray();
-        return (await catalog.Exercises(ct: ct)).Where(x => x.Kind is "audio" or "translation" or "listening").Select(x => new CurriculumChoice(x.Id, x.Kind, x.RussianPrompt))
+        return (await catalog.Exercises(ct: ct)).Where(x => x.Kind is "audio" or "translation" or "listening" or "choice").Select(x => new CurriculumChoice(x.Id, x.Kind, x.RussianPrompt))
             .Concat((await catalog.Dialogues(ct)).Select(x => new CurriculumChoice(x.Id, "dialogue", x.Title))).OrderBy(x => x.Title).ToArray();
     }
 
@@ -77,7 +77,7 @@ public sealed class CurriculumService(ICurriculumRepository repository, ICatalog
                             throw new ArgumentException("Заполните второе поле примера или сравнения (до 5000 символов).");
                         card.MaterialId = Guid.Empty;
                     }
-                    else if (card.Kind is "audio" or "translation" or "dialogue" or "listening")
+                    else if (card.Kind is "audio" or "translation" or "dialogue" or "listening" or "choice")
                     {
                         var choice = choices.SingleOrDefault(x => x.Id == card.MaterialId && x.Kind == card.Kind)
                             ?? throw new ArgumentException("Выберите опубликованное задание для каждой карточки.");
@@ -161,10 +161,11 @@ public sealed class CurriculumService(ICurriculumRepository repository, ICatalog
             {
                 var exercise = await catalog.Exercise(card.MaterialId, ct: ct) ?? throw new ArgumentException("Задание снято с публикации. Сообщите редактору.");
                 if (exercise.Kind != card.Kind) throw new ArgumentException("Вид задания изменился. Сообщите редактору.");
-                var attempt = card.Kind == "listening"
-                    ? ListeningService.CreateSnapshot(exercise, user ?? Guid.Empty)
+                var attempt = card.Kind is ("listening" or "choice")
+                    ? ListeningService.CreateSnapshot(exercise, user ?? Guid.Empty, exercise.Kind)
                         ?? throw new ArgumentException("Проверьте запись и варианты ответа в аудировании.")
                     : LearningService.CreateSnapshot(exercise, user ?? Guid.Empty);
+                if (card.Kind is "choice" or "listening") attempt.TokensJson = attempt.OptionsJson;
                 attempts.Add(attempt); ids[i] = attempt.Id;
             }
         }
@@ -218,7 +219,7 @@ public sealed class CurriculumService(ICurriculumRepository repository, ICatalog
         if (step < 0 || step >= snapshot.Cards.Length || snapshot.Cards[step].Kind is "theory" or "dialogue" || snapshot.AttemptIds[step] is not Guid id) return null;
         var attempt = user.HasValue ? await progress.Attempt(user.Value, id, ct) : guests.Find<ExerciseAttempt>(owner, id)?.Value;
         if (attempt is null) return null;
-        if (snapshot.Cards[step].Kind == "listening")
+        if (snapshot.Cards[step].Kind is ("listening" or "choice"))
             return new { card = ListeningService.Card(attempt), attemptId = id, result = ListeningService.Result(attempt, true) };
         return new { card = await learning.SnapshotCard(snapshot.Cards[step].Kind, attempt, ct), attemptId = id,
             draftIndices = JsonSerializer.Deserialize<int[]>(attempt.DraftIndicesJson), completed = attempt.CompletedAt is not null,

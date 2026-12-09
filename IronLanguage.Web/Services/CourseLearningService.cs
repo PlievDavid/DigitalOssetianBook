@@ -160,7 +160,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                 ids[i] = practice.Id;
                 continue;
             }
-            if (block.PublishedExercise is not { } exercise || exercise.Kind is not ("translation" or "listening" or "audio")) throw new ArgumentException("Упражнение недоступно в этой версии курса.");
+            if (block.PublishedExercise is not { } exercise || exercise.Kind is not ("translation" or "listening" or "choice" or "audio")) throw new ArgumentException("Упражнение недоступно в этой версии курса.");
             var attempt = CreateAttempt(exercise, session.UserId);
             attempt.LessonRunId = session.Id;
             attempts.Add(attempt); ids[i] = attempt.Id;
@@ -191,10 +191,10 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
 
     private static ExerciseAttempt CreateAttempt(Exercise exercise, Guid user)
     {
-        var attempt = exercise.Kind == "listening"
-            ? ListeningService.CreateSnapshot(exercise, user) ?? throw new ArgumentException("Некорректное аудирование.")
+        var attempt = exercise.Kind is ("listening" or "choice")
+            ? ListeningService.CreateSnapshot(exercise, user, exercise.Kind) ?? throw new ArgumentException("Некорректное аудирование.")
             : LearningService.CreateSnapshot(exercise, user);
-        if (exercise.Kind == "listening") attempt.TokensJson = attempt.OptionsJson;
+        if (exercise.Kind is ("listening" or "choice")) attempt.TokensJson = attempt.OptionsJson;
         return attempt;
     }
 
@@ -271,7 +271,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                     var attempt = temporary ? guests.Find<ExerciseAttempt>(owner, aid)?.Value : await progress.Attempt(user!.Value, aid, ct);
                     if (attempt is null) throw new ArgumentException("Занятие истекло. Откройте урок заново.");
                     var audioPath = attempt.AudioPath is null ? null : $"/api/v1/course-sessions/{id}/media/{block.Id}";
-                    if (block.Kind == "listening")
+                    if (block.Kind is ("listening" or "choice"))
                     {
                         card = ListeningService.Card(attempt) with { AudioPath = audioPath };
                         result = ListeningService.Result(attempt);

@@ -433,6 +433,7 @@ try
     {
         ("audio", new ExerciseMaterial("audio", "Проверка", "Ӕ ӕ", ["Ӕ", "ӕ"], [], "", [], "/media/test.mp3", [["А", "Б"], ["В", "Г"]])),
         ("translation", new ExerciseMaterial("translation", "Проверка фразы", "Ӕ Б Ӕ", ["Ӕ", "Б", "Ӕ", "В"], [], "", [], null)),
+        ("choice", new ListeningMaterial("Вопрос", ["Первый", "Второй", "Третий"], 1, "Текст", "Пояснение", null, [1, 2])),
         ("word", new WordMaterial("Ӕ", "Перевод", "Ӕ ӕ", null, "Перевод примера")),
         ("matching", new MatchingMaterial("Пары", [new("А", "Б"), new("В", "Г")], [], [])),
         ("picture", new PictureMaterial("Картинка", "/media/test.png", "Ӕ", "free", [], [])),
@@ -444,7 +445,7 @@ try
     var practiceBlocks = new List<CourseDraftBlock>();
     var previewAnswers = new Dictionary<string, string[]>
     {
-        ["translation"] = ["Ӕ Б Ӕ"], ["word"] = ["Перевод"], ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
+        ["translation"] = ["Ӕ Б Ӕ"], ["choice"] = ["Второй", "Третий"], ["word"] = ["Перевод"], ["audio"] = ["Ӕ ӕ"], ["matching"] = ["А — Б", "В — Г"], ["picture"] = ["Ӕ"],
         ["grouping"] = ["один — А", "два — А", "три — Б", "четыре — Б"],
         ["grammar"] = ["ӕ"], ["dialogue"] = ["2: ӕ"]
     };
@@ -469,6 +470,17 @@ try
         {
             var deck = exerciseState.GetProperty("card").GetProperty("tokens").EnumerateArray().Select(x => x.GetString()).ToArray();
             Check((await runner.Answer(practiceSession.Id, exercise.Id, [Array.IndexOf(deck, "Ӕ"), Array.IndexOf(deck, "ӕ")], learner.Id, guestOwner, ct))!.Correct, "Аудиопазл не проверен");
+        }
+        else if (exercise.Kind == "choice")
+        {
+            var card = exerciseState.GetProperty("card");
+            Check(card.GetProperty("audioPath").ValueKind == JsonValueKind.Null && card.GetProperty("options").GetArrayLength() == 3 && card.GetProperty("multiple").GetBoolean(),
+                "Выбор ответа в курсе требует аудио или потерял варианты");
+            Check((await runner.Answer(practiceSession.Id, exercise.Id, [2, 1], learner.Id, guestOwner, ct))!.Correct,
+                "Курс не засчитал верный вариант");
+            var answered = JsonSerializer.SerializeToElement(await runner.State(practiceSession.Id, learner.Id, guestOwner, ct, exercise.Id), CourseAuthoringService.JsonOptions);
+            Check(answered.GetProperty("block").GetProperty("result").GetProperty("transcript").GetString() == "Текст",
+                "Текст не появился после ответа в курсе");
         }
         else if (exercise.Kind == "translation")
         {

@@ -16,7 +16,7 @@ public sealed class EditorPracticePreviews(ICatalogRepository catalog, IProgress
     private readonly ListeningService listening = new(catalog, progress, store);
     private readonly DialogueService dialogues = new(catalog, progress, store);
 
-    public static bool Supports(string kind) => kind is "grammar" or "picture" or "grouping" or "listening" or "dialogue";
+    public static bool Supports(string kind) => kind is "grammar" or "picture" or "grouping" or "listening" or "choice" or "dialogue";
 
     public async Task<object?> Start(string kind, Guid id, int version, string json, Guid owner, CancellationToken ct)
     {
@@ -34,15 +34,16 @@ public sealed class EditorPracticePreviews(ICatalogRepository catalog, IProgress
             case "grouping":
                 var grouping = Parse<GroupingMaterial>(json);
                 return await groups.Start(owner, sessionId, id, version, grouping.Title, grouping, ct);
+            case "choice":
             case "listening":
                 var recording = Parse<ListeningMaterial>(json);
                 var exercise = new Exercise
                 {
                     Id = id, Version = version, Kind = kind, RussianPrompt = recording.Question,
                     AudioPath = recording.AudioPath, OptionsJson = JsonSerializer.Serialize(recording.Options),
-                    CorrectOption = recording.CorrectOption, Transcript = recording.Transcript, Explanation = recording.Explanation
+                    CorrectOption = recording.CorrectOption, AlternativesJson = JsonSerializer.Serialize(recording.CorrectOptions ?? []), Transcript = recording.Transcript, Explanation = recording.Explanation
                 };
-                if (ListeningService.CreateSnapshot(exercise, Guid.Empty) is not { } attempt) return null;
+                if (ListeningService.CreateSnapshot(exercise, Guid.Empty, kind) is not { } attempt) return null;
                 store.Add(owner, attempt.Id, attempt);
                 return new { attemptId = attempt.Id, card = ListeningService.Card(attempt) };
             case "dialogue":
@@ -74,9 +75,11 @@ public sealed class EditorPracticePreviews(ICatalogRepository catalog, IProgress
             case "grouping":
                 var group = Parse<GroupingCheckInput>(input);
                 return await groups.Check(owner, sessionId, group.WordIndex, group.GroupIndex, ct);
+            case "choice":
+                return await listening.AnswerGuest(owner, sessionId, Parse<ChoiceAnswerInput>(input).OptionIndices ?? [], ct, kind);
             case "listening":
                 var option = Parse<ListeningInput>(input).OptionIndex ?? throw new ArgumentException("Выберите вариант ответа.");
-                return await listening.AnswerGuest(owner, sessionId, option, ct);
+                return await listening.AnswerGuest(owner, sessionId, option, ct, kind);
             case "dialogue":
                 var turn = Parse<DialogueAnswerInput>(input);
                 var reply = await dialogues.AnswerGuest(owner, sessionId, turn, ct);
