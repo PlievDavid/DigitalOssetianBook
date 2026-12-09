@@ -122,6 +122,7 @@
 
   function render() {
     $("matching-title").textContent = session.title;
+    window.AdamExerciseUx.illustration("matching-illustration", session.illustrationPath, session.title);
     updateCounters();
     result.textContent = "";
     summaryBox.hidden = !session.finished;

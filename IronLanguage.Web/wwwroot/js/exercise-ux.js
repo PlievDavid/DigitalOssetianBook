@@ -109,5 +109,20 @@
     return entry;
   }
 
-  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card };
+  function illustration(id, path, title) {
+    const figure = document.getElementById(id);
+    if (!figure) return;
+    const image = figure.querySelector("img");
+    figure.hidden = !path;
+    if (!path) {
+      if (image) image.removeAttribute("src");
+      return;
+    }
+    if (image) {
+      image.src = path;
+      image.alt = title ? `Иллюстрация к заданию «${title}»` : "Иллюстрация к заданию";
+    }
+  }
+
+  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, illustration };
 })();

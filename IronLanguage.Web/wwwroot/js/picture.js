@@ -78,6 +78,7 @@
 
   function render() {
     $("picture-title").textContent = session.title;
+    window.AdamExerciseUx.illustration("picture-illustration", session.illustrationPath, session.title);
     result.textContent = "";
     result.className = "exercise-feedback";
     result.hidden = true;

@@ -54,6 +54,7 @@
   function render() {
     if (!session) return;
     $("grouping-title").textContent = session.title;
+    window.AdamExerciseUx.illustration("grouping-illustration", session.illustrationPath, session.title);
     $("grouping-counters").textContent = `Разложено: ${session.placed} из ${session.total}`;
     const free = session.tiles.filter(tile => !tile.solved);
     pool.replaceChildren(...free.map(wordTile));
