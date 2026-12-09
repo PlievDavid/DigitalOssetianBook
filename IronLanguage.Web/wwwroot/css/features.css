@@ -414,4 +414,15 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
 .listening-transcript { margin-top: 22px; padding: 18px; border: 1px solid #e1e8ef; border-radius: 10px; background: #f7f9fc; }
 .listening-transcript h3 { margin: 0 0 8px; font-size: 18px; }
 .listening-transcript p { margin: 0; color: #46586d; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.listening-explanation { margin: 16px 0 0; color: #52657c; line-height: 1.55; }
+.listening-explanation {
+    margin: 16px 0 0;
+    padding-block-end: 20px;
+    color: #52657c;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.listening-option.choice-checkbox-option { cursor: pointer; }
+.choice-checkbox-option input { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--theme-green); }
+#choice-submit { margin-block: 16px 20px; }

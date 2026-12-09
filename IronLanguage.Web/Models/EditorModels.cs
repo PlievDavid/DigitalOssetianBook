@@ -40,6 +40,7 @@ public sealed class EditorFormModel
     public string ListeningOptionsText { get; set; } = "";
     public string[] ListeningOptions { get; set; } = [];
     public int CorrectOption { get; set; }
+    public int[] CorrectOptions { get; set; } = [];
     public string Transcript { get; set; } = "";
     public string Explanation { get; set; } = "";
     public string WordIdsCsv { get; set; } = "";
@@ -109,11 +110,12 @@ public sealed class EditorFormModel
             model.DistractorsText = string.Join('\n', (p.Distractors ?? []).Select(d => string.Join(" | ", d)));
             model.Explanation = p.Explanation; model.WordIdsCsv = string.Join(',', p.WordIds); model.ExistingAudioPath = p.AudioPath;
         }
-        else if (kind == "listening")
+        else if (kind is ("listening" or "choice"))
         {
             var p = JsonSerializer.Deserialize<ListeningMaterial>(json, options)!;
             model.RussianPrompt = p.Question; model.ListeningOptions = p.Options;
-            model.CorrectOption = p.CorrectOption + 1; model.Transcript = p.Transcript;
+            model.CorrectOption = p.CorrectOption + 1;
+            model.CorrectOptions = p.CorrectOptions is { Length: > 0 } ? p.CorrectOptions.Select(i => i + 1).ToArray() : [model.CorrectOption]; model.Transcript = p.Transcript;
             model.Explanation = p.Explanation; model.ExistingAudioPath = p.AudioPath;
         }
         else if (kind == "book")

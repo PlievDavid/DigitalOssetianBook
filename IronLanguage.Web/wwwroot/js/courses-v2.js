@@ -790,7 +790,7 @@
         answer: payload => request(async () => {
           if (!block.practice) {
             let result = await post(sessionPath + '/answers', { blockId: block.id, attemptId: block.attemptId, tokenIndices: payload });
-            if (block.kind === 'listening') {
+            if (['listening', 'choice'].includes(block.kind)) {
               const latest = await api(sessionPath + '?block=' + block.id);
               result = latest.block?.result;
               if (!result) throw new Error('Не удалось обновить результат аудирования.');

@@ -749,6 +749,7 @@ details[open] > .cv-program-module-summary::after { transform: rotate(90deg); }
 .course-exercise-heading { min-width:0; }
 .course-exercise-heading h2, .course-exercise-heading h3 { display:flex; align-items:flex-start; gap:10px; margin:0; overflow-wrap:anywhere; }
 .course-exercise-heading svg { width:1em; height:1em; flex:none; margin-top:.2em; fill:none; stroke:currentColor; stroke-width:1.8; }
+.course-exercise-heading .block-glyph { width:1em; height:1em; flex:none; display:grid; place-items:center; margin-top:.2em; font-size:1em; font-weight:600; line-height:1; }
 .course-exercise-heading p { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 .course-exercise-author-title { font-weight:600; }
 .course-exercise-description { color:var(--theme-muted); }

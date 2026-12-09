@@ -140,11 +140,12 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', name);
       const figure = authorTheoryMedia([{ ...media, caption: '' }], node);
+      const fields = node('div', null, 'cs-theory-media-item-fields');
       const caption = field('Подпись (необязательно)', media.caption, value => {
         media.caption = value;
         sync();
       }, { max: 300 });
-      group.append(figure, node('strong', name, 'cs-theory-media-name'), caption);
+      fields.append(caption);
       if (!video) {
         const alignment = field('Положение изображения', media.alignment || 'left', value => {
           media.alignment = value;
@@ -157,8 +158,9 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
           const image = figure.querySelector('img');
           if (image) image.alt = value;
         }, { max: 300 });
-        group.append(alignment, alt, node('p', 'Необязательно. Кратко опишите, что на изображении — это поможет тем, кто пользуется озвучиванием страницы.', 'cs-help'));
+        fields.append(alignment, alt, node('p', 'Необязательно. Кратко опишите, что на изображении — это поможет тем, кто пользуется озвучиванием страницы.', 'cs-help'));
       }
+      group.append(figure, node('strong', name, 'cs-theory-media-name'), fields);
       const move = offset => {
         const target = index + offset;
         [items[index], items[target]] = [items[target], items[index]];

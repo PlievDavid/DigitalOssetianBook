@@ -82,11 +82,11 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
             var access = await materials.Access(kind, id, ct);
             if (access?.OwnerId != User.UserId() && !(access?.OwnerId is null && User.IsInRole("Admin"))) return NotFound();
         }
-        if (kind is "audio" or "translation" or "listening")
+        if (kind is "audio" or "translation" or "listening" or "choice")
         {
             var exercise = await catalog.Exercise(id, true, ct);
             if (exercise is null || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
-            if (kind == "listening")
+            if (kind is "listening" or "choice")
             {
                 var options = JsonSerializer.Deserialize<string[]>(exercise.OptionsJson) ?? [];
                 if (!ListeningService.IsValidOptions(options, exercise.CorrectOption))

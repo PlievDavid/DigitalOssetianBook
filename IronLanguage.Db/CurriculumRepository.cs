@@ -159,7 +159,7 @@ public sealed class EfCurriculumRepository(AdamDbContext db) : ICurriculumReposi
 
     public async Task<List<ContentRevision>> MaterialUsage(string kind, Guid id, CancellationToken ct)
     {
-        if (kind is not ("audio" or "translation" or "listening" or "dialogue" or "word")) return [];
+        if (kind is not ("audio" or "translation" or "listening" or "choice" or "dialogue" or "word")) return [];
         var lessons = await List("lesson", false, ct);
         return lessons.Where(lesson =>
         {

@@ -11,6 +11,7 @@
     var embedded = new ViewDataDictionary(ViewData) { ["EmbeddedExercise"] = true };
     <template id="course-exercise-translation">@await Html.PartialAsync("_ExercisePlayer", "translation", embedded)</template>
     <template id="course-exercise-audio">@await Html.PartialAsync("_ExercisePlayer", "audio", embedded)</template>
+    <template id="course-exercise-choice">@await Html.PartialAsync("_ListeningPlayer", null, new ViewDataDictionary(embedded) { ["ChoicePlayer"] = true })</template>
     <template id="course-exercise-listening">@await Html.PartialAsync("_ListeningPlayer", null, embedded)</template>
     <template id="course-exercise-matching">@await Html.PartialAsync("_MatchingPlayer", null, embedded)</template>
     <template id="course-exercise-picture">@await Html.PartialAsync("_PicturePlayer", null, embedded)</template>
