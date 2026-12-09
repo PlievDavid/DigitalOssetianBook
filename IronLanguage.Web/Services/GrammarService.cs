@@ -10,7 +10,7 @@ public sealed record GrammarMeaningView(Guid Id, string Ossetian, string Russian
 public sealed record GrammarSessionState(Guid SessionId, Guid MaterialId, int Version, string Title,
     string Prompt, string Blank, string[] Options, bool Answered, int Attempts, bool Correct,
     string? CorrectForm, bool ShowRule, string Rule, GrammarWord[] Words,
-    GrammarSentenceWord[] Sentence, GrammarMeaningView[] Dictionary);
+    GrammarSentenceWord[] Sentence, GrammarMeaningView[] Dictionary, string? IllustrationPath = null);
 public sealed record GrammarCheckResult(bool Correct, bool Finished, string? CorrectForm,
     bool ShowRule, string Rule, int Attempts, GrammarWord[] Words,
     GrammarSentenceWord[] Sentence, GrammarMeaningView[] Dictionary);
@@ -35,6 +35,7 @@ public sealed class GrammarService(ICatalogRepository catalog, GuestLearningStor
         {
             MaterialId = materialId, Version = version, Title = title,
             Prompt = payload.Prompt, Blank = payload.Blank,
+            IllustrationPath = payload.IllustrationPath,
             CorrectForm = payload.Correct, Rule = payload.Rule,
             Options = Shuffle([payload.Correct, .. payload.Distractors]),
             WordIds = payload.WordIds
@@ -93,7 +94,7 @@ public sealed class GrammarService(ICatalogRepository catalog, GuestLearningStor
                 state.Answered ? state.Correct : false,
                 state.Answered ? state.CorrectForm : null,
                 showRule, showRule ? state.Rule : "",
-                words, Sentence(state, state.Answered ? state.CorrectForm : null), []);
+                words, Sentence(state, state.Answered ? state.CorrectForm : null), [], state.IllustrationPath);
         }
         finally { entry.Gate.Release(); }
     }
@@ -167,6 +168,7 @@ public sealed class GrammarService(ICatalogRepository catalog, GuestLearningStor
         public string Title { get; init; } = "";
         public string Prompt { get; init; } = "";
         public string Blank { get; init; } = "___";
+        public string? IllustrationPath { get; init; }
         public string CorrectForm { get; init; } = "";
         public string Rule { get; init; } = "";
         public string[] Options { get; init; } = [];

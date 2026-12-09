@@ -5,7 +5,7 @@ namespace IronLanguage.Web.Services;
 
 public sealed record PictureWord(Guid Id, string Ossetian, string Russian);
 public sealed record PictureSessionState(Guid SessionId, Guid MaterialId, int Version, string Title,
-    string PicturePath, string Mode, string[] Options, bool Answered, bool Correct, string? CorrectWord, PictureWord[] Words, string? Caption = null);
+    string PicturePath, string Mode, string[] Options, bool Answered, bool Correct, string? CorrectWord, PictureWord[] Words, string? Caption = null, string? IllustrationPath = null);
 public sealed record PictureCheckResult(bool Correct, string CorrectWord, bool Finished, string[]? Options, PictureWord[] Words);
 
 public sealed class PictureService(ICatalogRepository catalog, GuestLearningStore guests)
@@ -30,6 +30,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         {
             MaterialId = materialId, Version = version, Title = title,
             PicturePath = payload.PicturePath, Mode = payload.Mode, Caption = payload.Caption,
+            IllustrationPath = payload.IllustrationPath,
             CorrectWord = payload.Word, Options = options,
             WordIds = payload.WordIds
         };
@@ -72,7 +73,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
             var options = state.Answered || state.Mode != PictureScript.ChoiceMode ? [] : state.Options;
             return new PictureSessionState(sessionId, state.MaterialId, state.Version, state.Title,
                 state.PicturePath, state.Mode, options, state.Answered, state.Correct,
-                state.Answered ? state.CorrectWord : null, words, state.Caption);
+                state.Answered ? state.CorrectWord : null, words, state.Caption, state.IllustrationPath);
         }
         finally { entry.Gate.Release(); }
     }
@@ -124,6 +125,7 @@ public sealed class PictureService(ICatalogRepository catalog, GuestLearningStor
         public string Title { get; init; } = "";
         public string PicturePath { get; init; } = "";
         public string? Caption { get; init; }
+        public string? IllustrationPath { get; init; }
         public string Mode { get; init; } = PictureScript.ChoiceMode;
         public string CorrectWord { get; init; } = "";
         public string[] Options { get; init; } = [];

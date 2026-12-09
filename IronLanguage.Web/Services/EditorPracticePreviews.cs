@@ -39,7 +39,7 @@ public sealed class EditorPracticePreviews(ICatalogRepository catalog, IProgress
                 var exercise = new Exercise
                 {
                     Id = id, Version = version, Kind = kind, RussianPrompt = recording.Question,
-                    AudioPath = recording.AudioPath, OptionsJson = JsonSerializer.Serialize(recording.Options),
+                    AudioPath = recording.AudioPath, IllustrationPath = recording.IllustrationPath, OptionsJson = JsonSerializer.Serialize(recording.Options),
                     CorrectOption = recording.CorrectOption, Transcript = recording.Transcript, Explanation = recording.Explanation
                 };
                 if (ListeningService.CreateSnapshot(exercise, Guid.Empty) is not { } attempt) return null;

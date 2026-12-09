@@ -3,7 +3,7 @@ using IronLanguage.Db;
 
 namespace IronLanguage.Web.Services;
 
-public sealed record ListeningCard(Guid Id, string Question, string? AudioPath, string[] Options);
+public sealed record ListeningCard(Guid Id, string Question, string? AudioPath, string[] Options, string? IllustrationPath = null);
 public sealed record ListeningAnswerResult(bool Correct, int CorrectOption, string CorrectAnswer, string Transcript, string Explanation, bool AlreadySubmitted);
 
 // Аудирование: одна запись, вопрос и варианты ответа. Правильный вариант хранится в снимке попытки,
@@ -103,7 +103,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
     }
 
     internal static ListeningCard Card(ExerciseAttempt attempt) =>
-        new(attempt.ExerciseId, attempt.RussianPrompt, attempt.AudioPath, ParseOptions(attempt.OptionsJson));
+        new(attempt.ExerciseId, attempt.RussianPrompt, attempt.AudioPath, ParseOptions(attempt.OptionsJson), attempt.IllustrationPath);
 
     public static ExerciseAttempt? CreateSnapshot(Exercise exercise, Guid userId)
     {
@@ -121,6 +121,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
         {
             ExerciseId = exercise.Id, ExerciseVersion = exercise.Version,
             RussianPrompt = exercise.RussianPrompt, AudioPath = exercise.AudioPath,
+            IllustrationPath = exercise.IllustrationPath,
             OptionsJson = exercise.OptionsJson, CorrectOption = exercise.CorrectOption, Transcript = exercise.Transcript,
             Explanation = exercise.Explanation, ExpectedAnswer = options[exercise.CorrectOption]
         };

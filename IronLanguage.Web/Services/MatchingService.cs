@@ -6,7 +6,7 @@ namespace IronLanguage.Web.Services;
 public sealed record MatchingTile(int Index, string Text, bool Matched);
 public sealed record MatchingWord(Guid Id, string Ossetian, string Russian);
 public sealed record MatchingBoard(Guid SessionId, Guid MaterialId, int Version, string Title,
-    MatchingTile[] Left, MatchingTile[] Right, int Matched, int Total, bool Finished, MatchingWord[] Words);
+    MatchingTile[] Left, MatchingTile[] Right, int Matched, int Total, bool Finished, MatchingWord[] Words, string? IllustrationPath = null);
 public sealed record MatchingCheck(bool Correct, int Matched, int Total, bool Finished);
 
 public sealed class MatchingService(ICatalogRepository catalog, GuestLearningStore guests)
@@ -48,6 +48,7 @@ public sealed class MatchingService(ICatalogRepository catalog, GuestLearningSto
         return new MatchingState
         {
             MaterialId = id, Version = version, Title = payload.Title,
+            IllustrationPath = payload.IllustrationPath,
             Lefts = payload.Pairs.Select(x => x.Left).ToArray(),
             Rights = rights.Select(x => x.Text).ToArray(),
             RightSource = rights.Select(x => x.Source).ToArray(),
@@ -113,7 +114,7 @@ public sealed class MatchingService(ICatalogRepository catalog, GuestLearningSto
         sessionId, state.MaterialId, state.Version, state.Title,
         [.. state.Lefts.Select((text, index) => new MatchingTile(index, text, state.MatchedByLeft[index] >= 0))],
         [.. state.Rights.Select((text, index) => new MatchingTile(index, text, state.RightLocked[index]))],
-        state.Matched, state.Lefts.Length, state.Matched == state.Lefts.Length, words);
+        state.Matched, state.Lefts.Length, state.Matched == state.Lefts.Length, words, state.IllustrationPath);
 
     private static void Shuffle<T>(List<T> values)
     {
@@ -129,6 +130,7 @@ public sealed class MatchingService(ICatalogRepository catalog, GuestLearningSto
         public Guid MaterialId { get; init; }
         public int Version { get; init; }
         public string Title { get; init; } = "";
+        public string? IllustrationPath { get; init; }
         public string[] Lefts { get; init; } = [];
         public string[] Rights { get; init; } = [];
         public int[] RightSource { get; init; } = [];
