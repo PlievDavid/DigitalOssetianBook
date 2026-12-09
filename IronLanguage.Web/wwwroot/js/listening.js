@@ -61,7 +61,12 @@
           audioReady = false;
         }
       }
-      if (data.result) showAnswer(data.result);
+      if (data.result) {
+        const submittedIndices = Array.isArray(data.draftIndices) ? data.draftIndices : [];
+        submittedIndices.forEach(index => selected.add(index));
+        chosenIndex = submittedIndices[0] ?? null;
+        showAnswer(data.result);
+      }
       renderOptions();
     } catch (error) { status.textContent = error.message; }
     finally {

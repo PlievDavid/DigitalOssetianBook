@@ -275,6 +275,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                     {
                         card = ListeningService.Card(attempt) with { AudioPath = audioPath };
                         result = ListeningService.Result(attempt);
+                        draftIndices = JsonSerializer.Deserialize<int[]>(attempt.DraftIndicesJson) ?? [];
                     }
                     else
                     {
@@ -323,7 +324,6 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         if (index < 0 || Attempts(found.Session)[index] is not Guid attemptId) return null;
         if (!await CanUse(found.Session.CourseId, lesson.Blocks[index], found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview, ct)) return null;
         if (expectedAttempt is Guid expected && expected != attemptId) throw new ArgumentException("Попытка уже обновлена. Откройте блок заново.");
-        if (lesson.Blocks[index].Kind == "listening" && indices.Length != 1) throw new ArgumentException("Выберите один ответ.");
         if (lesson.Blocks[index] is { Kind: "audio", PublishedExercise: { } audio })
         {
             var attempt = found.Temporary ? guests.Find<ExerciseAttempt>(owner, attemptId)?.Value

@@ -163,7 +163,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
     internal static bool MatchesAnswer(ExerciseAttempt attempt, int[] indices) =>
         indices.Order().SequenceEqual(CorrectIndices(attempt));
 
-    private static void ValidateIndices(int[] indices, int length, bool multiple)
+    internal static void ValidateIndices(int[] indices, int length, bool multiple)
     {
         if (indices.Length == 0 || !multiple && indices.Length != 1 || indices.Distinct().Count() != indices.Length ||
             indices.Any(index => index < 0 || index >= length))

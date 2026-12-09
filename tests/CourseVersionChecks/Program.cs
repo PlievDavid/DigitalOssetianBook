@@ -748,7 +748,7 @@ try
         try
         {
             var fallback = System.Net.WebUtility.HtmlDecode(await http.GetStringAsync(url + "/exercises", ct));
-            Check(fallback.Split("Количество заданий недоступно").Length == 9 && fallback.Contains("href=\"/grouping\""),
+            Check(fallback.Split("Количество заданий недоступно").Length == 10 && fallback.Contains("href=\"/grouping\""),
                 "Сбой подсчёта скрыл ссылки или показал ложные нули");
         }
         finally
@@ -758,7 +758,7 @@ try
         var browser = new ProcessStartInfo("node") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         browser.ArgumentList.Add("tests/courses-v2-browser.cjs"); browser.Environment["ADAM_TEST_URL"] = url;
         browser.Environment["ADAM_COURSE_FIXTURE"] = JsonSerializer.Serialize(new { owner = owner.Email, learner = learner.Email, other = other.Email, password, phraseId = phrase.Id, tokens = LearningService.ParseTokens(phrase.TokensJson), expected = phrase.OssetianAnswer,
-            practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id, previewMatchingId = previewMatching, previewDialogueId = previewDialogue, previewGroupingId = previewGrouping, archiveBookId = archiveBrowserBook.Id,
+            practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id, choiceBlockId = practiceBlocks.Single(x => x.Kind == "choice").Id, previewMatchingId = previewMatching, previewDialogueId = previewDialogue, previewGroupingId = previewGrouping, archiveBookId = archiveBrowserBook.Id,
             admin = browserAdmin.Email, phraseTitle = phrase.RussianPrompt, missingAudioId = audioExercise.Id, playableAudioId = playable.Id, audioPath = playable.AudioPath });
         using var process = Process.Start(browser)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();

@@ -59,6 +59,26 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
         && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
     }
+    const choiceContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const choicePage = await choiceContext.newPage();
+    try {
+      await login(choicePage, fixture.learner);
+      await choicePage.goto(base + '/courses/' + fixture.practiceCourseId);
+      const start = await api(choicePage, `/courses/${fixture.practiceCourseId}/lessons/${fixture.practiceLessonId}/sessions`, 'POST', {});
+      check(start.status === 200, 'Не удалось открыть курс с выбором вариантов');
+      await choicePage.goto(base + `/courses/sessions/${start.data.id}?block=${fixture.choiceBlockId}`);
+      const checkboxes = choicePage.locator('#listening-options input[type=checkbox]');
+      await checkboxes.nth(0).check();
+      await checkboxes.nth(1).check();
+      await choicePage.getByRole('button', { name: 'Проверить ответ' }).click();
+      await choicePage.locator('#listening-result.is-incorrect').waitFor();
+      await choicePage.reload();
+      await choicePage.locator('#listening-result.is-incorrect').waitFor();
+      check(await checkboxes.nth(0).isChecked() && await checkboxes.nth(1).isChecked() && !await checkboxes.nth(2).isChecked(),
+        'После перезагрузки урока не восстановились галочки ответа');
+      check(await choicePage.locator('#listening-options .is-wrong').getByText('Первый', { exact: true }).isVisible(),
+        'После перезагрузки урока не восстановилась подсветка неверного варианта');
+    } finally { await choiceContext.close(); }
     const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
     const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
     await deleteBook.waitFor();
@@ -433,6 +453,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.locator('#InteriorImage').setInputFiles({ name: 'illustration.png', mimeType: 'image/png', buffer: Buffer.from(pictureBytes, 'base64') });
       await cropOpen.click();
       const bookCrop = crop.locator('#picture-crop-frame');
+      await crop.getByText('400 × 200 пикселей', { exact: true }).waitFor();
       await bookCrop.focus();
       await bookCrop.press('Shift+ArrowLeft');
       await crop.getByRole('button', { name: 'Применить обрезку' }).click();
@@ -557,8 +578,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await frame.press('ArrowRight');
     const adjustedFrame = await frame.boundingBox();
     check(adjustedFrame.width < originalFrame.width && adjustedFrame.x > originalFrame.x, 'Клавиатура не перемещает и не изменяет квадрат');
-    await frame.scrollIntoViewIfNeeded();
-    const handle = await frame.locator('.cs-crop-handle').boundingBox();
+    const resizeHandle = frame.locator('.cs-crop-handle');
+    await resizeHandle.hover();
+    const handle = await resizeHandle.boundingBox();
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
     await page.mouse.move(handle.x + handle.width / 2 - 24, handle.y + handle.height / 2 - 24);
@@ -843,7 +865,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const courseMeter = contents.getByRole('progressbar', { name: 'Прогресс по курсу' });
     await drawerToggle.click();
     check(await courseMeter.evaluate(el => el.value === 1 && el.max === 2), 'Общий прогресс не учитывает частично пройденный урок');
-    const lessonMeter = contents.getByRole('button', { name: /Первый урок\. Пройдено 1 из 2 блоков/ }).locator('.cv-drawer-lesson-meter');
+    const lessonMeter = contents.getByRole('button', { name: /Первый урок\. Пройдено 1 из 2 блоков/ });
     check(await lessonMeter.evaluate(el => el.style.getPropertyValue('--cv-lesson-fill') === '50%'), 'Шкала урока не заполнена наполовину');
     await contents.screenshot({ path: path.join(out, 'drawer-progress-phone.png'), animations: 'disabled' });
     await student.keyboard.press('Escape');
@@ -1107,7 +1129,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('link', { name: 'Материалы упражнений', exact: true }).click();
     await page.waitForURL(url => url.pathname === '/editor');
     await page.getByRole('heading', { name: 'Что вы хотите добавить?' }).waitFor();
-    check(await page.locator('.editor-choices > a').count() === 10 &&
+    check(await page.locator('.editor-choices > a').count() === 11 &&
       await page.locator('.editor-choices a[href="/editor/new/grouping"]').isVisible(), 'При объединении потерялись типы материалов');
     await page.screenshot({ path: path.join(out, 'materials-wide.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1277,6 +1299,23 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await shared.locator('#exercise-result.is-correct').waitFor();
     const nextShared = shared.getByRole('button', { name: 'Продолжить', exact: true });
     await nextShared.click();
+
+    const sharedTiles = shared.locator('#exercise-tiles');
+    for (const word of ['Ӕ', 'Б', 'Ӕ'])
+      await sharedTiles.getByRole('button', { name: word, exact: true }).first().click();
+    await shared.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+    await shared.locator('#exercise-result.is-correct').waitFor();
+    await nextShared.click();
+
+    const choiceOptions = shared.locator('#listening-options input[type=checkbox]');
+    await choiceOptions.nth(1).check();
+    await choiceOptions.nth(2).check();
+    await shared.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+    await shared.locator('#listening-result.is-correct').waitFor();
+    await nextShared.click();
+
+    await shared.locator('.cv-word-flip').click();
+    await shared.locator('.cv-word-continue').click();
 
     const match = (side, name) => shared.locator('#matching-' + side).getByRole('button', { name, exact: true });
     await match('left', 'А').click();

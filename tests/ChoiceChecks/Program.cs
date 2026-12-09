@@ -36,6 +36,18 @@ static class ChoiceChecks
         Require(!Answered(await engine.AnswerGuest(owner, guest.Attempt.Id, 0, ct, "choice")).Correct);
         Require(services.Progress.CompleteCalls == 1);
 
+        var coursePlayer = new LearningService(services.Catalog, services.Progress, services.Guests);
+        var singleCourseAttempt = ListeningService.CreateSnapshot(choice, userId, "choice")!;
+        singleCourseAttempt.TokensJson = singleCourseAttempt.OptionsJson;
+        singleCourseAttempt.LessonRunId = Guid.NewGuid();
+        await services.Progress.CreateAttempt(singleCourseAttempt, ct);
+        var invalidRejected = false;
+        try { await coursePlayer.Answer(userId, singleCourseAttempt.Id, [0, 1], ct, withinLesson: true); }
+        catch (ArgumentException) { invalidRejected = true; }
+        Require(invalidRejected && singleCourseAttempt.CompletedAt is null);
+        Require((await coursePlayer.Answer(userId, singleCourseAttempt.Id, [1], ct, withinLesson: true))?.Correct == true);
+        Require(singleCourseAttempt.DraftIndicesJson == "[1]");
+
         var multiple = new Exercise { Kind = "choice", RussianPrompt = "Отметьте верные варианты",
             OptionsJson = """["А","Б","В"]""", CorrectOption = 0, AlternativesJson = "[0,2]", Published = true };
         services.Catalog.Add(multiple);

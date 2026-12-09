@@ -68,12 +68,13 @@ sealed class MemoryProgress : IProgressRepository
         a.DraftIndicesJson = indicesJson;
         return Task.FromResult(true);
     }
-    public Task<bool> CompleteAttempt(Guid userId, Guid attemptId, string answer, bool correct, CancellationToken ct = default)
+    public Task<bool> CompleteAttempt(Guid userId, Guid attemptId, string answer, bool correct, CancellationToken ct = default, string? submittedIndicesJson = null)
     {
         if (!Attempts.TryGetValue(attemptId, out var a) || a.UserId != userId || a.CompletedAt != null) return Task.FromResult(false);
         CompleteCalls++;
         a.SubmittedAnswer = answer;
         a.Correct = correct;
+        a.DraftIndicesJson = submittedIndicesJson ?? a.DraftIndicesJson;
         a.CompletedAt = DateTimeOffset.UtcNow;
         return Task.FromResult(true);
     }
