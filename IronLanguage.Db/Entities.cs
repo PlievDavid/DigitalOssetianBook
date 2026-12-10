@@ -61,7 +61,7 @@ public sealed class Exercise
     public string WordIdsJson { get; set; } = "[]";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; }
-    public string? IllustrationPath { get; set; } // необязательная иллюстрация перед заданием
+    public string IllustrationsJson { get; set; } = "[]"; // необязательные иллюстрации перед заданием
     public bool Published { get; set; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
@@ -125,7 +125,7 @@ public sealed class ExerciseAttempt
     public string RussianPrompt { get; set; } = "";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; }
-    public string? IllustrationPath { get; set; }
+    public string IllustrationsJson { get; set; } = "[]";
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
     public string DraftIndicesJson { get; set; } = "[]";
     public DateTimeOffset? CompletedAt { get; set; }

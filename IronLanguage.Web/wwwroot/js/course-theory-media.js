@@ -35,11 +35,11 @@ export function renderTheoryMedia(media, node, framed = false) {
   return figure;
 }
 
-export function renderTheoryGallery(items, node) {
+export function renderTheoryGallery(items, node, label = 'Изображения к объяснению') {
   if (!items.length) return null;
   if (items.length === 1) return renderTheoryMedia(items[0], node);
   const gallery = node('section', null, 'cv-theory-gallery');
-  gallery.setAttribute('aria-label', 'Изображения к объяснению');
+  gallery.setAttribute('aria-label', label);
   gallery.setAttribute('aria-roledescription', 'карусель');
 
   const slide = node('div', null, 'cv-theory-gallery-slide');
@@ -101,8 +101,80 @@ export function authorTheoryMedia(items, node) {
     url: '/api/v1/author/theory-media/' + encodeURIComponent(media.file) })), node);
 }
 
-export function editTheoryMedia(courseId, initial, update, { node, action, iconButton, field, actions, busy }) {
-  const items = [...initial];
+export function illustrationGallery(items, node) {
+  if (!items?.length) return null;
+  return renderTheoryGallery(items.map(media => ({ ...media, url: '/media/illustrations/' + encodeURIComponent(media.file) })),
+    node, 'Иллюстрации к заданию');
+}
+
+function helpersWithDefaults(helpers) {
+  const node = (tag, text, cls) => {
+    const element = document.createElement(tag);
+    if (text != null && text !== '') element.textContent = text;
+    if (cls) element.className = cls;
+    return element;
+  };
+  const iconPaths = {
+    plus: 'M12 5v14M5 12h14', up: 'M12 19V5m-6 6 6-6 6 6', down: 'M12 5v14m-6-6 6 6 6-6',
+    close: 'M6 6l12 12M18 6 6 18', dots: 'M5 12h.01M12 12h.01M19 12h.01'
+  };
+  const icon = name => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('d', iconPaths[name] || iconPaths.dots);
+    svg.append(path);
+    return svg;
+  };
+  const button = (text, handler, cls = '') => {
+    const element = node('button', text, cls);
+    element.type = 'button';
+    if (handler) element.addEventListener('click', handler);
+    return element;
+  };
+  const action = (label, handler, glyph, cls = 'cs-action') => {
+    const element = button('', handler, cls);
+    if (glyph) element.append(icon(glyph));
+    element.append(node('span', label));
+    return element;
+  };
+  const iconButton = (label, handler, glyph = 'dots') => {
+    const element = button('', handler, 'cs-icon');
+    element.setAttribute('aria-label', label);
+    element.title = label;
+    element.append(icon(glyph));
+    return element;
+  };
+  const actions = (...items) => {
+    const wrapper = node('div', null, 'cv-actions');
+    wrapper.append(...items.filter(Boolean));
+    return wrapper;
+  };
+  const field = (label, value, oninput, options = {}) => {
+    const wrapper = node('label', null, 'cv-field');
+    wrapper.append(node('span', label));
+    const input = document.createElement(options.multiline ? 'textarea' : options.values ? 'select' : 'input');
+    input.setAttribute('aria-label', label);
+    if (!options.values) input.spellcheck = false;
+    if (options.values) options.values.forEach(option => {
+      const item = node('option', option.label ?? option);
+      item.value = option.value ?? option;
+      input.append(item);
+    });
+    input.value = value ?? '';
+    if (options.max) input.maxLength = options.max;
+    input.addEventListener(options.values ? 'change' : 'input', () => oninput(input.value));
+    wrapper.append(input);
+    return wrapper;
+  };
+  return { node, action, iconButton, field, actions, busy: () => {}, ...helpers };
+}
+
+function mediaEditor(options) {
+  const { initial, uploadUrl, previewUrl, allowVideo = false, limit = 10, heading, help, defaultAlignment = 'left', update } = options;
+  const { node, action, iconButton, field, actions, busy } = helpersWithDefaults(options.helpers);
+  const items = initial.map(item => ({ ...item }));
   const section = node('section', null, 'cs-theory-media');
   const cropEditor = node('div', null, 'cs-crop-editor');
   const metadata = node('div', null, 'cs-theory-media-fields');
@@ -113,33 +185,32 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
   input.hidden = true;
   const progress = node('progress');
   progress.max = 100;
-  progress.setAttribute('aria-label', 'Загрузка вложения');
+  progress.setAttribute('aria-label', 'Загрузка изображения');
   progress.hidden = true;
   let request, cropping;
   const choose = action('', () => input.click(), 'plus', 'cs-save-button');
   const cancel = action('Отменить загрузку', () => request?.abort());
   cancel.hidden = true;
-  section.append(node('h3', 'Изображения или видео'),
-    node('p', 'До 10 изображений по 5 МБ или одно видео до 80 МБ. Для публикации блока нужен текст или вложение.', 'cs-help'),
+  section.append(node('h3', heading), node('p', help, 'cs-help'),
     input, actions(choose, cancel), cropEditor, progress, feedback, metadata);
 
   function sync() { update(items.map(media => ({ ...media }))); }
 
   function draw(focusIndex) {
     metadata.replaceChildren();
-    const hasVideo = videoPattern.test(items[0]?.file);
-    input.accept = items.length ? '.jpg,.jpeg,.png,.webp' : '.jpg,.jpeg,.png,.webp,.mp4,.webm';
-    choose.querySelector('span').textContent = items.length ? 'Добавить изображение' : 'Выбрать файл';
-    choose.disabled = hasVideo || items.length >= 10 || Boolean(request);
-    choose.hidden = hasVideo || items.length >= 10;
+    const hasVideo = allowVideo && videoPattern.test(items[0]?.file);
+    input.accept = allowVideo && !items.length ? '.jpg,.jpeg,.png,.webp,.mp4,.webm' : '.jpg,.jpeg,.png,.webp';
+    choose.querySelector('span').textContent = items.length ? 'Добавить изображение' : 'Выбрать изображение';
+    choose.disabled = hasVideo || items.length >= limit || Boolean(request);
+    choose.hidden = hasVideo || items.length >= limit;
     items.forEach((media, index) => {
-      const video = videoPattern.test(media.file);
+      const video = allowVideo && videoPattern.test(media.file);
       const group = node('div', null, 'cs-theory-media-item');
       const name = video ? 'Видео' : 'Изображение ' + (index + 1);
       group.tabIndex = -1;
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', name);
-      const figure = authorTheoryMedia([{ ...media, caption: '' }], node);
+      const figure = renderTheoryMedia({ ...media, video, caption: '', url: previewUrl(media.file) }, node);
       const fields = node('div', null, 'cs-theory-media-item-fields');
       const caption = field('Подпись (необязательно)', media.caption, value => {
         media.caption = value;
@@ -147,7 +218,7 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
       }, { max: 300 });
       fields.append(caption);
       if (!video) {
-        const alignment = field('Положение изображения', media.alignment || 'left', value => {
+        const alignment = field('Положение изображения', media.alignment || defaultAlignment, value => {
           media.alignment = value;
           sync();
           figure.dataset.alignment = value;
@@ -173,11 +244,11 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
       up.disabled = index === 0;
       down.disabled = index === items.length - 1;
       const crop = video ? null : action('Обрезать изображение', () => editCrop(index));
-      const remove = iconButton('Убрать вложение', () => {
+      const remove = iconButton('Убрать изображение', () => {
         items.splice(index, 1);
         sync();
         draw(Math.min(index, items.length - 1));
-        status('Вложение убрано из черновика.');
+        status('Изображение убрано.');
       }, 'close');
       group.append(actions(items.length > 1 ? up : null, items.length > 1 ? down : null, crop, remove));
       metadata.append(group);
@@ -194,14 +265,14 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
     const file = input.files[0];
     input.value = '';
     if (!file || request || cropping) return;
-    const video = videoPattern.test(file.name);
-    if (!video && !imagePattern.test(file.name)) { status('Выберите JPEG, PNG, WebP, MP4 или WebM.', true); return; }
-    if (items.length >= 10 || (items.length && (video || videoPattern.test(items[0].file)))) {
-      status('Добавьте изображения или оставьте одно видео.', true);
+    const video = allowVideo && videoPattern.test(file.name);
+    if (!video && !imagePattern.test(file.name)) { status('Выберите JPEG, PNG или WebP.', true); return; }
+    if (items.length >= limit || (items.length && video)) {
+      status('Добавьте не больше ' + limit + ' изображений.', true);
       return;
     }
     if (file.size === 0 || file.size > (video ? videoLimit : imageLimit)) {
-      status(video ? 'Выберите непустое видео размером до 80 МБ.' : 'Выберите непустое фото размером до 5 МБ.', true);
+      status(video ? 'Выберите непустое видео размером до 80 МБ.' : 'Выберите непустое изображение размером до 5 МБ.', true);
       return;
     }
     uploadFile(file, video);
@@ -209,13 +280,13 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
 
   async function editCrop(index) {
     const media = items[index];
-    if (!media || cropping || request || videoPattern.test(media.file)) return;
+    if (!media || cropping || request || (allowVideo && videoPattern.test(media.file))) return;
     const controller = new AbortController();
     cropping = controller;
     setBusy(true);
     try {
       status('Открываем изображение…');
-      const response = await fetch('/api/v1/author/theory-media/' + encodeURIComponent(media.file), { signal: controller.signal });
+      const response = await fetch(previewUrl(media.file), { signal: controller.signal });
       if (!response.ok) throw new Error('Не удалось открыть изображение для обрезки.');
       const image = await response.blob();
       if (controller.signal.aborted) return;
@@ -247,31 +318,31 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
     const upload = new XMLHttpRequest();
     request = upload;
     setBusy(true);
-    upload.open('POST', `/api/v1/author/courses/${courseId}/theory-media`);
+    upload.open('POST', uploadUrl);
     const token = document.querySelector('#api-antiforgery input[name="__RequestVerificationToken"]')?.value;
     if (token) upload.setRequestHeader('RequestVerificationToken', token);
     cancel.hidden = false;
     progress.hidden = false;
     progress.removeAttribute('value');
     status('Загружаем ' + file.name + '…');
-    upload.upload.addEventListener('progress', e => { if (e.lengthComputable) progress.value = e.loaded / e.total * 100; });
+    upload.upload.addEventListener('progress', event => { if (event.lengthComputable) progress.value = event.loaded / event.total * 100; });
     upload.addEventListener('load', () => {
       let response;
-      try { response = JSON.parse(upload.responseText); } catch { /* A transport error may return an empty response. */ }
+      try { response = JSON.parse(upload.responseText); } catch { /* Транспортная ошибка может вернуть пустой ответ. */ }
       if (upload.status !== 200 || !response?.file) {
         status(response?.error ?? 'Не удалось загрузить файл. Выберите его ещё раз.', true);
         return;
       }
       if (targetIndex == null) {
-        items.push({ file: response.file, caption: '', alt: '' });
+        items.push({ file: response.file, caption: '', alt: '', alignment: defaultAlignment });
         sync();
-        status(video ? 'Видео добавлено.' : 'Фото добавлено.');
+        status(video ? 'Видео добавлено.' : 'Изображение добавлено.');
       } else {
         const media = items[targetIndex] ?? {};
         items[targetIndex] = { file: response.file, caption: media.caption ?? '', alt: cropped ? media.alt ?? '' : '',
-          alignment: video ? null : media.alignment ?? null };
+          alignment: video ? null : media.alignment ?? defaultAlignment };
         sync();
-        status(cropped ? 'Кадр применён.' : video ? 'Видео добавлено.' : 'Фото добавлено.');
+        status(cropped ? 'Кадр применён.' : video ? 'Видео добавлено.' : 'Изображение добавлено.');
       }
     });
     upload.addEventListener('error', () => status('Связь прервалась. Попробуйте загрузить файл ещё раз.', true));
@@ -289,4 +360,26 @@ export function editTheoryMedia(courseId, initial, update, { node, action, iconB
 
   draw();
   return { section, abort: () => { cropping?.abort(); request?.abort(); } };
+}
+
+export function editTheoryMedia(courseId, initial, update, helpers) {
+  return mediaEditor({
+    initial, update, helpers, allowVideo: true, limit: 10,
+    uploadUrl: `/api/v1/author/courses/${courseId}/theory-media`,
+    previewUrl: file => '/api/v1/author/theory-media/' + encodeURIComponent(file),
+    heading: 'Изображения или видео',
+    help: 'До 10 изображений по 5 МБ или одно видео до 80 МБ. Для публикации блока нужен текст или вложение.',
+    defaultAlignment: null
+  });
+}
+
+export function editExerciseMedia(initial, update, busy = () => {}) {
+  return mediaEditor({
+    initial, update, busy, allowVideo: false, limit: 10,
+    uploadUrl: '/editor/illustration-media',
+    previewUrl: file => '/media/illustrations/' + encodeURIComponent(file),
+    heading: 'Иллюстрации задания (необязательно)',
+    help: 'До 10 изображений по 5 МБ. Иллюстрации показываются перед выполнением и не влияют на проверку ответа.',
+    defaultAlignment: 'left'
+  });
 }

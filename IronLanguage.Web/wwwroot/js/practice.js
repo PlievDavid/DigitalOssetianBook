@@ -89,7 +89,7 @@
       play.removeAttribute("aria-busy");
       eyebrow.hidden = !audioFlow; if (audioFlow) eyebrow.textContent = "ПЕРЕВОД";
       $("exercise-prompt").textContent = card.russianPrompt;
-      ux.illustration("exercise-illustration", card.illustrationPath, card.russianPrompt);
+      ux.illustration("exercise-illustration", card.illustrations, card.russianPrompt);
       tilesBlock.hidden = audioFlow; stepsBlock.hidden = !audioFlow;
       hint.hidden = true;
       submit.hidden = audioFlow; submit.textContent = "Проверить ответ";

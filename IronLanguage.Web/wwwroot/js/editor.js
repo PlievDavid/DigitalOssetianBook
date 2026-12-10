@@ -488,20 +488,31 @@
     render();
   }
 
-  const illustrationInput = document.getElementById('IllustrationImage');
-  if (illustrationInput) {
-    let illustrationUrl;
-    illustrationInput.addEventListener('change', event => {
-      if (illustrationUrl) URL.revokeObjectURL(illustrationUrl);
-      const file = event.target.files[0];
-      const preview = document.getElementById('editor-illustration-preview');
-      const label = document.getElementById('editor-illustration-file-name');
-      if (label) label.textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toLocaleString('ru', { maximumFractionDigits: 1 })} МБ` : 'Файл не выбран';
-      illustrationUrl = file ? URL.createObjectURL(file) : null;
-      if (preview) {
-        preview.hidden = !file;
-        if (illustrationUrl) preview.src = illustrationUrl; else preview.removeAttribute('src');
-      }
+  const illustrationRoot = document.getElementById('editor-illustration-media');
+  if (illustrationRoot) {
+    const form = formRoot.querySelector('form');
+    const hidden = document.getElementById('ExerciseIllustrationsJson');
+    if (!form || !hidden) return;
+    let initial = [];
+    try { initial = JSON.parse(hidden.value || '[]'); } catch { initial = []; }
+    let uploading = false;
+    form.addEventListener('submit', event => {
+      if (!uploading) return;
+      event.preventDefault();
+      form.setAttribute('aria-busy', 'true');
+    });
+    import('/js/course-theory-media.js').then(({ editExerciseMedia }) => {
+      const editor = editExerciseMedia(initial, items => {
+        hidden.value = JSON.stringify(items);
+      }, busy => {
+        uploading = busy;
+        form.toggleAttribute('data-busy', busy);
+        if (busy) form.setAttribute('aria-busy', 'true');
+        else { form.removeAttribute('aria-busy'); form.removeAttribute('data-busy'); }
+      });
+      illustrationRoot.append(editor.section);
+    }).catch(() => {
+      illustrationRoot.querySelector('noscript')?.remove();
     });
   }
 })();

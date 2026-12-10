@@ -6,7 +6,7 @@ namespace IronLanguage.Web.Services;
 public sealed record GroupingTile(int Index, string Text, int? Group, bool Solved);
 public sealed record GroupingLinkedWord(Guid Id, string Ossetian, string Russian);
 public sealed record GroupingBoard(Guid SessionId, Guid MaterialId, int Version, string Title,
-    string[] Groups, GroupingTile[] Tiles, int Placed, int Total, bool Finished, GroupingLinkedWord[] Words, string? IllustrationPath = null);
+    string[] Groups, GroupingTile[] Tiles, int Placed, int Total, bool Finished, GroupingLinkedWord[] Words, IllustrationMedia[]? Illustrations = null);
 public sealed record GroupingCheck(bool Correct, int Placed, int Total, bool Finished, GroupingTile[] Tiles);
 
 public sealed class GroupingService(ICatalogRepository catalog, GuestLearningStore guests)
@@ -54,7 +54,7 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
         return new GroupingState
         {
             MaterialId = materialId, Version = version, Title = payload.Title,
-            IllustrationPath = payload.IllustrationPath,
+            Illustrations = payload.Illustrations,
             Groups = [.. payload.Groups],
             WordIds = [.. (payload.WordIds ?? [])],
             Texts = [.. order.Select(index => payload.Words[index].Text)],
@@ -119,7 +119,7 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
 
     internal static GroupingBoard Board(Guid sessionId, GroupingState state, GroupingLinkedWord[] words) => new(
         sessionId, state.MaterialId, state.Version, state.Title,
-        [.. state.Groups], Tiles(state), state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, words, state.IllustrationPath);
+        [.. state.Groups], Tiles(state), state.Placed, state.Texts.Length, state.Placed == state.Texts.Length, words, state.Illustrations);
 
     private static void Shuffle<T>(List<T> values)
     {
@@ -135,7 +135,7 @@ public sealed class GroupingService(ICatalogRepository catalog, GuestLearningSto
         public Guid MaterialId { get; init; }
         public int Version { get; init; }
         public string Title { get; init; } = "";
-        public string? IllustrationPath { get; init; }
+        public IllustrationMedia[]? Illustrations { get; init; }
         public string[] Groups { get; init; } = [];
         public Guid[] WordIds { get; init; } = [];
         public string[] Texts { get; init; } = [];

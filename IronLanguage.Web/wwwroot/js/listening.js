@@ -43,7 +43,7 @@
       card = data.card; attemptId = data.attemptId;
       chosenIndex = null; answer = null; submitted = false; audioReady = false;
       question.textContent = card.question;
-      ux.illustration("listening-illustration", card.illustrationPath, card.question);
+      ux.illustration("listening-illustration", card.illustrations, card.question);
       list.hidden = true; play.hidden = false;
       status.textContent = ""; result.textContent = ""; result.className = "";
       transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";

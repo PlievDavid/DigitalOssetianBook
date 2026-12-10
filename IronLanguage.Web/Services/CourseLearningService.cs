@@ -36,7 +36,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         b.Kind, Text = b.Kind == "theory" ? b.Text : null, RichText = b.Kind == "theory" ? b.RichText : null, b.MaterialId,
         theoryFiles = b.Attachments().Select(media => media.File).Order(StringComparer.Ordinal),
         exercise = b.PublishedExercise is not { } e ? null : new { e.RussianPrompt, e.OssetianAnswer, e.TokensJson,
-            e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath, e.IllustrationPath },
+            e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath, e.IllustrationsJson },
         activity = b.PublishedActivity?.PayloadJson
     }, CourseAuthoringService.JsonOptions);
     private async Task<Dictionary<Guid, (bool Done, Guid? Attempt)>> Credits(Guid course, CourseVersion version, Guid? user, Guid owner, CancellationToken ct) =>

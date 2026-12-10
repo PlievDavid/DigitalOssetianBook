@@ -732,7 +732,8 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("IllustrationPath")
+                    b.Property<string>("IllustrationsJson")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Kind")
@@ -818,7 +819,8 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("IllustrationPath")
+                    b.Property<string>("IllustrationsJson")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<Guid?>("LessonRunId")

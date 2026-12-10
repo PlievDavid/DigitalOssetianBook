@@ -10,7 +10,7 @@
     <div id="exercise-play" class="exercise-play" hidden>
         <div class="exercise-play-body">
         <a id="exercise-back" class="back-link" href="@(isAudio ? "/audio-puzzles" : "/translate")" hidden="@(ViewData["LessonStartUrl"] is not null || ViewData["EmbeddedExercise"] is not null)">← К списку</a>
-        <figure id="exercise-illustration" class="exercise-illustration" hidden><img alt="" /></figure>
+        <div id="exercise-illustration" class="exercise-illustration" hidden></div>
         <span id="exercise-eyebrow" class="eyebrow" hidden></span>
         <h2 id="exercise-prompt"></h2>
         <p id="exercise-instruction">@(isAudio ? "Прослушайте запись и выбирайте слова по одному. Неверный вариант можно заменить другим." : "Соберите осетинскую фразу из слов ниже.")</p>
