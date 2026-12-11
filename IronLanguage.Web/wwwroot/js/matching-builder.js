@@ -51,9 +51,10 @@
     el('PairsText').value = pairs.map(p => `${p.left} | ${p.right}`).join('\n');
     el('DistractorsText').value = distractors.join('\n');
   };
-  const field = (value, onInput, placeholder, ariaLabel) => {
+  const field = (value, onInput, placeholder, ariaLabel, spellcheck = true) => {
     const input = document.createElement('input');
     input.dataset.ossetian = ''; input.value = value; input.maxLength = 200;
+    if (!spellcheck) input.dataset.spellcheck = 'off';
     input.placeholder = placeholder; input.autocomplete = 'off';
     input.setAttribute('aria-label', ariaLabel);
     input.addEventListener('input', () => onInput(input.value));
@@ -80,7 +81,7 @@
       row.append(
         field(pair.left, value => { pairs[i].left = value; sync(); }, 'Слово', `Левое слово ${i + 1}`),
         element('span', '—', 'builder-pair-separator'),
-        field(pair.right, value => { pairs[i].right = value; sync(); }, 'Его пара', `Правая часть пары ${i + 1}`));
+        field(pair.right, value => { pairs[i].right = value; sync(); }, 'Его пара', `Правая часть пары ${i + 1}`, false));
       card.append(row); container.append(card);
     });
   };
@@ -91,7 +92,7 @@
     distractors.forEach((value, i) => {
       const row = element('div', undefined, 'builder-answer-row');
       const label = element('label', `Слово ${i + 1}`);
-      label.append(field(value, next => { distractors[i] = next; sync(); }, 'Отвлекающее слово', `Отвлекающее слово ${i + 1}`));
+      label.append(field(value, next => { distractors[i] = next; sync(); }, 'Отвлекающее слово', `Отвлекающее слово ${i + 1}`, false));
       row.append(label);
       const remove = button('×', () => { distractors.splice(i, 1); renderDistractors(); el('add-distractor').focus(); }, `Удалить отвлекающее слово ${i + 1}`);
       remove.disabled = false; row.append(remove); container.append(row);

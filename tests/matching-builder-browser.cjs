@@ -33,6 +33,9 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       await page.locator('#builder-pairs article input').nth(1).fill('Привет');
       await page.locator('#builder-pairs article input').nth(2).fill('Нувард дзүуд?');
       await page.locator('#builder-pairs article input').nth(3).fill('Как дела?');
+      // Only the Ossetian left column is checked; Russian answers and distractors are not.
+      assert.equal(await page.locator('#builder-pairs article input').nth(0).getAttribute('data-spellcheck'), null);
+      assert.equal(await page.locator('#builder-pairs article input').nth(1).getAttribute('data-spellcheck'), 'off');
       // letter-keys must work inside pair inputs
       await page.locator('#add-distractor').click();
       await page.locator('#builder-distractors input').fill('Фэн');
@@ -42,6 +45,7 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       await page.locator('#builder-distractors input').fill('До свидания');
       assert.equal(await page.locator('#PairsText').inputValue(), 'Салам | Привет\nНувард дзүуд? | Как дела?');
       assert.equal(await page.locator('#DistractorsText').inputValue(), 'До свидания');
+      assert.equal(await page.locator('#builder-distractors input').getAttribute('data-spellcheck'), 'off');
       // Delete must be disabled below two pairs: with two remaining after delete of the third.
       await page.locator('#add-pair').click();
       await page.locator('#builder-pairs article input').nth(4).fill('Махуыр');
@@ -112,6 +116,6 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       }
     }
     assert.deepEqual(errors, []);
-    console.log('Matching builder: four widths, letter keys, reorder, delete guard, malformed input preservation and recovery, responsive pair row, text 200% passed.');
+    console.log('Matching builder: four widths, letter keys, reorder, delete guard, spellcheck opt-out, malformed input preservation and recovery, responsive pair row, text 200% passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });
