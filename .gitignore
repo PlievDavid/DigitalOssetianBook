@@ -7,9 +7,10 @@
 **/artifacts/
 /IronLanguage.Web/wwwroot/media/
 **/.course-theory-media/
+/IronLanguage.Web/Data/spelling/os.aff
+/IronLanguage.Web/Data/spelling/os.dic
 /.run-*/
 
-IronLanguage.Tests/
 **/*.user
 
 /node_modules/

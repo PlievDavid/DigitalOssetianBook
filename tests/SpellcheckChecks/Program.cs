@@ -4,7 +4,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 
 var checker = new OssetianSpellChecker(
-    new TestEnvironment(AppContext.BaseDirectory),
+    new TestEnvironment(Path.Combine(AppContext.BaseDirectory, "fixtures")),
     NullLogger<OssetianSpellChecker>.Instance);
 
 Check("Известное слово", "фӕндыр", 0);
@@ -12,33 +12,69 @@ Check("Известное слово с заглавной буквы", "Фӕн�
 Check("Латинская æ нормализуется", "фæндыр", 0);
 Check("Пунктуация и несколько слов", "фӕндыр, къӕбиц! рӕсугъд?", 0);
 Check("Дефисное слово", "фӕндыр-къӕбиц", 0);
+Check("Слово из проектного списка", "кӕ ысты", 0);
 Check("Неизвестное слово", "фӕндырр", 1);
 Check("Неизвестное слово среди известных", "фӕндыр ззз", 1);
 Check("Повтор не дублируется", "фӕндырр фӕндырр", 1);
 
+var repeated = checker.Check(["фӕндырр", "фӕндырр"]);
+Require(repeated.Issues.Count == 1, $"Повтор между текстами: ожидалось одно слово, получено {repeated.Issues.Count}.");
+Require(repeated.Marks.Count == 2, $"Позиции между текстами: ожидалось 2, получено {repeated.Marks.Count}.");
+Require(repeated.Marks[0].Text == 0 && repeated.Marks[1].Text == 1, "Номера текстов в позициях ошибок не совпадают.");
+
 var manyUnknown = string.Join(' ', Enumerable.Range(0, 60)
     .Select(index => "ззз" + new string((char)('а' + index % 32), index / 32 + 1)));
-var limited = checker.CheckTexts([manyUnknown]);
-Require(limited.Count == 50, $"Ограничение количества слов: ожидалось 50, получено {limited.Count}.");
+var limited = checker.Check([manyUnknown]);
+Require(limited.Issues.Count == 50, $"Ограничение количества слов: ожидалось 50, получено {limited.Issues.Count}.");
 
-var issue = checker.CheckTexts(["фӕндырр"]).Single();
+var manyMarks = string.Join(' ', Enumerable.Range(0, 600)
+    .Select(index => "ззз" + new string((char)('а' + index % 32), index / 32 + 1)));
+Require(checker.Check([manyMarks]).Marks.Count == 500, "Ограничение количества позиций не сработало.");
+
+var issue = checker.Check(["фӕндырр"]).Issues.Single();
 Require(issue.Suggestions.Count > 0, "Для неизвестного слова не предложены варианты.");
+var longIssue = checker.Check([new string('а', 200)]).Issues.Single();
+Require(longIssue.Suggestions.Count == 0, "Для очень длинного слова не должны строиться подсказки.");
 
 var markedText = "фӕндырр, фӕндыр, ззз";
-var marks = checker.FindMarks(markedText);
+var marks = checker.Check([markedText]).Marks;
 Require(marks.Count == 2, $"Позиции ошибок: ожидалось 2, получено {marks.Count}.");
 Require(markedText.Substring(marks[0].Start, marks[0].Length) == "фӕндырр", "Первая позиция указывает на неверное слово.");
 Require(markedText.Substring(marks[1].Start, marks[1].Length) == "ззз", "Вторая позиция указывает на неверное слово.");
 
-var latinMarks = checker.FindMarks("фæндырр фæндыр");
+var latinMarks = checker.Check(["фæндырр фæндыр"]).Marks;
 Require(latinMarks.Count == 1, "Позиции с латинской æ: ожидалась одна ошибка.");
 Require(latinMarks[0] is { Start: 0, Length: 7 }, "Позиция с латинской æ не совпадает с исходным текстом.");
+
+var missingRoot = Path.Combine(Path.GetTempPath(), "spellcheck-missing-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(missingRoot);
+try
+{
+    var missing = new OssetianSpellChecker(
+        new TestEnvironment(missingRoot),
+        NullLogger<OssetianSpellChecker>.Instance);
+    var missingReport = missing.Check(["фӕндырр"]);
+    Require(missingReport.Issues.Count == 0 && missingReport.Marks.Count == 0, "Без словаря проверка должна быть отключена.");
+}
+finally
+{
+    Directory.Delete(missingRoot, recursive: true);
+}
+
+try
+{
+    checker.Check(["фӕндырр"], new CancellationToken(canceled: true));
+    throw new Exception("Отмена проверки не сработала.");
+}
+catch (OperationCanceledException)
+{
+}
 
 Console.WriteLine("Spellcheck checks passed.");
 
 void Check(string name, string text, int expected)
 {
-    var issues = checker.CheckTexts([text]);
+    var issues = checker.Check([text]).Issues;
     Require(issues.Count == expected, $"{name}: ожидалось {expected}, получено {issues.Count}: {string.Join(", ", issues.Select(issue => issue.Word))}.");
 }
 

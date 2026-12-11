@@ -6,7 +6,9 @@ namespace IronLanguage.Web.Services;
 
 public sealed record SpellcheckIssue(string Word, IReadOnlyList<string> Suggestions);
 
-public sealed record SpellcheckMark(int Start, int Length);
+public sealed record SpellcheckMark(int Text, int Start, int Length);
+
+public sealed record SpellcheckReport(IReadOnlyList<SpellcheckIssue> Issues, IReadOnlyList<SpellcheckMark> Marks);
 
 /// <summary>
 /// Проверка осетинской орфографии по словарю Hunspell. Словарь загружается один раз
@@ -16,70 +18,90 @@ public sealed class OssetianSpellChecker
 {
     private const int MaxIssues = 50;
     private const int MaxMarks = 500;
+    private const int MaxSuggestionLength = 64;
     private readonly Lazy<WordList?> _words;
+    private readonly Lazy<HashSet<string>> _projectWords;
     private readonly ILogger<OssetianSpellChecker> _logger;
 
     public OssetianSpellChecker(IWebHostEnvironment environment, ILogger<OssetianSpellChecker> logger)
     {
         _logger = logger;
         _words = new Lazy<WordList?>(() => Load(environment), LazyThreadSafetyMode.ExecutionAndPublication);
-    }
-
-    public IReadOnlyList<SpellcheckIssue> CheckTexts(IEnumerable<string?> texts)
-    {
-        var words = _words.Value;
-        if (words is null) return [];
-
-        var issues = new List<SpellcheckIssue>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var text in texts)
-        {
-            foreach (var token in Tokenize(text))
-            {
-                var word = OssetianText.FixAe(token.Value).Normalize(NormalizationForm.FormC);
-                if (word.Length == 0 || !seen.Add(word)) continue;
-                if (IsKnown(words, word)) continue;
-
-                issues.Add(new SpellcheckIssue(word, Suggest(words, word)));
-                if (issues.Count >= MaxIssues) return issues;
-            }
-        }
-
-        return issues;
+        _projectWords = new Lazy<HashSet<string>>(() => LoadProjectWords(environment), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>
-    /// Возвращает позиции всех слов с ошибками в исходном тексте. Клиент использует их,
-    /// чтобы подчеркнуть слова прямо в поле, не повторяя правила токенизации.
+    /// Проверяет несколько текстов за один проход. Возвращает уникальные слова
+    /// и все позиции ошибок с номером исходного текста. Общие лимиты: 50 уникальных
+    /// слов и 500 позиций на запрос.
     /// </summary>
-    public IReadOnlyList<SpellcheckMark> FindMarks(string? text)
+    public SpellcheckReport Check(IReadOnlyList<string?> texts, CancellationToken cancellationToken = default)
     {
         var words = _words.Value;
-        if (words is null) return [];
+        if (words is null) return new SpellcheckReport([], []);
+        var projectWords = _projectWords.Value;
 
+        var issues = new List<SpellcheckIssue>();
         var marks = new List<SpellcheckMark>();
-        foreach (var token in Tokenize(text))
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var textIndex = 0; textIndex < texts.Count; textIndex++)
         {
-            var word = OssetianText.FixAe(token.Value).Normalize(NormalizationForm.FormC);
-            if (word.Length == 0 || IsKnown(words, word)) continue;
+            foreach (var token in Tokenize(texts[textIndex]))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var word = Normalize(token.Value);
+                if (word.Length == 0 || IsKnown(words, projectWords, word)) continue;
 
-            marks.Add(new SpellcheckMark(token.Start, token.Value.Length));
-            if (marks.Count >= MaxMarks) break;
+                if (seen.Add(word) && issues.Count < MaxIssues)
+                    issues.Add(new SpellcheckIssue(word, Suggest(words, word)));
+
+                if (marks.Count < MaxMarks)
+                    marks.Add(new SpellcheckMark(textIndex, token.Start, token.Value.Length));
+                if (marks.Count >= MaxMarks) return new SpellcheckReport(issues, marks);
+            }
         }
 
-        return marks;
+        return new SpellcheckReport(issues, marks);
     }
 
-    private static bool IsKnown(WordList words, string word) =>
-        words.Check(word) || words.Check(word.ToLowerInvariant());
+    private static string Normalize(string value) =>
+        OssetianText.FixAe(value).Normalize(NormalizationForm.FormC);
+
+    private static bool IsKnown(WordList words, HashSet<string> projectWords, string word) =>
+        projectWords.Contains(word)
+        || projectWords.Contains(word.ToLowerInvariant())
+        || words.Check(word)
+        || words.Check(word.ToLowerInvariant());
+
+    private HashSet<string> LoadProjectWords(IWebHostEnvironment environment)
+    {
+        var path = Path.Combine(environment.ContentRootPath, "Data", "spelling", "project-words.txt");
+        if (!File.Exists(path)) return new HashSet<string>(StringComparer.Ordinal);
+
+        try
+        {
+            return File.ReadLines(path, Encoding.UTF8)
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0 && !line.StartsWith('#'))
+                .Select(Normalize)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception error)
+        {
+            _logger.LogError(error, "Не удалось загрузить проектный список осетинских слов: {Path}", path);
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+    }
 
     private static IReadOnlyList<string> Suggest(WordList words, string word)
     {
+        if (word.Length > MaxSuggestionLength) return [];
+
         var values = words.Suggest(word).ToList();
         var lower = word.ToLowerInvariant();
         if (!string.Equals(lower, word, StringComparison.Ordinal)) values.AddRange(words.Suggest(lower));
         return values
-            .Select(OssetianText.FixAe)
+            .Select(Normalize)
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.Ordinal)
             .Take(3)

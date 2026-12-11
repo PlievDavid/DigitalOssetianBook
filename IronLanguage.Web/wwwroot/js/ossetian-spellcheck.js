@@ -3,6 +3,7 @@
   const DEBOUNCE = 900;
   const SHOWN_ISSUES = 3;
   const states = new WeakMap();
+  let hintCounter = 0;
   const STYLE_PROPERTIES = [
     "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariant",
     "lineHeight", "letterSpacing", "wordSpacing", "textIndent", "textTransform", "textAlign",
@@ -24,21 +25,36 @@
     !node.readOnly;
 
   const hintFor = (field, state) => {
-    if (state.hint?.isConnected) return state.hint;
-    const hint = document.createElement("span");
-    hint.className = "spellcheck-hint";
-    hint.setAttribute("role", "status");
-    hint.setAttribute("aria-live", "polite");
-    hint.hidden = true;
-    (field.closest(".letter-field") || field).insertAdjacentElement("afterend", hint);
-    state.hint = hint;
-    return hint;
+    if (!state.hint?.isConnected) {
+      const hint = document.createElement("span");
+      hint.className = "spellcheck-hint";
+      hint.id = `spellcheck-hint-${++hintCounter}`;
+      hint.setAttribute("role", "status");
+      hint.setAttribute("aria-live", "polite");
+      hint.hidden = true;
+      (field.closest(".letter-field") || field).insertAdjacentElement("afterend", hint);
+      state.hint = hint;
+    }
+    const describedBy = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    if (!describedBy.includes(state.hint.id)) {
+      describedBy.push(state.hint.id);
+      field.setAttribute("aria-describedby", describedBy.join(" "));
+    }
+    return state.hint;
   };
 
   const hideHint = state => {
     if (!state.hint) return;
     state.hint.hidden = true;
     state.hint.textContent = "";
+    const field = state.field;
+    if (field) {
+      const describedBy = (field.getAttribute("aria-describedby") || "")
+        .split(/\s+/)
+        .filter(id => id && id !== state.hint.id);
+      if (describedBy.length) field.setAttribute("aria-describedby", describedBy.join(" "));
+      else field.removeAttribute("aria-describedby");
+    }
   };
 
   const ensureOverlay = (field, state) => {
@@ -209,6 +225,7 @@
     if (!isField(field) || field.dataset.ossetianSpellcheck === "done") return;
     field.dataset.ossetianSpellcheck = "done";
     const state = {
+      field,
       timer: null,
       controller: null,
       hint: null,

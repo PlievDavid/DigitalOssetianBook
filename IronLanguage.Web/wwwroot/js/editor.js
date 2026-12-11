@@ -459,7 +459,7 @@
         const titleHeading = document.createElement('span');
         titleHeading.append(titleLabel.textContent, required);
         titleLabel.replaceChildren(titleHeading);
-        const title = document.createElement('input'); title.value = chapter.title || ''; title.required = true; title.dataset.ossetian = '';
+        const title = document.createElement('input'); title.value = chapter.title || ''; title.required = true; title.dataset.ossetian = ''; title.dataset.spellcheck = 'off';
         title.addEventListener('input', () => { chapter.title = title.value; sync(); }); titleLabel.append(title);
         const textLabel = document.createElement('label'); textLabel.textContent = 'Текст главы';
         const textarea = document.createElement('textarea'); textarea.rows = 8; textarea.required = true; textarea.dataset.ossetian = '';

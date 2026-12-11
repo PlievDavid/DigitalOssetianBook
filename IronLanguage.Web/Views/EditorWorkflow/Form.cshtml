@@ -70,7 +70,7 @@
                     var optionId = $"listening-option-{i + 1}";
                     <div class="editor-listening-option">
                         <label for="@optionId">Вариант @(i + 1)</label>
-                        <input id="@optionId" name="ListeningOptions[@i]" value="@Model.ListeningOptions.ElementAtOrDefault(i)" required maxlength="300" autocomplete="off" data-ossetian />
+                        <input id="@optionId" name="ListeningOptions[@i]" value="@Model.ListeningOptions.ElementAtOrDefault(i)" required maxlength="300" autocomplete="off" data-ossetian data-spellcheck="off" />
                         <label class="editor-correct-option"><input type="radio" name="CorrectOption" value="@(i + 1)" checked="@(Model.CorrectOption == i + 1)" required aria-label="Вариант @(i + 1) — правильный" /> Верный</label>
                         <button type="button" class="editor-icon-button listening-remove" aria-label="Удалить вариант @(i + 1)" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
                     </div>
@@ -80,7 +80,7 @@
                 <template id="listening-option-template">
                     <div class="editor-listening-option">
                         <label></label>
-                        <input required maxlength="300" autocomplete="off" data-ossetian />
+                        <input required maxlength="300" autocomplete="off" data-ossetian data-spellcheck="off" />
                         <label class="editor-correct-option"><input type="radio" name="CorrectOption" required /> Верный</label>
                         <button type="button" class="editor-icon-button listening-remove" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
                     </div>

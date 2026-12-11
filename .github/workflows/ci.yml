@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore IronLanguage.slnx --configfile NuGet.Config
+      - name: Build
+        run: dotnet build IronLanguage.slnx --no-restore -v:quiet
+      - name: Unit tests
+        run: dotnet test IronLanguage.Tests/IronLanguage.Tests.csproj --no-build -v:quiet
+      - name: Spellcheck smoke checks
+        run: dotnet run --project tests/SpellcheckChecks --no-build

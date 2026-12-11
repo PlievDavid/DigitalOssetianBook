@@ -23,7 +23,7 @@
     </div>
     <partial name="_ImageCropDialog" model='("picture-image", "picture-image-preview")' />
     <label class="editor-field">Подпись к картинке
-        <textarea asp-for="PictureCaption" rows="2" maxlength="400" data-ossetian></textarea>
+        <textarea asp-for="PictureCaption" rows="2" maxlength="400" data-ossetian data-spellcheck="off"></textarea>
         <span class="field-help">Необязательно. Ученик увидит подпись под картинкой до ответа.</span>
         <span asp-validation-for="PictureCaption" class="form-error"></span>
     </label>

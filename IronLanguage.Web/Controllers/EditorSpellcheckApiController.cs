@@ -10,23 +10,26 @@ public sealed class EditorSpellcheckApiController(OssetianSpellChecker checker) 
     public sealed record SpellcheckRequest(string[]? Texts);
 
     [HttpPost]
-    public ActionResult Check([FromBody] SpellcheckRequest? request)
+    public ActionResult Check([FromBody] SpellcheckRequest? request, CancellationToken cancellationToken)
     {
         var texts = request?.Texts ?? [];
         if (texts.Length > 200) return BadRequest(new { error = "Слишком много фрагментов для проверки." });
         if (texts.Sum(t => t?.Length ?? 0) > 100000) return BadRequest(new { error = "Текст для проверки слишком большой." });
 
-        var issues = checker.CheckTexts(texts);
-        var marks = texts.SelectMany((text, index) => checker.FindMarks(text)
-            .Select(mark => new { text = index, start = mark.Start, length = mark.Length }));
+        var report = checker.Check(texts, cancellationToken);
         return Ok(new
         {
-            issues = issues.Select(issue => new
+            issues = report.Issues.Select(issue => new
             {
                 word = issue.Word,
                 suggestions = issue.Suggestions
             }),
-            marks
+            marks = report.Marks.Select(mark => new
+            {
+                text = mark.Text,
+                start = mark.Start,
+                length = mark.Length
+            })
         });
     }
 }
