@@ -161,7 +161,7 @@
             @await Html.PartialAsync("_GrammarBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
-        @if (Model.Kind is not ("word" or "book"))
+        @if (Model.Kind is not ("word" or "book" or "picture"))
         {
             <input asp-for="ExerciseIllustrationsJson" type="hidden" />
             <span asp-validation-for="ExerciseIllustrationsJson" class="form-error"></span>

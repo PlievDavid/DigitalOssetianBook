@@ -172,8 +172,17 @@ function helpersWithDefaults(helpers) {
 }
 
 function mediaEditor(options) {
-  const { initial, uploadUrl, previewUrl, allowVideo = false, limit = 10, heading, help, defaultAlignment = 'left', update } = options;
-  const { node, action, iconButton, field, actions, busy } = helpersWithDefaults(options.helpers);
+  const {
+    initial, uploadUrl, previewUrl, allowVideo = false, limit = 10, heading, help,
+    defaultAlignment = 'left', update, busy: busyCallback,
+    addedImageText = allowVideo ? 'Фото добавлено.' : 'Изображение добавлено.',
+    removedText = allowVideo ? 'Вложение убрано из черновика.' : 'Изображение убрано.',
+    removeLabel = allowVideo ? 'Убрать вложение' : 'Убрать изображение',
+    imageNoun = allowVideo ? 'фото' : 'изображение'
+  } = options;
+  const helpers = helpersWithDefaults(options.helpers);
+  const { node, action, iconButton, field, actions } = helpers;
+  const busy = busyCallback ?? helpers.busy;
   const items = initial.map(item => ({ ...item }));
   const section = node('section', null, 'cs-theory-media');
   const cropEditor = node('div', null, 'cs-crop-editor');
@@ -244,11 +253,11 @@ function mediaEditor(options) {
       up.disabled = index === 0;
       down.disabled = index === items.length - 1;
       const crop = video ? null : action('Обрезать изображение', () => editCrop(index));
-      const remove = iconButton('Убрать изображение', () => {
+      const remove = iconButton(removeLabel, () => {
         items.splice(index, 1);
         sync();
         draw(Math.min(index, items.length - 1));
-        status('Изображение убрано.');
+        status(removedText);
       }, 'close');
       group.append(actions(items.length > 1 ? up : null, items.length > 1 ? down : null, crop, remove));
       metadata.append(group);
@@ -266,13 +275,16 @@ function mediaEditor(options) {
     input.value = '';
     if (!file || request || cropping) return;
     const video = allowVideo && videoPattern.test(file.name);
-    if (!video && !imagePattern.test(file.name)) { status('Выберите JPEG, PNG или WebP.', true); return; }
+    if (!video && !imagePattern.test(file.name)) {
+      status(allowVideo ? 'Выберите JPEG, PNG, WebP, MP4 или WebM.' : 'Выберите JPEG, PNG или WebP.', true);
+      return;
+    }
     if (items.length >= limit || (items.length && video)) {
-      status('Добавьте не больше ' + limit + ' изображений.', true);
+      status(allowVideo ? 'Добавьте изображения или оставьте одно видео.' : 'Добавьте не больше ' + limit + ' изображений.', true);
       return;
     }
     if (file.size === 0 || file.size > (video ? videoLimit : imageLimit)) {
-      status(video ? 'Выберите непустое видео размером до 80 МБ.' : 'Выберите непустое изображение размером до 5 МБ.', true);
+      status(video ? 'Выберите непустое видео размером до 80 МБ.' : 'Выберите непустое ' + imageNoun + ' размером до 5 МБ.', true);
       return;
     }
     uploadFile(file, video);
@@ -336,13 +348,13 @@ function mediaEditor(options) {
       if (targetIndex == null) {
         items.push({ file: response.file, caption: '', alt: '', alignment: defaultAlignment });
         sync();
-        status(video ? 'Видео добавлено.' : 'Изображение добавлено.');
+        status(video ? 'Видео добавлено.' : addedImageText);
       } else {
         const media = items[targetIndex] ?? {};
         items[targetIndex] = { file: response.file, caption: media.caption ?? '', alt: cropped ? media.alt ?? '' : '',
           alignment: video ? null : media.alignment ?? defaultAlignment };
         sync();
-        status(cropped ? 'Кадр применён.' : video ? 'Видео добавлено.' : 'Изображение добавлено.');
+        status(cropped ? 'Кадр применён.' : video ? 'Видео добавлено.' : addedImageText);
       }
     });
     upload.addEventListener('error', () => status('Связь прервалась. Попробуйте загрузить файл ещё раз.', true));
@@ -378,8 +390,8 @@ export function editExerciseMedia(initial, update, busy = () => {}) {
     initial, update, busy, allowVideo: false, limit: 10,
     uploadUrl: '/editor/illustration-media',
     previewUrl: file => '/media/illustrations/' + encodeURIComponent(file),
-    heading: 'Иллюстрации задания (необязательно)',
-    help: 'До 10 изображений по 5 МБ. Иллюстрации показываются перед выполнением и не влияют на проверку ответа.',
+    heading: 'Изображения',
+    help: 'До 10 изображений по 5 МБ. Показываются перед выполнением и не влияют на проверку ответа.',
     defaultAlignment: 'left'
   });
 }

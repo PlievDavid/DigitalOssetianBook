@@ -380,8 +380,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         var publishedWords = (await catalog.WordsByIds(selectedIds, ct)).Select(word => word.Id).ToHashSet();
         if (model.Audio is { Length: > 0 } && (model.Audio.Length > 10_000_000 || Path.GetExtension(model.Audio.FileName).ToLowerInvariant() is not (".mp3" or ".ogg" or ".wav")))
             ModelState.AddModelError(nameof(model.Audio), "Выберите MP3, OGG или WAV до 10 МБ.");
-        // Иллюстрации необязательны и общие для всех упражнений, но не для слов и произведений.
-        IllustrationMedia[] exerciseIllustrations = kind is "word" or "book" ? [] : ExerciseIllustrations(model.ExerciseIllustrationsJson);
+        // Иллюстрации необязательны и общие для упражнений, кроме слов, произведений и «Картинки и слова».
+        IllustrationMedia[] exerciseIllustrations = kind is "word" or "book" or "picture" ? [] : ExerciseIllustrations(model.ExerciseIllustrationsJson);
         string? payload = null;
         if (kind == "word")
         {

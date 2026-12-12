@@ -172,7 +172,6 @@ public sealed class EditorFormModel
             model.PictureDistractor1 = p.Distractors.ElementAtOrDefault(0) ?? "";
             model.PictureDistractor2 = p.Distractors.ElementAtOrDefault(1) ?? "";
             model.WordIdsCsv = string.Join(',', p.WordIds);
-            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         else if (kind == "grouping")
         {

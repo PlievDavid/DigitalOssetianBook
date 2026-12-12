@@ -130,7 +130,7 @@
         return element;
       };
       host.append(illustrationGallery(list, node));
-      if (title) host.setAttribute("aria-label", `Иллюстрации к заданию «${title}»`);
+      if (title) host.setAttribute("aria-label", `Изображения к заданию «${title}»`);
     }).catch(() => {});
   }
 
