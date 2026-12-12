@@ -442,7 +442,7 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
         var turn = currentLine is null ? null : material.Turns.SingleOrDefault(x => x.LineNumber == currentLine.Number);
         return new DialogueSessionView(session.Id, session.DialogueId, session.DialogueVersion, session.DialogueTitle,
             finished, lines, turn is null ? null : TurnView(turn, state.TurnAttempts), Counters(session),
-            finished ? Summary(session) : null, []);
+            finished ? Summary(session) : null, [], material.Illustrations);
     }
 
     private static (int Index, DialogueLogEntry[] Consumed) Advance(DialogueMaterial material, int fromNumber)

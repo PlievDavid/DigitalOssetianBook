@@ -18,6 +18,7 @@ window.AdamCourseStudio = async function (ui) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', paths[name] || paths.book); svg.append(p); return svg;
   };
+  const blockIcon = kind => window.AdamBlockIcon ? window.AdamBlockIcon(kind) : icon(kind === 'theory' ? 'text' : 'tiles');
   const action = (label, handler, glyph, cls = 'cs-action') => { const b = button('', handler, cls); if (glyph) b.append(icon(glyph)); b.append(node('span', label)); return b; };
   const iconButton = (label, handler, glyph = 'dots') => { const b = button('', handler, 'cs-icon'); b.setAttribute('aria-label', label); b.title = label; b.append(icon(glyph)); return b; };
   function markRequired(label, control) {
@@ -226,7 +227,7 @@ window.AdamCourseStudio = async function (ui) {
   function addBlock(lesson) {
     modal('Что добавить в урок?', (d, close) => {
       d.append(node('p', 'Чередуйте объяснения с практикой. Порядок можно изменить в любой момент.', 'cs-help'));
-      const choice = (label, description, kind, glyph) => {
+      const choice = (label, description, kind) => {
         const add = material => {
           if (material) return addExerciseBlock(lesson, material);
           const type = material?.kind ?? kind;
@@ -234,10 +235,10 @@ window.AdamCourseStudio = async function (ui) {
           canvas.querySelector('.cs-block-edit input')?.focus();
         };
         const b = button('', () => { close(); if (kind === 'theory') add(); else chooseMaterial(kind, add, true); }, 'cs-block-choice');
-        b.append(icon(glyph), append(node('span'), node('strong', label), node('small', description))); return b;
+        b.append(blockIcon(kind), append(node('span'), node('strong', label), node('small', description))); return b;
       };
-      d.append(choice('Объяснение', 'Правило, пример или короткая инструкция', 'theory', 'text'));
-      Object.entries(exerciseTypes).forEach(([kind, label]) => d.append(choice(label, 'Упражнение из библиотеки', kind, 'tiles')));
+      d.append(choice('Объяснение', 'Правило, пример или короткая инструкция', 'theory'));
+      Object.entries(exerciseTypes).forEach(([kind, label]) => d.append(choice(label, 'Упражнение из библиотеки', kind)));
     });
   }
   function chooseMaterial(kind, select, canChangeType = false) {
@@ -431,7 +432,7 @@ window.AdamCourseStudio = async function (ui) {
     lesson.blocks.forEach((b, bi) => {
       const editing = selectedBlock === b.id;
       const card = node('article', null, `cs-block${editing ? ' cs-block-edit' : ''}`);
-      card.append(append(node('div', null, 'cs-block-head'), append(node('span', null, 'cs-block-type'), icon(b.kind === 'theory' ? 'text' : 'tiles'), node('span', b.kind === 'theory' ? 'Объяснение' : exerciseTypes[b.kind]), node('small', String(bi + 1))), actions(editing ? null : action('Редактировать', () => { selectedBlock = b.id; drawLesson(); canvas.querySelector('.cs-block-edit input')?.focus(); }), iconButton('Действия с блоком ' + (bi + 1), () => blockMenu(lesson, b)))));
+      card.append(append(node('div', null, 'cs-block-head'), append(node('span', null, 'cs-block-type'), blockIcon(b.kind), node('span', b.kind === 'theory' ? 'Объяснение' : exerciseTypes[b.kind]), node('small', String(bi + 1))), actions(editing ? null : action('Редактировать', () => { selectedBlock = b.id; drawLesson(); canvas.querySelector('.cs-block-edit input')?.focus(); }), iconButton('Действия с блоком ' + (bi + 1), () => blockMenu(lesson, b)))));
       if (editing) {
         const done = action('Готово', () => { selectedBlock = null; drawLesson(); save().catch(showError); }, 'check', 'cs-done');
         card.append(requiredField('Заголовок блока', b.title, v => { b.title = v; dirty(); }, { max: 150 }));

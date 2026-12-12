@@ -161,6 +161,12 @@
             @await Html.PartialAsync("_GrammarBuilder", Model)
             <partial name="_EditorWordPicker" model="Model" />
         }
+        @if (Model.Kind is not ("word" or "book" or "picture"))
+        {
+            <input asp-for="ExerciseIllustrationsJson" type="hidden" />
+            <span asp-validation-for="ExerciseIllustrationsJson" class="form-error"></span>
+            <div id="editor-illustration-media"><noscript><p class="field-help">Для добавления иллюстраций включите JavaScript. Сохранённые иллюстрации останутся без изменений.</p></noscript></div>
+        }
         @if (Model.Kind is "word" or "audio" or "listening")
         {
             var audioRequired = Model.Kind is "audio" or "listening";
@@ -212,6 +218,11 @@
 @section Styles {
     @if (Model.Kind == "book") { <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" /> }
     @if (Model.Kind == "grouping") { <link rel="stylesheet" href="~/css/grouping.css" asp-append-version="true" /> }
+    @if (Model.Kind is not ("word" or "book"))
+    {
+        <link rel="stylesheet" href="~/css/courses-v2.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/course-studio.css" asp-append-version="true" />
+    }
 }
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }

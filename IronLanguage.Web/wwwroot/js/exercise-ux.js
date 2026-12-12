@@ -109,5 +109,30 @@
     return entry;
   }
 
-  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card };
+  let galleryModule;
+  const galleryVersions = new WeakMap();
+  function illustration(id, items, title) {
+    const host = document.getElementById(id);
+    if (!host) return;
+    const list = Array.isArray(items) ? items.filter(item => item?.file) : [];
+    const version = (galleryVersions.get(host) || 0) + 1;
+    galleryVersions.set(host, version);
+    host.replaceChildren();
+    host.hidden = list.length === 0;
+    if (!list.length) return;
+    galleryModule ??= import("/js/course-theory-media.js");
+    galleryModule.then(({ illustrationGallery }) => {
+      if (!host.isConnected || galleryVersions.get(host) !== version) return;
+      const node = (tag, text, cls) => {
+        const element = document.createElement(tag);
+        if (text != null) element.textContent = text;
+        if (cls) element.className = cls;
+        return element;
+      };
+      host.append(illustrationGallery(list, node));
+      if (title) host.setAttribute("aria-label", `Изображения к заданию «${title}»`);
+    }).catch(() => {});
+  }
+
+  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, illustration };
 })();

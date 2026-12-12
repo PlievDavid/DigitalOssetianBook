@@ -487,4 +487,32 @@
     formRoot.querySelector('form').addEventListener('submit', sync);
     render();
   }
+
+  const illustrationRoot = document.getElementById('editor-illustration-media');
+  if (illustrationRoot) {
+    const form = formRoot.querySelector('form');
+    const hidden = document.getElementById('ExerciseIllustrationsJson');
+    if (!form || !hidden) return;
+    let initial = [];
+    try { initial = JSON.parse(hidden.value || '[]'); } catch { initial = []; }
+    let uploading = false;
+    form.addEventListener('submit', event => {
+      if (!uploading) return;
+      event.preventDefault();
+      form.setAttribute('aria-busy', 'true');
+    });
+    import('/js/course-theory-media.js').then(({ editExerciseMedia }) => {
+      const editor = editExerciseMedia(initial, items => {
+        hidden.value = JSON.stringify(items);
+      }, busy => {
+        uploading = busy;
+        form.toggleAttribute('data-busy', busy);
+        if (busy) form.setAttribute('aria-busy', 'true');
+        else { form.removeAttribute('aria-busy'); form.removeAttribute('data-busy'); }
+      });
+      illustrationRoot.append(editor.section);
+    }).catch(() => {
+      illustrationRoot.querySelector('noscript')?.remove();
+    });
+  }
 })();

@@ -17,6 +17,7 @@ public sealed class EditorFormModel
     public string LiteraryTranslation { get; set; } = "";
     public bool TranslationReviewed { get; set; }
     public string IllustrationsJson { get; set; } = "[]";
+    public string ExerciseIllustrationsJson { get; set; } = "[]";
     public IFormFile? InteriorImage { get; set; }
     public Guid? IllustrationChapterId { get; set; }
     public int IllustrationAfterLine { get; set; }
@@ -108,6 +109,7 @@ public sealed class EditorFormModel
             model.AlternativesText = string.Join('\n', p.Alternatives);
             model.DistractorsText = string.Join('\n', (p.Distractors ?? []).Select(d => string.Join(" | ", d)));
             model.Explanation = p.Explanation; model.WordIdsCsv = string.Join(',', p.WordIds); model.ExistingAudioPath = p.AudioPath;
+            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         else if (kind == "listening")
         {
@@ -115,6 +117,7 @@ public sealed class EditorFormModel
             model.RussianPrompt = p.Question; model.ListeningOptions = p.Options;
             model.CorrectOption = p.CorrectOption + 1; model.Transcript = p.Transcript;
             model.Explanation = p.Explanation; model.ExistingAudioPath = p.AudioPath;
+            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         else if (kind == "book")
         {
@@ -146,6 +149,7 @@ public sealed class EditorFormModel
                 $"{(x.CharacterId == Services.DialogueScript.StudentId ? Services.DialogueScript.StudentName : names.GetValueOrDefault(x.CharacterId, "?"))}: {x.Text}"));
             model.TurnsText = string.Join('\n', p.Turns.Select(x =>
                 $"{x.LineNumber} | {x.Kind} | {string.Join("; ", x.References)} | {string.Join("; ", x.Options)} | {x.HintThreshold} | {(x.Skippable ? "да" : "нет")}"));
+            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         else if (kind == "matching")
         {
@@ -154,6 +158,7 @@ public sealed class EditorFormModel
             model.PairsText = string.Join('\n', p.Pairs.Select(x => $"{x.Left} | {x.Right}"));
             model.DistractorsText = string.Join('\n', p.Distractors);
             model.WordIdsCsv = string.Join(',', p.WordIds);
+            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         else if (kind == "picture")
         {
@@ -175,6 +180,7 @@ public sealed class EditorFormModel
             model.GroupingGroupsText = string.Join('\n', p.Groups);
             model.GroupingWordsText = string.Join('\n', p.Words.Select(x => $"{x.Text} | {x.Group + 1}"));
             model.WordIdsCsv = string.Join(',', p.WordIds);
+            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         else if (kind == "grammar")
         {
@@ -188,6 +194,7 @@ public sealed class EditorFormModel
             model.GrammarDistractor2 = p.Distractors.ElementAtOrDefault(1) ?? "";
             model.GrammarDistractor3 = p.Distractors.ElementAtOrDefault(2) ?? "";
             model.WordIdsCsv = string.Join(',', p.WordIds);
+            model.ExerciseIllustrationsJson = JsonSerializer.Serialize(p.Illustrations, options);
         }
         return model;
     }

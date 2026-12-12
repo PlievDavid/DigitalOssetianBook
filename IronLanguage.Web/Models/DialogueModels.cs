@@ -16,7 +16,7 @@ public sealed record DialogueHint(int Stage, string? Prefix, string? Expected, i
 public sealed record DialogueSessionView(
     Guid SessionId, Guid DialogueId, int DialogueVersion, string Title, bool Finished,
     DialogueLineView[] Lines, DialogueTurnView? Turn, DialogueCounters Counters, DialogueSummary? Summary,
-    DialogueMeaningView[] Dictionary);
+    DialogueMeaningView[] Dictionary, IllustrationMedia[]? Illustrations = null);
 
 public sealed record DialogueAnswerView(
     bool Correct, DialogueHint? Hint, DialogueLineView[] Lines, DialogueTurnView? Turn,

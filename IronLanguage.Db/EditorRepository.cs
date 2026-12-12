@@ -7,25 +7,55 @@ public sealed record DictionaryMatch(Guid SenseId, bool Approximate);
 public sealed record MaterialToken(string Text, Guid? WordId, DictionaryMatch[]? Matches = null);
 public sealed record MaterialChapter(Guid Id, int Number, string Title, MaterialToken[] Tokens, string Translation = "");
 public sealed record ReadingIllustration(Guid ChapterId, int AfterLine, string ImagePath, string Description);
+public sealed record IllustrationMedia(string File, string Caption = "", string Alt = "", string? Alignment = null)
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    public static IllustrationMedia[] Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<IllustrationMedia[]>(json, Options) ?? []; }
+        catch (JsonException) { return []; }
+    }
+    public static string Serialize(IllustrationMedia[] items) => JsonSerializer.Serialize(items, Options);
+}
 public sealed record WordMaterial(string Ossetian, string Russian, string Example, string? AudioPath, string? ExampleRussian = null);
-public sealed record ExerciseMaterial(string Kind, string RussianPrompt, string OssetianAnswer, string[] Tokens, string[] Alternatives, string Explanation, Guid[] WordIds, string? AudioPath, string[][]? Distractors = null);
-public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath);
+public sealed record ExerciseMaterial(string Kind, string RussianPrompt, string OssetianAnswer, string[] Tokens, string[] Alternatives, string Explanation, Guid[] WordIds, string? AudioPath, string[][]? Distractors = null)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
+public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
 public sealed record BookMaterial(string Title, string Description, MaterialChapter[] Chapters, string LiteraryTranslation = "",
     string Authors = "", string Difficulty = "", string? CoverImagePath = null,
     ReadingIllustration[]? Illustrations = null, bool TranslationReviewed = true, BookCoverDesign? CoverDesign = null);
 public sealed record DialogueCharacter(string Id, string Name, string Color);
 public sealed record DialogueLine(int Number, string CharacterId, string Text, string? AudioPath = null);
 public sealed record DialogueTurn(int LineNumber, string Kind, string[] References, string[] Options, int HintThreshold, bool Skippable);
-public sealed record DialogueMaterial(string Title, string Dialect, int Level, DialogueCharacter[] Characters, DialogueLine[] Lines, DialogueTurn[] Turns);
+public sealed record DialogueMaterial(string Title, string Dialect, int Level, DialogueCharacter[] Characters, DialogueLine[] Lines, DialogueTurn[] Turns)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
     public sealed record MatchingPair(string Left, string Right);
-    public sealed record MatchingMaterial(string Title, MatchingPair[] Pairs, string[] Distractors, Guid[] WordIds);
+    public sealed record MatchingMaterial(string Title, MatchingPair[] Pairs, string[] Distractors, Guid[] WordIds)
+    {
+        public IllustrationMedia[] Illustrations { get; init; } = [];
+    }
     public sealed record PictureMaterial(string Title, string PicturePath, string Word, string Mode, string[] Distractors, Guid[] WordIds)
     {
         public string? Caption { get; init; }
+        public IllustrationMedia[] Illustrations { get; init; } = [];
     }
-    public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds);
+    public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds)
+    {
+        public IllustrationMedia[] Illustrations { get; init; } = [];
+    }
 public sealed record GroupingWord(string Text, int Group);
-public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds);
+public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
 public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived, DateTimeOffset? PublishedAt = null);
 public sealed record EditorMaterial(string Kind, Guid Id, bool Published, int Version, string PayloadJson);
 public enum ArchiveDeletionResult { Deleted, Unavailable, InUse, Forbidden }
@@ -146,14 +176,16 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             var exercise = new Exercise { Kind = kind, RussianPrompt = p.RussianPrompt, OssetianAnswer = p.OssetianAnswer,
                 TokensJson = JsonSerializer.Serialize(p.Tokens), AlternativesJson = JsonSerializer.Serialize(p.Alternatives),
                 DistractorsJson = JsonSerializer.Serialize(p.Distractors ?? []),
-                WordIdsJson = JsonSerializer.Serialize(p.WordIds), Explanation = p.Explanation, AudioPath = p.AudioPath };
+                WordIdsJson = JsonSerializer.Serialize(p.WordIds), Explanation = p.Explanation, AudioPath = p.AudioPath,
+                IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions) };
             db.Exercises.Add(exercise); return await SaveNew(exercise.Id);
         }
         if (kind == "listening")
         {
             var p = Parse<ListeningMaterial>(payloadJson);
             var exercise = new Exercise { Kind = kind, RussianPrompt = p.Question, OptionsJson = JsonSerializer.Serialize(p.Options),
-                CorrectOption = p.CorrectOption, Transcript = p.Transcript, Explanation = p.Explanation, AudioPath = p.AudioPath };
+                CorrectOption = p.CorrectOption, Transcript = p.Transcript, Explanation = p.Explanation, AudioPath = p.AudioPath,
+                IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions) };
             db.Exercises.Add(exercise); return await SaveNew(exercise.Id);
         }
         if (kind == "book")
@@ -660,10 +692,10 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     private static string Capture(WordEntry x) => JsonSerializer.Serialize(new WordMaterial(x.Ossetian, x.Russian, x.Example, x.AudioPath, x.ExampleRussian), JsonOptions);
     private static string Capture(Exercise x) => x.Kind == "listening"
         ? JsonSerializer.Serialize(new ListeningMaterial(x.RussianPrompt, Parse<string[]>(x.OptionsJson), x.CorrectOption,
-            x.Transcript, x.Explanation, x.AudioPath), JsonOptions)
+            x.Transcript, x.Explanation, x.AudioPath) { Illustrations = Parse<IllustrationMedia[]>(x.IllustrationsJson) }, JsonOptions)
         : JsonSerializer.Serialize(new ExerciseMaterial(x.Kind, x.RussianPrompt, x.OssetianAnswer,
             Parse<string[]>(x.TokensJson), Parse<string[]>(x.AlternativesJson), x.Explanation, Parse<Guid[]>(x.WordIdsJson), x.AudioPath,
-            Parse<string[][]>(x.DistractorsJson)), JsonOptions);
+            Parse<string[][]>(x.DistractorsJson)) { Illustrations = Parse<IllustrationMedia[]>(x.IllustrationsJson) }, JsonOptions);
     private static string Capture(Book x) => JsonSerializer.Serialize(new BookMaterial(x.Title, x.Description, x.Chapters.OrderBy(c => c.Number)
         .Select(c => new MaterialChapter(c.Id, c.Number, c.Title, Parse<MaterialToken[]>(c.TokensJson), c.Translation)).ToArray(),
         x.TranslationReviewed ? x.LiteraryTranslation : x.DraftTranslation, x.Authors, x.Difficulty, x.CoverImagePath,
@@ -673,6 +705,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     private static void Apply(Exercise x, ExerciseMaterial p)
     {
         x.RussianPrompt = p.RussianPrompt; x.OssetianAnswer = p.OssetianAnswer; x.Explanation = p.Explanation; x.AudioPath = p.AudioPath;
+        x.IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions);
         x.TokensJson = JsonSerializer.Serialize(p.Tokens); x.AlternativesJson = JsonSerializer.Serialize(p.Alternatives); x.WordIdsJson = JsonSerializer.Serialize(p.WordIds);
         x.DistractorsJson = JsonSerializer.Serialize(p.Distractors ?? []);
     }
@@ -680,6 +713,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     {
         x.RussianPrompt = p.Question; x.OptionsJson = JsonSerializer.Serialize(p.Options); x.CorrectOption = p.CorrectOption;
         x.Transcript = p.Transcript; x.Explanation = p.Explanation; x.AudioPath = p.AudioPath;
+        x.IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions);
     }
     private static string Capture(Dialogue x)
     {

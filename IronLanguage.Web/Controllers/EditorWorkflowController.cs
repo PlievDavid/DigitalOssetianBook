@@ -55,7 +55,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         return View("Form", new EditorFormModel { Kind = kind });
     }
 
-    [HttpPost("new/{kind}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
+    [HttpPost("new/{kind}"), ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
     public async Task<IActionResult> New(string kind, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
     {
         if (!Kinds.Contains(kind)) return NotFound();
@@ -67,6 +67,32 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }
 
+    [HttpPost("illustration-media"), ValidateAntiForgeryToken, RequestSizeLimit(5_500_000)]
+    public async Task<IActionResult> UploadIllustrationMedia(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) return BadRequest(new { error = "Выберите изображение." });
+        if (file.Length > 5_000_000) return BadRequest(new { error = "Иллюстрация должна быть не больше 5 МБ." });
+        await using var input = file.OpenReadStream();
+        await using var buffer = new MemoryStream();
+        await input.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant() switch { ".jpeg" => ".jpg", var value => value };
+        var valid = extension switch
+        {
+            ".png" => bytes.Length >= 8 && bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            ".jpg" => bytes.Length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255,
+            ".webp" => bytes.Length >= 12 && System.Text.Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF"
+                && System.Text.Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP",
+            _ => false
+        };
+        if (!valid) return BadRequest(new { error = "Выберите PNG, JPEG или WebP." });
+        var folder = Path.Combine(environment.WebRootPath, "media", "illustrations");
+        Directory.CreateDirectory(folder);
+        var name = Guid.NewGuid().ToString("N") + extension;
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(folder, name), bytes, ct);
+        return Json(new { file = name });
+    }
+
     [HttpGet("draft/{kind}/{id:guid}")]
     public async Task<IActionResult> EditDraft(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
     {
@@ -75,7 +101,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         return material is null || material.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(kind, material.PayloadJson, id));
     }
 
-    [HttpPost("draft/{kind}/{id:guid}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
+    [HttpPost("draft/{kind}/{id:guid}"), ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
     public async Task<IActionResult> EditDraft(string kind, Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
     {
         SetReturn(courseId, lessonId);
@@ -153,7 +179,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         return revision is null || revision.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(revision.Kind, revision.PayloadJson, revision.ContentId, id));
     }
 
-    [HttpPost("revisions/{id:guid}/edit"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
+    [HttpPost("revisions/{id:guid}/edit"), ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
     public async Task<IActionResult> EditRevision(Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
     {
         SetReturn(courseId, lessonId);
@@ -232,6 +258,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             AlternativesJson = JsonSerializer.Serialize(exercise.Alternatives),
             DistractorsJson = JsonSerializer.Serialize(exercise.Distractors ?? []),
             AudioPath = exercise.AudioPath,
+            IllustrationsJson = JsonSerializer.Serialize(exercise.Illustrations, JsonOptions),
             Explanation = exercise.Explanation
         }, Guid.Empty);
         try { previews.Add(owner, attempt.Id, attempt); }
@@ -353,6 +380,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         var publishedWords = (await catalog.WordsByIds(selectedIds, ct)).Select(word => word.Id).ToHashSet();
         if (model.Audio is { Length: > 0 } && (model.Audio.Length > 10_000_000 || Path.GetExtension(model.Audio.FileName).ToLowerInvariant() is not (".mp3" or ".ogg" or ".wav")))
             ModelState.AddModelError(nameof(model.Audio), "Выберите MP3, OGG или WAV до 10 МБ.");
+        // Иллюстрации необязательны и общие для упражнений, кроме слов, произведений и «Картинки и слова».
+        IllustrationMedia[] exerciseIllustrations = kind is "word" or "book" or "picture" ? [] : ExerciseIllustrations(model.ExerciseIllustrationsJson);
         string? payload = null;
         if (kind == "word")
         {
@@ -438,7 +467,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 }
                 var audio = kind == "audio" ? model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath : null;
                 payload = JsonSerializer.Serialize(new ExerciseMaterial(kind, model.RussianPrompt.Trim(), ossetianAnswer.Trim(), tokens,
-                    alternatives, model.Explanation.Trim(), wordIds.Distinct().ToArray(), audio, distractors), JsonOptions);
+                    alternatives, model.Explanation.Trim(), wordIds.Distinct().ToArray(), audio, distractors) { Illustrations = exerciseIllustrations }, JsonOptions);
             }
         }
         else if (kind == "listening")
@@ -464,7 +493,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             {
                 var audio = model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath;
                 payload = JsonSerializer.Serialize(new ListeningMaterial(model.RussianPrompt.Trim(), options,
-                    model.CorrectOption - 1, model.Transcript.Trim(), model.Explanation.Trim(), audio), JsonOptions);
+                    model.CorrectOption - 1, model.Transcript.Trim(), model.Explanation.Trim(), audio) { Illustrations = exerciseIllustrations }, JsonOptions);
             }
         }
         else if (kind == "book")
@@ -531,7 +560,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             var (material, errors) = DialogueScript.Parse(model.DialogueTitle, model.Dialect, model.Level,
                 model.CharactersText, model.LinesText, model.TurnsText);
             foreach (var error in errors) ModelState.AddModelError("", error);
-            if (material is not null) payload = JsonSerializer.Serialize(material, JsonOptions);
+            if (material is not null && ModelState.IsValid) payload = JsonSerializer.Serialize(material with { Illustrations = exerciseIllustrations }, JsonOptions);
         }
         else if (kind == "matching")
         {
@@ -543,7 +572,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             }
             var (material, errors) = MatchingScript.Parse(model.MatchingTitle, model.PairsText, model.DistractorsText);
             foreach (var error in errors) ModelState.AddModelError("", error);
-            if (material is not null) payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray() }, JsonOptions);
+            if (material is not null && ModelState.IsValid) payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Illustrations = exerciseIllustrations }, JsonOptions);
         }
         else if (kind == "picture")
         {
@@ -577,7 +606,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             model.PicturePath = path;
             model.ExistingPicturePath = path.Length > 0 ? path : null;
             if (material is not null && ModelState.IsValid)
-                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Caption = caption.Length == 0 ? null : caption }, JsonOptions);
+                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Caption = caption.Length == 0 ? null : caption, Illustrations = exerciseIllustrations }, JsonOptions);
         }
         else if (kind == "grouping")
         {
@@ -590,7 +619,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             var (material, errors) = GroupingScript.Parse(model.GroupingTitle, model.GroupingGroupsText, model.GroupingWordsText);
             foreach (var error in errors) ModelState.AddModelError("", error);
             if (material is not null && ModelState.IsValid)
-                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray() }, JsonOptions);
+                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Illustrations = exerciseIllustrations }, JsonOptions);
         }
         else if (kind == "grammar")
         {
@@ -605,7 +634,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 $"{model.GrammarDistractor1}\n{model.GrammarDistractor2}\n{model.GrammarDistractor3}");
             foreach (var error in errors) ModelState.AddModelError("", error);
             if (material is not null && ModelState.IsValid)
-                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray() }, JsonOptions);
+                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Illustrations = exerciseIllustrations }, JsonOptions);
         }
         else return null;
         return payload;
@@ -678,6 +707,49 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
 
     private static string? CoverPath(string kind, string payload) => kind == "book"
         ? JsonSerializer.Deserialize<BookMaterial>(payload, JsonOptions)?.CoverImagePath : null;
+
+    private IllustrationMedia[] ExerciseIllustrations(string? json)
+    {
+        IllustrationMedia[] items;
+        try { items = JsonSerializer.Deserialize<IllustrationMedia[]>(json ?? "[]", JsonOptions) ?? []; }
+        catch (JsonException)
+        {
+            ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Не удалось прочитать список иллюстраций.");
+            return [];
+        }
+        if (items.Length > 10)
+        {
+            ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Добавьте не больше 10 иллюстраций.");
+            return [];
+        }
+        var folder = Path.Combine(environment.WebRootPath, "media", "illustrations");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<IllustrationMedia>(items.Length);
+        foreach (var item in items)
+        {
+            var file = item.File?.Trim() ?? "";
+            var caption = (item.Caption ?? "").Trim();
+            var alt = (item.Alt ?? "").Trim();
+            var alignment = item.Alignment is "center" or "right" ? item.Alignment : "left";
+            if (!CourseTheoryMediaStore.ValidName(file) || CourseTheoryMediaStore.IsVideo(file) || !seen.Add(file))
+            {
+                ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Проверьте файлы иллюстраций: нужны PNG, JPEG или WebP без повторов.");
+                return [];
+            }
+            if (caption.Length > 300 || alt.Length > 300)
+            {
+                ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Подпись и описание иллюстрации должны быть короче 300 символов.");
+                return [];
+            }
+            if (!System.IO.File.Exists(Path.Combine(folder, file)))
+            {
+                ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Файл иллюстрации не найден. Загрузите его заново.");
+                return [];
+            }
+            result.Add(new IllustrationMedia(file, caption, alt, alignment));
+        }
+        return result.ToArray();
+    }
 
     private async Task<string?> SavePicture(IFormFile file, CancellationToken ct)
     {

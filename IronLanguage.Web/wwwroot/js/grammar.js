@@ -184,6 +184,7 @@
 
   function render() {
     $("grammar-title").textContent = session.title;
+    window.AdamExerciseUx.illustration("grammar-illustration", session.illustrations, session.title);
     result.textContent = "";
     result.className = "exercise-feedback";
     result.hidden = true;
