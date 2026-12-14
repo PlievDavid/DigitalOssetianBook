@@ -12,7 +12,7 @@
     <Content Update="Data\crosswords\levels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\vocabulary\topic-additions.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\wordle\words.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <EmbeddedResource Include="Resources\Interface.os.json" WithCulture="false" LogicalName="IronLanguage.Web.Interface.os.json" />
+    <EmbeddedResource Include="Resources\Interface.os*.json" WithCulture="false" LogicalName="IronLanguage.Web.%(Filename)%(Extension)" />
     <ProjectReference Include="..\IronLanguage.Db\IronLanguage.Db.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" PrivateAssets="all" />
     <Content Include="Data\ossetian-russian-dictionary.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

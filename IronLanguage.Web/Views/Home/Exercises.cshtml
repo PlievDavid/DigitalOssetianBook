@@ -30,7 +30,7 @@
     }
 
     private string CountNoun(int value) =>
-        Ui.IsOssetian ? (value == 1 ? Ui["задание"] : Ui["заданий"]) :
+        Ui.FormatLocale == "os" ? (value == 1 ? Ui["задание"] : Ui["заданий"]) :
         value % 100 is >= 11 and <= 14 ? "заданий" : (value % 10) switch
         {
             1 => "задание",

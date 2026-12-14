@@ -1,4 +1,4 @@
-// Run against a local preview; the only POST changes this browser context's language.
+// Local preview only. POSTs change interface preferences for this browser context.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.ADAM_TEST_URL;
@@ -12,15 +12,25 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const language = () => page.locator('html').getAttribute('lang');
-    const toggle = page.locator('.ui-language button:visible');
+    const toggle = page.locator('.ui-language summary:visible');
+    const variant = () => page.locator('html').getAttribute('data-os-variant');
+    const settings = () => page.locator('.ui-language[open] .language-options a:visible');
+    const openMenu = async (keyboard = false) => {
+      if (keyboard) { await toggle.focus(); await page.keyboard.press('Enter'); }
+      else await toggle.click();
+      const choices = page.locator('.ui-language[open] button[name=language]:visible');
+      assert.deepEqual(await choices.allTextContents(), ['Русский', 'Осетинский']);
+      assert.equal(await page.locator('.ui-language[open] [aria-pressed=true]:visible').getAttribute('value'), await language());
+    };
     const switchTo = async (target, keyboard = false) => {
       assert.equal(await toggle.count(), 1);
-      assert.equal(await toggle.getAttribute('value'), target);
       const url = page.url();
-      if (keyboard) await toggle.focus();
+      await openMenu(keyboard);
+      const choice = page.locator('.ui-language[open] button[value="' + target + '"]:visible');
+      if (keyboard) await choice.focus();
       await Promise.all([
         page.waitForEvent('load'),
-        keyboard ? page.keyboard.press('Enter') : toggle.click()
+        keyboard ? page.keyboard.press('Enter') : choice.click()
       ]);
       assert.equal(await language(), target);
       assert.equal(page.url(), url, 'Preserve route, query and fragment');
@@ -30,6 +40,7 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set
     assert.equal(await language(), 'ru');
     assert.equal(await page.locator('#formats-title').innerText(), 'Как будем учиться');
     await switchTo('os', true);
+    assert.equal(await variant(), 'iron', 'Default for existing Ossetian language preference');
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       assert(await page.locator('.home-formats .format-card').evaluateAll(cards =>
@@ -51,6 +62,11 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set
     for (const width of [320, 390, 600, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 850 });
       assert.equal(await toggle.count(), 1, 'Visible switch at ' + width);
+      await openMenu();
+      const rect = await settings().boundingBox();
+      assert(rect && rect.x >= 0 && rect.x + rect.width <= width && rect.y >= 0 && rect.y + rect.height <= 850);
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.evaluate(el => el === document.activeElement), true);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No overflow at ' + width);
       if (width >= 600 && width < 1024) {
         await page.locator('.mobile-menu-toggle').click();
@@ -78,8 +94,48 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set
     assert.deepEqual(heading, ['Бакӕс ӕмӕ дзуапп равзар', 'Курсы', 'Чтение']);
     assert.equal(await page.evaluate(() => window.AdamText('Новая строка')), 'Новая строка');
 
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 740 });
+    const choose = async (language, selected) => {
+      const url = page.url();
+      await openMenu();
+      await settings().click();
+      await page.waitForURL(/\/language\/settings/);
+      const form = page.locator('.language-settings form');
+      assert.deepEqual(await form.locator('[name=variant]').evaluateAll(inputs => inputs.map(i => i.value)),
+        ['iron', 'digor', 'kudar']);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await form.locator('[name=language][value=' + language + ']').check();
+      await form.locator('[name=variant][value=' + selected + ']').check();
+      await Promise.all([page.waitForEvent('load'), form.locator('button[type=submit]').click()]);
+      assert.equal(page.url(), url, 'Preserve filters, query and fragment through settings');
+    };
+    await page.evaluate(() => { location.hash = 'selected'; });
+    await choose('os', 'digor');
+    assert.equal(await variant(), 'digor');
+    assert.equal(await page.locator('.cm-catalog-card h3').textContent(), 'Курсы');
+    assert.equal(await page.locator('.cm-catalog-description').textContent(), 'Слова');
+    assert.equal(await page.locator('.cm-catalog-author').textContent(), 'Игры');
+    assert.deepEqual(await page.evaluate(() => ['Слово', 'Игры', 'Курсы'].map(window.AdamText)), ['Дзурд', 'Гъӕзтитӕ', 'Курсы']);
+    await page.goto(base + '/');
+    assert.equal(await page.locator('.format-translate h3').textContent(), 'Кӕсун');
+    assert.equal(await page.locator('.format-audio h3').textContent(), 'Ихӕстӕ');
     await switchTo('ru');
+    await page.reload();
+    await switchTo('os');
+    assert.equal(await variant(), 'digor', 'Language switch preserves variant');
+    await choose('os', 'kudar');
+    await page.reload();
+    assert.equal(await variant(), 'kudar');
+    assert.equal(await page.locator('.format-translate h3').textContent(), 'Чтение');
+    assert.equal(await page.locator('.format-audio h3').textContent(), 'Задания');
+    assert.deepEqual(await page.evaluate(() => ['Найти', 'Слово', 'Игры', 'Курсы'].map(window.AdamText)), ['Уарын', 'Слово', 'Игры', 'Курсы']);
+    await switchTo('ru');
+    await switchTo('os');
+    assert.equal(await variant(), 'kudar');
+    await choose('ru', 'iron');
+    assert.equal(await language(), 'ru');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base + '/courses');
     assert.equal(await page.locator('.cm-catalog-level').textContent(), 'Начальный');
     await page.goto(base + '/account/login?ReturnUrl=%2Fword-practice');
     await switchTo('os');
@@ -94,6 +150,18 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set
     assert.equal((await post({ language: 'ru' })).status(), 400);
     assert.equal((await post({ language: 'other', __RequestVerificationToken: token })).status(), 400);
     assert.equal((await page.context().cookies()).find(item => item.name === 'Adam.UiLanguage').value, 'os');
+    const update = form => page.request.post(base + '/language/settings', { form, maxRedirects: 0 });
+    assert.equal((await update({ language: 'os', variant: 'digor' })).status(), 400);
+    for (const [language, variant] of [['os', 'other'], ['unsupported', 'kudar'], ['os', '']]) {
+      const invalid = await update({ language, variant, __RequestVerificationToken: token });
+      assert.equal(invalid.status(), 400);
+      assert(!invalid.headers()['set-cookie']?.includes('Adam.Ui'));
+    }
+    assert.equal((await page.request.get(base + '/language/os/missing.js')).status(), 404);
+    const safeRedirect = await update({ language: 'ru', variant: 'kudar', returnUrl: '//example.invalid', __RequestVerificationToken: token });
+    assert.equal(safeRedirect.headers().location, '/');
+    const preference = (await page.context().cookies()).find(item => item.name === 'Adam.UiOsVariant');
+    assert(preference?.httpOnly && preference.expires > Date.now() / 1000 && preference.sameSite === 'Lax');
     const redirect = await post({ language: 'ru', returnUrl: '//example.invalid', __RequestVerificationToken: token });
     assert.equal(redirect.status(), 302);
     assert.equal(redirect.headers().location, '/');
@@ -104,9 +172,16 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set
 
     const noJs = await browser.newPage({ javaScriptEnabled: false });
     await noJs.goto(base + '/exercises?mode=all');
-    await noJs.locator('.ui-language button:visible').click();
+    await noJs.locator('.ui-language summary:visible').click();
+    await noJs.locator('.ui-language button[value="os"]:visible').click();
     assert.equal(await noJs.locator('html').getAttribute('lang'), 'os');
     assert.equal(noJs.url(), base + '/exercises?mode=all');
-    console.log('Interface language: RU/OS, 6 widths, keyboard, tablet menu, persistence, no JS, filters, author content, fallback and POST guards passed.');
+    await noJs.locator('.ui-language summary:visible').click();
+    await noJs.locator('.ui-language a:visible').click();
+    await noJs.locator('.language-settings input[value=digor]').check();
+    await noJs.locator('.language-settings button[type=submit]').click();
+    assert.equal(await noJs.locator('html').getAttribute('data-os-variant'), 'digor');
+    assert.equal(noJs.url(), base + '/exercises?mode=all');
+    console.log('Interface language: RU/OS, Iron/Digor/Kudar, 6 widths, keyboard, tablet menu, persistence, no JS, filters, author content, fallback and POST guards passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

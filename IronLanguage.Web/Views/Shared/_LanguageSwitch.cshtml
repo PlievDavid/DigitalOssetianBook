@@ -1,15 +1,21 @@
 @{
-    var language = Ui.IsOssetian ? "ru" : "os";
-    var label = Ui.IsOssetian ? "Русский" : "Ирон";
-    var hint = Ui.IsOssetian ? "Переключить на русский" : "Переключить на осетинский";
+    var current = Ui.IsOssetian ? "Осетинский" : "Русский";
+    var returnUrl = Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
 }
-<div class="ui-language">
-    <button type="submit" form="ui-language-form" name="language" value="@language" title="@hint" aria-label="@label: @hint" lang="ru">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="9" />
-            <ellipse cx="12" cy="12" rx="4" ry="9" />
-            <path d="M3 12h18" />
-        </svg>
-        <span lang="@language">@label</span>
-    </button>
-</div>
+<details class="ui-language" lang="ru">
+    <summary aria-label="Язык интерфейса: @current">
+        @await Html.PartialAsync("_NavIcon", "language")
+        <span class="language-wide">@current</span>
+        <span class="language-compact">Язык</span>
+    </summary>
+    <div class="language-options">
+        <button type="submit" form="ui-language-form" name="language" value="ru"
+                aria-pressed="@(!Ui.IsOssetian ? "true" : "false")">Русский</button>
+        <button type="submit" form="ui-language-form" name="language" value="os"
+                aria-pressed="@(Ui.IsOssetian ? "true" : "false")">Осетинский</button>
+        @if (!Context.Request.Path.StartsWithSegments("/language/settings"))
+        {
+            <a asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@returnUrl">Настройки языка</a>
+        }
+    </div>
+</details>

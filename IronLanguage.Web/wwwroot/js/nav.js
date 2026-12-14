@@ -4,6 +4,30 @@
     languageForm?.addEventListener('submit', () => {
         languageForm.elements.returnUrl.value = location.pathname + location.search + location.hash;
     });
+    const languageMenus = document.querySelectorAll('.ui-language');
+    for (const menu of languageMenus) {
+        menu.addEventListener('toggle', () => {
+            const link = menu.querySelector('.language-options a');
+            if (!menu.open || !link) return;
+            const url = new URL(link.href);
+            url.searchParams.set('returnUrl', location.pathname + location.search + location.hash);
+            link.href = url.href;
+        });
+        menu.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !menu.open) return;
+            event.stopPropagation();
+            menu.open = false;
+            menu.querySelector('summary').focus();
+        });
+        menu.addEventListener('focusout', event => {
+            if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+        });
+    }
+    document.addEventListener('click', event => {
+        for (const menu of languageMenus) {
+            if (!event.composedPath().includes(menu)) menu.open = false;
+        }
+    });
     const header = document.querySelector('.site-header');
     if (!header) return;
     const toggle = header.querySelector('.mobile-menu-toggle');
@@ -67,7 +91,7 @@
     });
     document.addEventListener('keydown', event => {
         if (event.key === 'Tab' && compact.matches && header.classList.contains('mobile-is-open')) {
-            const focusable = [...header.querySelectorAll('a, button')].filter(el => el.getClientRects().length && !el.closest('[hidden]'));
+            const focusable = [...header.querySelectorAll('a, button, summary')].filter(el => el.getClientRects().length && !el.closest('[hidden]'));
             const first = focusable[0], last = focusable.at(-1);
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }

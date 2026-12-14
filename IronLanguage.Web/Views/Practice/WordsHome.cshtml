@@ -4,7 +4,7 @@
     ViewData["Title"] = Ui["Слова"];
     var total = Model.Sum(day => day.Count);
     var peak = Math.Max(1, Model.Max(day => day.Count));
-    var culture = CultureInfo.GetCultureInfo(Ui.IsOssetian ? "os" : "ru-RU");
+    var culture = CultureInfo.GetCultureInfo(Ui.FormatLocale);
 }
 @section Styles { <link rel="stylesheet" href="~/css/word-review.css" asp-append-version="true" /> }
 <section class="feature-shell words-page words-home">

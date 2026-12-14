@@ -1,6 +1,6 @@
 @inject IronLanguage.Web.Services.AvatarService Avatars
 <!DOCTYPE html>
-<html lang="@Ui.Language">
+<html lang="@Ui.Language" data-format-locale="@Ui.FormatLocale" data-os-variant="@(Ui.IsOssetian ? Ui.Variant : null)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -115,7 +115,7 @@
         <partial name="_LanguageSwitch" />
     </nav>
     </div>
-    @if (Ui.IsOssetian) { <script src="~/language/os.js"></script> }
+    @if (Ui.IsOssetian) { <script src="~/language/os/@(Ui.Variant).js"></script> }
     <script src="~/js/nav.js" asp-append-version="true" defer></script>
     <script src="~/js/api.js" asp-append-version="true"></script>
     <script src="~/js/avatar.js" asp-append-version="true"></script>

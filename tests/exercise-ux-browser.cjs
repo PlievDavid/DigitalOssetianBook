@@ -154,7 +154,8 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
     await page.waitForURL(base + '/exercises');
 
     // The surrounding player is localized, not the author's prompt or answers.
-    await Promise.all([page.waitForEvent('load'), page.locator('.ui-language button:visible').click()]);
+    await page.locator('.ui-language summary:visible').click();
+    await Promise.all([page.waitForEvent('load'), page.locator('.ui-language button[value="os"]:visible').click()]);
     await page.goto(base + '/audio-puzzles');
     await page.getByRole('button', { name: 'Аудиопазл 7', exact: true }).press('Enter');
     await page.locator('#exercise-play').waitFor();

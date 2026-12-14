@@ -36,7 +36,7 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         assert.deepEqual(await backStyle(back), expectedBack, `Shared return link at ${width}/${route}`);
         assert((await back.boundingBox()).y + (await back.boundingBox()).height <= (await page.locator('h1').boundingBox()).y, 'Return link is above the heading');
         if (width < 600) {
-          assert.equal(await page.locator('.mobile-bottom-nav a').count(), 3);
+          assert.equal(await page.locator('.mobile-bottom-nav > a').count(), 3);
           assert.equal(await page.locator('.mobile-bottom-nav .is-current').getAttribute('href'), '/');
         }
         await overflow();
@@ -62,7 +62,7 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       assert.deepEqual(await page.locator('.tablet-nav-group[aria-label="Задания"] a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/exercises']);
       assert(await page.locator('#main-navigation .nav-inner > a[href="/exercises"]').evaluate(element => element.classList.contains('is-current')));
       if (width < 600) {
-        assert.equal(await page.locator('.mobile-bottom-nav a').count(), 3);
+        assert.equal(await page.locator('.mobile-bottom-nav > a').count(), 3);
         assert.equal(await page.locator('.mobile-bottom-nav .is-current').getAttribute('href'), '/');
       }
       await page.goto(base + '/games');

@@ -36,7 +36,7 @@
   async function counts() {
     const data = await AdamApi('/word-review/summary');
     summary = data;
-    const plural = new Intl.PluralRules(document.documentElement.lang || 'ru');
+    const plural = new Intl.PluralRules(document.documentElement.dataset.formatLocale || 'ru-RU');
     const words = n => `${n} ${{ one: ui('слово'), few: ui('слова'), many: ui('слов'), other: ui('слов') }[plural.select(n)]}`;
     setText('review-count-due', words(data.due));
     setText('review-count-new', words(data.new));

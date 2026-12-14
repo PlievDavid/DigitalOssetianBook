@@ -38,6 +38,10 @@
                     @await Html.PartialAsync("_NavIcon", "edit")
                     <span><strong>@Ui["Публичное имя"]</strong><small>@Ui["Имя, которое увидят другие"]</small></span>
                 </button>
+                <a class="profile-row" asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@Url.Content("~/profile")" lang="ru">
+                    @await Html.PartialAsync("_NavIcon", "language")
+                    <span><strong>Настройки языка</strong><small>Язык интерфейса и вариант осетинского</small></span>
+                </a>
                 <a class="profile-row" href="/profile/avatar">
                     @await Html.PartialAsync("_NavIcon", "profile")
                     <span><strong>@Ui["Мой аватар"]</strong><small>@Ui["Внешность персонажа"]</small></span>

@@ -123,7 +123,7 @@
       $('next').textContent = `${ui('Следующее слово — в')} ${new Date(state.nextDay).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     }
     if (state) {
-      $('date').textContent = new Date(`${state.day}T12:00:00Z`).toLocaleDateString(document.documentElement.lang === 'os' ? 'os' : 'ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      $('date').textContent = new Date(`${state.day}T12:00:00Z`).toLocaleDateString(document.documentElement.dataset.formatLocale || 'ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
       $('date').dateTime = state.day;
     }
   }
