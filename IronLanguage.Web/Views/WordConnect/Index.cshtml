@@ -8,7 +8,7 @@
     </div>
     <div class="game-page-heading">
         <h1>Словесный круг</h1>
-        <button id="wc-help" class="wc-icon" aria-label="Как играть" title="Как играть">?</button>
+        <button id="wc-help" class="wc-icon" aria-label="Как играть" aria-haspopup="dialog" aria-description="Здесь можно включить звуки и музыку" title="Как играть · Звуки и музыка">?</button>
     </div>
     <p id="wc-status" role="status">Загружаем уровни…</p>
     <button id="wc-retry" class="button secondary" hidden>Повторить загрузку</button>
@@ -24,30 +24,34 @@
             </button>
         </div>
         <div class="wc-field"><div id="wc-grid" role="group" aria-label="Поле со словами"></div></div>
-        <div class="wc-feedback" aria-live="polite" aria-atomic="true">
-            <span id="wc-note"></span>
-            <button id="wc-submit" hidden></button>
-            <button id="wc-meaning" aria-haspopup="dialog" hidden></button>
-        </div>
-        <div id="wc-controls">
-            <button id="wc-undo" class="wc-icon" aria-label="Убрать последнюю букву" title="Убрать последнюю букву">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H21V19H9L2 12Z M12 9L18 15M18 9L12 15"/></svg>
-            </button>
-            <div id="wc-wheel" role="group" aria-label="Соедините буквы или нажмите по одной">
-                <button id="wc-shuffle" class="wc-icon" aria-label="Перемешать буквы" title="Перемешать буквы">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2.4 0 4-2 5-3.5M14 9.5C15 8 16 6 18 6h3m-3-3 3 3-3 3"/></svg>
-                </button>
-                <svg class="wc-line" viewBox="0 0 100 100" aria-hidden="true"><polyline id="wc-path"/></svg>
-                <div id="wc-letters"></div>
+        <div class="wc-action-area">
+            <div id="wc-play">
+                <div class="wc-feedback" aria-live="polite" aria-atomic="true">
+                    <span id="wc-note" hidden></span>
+                    <button id="wc-submit" hidden></button>
+                    <button id="wc-meaning" aria-haspopup="dialog" hidden></button>
+                </div>
+                <div id="wc-controls">
+                    <button id="wc-undo" class="wc-icon" aria-label="Убрать последнюю букву" title="Убрать последнюю букву">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H21V19H9L2 12Z M12 9L18 15M18 9L12 15"/></svg>
+                    </button>
+                    <div id="wc-wheel" role="group" aria-label="Соедините буквы или нажмите по одной">
+                        <button id="wc-shuffle" class="wc-icon" aria-label="Перемешать буквы" title="Перемешать буквы">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2.4 0 4-2 5-3.5M14 9.5C15 8 16 6 18 6h3m-3-3 3 3-3 3"/></svg>
+                        </button>
+                        <svg class="wc-line" viewBox="0 0 100 100" aria-hidden="true"><polyline id="wc-path"/></svg>
+                        <div id="wc-letters"></div>
+                    </div>
+                    <button id="wc-hint" class="wc-icon" aria-label="Подсказка: открыть букву" title="Подсказка: открыть букву">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-8a7 7 0 0 1 14 0c0 4-4 4-4 8ZM10 21h4"/></svg>
+                    </button>
+                </div>
             </div>
-            <button id="wc-hint" class="wc-icon" aria-label="Подсказка: открыть букву" title="Подсказка: открыть букву">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-8a7 7 0 0 1 14 0c0 4-4 4-4 8ZM10 21h4"/></svg>
-            </button>
-        </div>
-        <div id="wc-finish" hidden>
-            <h2 id="wc-result" tabindex="-1"></h2>
-            <div id="wc-found"></div>
-            <button id="wc-next" class="button primary"></button>
+            <div id="wc-finish" hidden>
+                <h2 id="wc-result" tabindex="-1"></h2>
+                <div id="wc-found"></div>
+                <button id="wc-next" class="button primary"></button>
+            </div>
         </div>
     </div>
     <dialog id="wc-dialog" aria-labelledby="wc-dialog-title">
@@ -61,5 +65,9 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/word-connect.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/word-audio.css" asp-append-version="true" />
 }
-@section Scripts { <script src="~/js/word-connect.js" asp-append-version="true" defer></script> }
+@section Scripts {
+    <script src="~/js/word-audio.js" asp-append-version="true" defer></script>
+    <script src="~/js/word-connect.js" asp-append-version="true" defer></script>
+}

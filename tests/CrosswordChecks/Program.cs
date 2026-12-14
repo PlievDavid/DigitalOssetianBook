@@ -168,11 +168,17 @@ Require(!wrong.GetProperty("found").GetBoolean(), "Слова нет в сетк
 var hint = JsonSerializer.SerializeToElement(await circle.Hint(userA, default, 1, 1, default));
 Require(hint.GetProperty("letter").GetString() == "С" && hint.GetProperty("Translation").GetString() == "лист",
     "Подсказка не соответствует слову");
-Require(circleCatalog.Current.Length == 50, "Должно быть 50 уровней");
+Require(circleCatalog.Current.Length == 100, "Должно быть 100 уровней");
 foreach (var puzzle in circleCatalog.Current)
 {
     foreach (var target in puzzle.Words)
     {
+        if (puzzle.Id > 50)
+        {
+            var nextHint = JsonSerializer.SerializeToElement(await circle.Hint(null, visitor, puzzle.Id, puzzle.Version, default));
+            Require(nextHint.TryGetProperty("Translation", out var meaning) && meaning.GetString() == target.Translation,
+                $"Пропущено слово {target.Word} в подсказке уровня {puzzle.Id}");
+        }
         var result = JsonSerializer.SerializeToElement(await circle.Check(null, visitor, puzzle.Id, puzzle.Version, PathFor(puzzle, target), default));
         Require(result.GetProperty("answer").GetString() == target.Word && result.GetProperty("Translation").GetString() == target.Translation,
             $"Не собирается слово {target.Word} на уровне {puzzle.Id}");
@@ -182,7 +188,7 @@ Require(repository.Items.Count == 1, "Ошибка, подсказка и гос
 Require((await CircleWords(circle, null, visitor))[0].GetProperty("answer").GetString() == "СЫФ", "Потерян гостевой сеанс");
 Require((await CircleWords(circle, null, Guid.NewGuid()))[0].GetProperty("answer").ValueKind == JsonValueKind.Null,
     "Другой гость видит чужие ответы");
-Console.WriteLine("Словесный круг: пройдены все 50 уровней, проверены цепочки, подсказка и изоляция гостей.");
+Console.WriteLine("Словесный круг: пройдены все 100 уровней, проверены цепочки, подсказка и изоляция гостей.");
 
 if (args.Contains("--database"))
 {

@@ -1,6 +1,7 @@
 // Проверка статических данных без запуска сервера и без подключения к БД.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 
 const data = path.join(__dirname, "..", "IronLanguage.Web", "Data");
@@ -19,10 +20,14 @@ const rings = new Set(), answers = new Set(), meanings = new Set();
 const stages = [
   // Последний уровень, буквы круга, слова на поле
   [2, 3, 2], [8, 4, 2], [10, 4, 3], [20, 5, 3],
-  [33, 6, 4], [35, 6, 5], [47, 7, 5], [50, 7, 6]
+  [33, 6, 4], [35, 6, 5], [47, 7, 5], [50, 7, 6],
+  [59, 6, 4], [63, 7, 4], [88, 7, 5], [100, 7, 6]
 ];
 
-assert.equal(levels.length, 50);
+assert.equal(levels.length, 100);
+// Устройство прогресса зависит от ID, версии и порядка ответов старых уровней.
+assert.equal(createHash("sha256").update(JSON.stringify(levels.slice(0, 50))).digest("hex"),
+  "183fa2fe92b79004a77c72658905f51f64b0e3acbd5e2eced8eea3350774d132", "Изменены уровни 1–50");
 for (const [index, { id, letters, words }] of levels.entries()) {
   const title = "Уровень " + id;
   assert.equal(id, index + 1, title);
@@ -84,6 +89,15 @@ for (const [index, { id, letters, words }] of levels.entries()) {
     for (const other of neighbors.get(word)) reached.add(other);
   }
   assert.equal(reached.size, count, title + ": несвязная сетка");
+  if (id > 50) {
+    const circle = letters + letters;
+    for (const { word } of words) {
+      assert(!circle.includes(word) && !circle.includes([...word].reverse().join("")),
+        title + ": ответ читается прямо по кругу");
+      assert([...board.values()].some(cell => (cell.across || cell.down) === word && !(cell.across && cell.down)),
+        title + ": нет собственной клетки для подсказки " + word);
+    }
+  }
 }
 
 console.log("Уровней: " + rings.size + ". Проверено словарных пар: " + answers.size + ".");

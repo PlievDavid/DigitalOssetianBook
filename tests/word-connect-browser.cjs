@@ -10,7 +10,7 @@ const output = path.resolve(__dirname, '../.run-local/word-connect');
 fs.mkdirSync(output, { recursive: true });
 
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge' }), headless: true });
   try {
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
@@ -23,7 +23,7 @@ fs.mkdirSync(output, { recursive: true });
     const open = async id => {
       await el('levels').click();
       await page.locator('.wc-map button').nth(id - 1).click();
-      assert.equal(await el('title').textContent(), 'Уровень ' + id + '/50');
+      assert.equal(await el('title').textContent(), 'Уровень ' + id + '/' + levels.length);
     };
     const screen = async (width, height) => {
       await page.setViewportSize({ width, height });
@@ -34,7 +34,7 @@ fs.mkdirSync(output, { recursive: true });
         nav: document.querySelector('.mobile-bottom-nav').getBoundingClientRect().top
       }));
       assert(layout.width <= width, 'Horizontal overflow at ' + width);
-      assert(layout.controls <= (layout.nav || height) + 1, 'Wheel covered at ' + width);
+      assert(layout.controls <= (layout.nav || height) + 1, 'Wheel covered at ' + width + ': ' + JSON.stringify(layout));
       assert(layout.guest <= (layout.nav || height) + 1, 'Guest note covered at ' + width);
     };
     const points = async word => {
@@ -76,13 +76,24 @@ fs.mkdirSync(output, { recursive: true });
     const api = '/api/v1/word-connect/1/1/check';
     assert.equal((await page.request.post(base + api, { data: [2, 0, 1] })).status(), 400, 'Missing CSRF rejected');
     const initial = await page.evaluate(() => window.AdamApi('/word-connect'));
-    assert.equal(initial.length, 50);
+    assert.equal(initial.length, levels.length);
     assert(initial.every(l => l.words.every(w => !w.answer && !w.translation)));
     assert.equal(await page.evaluate(async () => {
       try { await window.AdamApi('/word-connect/1/1/check', { method: 'POST', body: '[2,2,1]' }); }
       catch (e) { return e.status; }
     }), 400);
+    assert(await el('note').isVisible());
+    assert.match(await el('note').textContent(), /Соедините буквы/);
     await el('help').click();
+    for (const label of ['Звуки', 'Музыка']) {
+      const setting = page.getByRole('switch', { name: label, exact: true });
+      assert.equal(await setting.getAttribute('aria-checked'), 'false');
+      await setting.click();
+      assert.equal(await setting.getAttribute('aria-checked'), 'true');
+      await setting.click();
+      assert.equal(await setting.getAttribute('aria-checked'), 'false');
+    }
+    await capture('audio-settings-390', el('dialog'));
     await page.keyboard.press('Escape');
     assert(await el('dialog').isHidden());
     await el('hint').tap();
@@ -100,6 +111,8 @@ fs.mkdirSync(output, { recursive: true });
     assert.equal(await el('progress').textContent(), 'Слова 0/2');
     await swipe('СЫФ', 'touch-390');
     await el('meaning').waitFor();
+    assert.equal(await el('meaning').textContent(), 'СЫФ — лист');
+    await capture('inline-390');
     await el('meaning').tap();
     assert.equal(await page.locator('.wc-definitions dd').textContent(), 'лист');
     await el('close').tap();
@@ -125,8 +138,11 @@ fs.mkdirSync(output, { recursive: true });
     await page.getByText('Буквы перемешаны', { exact: true }).waitFor();
     assert.notEqual(await el('letters').textContent(), before);
     await expectSheepHint();
+    const stageHeight = (await el('stage').boundingBox()).height;
     await tap('ФЫС');
     await el('finish').waitFor();
+    assert.equal((await el('stage').boundingBox()).height, stageHeight);
+    await capture('win-390');
     assert(await el('hint').isHidden());
     assert.equal(await page.locator('.wc-hinted').count(), 0);
     assert.equal(await el('result').textContent(), 'Уровень пройден!');
@@ -135,7 +151,9 @@ fs.mkdirSync(output, { recursive: true });
     assert.deepEqual(await page.locator('.wc-definitions dd').allTextContents(), ['лист', 'овца']);
     await el('close').tap();
     await el('next').tap();
-    await page.getByText('Уровень 2/50', { exact: true }).waitFor();
+    await page.getByText('Уровень 2/' + levels.length, { exact: true }).waitFor();
+    assert(await el('note').isHidden());
+    assert.equal((await el('stage').boundingBox()).height, stageHeight);
     await open(6);
     await tap('КАРК');
     await el('meaning').waitFor();
@@ -143,7 +161,10 @@ fs.mkdirSync(output, { recursive: true });
     for (const i of [2, 0, 3, 1]) await tile(i).press('Enter');
     await el('submit').press('Enter');
     await el('meaning').waitFor();
-    assert.equal(await el('meaning').textContent(), 'АДӔМ · Перевод');
+    assert.equal(await el('meaning').textContent(), 'АДӔМ — народ');
+    await open(51);
+    await screen(390, 844);
+    await capture('hard-51-390');
     await open(50);
     await screen(320, 568);
     await capture('last-320');
@@ -195,6 +216,6 @@ fs.mkdirSync(output, { recursive: true });
     await el('finish').waitFor();
     assert.equal(await el('result').textContent(), 'Все уровни пройдены!');
     assert.deepEqual(errors, []);
-    console.log('Словесный круг: 50 уровней, CSRF, свайп, отмена, нажатия, клавиатура, повтор буквы, подсказка, перевод, карта и восстановление: OK.');
+    console.log('Словесный круг: ' + levels.length + ' уровней, CSRF, свайп, отмена, нажатия, клавиатура, повтор буквы, подсказка, перевод, карта и восстановление: OK.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

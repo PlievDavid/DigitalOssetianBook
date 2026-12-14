@@ -13,6 +13,14 @@
   const cells = word => Array.from({ length: word.length }, (_, i) =>
     [word.row + (word.down ? i : 0), word.col + (word.down ? 0 : i)]);
   const prompt = 'Соедините буквы или нажмите по одной';
+  const introKey = 'adem:word-connect:intro-seen';
+  let introDismissed = false;
+  try { introDismissed = localStorage.getItem(introKey) === '1'; } catch { /* Optional local hint memory. */ }
+  function dismissIntro() {
+    if (introDismissed) return;
+    introDismissed = true;
+    try { localStorage.setItem(introKey, '1'); } catch { /* Only hide for this page. */ }
+  }
   let levels = [], level, tiles = [], selected = [], drag, busy = false;
 
   function openDialog(title, content) {
@@ -29,9 +37,17 @@
       'Перемешивайте буквы в центре круга. Лампочка откроет одну букву и подскажет перевод.',
       'Нажмите на заполненные клетки или на «Слова», чтобы увидеть значения найденных слов.'
     ]) list.append(node('li', step));
-    openDialog('Как играть', list);
+    openDialog('Как играть', window.WordAudio?.settings(list) ?? list);
   };
 
+  function setMeaningLabel(button, word) {
+    const term = node('span', word.answer, 'wc-term');
+    term.lang = 'os';
+    const translation = node('span', word.translation, 'wc-definition');
+    translation.lang = 'ru';
+    const sep = node('span', ' — ', 'wc-term-sep');
+    button.replaceChildren(term, sep, translation);
+  }
   function showWords(words) {
     const list = node('dl', '', 'wc-definitions');
     for (const word of words) list.append(node('dt', word.answer), node('dd', word.translation));
@@ -75,6 +91,8 @@
     }
     grid.style.setProperty('--rows', rows);
     grid.style.setProperty('--cols', cols);
+    // Never hide a letter the player already saw at a crossing or in a hint.
+    const shownHint = last && grid.querySelector('.wc-hinted')?.style.gridArea;
     grid.replaceChildren();
     for (const [key, cell] of filled) {
       const hint = level.hint;
@@ -84,18 +102,28 @@
       if (cell.letter) {
         element.setAttribute('aria-label', 'Перевод: ' + cell.words.map(w => w.answer).join(', '));
         element.onclick = () => showWords(cell.words);
-        if (last && cell.words.includes(last)) element.classList.add('wc-new');
+        if (last && cell.words.includes(last)) {
+          // The grid's insertion order differs from reading order at intersections.
+          const step = last.down ? cell.row - last.row : cell.col - last.col;
+          element.style.setProperty('--wc-step', step);
+          element.classList.add('wc-new');
+          if (cell.words.length > 1 || shownHint === element.style.gridArea) element.classList.add('wc-known');
+        }
       } else if (hinted) element.classList.add('wc-hinted');
       grid.append(element);
     }
     const words = solved(level);
     $('progress').textContent = 'Слова ' + words.length + '/' + level.words.length;
-    $('controls').hidden = complete(level);
+    $('play').hidden = complete(level);
     $('finish').hidden = !complete(level);
     if (complete(level)) {
+      // Only celebrate a fresh finish; reload and map navigation are static.
+      $('finish').classList.toggle('wc-just-won', !!last);
+      if (last) $('finish').style.setProperty('--wc-step', last.length - 1);
       $('result').textContent = levels.every(complete) ? 'Все уровни пройдены!' : 'Уровень пройден!';
       $('found').replaceChildren(...words.map(w => {
-        const button = node('button', w.answer);
+        const button = node('button');
+        setMeaningLabel(button, w);
         button.onclick = () => showWords([w]);
         return button;
       }));
@@ -107,6 +135,7 @@
 
   function start(item) {
     if (level) history.replaceState(null, '', '#' + item.id);
+    if (level || item.id !== 1 || levels.some(x => solved(x).length)) dismissIntro();
     level = item;
     $('title').textContent = 'Уровень ' + level.id + '/' + levels.length;
     selected = [];
@@ -136,6 +165,7 @@
 
   $('shuffle').onclick = () => {
     if (busy || drag) return;
+    dismissIntro();
     const order = tiles.slice();
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -158,18 +188,20 @@
     drawLine();
     $('levels').disabled = $('hint').disabled = $('shuffle').disabled = !!drag || busy;
     $('undo').disabled = busy || !!drag || !text;
-    $('note').hidden = !!word || (!message && !!text && !drag);
-    $('note').textContent = message || text || prompt;
+    const note = message || (drag ? text : '') || (!introDismissed && !text && !word ? prompt : '');
+    $('note').hidden = !!word || !note;
+    $('note').textContent = note;
     $('submit').hidden = !!message || !text || !!drag;
     $('submit').disabled = busy || selected.length < 2;
     $('submit').textContent = text + ' · Проверить';
     $('meaning').hidden = !word;
     if (word) {
-      $('meaning').textContent = word.answer + ' · Перевод';
+      setMeaningLabel($('meaning'), word);
       $('meaning').onclick = () => showWords([word]);
     }
   }
   function tap(id) {
+    dismissIntro();
     if (id === selected.at(-1)) selected.pop();
     else if (!selected.includes(id)) selected.push(id);
     paint();
@@ -185,15 +217,19 @@
         { method: 'POST', body: JSON.stringify(selected) });
       busy = false;
       selected = [];
-      if (!match.found) return paint('Этого слова нет на поле');
+      if (!match.found) {
+        window.WordAudio?.cue('miss');
+        return paint('Этого слова нет на поле');
+      }
       const word = level.words[match.index];
       if (word.answer) return paint('Слово уже найдено');
       word.answer = match.answer;
       word.translation = match.translation;
       level.hint = null;
+      window.WordAudio?.cue(complete(level) ? 'win' : 'word');
       renderBoard(word);
       if (complete(level)) {
-        paint('Нажмите на слово для перевода');
+        paint();
         $('result').focus({ preventScroll: true });
       } else paint(null, word);
     } catch {
@@ -206,6 +242,7 @@
   $('submit').onclick = submit;
   $('hint').onclick = async () => {
     if (busy || drag) return;
+    dismissIntro();
     busy = true;
     selected = [];
     paint('Ищем подсказку…');
@@ -236,6 +273,7 @@
     const letter = event.target.closest('.wc-letter');
     if (!letter || !event.isPrimary || event.button !== 0 || busy || drag) return;
     event.preventDefault();
+    dismissIntro();
     wheel.setPointerCapture(event.pointerId);
     const id = Number(letter.dataset.tile);
     drag = { id: event.pointerId, tile: id, before: selected.slice(), traced: false };
@@ -275,6 +313,7 @@
       const letter = event.key.toUpperCase().replace('Æ', 'Ӕ');
       const tile = tiles.find(t => level.letters[t.id] === letter && !selected.includes(t.id));
       if (!tile) return;
+      dismissIntro();
       selected.push(tile.id);
       paint();
       $('submit').focus({ preventScroll: true });
