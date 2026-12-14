@@ -1274,7 +1274,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(libraryAfterDeletion?.sourceAvailable === false && libraryAfterDeletion.lesson.title === mediaLesson.title, 'Удаление затронуло сохранённый урок библиотеки');
     await page.setViewportSize({ width: 1440, height: 1000 });
 
-    await require('./course-publication-issues.cjs')({ api, base, page, check, out });
+    await require('./course-publication-issues.cjs')({ api, base, page, check, out, legacySettingsId: fixture.legacySettingsId });
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
     const shared = await guest.newPage();
     shared.on('pageerror', error => errors.push(error.message));

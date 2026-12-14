@@ -315,9 +315,15 @@ window.AdamCourseStudio = async function (ui) {
     control.id = 'cs-fix-' + key;
     return control;
   }
+  const settingNames = new Map([
+    ['title', 'Название курса'], ['description', 'Описание'], ['outcomes', 'Результаты обучения'],
+    ['authorName', 'Имя автора'], ['level', 'Уровень'], ['theme', 'Оформление страницы'], ['cover', 'Главное фото']
+  ]);
   function issuePath(issue) {
-    if (issue.target === 'cover') return 'О курсе · Главное фото';
-    if (issue.target === 'settings') return 'О курсе · Описание';
+    if (!issue.lessonId && !issue.moduleId && issue.target !== 'program') {
+      const field = settingNames.get(issue.target);
+      return field ? 'О курсе · ' + field : 'О курсе';
+    }
     const mi = draft.modules.findIndex(m => m.id === issue.moduleId || m.lessons.some(l => l.id === issue.lessonId));
     if (mi < 0) return 'Программа';
     const path = [`Модуль ${mi + 1}`];
@@ -530,22 +536,38 @@ window.AdamCourseStudio = async function (ui) {
     canvas.replaceChildren();
     const heading = append(node('header', null, 'cs-settings-heading'), node('h2', 'О курсе'), node('p', 'Помогите ученику понять, чему он научится и подойдёт ли ему ваша программа.', 'cs-help'));
     const form = node('div', null, 'cs-settings-form');
-    form.append(requiredField('Название курса', draft.title, v => { draft.title = v; title.textContent = v || 'Новый курс'; dirty(); }, { max: 150 }));
-    const descriptionEditor = window.AdamCourseRichText.editor({ text: draft.description, richText: draft.descriptionRichText }, (text, richText) => { draft.description = text; draft.descriptionRichText = richText; dirty(); });
-    descriptionEditor.querySelector('.cr-label').textContent = 'Описание';
-    const descriptionInput = correctionTarget('settings', descriptionEditor.querySelector('[role="textbox"]'));
-    markRequired(descriptionEditor.querySelector('.cr-label'), descriptionInput);
-    descriptionEditor.querySelector('[role="textbox"]').setAttribute('aria-label', 'Описание');
-    form.append(descriptionEditor);
-    form.append(window.AdamCourseRichText.editor(
-      { text: draft.outcomes, richText: draft.outcomesRichText },
-      (text, richText) => { draft.outcomes = text; draft.outcomesRichText = richText; dirty(); }, 'Результаты обучения'));
-    form.append(field('Имя автора', draft.authorName || '', v => { draft.authorName = v; dirty(); }, { max: 150 }));
+    function settingField(key, value, update, options) {
+      const create = key === 'title' ? requiredField : field;
+      const wrapper = create(settingNames.get(key), value, update, options);
+      const input = correctionTarget(key, wrapper.querySelector('input, select'));
+      if (input.selectedIndex === -1) {
+        // Устаревший вариант не должен выглядеть как уже выбранный допустимый.
+        const prompt = node('option', key === 'level' ? 'Выберите уровень' : 'Выберите оформление');
+        prompt.value = ''; prompt.disabled = true;
+        input.prepend(prompt); prompt.selected = true;
+      }
+      return wrapper;
+    }
+    function settingEditor(key) {
+      const rich = key + 'RichText';
+      const editor = window.AdamCourseRichText.editor({ text: draft[key], richText: draft[rich] },
+        (text, richText) => { draft[key] = text; draft[rich] = richText; dirty(); }, settingNames.get(key));
+      const input = correctionTarget(key, editor.querySelector('[role="textbox"]'));
+      if (key === 'description') markRequired(editor.querySelector('.cr-label'), input);
+      return editor;
+    }
+    form.append(settingField('title', draft.title, v => { draft.title = v; title.textContent = v || 'Новый курс'; dirty(); }, { max: 150 }),
+      settingEditor('description'), settingEditor('outcomes'),
+      settingField('authorName', draft.authorName || '', v => { draft.authorName = v; dirty(); }, { max: 150 }));
     form.append(node('p', 'Если поле пустое, показывается имя из профиля.', 'cs-help'));
     heading.append(node('p', '* Обязательно для публикации. Черновик можно сохранить с пустым описанием.', 'cs-required-note'));
+    const { level = 'Начальный', theme = 'sage' } = draft;
     const options = node('div', null, 'cs-settings-options');
-    options.append(field('Уровень', draft.level || 'Начальный', v => { draft.level = v; dirty(); }, { values: ['Начальный', 'Средний', 'Продвинутый'] }), field('Порядок уроков', draft.sequential ? 'sequential' : 'free', v => { draft.sequential = v === 'sequential'; dirty(); }, { values: [{ value: 'free', label: 'Любой урок' }, { value: 'sequential', label: 'Строго по порядку' }] })); form.append(options);
-    canvas.dataset.theme = draft.theme || 'sage';
+    options.append(settingField('level', level, v => { draft.level = v; dirty(); }, { values: ['Начальный', 'Средний', 'Продвинутый'] }),
+      field('Порядок уроков', draft.sequential ? 'sequential' : 'free', v => { draft.sequential = v === 'sequential'; dirty(); },
+        { values: [{ value: 'free', label: 'Любой урок' }, { value: 'sequential', label: 'Строго по порядку' }] }));
+    form.append(options);
+    canvas.dataset.theme = theme || 'sage';
     const cover = node('section', null, 'cs-cover-settings'); cover.append(node('h3', 'Главное фото курса'));
     const crop = node('div', null, 'cs-crop-editor');
     if (draft.coverPath) { const img = node('img', null, 'cs-course-photo'); img.src = draft.coverPath; img.alt = 'Главное фото курса'; cover.append(img); }
@@ -580,7 +602,7 @@ window.AdamCourseStudio = async function (ui) {
     });
     upload.hidden = true;
     cover.append(photoActions, upload, crop, node('p', 'PNG, JPEG или WebP до 5 МБ. Главное фото сохраняется квадратным.', 'cs-help'));
-    cover.append(field('Оформление страницы', draft.theme || 'sage', v => { draft.theme = v; dirty(); canvas.dataset.theme = v; }, { values: [{ value: 'sage', label: 'Шалфей' }, { value: 'sky', label: 'Небо' }, { value: 'sand', label: 'Песок' }] }));
+    cover.append(settingField('theme', theme, v => { draft.theme = v; dirty(); canvas.dataset.theme = v; }, { values: [{ value: 'sage', label: 'Шалфей' }, { value: 'sky', label: 'Небо' }, { value: 'sand', label: 'Песок' }] }));
     form.prepend(cover);
     canvas.append(heading, form);
   }

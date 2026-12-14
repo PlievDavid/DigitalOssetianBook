@@ -213,6 +213,26 @@ try
     }
     finally { mediaTest.Delete(recursive: true); }
     var service = new CourseAuthoringService(repo);
+
+    // Старую версию черновика можно прочитать, даже если сегодня её нельзя сохранить.
+    async Task CheckSettingIssues(CourseDraft legacy, params string[] fields)
+    {
+        var old = new Course { OwnerId = owner.Id, DraftJson = JsonSerializer.Serialize(legacy, CourseAuthoringService.JsonOptions) };
+        var issues = await service.PublicationIssues(old, ct);
+        Check(issues.Length == fields.Length && fields.All(key => issues.Any(i => i.Target == key
+            && i.ModuleId is null && i.LessonId is null && i.BlockId is null)),
+            "Проблема настроек потерялась либо попала в исправный блок: " + string.Join(", ", fields));
+        var rejected = false;
+        try { CourseAuthoringService.Validate(legacy, true); } catch (ArgumentException) { rejected = true; }
+        Check(rejected, "Публикация приняла недопустимые параметры: " + string.Join(", ", fields));
+    }
+    await CheckSettingIssues(draft with { Level = "Устаревший" }, "level");
+    await CheckSettingIssues(draft with { Theme = "old", CoverPath = "old.jpg", AuthorName = new string('а', 151),
+        Title = "", Outcomes = new string('о', 3001), Description = "" }, "theme", "cover", "authorName", "title", "outcomes", "description");
+    var badFormat = JsonSerializer.Deserialize<JsonElement>("""{"ops":[{"delete":1}]}""");
+    await CheckSettingIssues(draft with { OutcomesRichText = badFormat }, "outcomes");
+    await CheckSettingIssues(draft with { DescriptionRichText = badFormat }, "description");
+
     var course = await service.Create(owner.Id, draft, ct);
     Check(await repo.Owned(course.Id, other.Id, ct) is null, "Чужой черновик доступен");
     Check(await repo.Enroll(course.Id, learner.Id, ct) is null, "Запись на черновик разрешена");
@@ -700,6 +720,11 @@ try
             JsonSerializer.Serialize(kinds.Single(test => test.Kind == "dialogue").Payload, CourseAuthoringService.JsonOptions), ct, owner.Id);
         var previewGrouping = await materialEditor.Create("grouping",
             JsonSerializer.Serialize(groupingPayload, CourseAuthoringService.JsonOptions), ct, owner.Id);
+        var legacySettings = await repo.Create(owner.Id, JsonSerializer.Serialize(draft with
+        {
+            Title = "Осетинский с нуля", Description = "", Level = "Старый уровень",
+            Outcomes = "Поздороваться и представиться."
+        }, CourseAuthoringService.JsonOptions), ct);
         var browserPracticeCourse = await practiceAuthor.Create(owner.Id, draft with
         {
             Title = "Проверка общих проигрывателей",
@@ -758,6 +783,7 @@ try
         var browser = new ProcessStartInfo("node") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         browser.ArgumentList.Add("tests/courses-v2-browser.cjs"); browser.Environment["ADAM_TEST_URL"] = url;
         browser.Environment["ADAM_COURSE_FIXTURE"] = JsonSerializer.Serialize(new { owner = owner.Email, learner = learner.Email, other = other.Email, password, phraseId = phrase.Id, tokens = LearningService.ParseTokens(phrase.TokensJson), expected = phrase.OssetianAnswer,
+            legacySettingsId = legacySettings.Id,
             practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id, choiceBlockId = practiceBlocks.Single(x => x.Kind == "choice").Id, previewMatchingId = previewMatching, previewDialogueId = previewDialogue, previewGroupingId = previewGrouping, archiveBookId = archiveBrowserBook.Id,
             admin = browserAdmin.Email, phraseTitle = phrase.RussianPrompt, missingAudioId = audioExercise.Id, playableAudioId = playable.Id, audioPath = playable.AudioPath });
         using var process = Process.Start(browser)!;

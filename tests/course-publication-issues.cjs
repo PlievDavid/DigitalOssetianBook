@@ -1,7 +1,7 @@
 const { randomUUID: uuid } = require('node:crypto');
 const path = require('node:path');
 
-module.exports = async function checkPublicationIssues({ api, base, page, check, out }) {
+module.exports = async function checkPublicationIssues({ api, base, page, check, out, legacySettingsId }) {
   const publish = page.getByRole('button', { name: 'Опубликовать', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Проверьте курс перед публикацией' });
   const program = page.getByRole('button', { name: 'Модули и уроки' });
@@ -19,6 +19,42 @@ module.exports = async function checkPublicationIssues({ api, base, page, check,
     return result.data;
   };
   await page.setViewportSize({ width: 320, height: 720 });
+  const legacyUrl = '/author/courses/' + legacySettingsId;
+  await page.goto(base + legacyUrl);
+  await open();
+  check(await dialog.locator('.cs-issue').count() === 2 && await dialog.getByText('О курсе · Описание').isVisible()
+    && await dialog.getByText('О курсе · Уровень').isVisible(), 'Замечания к настройкам не разделены или продублированы у блока');
+  await page.screenshot({ path: path.join(out, 'publication-settings-320.png') });
+  await fix(/О курсе · Уровень/);
+  const level = page.getByLabel('Уровень', { exact: true });
+  check(await focused(level) && await level.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.selectedOptions[0]?.disabled && getComputedStyle(el).outlineStyle !== 'none'
+      && rect.top >= 0 && rect.bottom < document.querySelector('.cs-save-bar').getBoundingClientRect().top
+      && document.documentElement.scrollWidth <= innerWidth;
+  }), 'Старый уровень выглядит допустимым или фокус скрыт на телефоне');
+  await page.screenshot({ path: path.join(out, 'publication-level-focus-320.png') });
+  await level.selectOption('Начальный');
+  await open();
+  check(await dialog.locator('.cs-issue').count() === 1 && await dialog.getByText('О курсе · Описание').isVisible(),
+    'Исправление уровня скрыло описание или не устранило замечание');
+  await fix(/О курсе · Описание/);
+  const repaired = (await api(page, legacyUrl)).data;
+  check(JSON.parse(repaired.draftJson).level === 'Начальный' && !repaired.publishedVersionId,
+    'Исправленный уровень не сохранился в черновике');
+
+  // Проверяем маршрутизацию независимо от текста ошибки, в том числе ответ прежнего сервера.
+  const endpoint = '**/api/v1' + legacyUrl + '/publication-issues';
+  for (const [target, label] of [['theme', 'Оформление страницы'], ['authorName', 'Имя автора'],
+    ['title', 'Название курса'], ['outcomes', 'Результаты обучения'], ['settings'], ['unknown']]) {
+    await page.route(endpoint, route => route.fulfill({ json: [{ target, message: 'Проверьте настройки.' }] }), { times: 1 });
+    await open();
+    const prefix = label ? 'О курсе · ' + label : 'О курсе';
+    await fix(prefix + ' Проверьте настройки. Исправить');
+    const control = label ? page.getByLabel(label, { exact: true }) : page.getByRole('tab', { name: 'О курсе' });
+    check(await focused(control), 'Неверный переход для ' + target);
+  }
+
   await create({ description: '', modules: [], coverPath: '/media/course-covers/' + uuid().replaceAll('-', '') + '.png' });
   await open();
   await fix(/Программа/);
