@@ -69,7 +69,8 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<CoursePracticeRun>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<CoursePracticeRun>().HasOne<CourseLessonSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseBlockComment>().Property(x => x.Text).HasMaxLength(CourseBlockComment.MaxLength);
-        model.Entity<CourseBlockComment>().HasIndex(x => new { x.CourseId, x.BlockId, x.Id });
+        model.Entity<CourseBlockComment>().HasIndex(x => new { x.CourseId, x.BlockId, x.MaterialId, x.ParentId, x.Id });
+        model.Entity<CourseBlockComment>().HasOne<CourseBlockComment>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.SetNull);
         model.Entity<CourseBlockComment>().HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseBlockComment>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseBlockActivity>().HasKey(x => new { x.UserId, x.VersionId, x.BlockId, x.Key });

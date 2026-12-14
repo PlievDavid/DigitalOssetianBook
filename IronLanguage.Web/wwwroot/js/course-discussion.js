@@ -1,0 +1,242 @@
+// Keep the URL bound to this block even when the learner switches steps during a request.
+export function blockDiscussion(sessionId, blockId, { api, post, node, append, link, button, confirm }) {
+  const url = '/course-sessions/' + sessionId + '/blocks/' + blockId + '/comments';
+  const panel = node('details', null, 'cv-discussion');
+  const summary = append(node('summary'), symbol('chat'), node('span', 'Обсуждение блока'), symbol('expand_more'));
+  const controls = node('div');
+  const status = node('p', '', 'cv-meta');
+  status.setAttribute('role', 'status');
+  const threads = feed();
+  append(panel, summary, controls, status, threads.body);
+
+  const destination = '/courses/sessions/' + sessionId + '?block=' + blockId + '&discussion=1';
+  const signIn = window.AdamAuthenticated
+    ? link('Открыть обсуждение из своего аккаунта', destination)
+    : link('Войдите, чтобы написать сообщение', '/account/login?returnUrl=' + encodeURIComponent(destination));
+
+  const form = node('form');
+  const input = node('textarea');
+  input.rows = 2;
+  input.placeholder = 'Напишите сообщение…';
+  input.setAttribute('aria-label', 'Ваше сообщение');
+  input.maxLength = 2000;
+  input.required = true;
+  input.dataset.ossetian = '';
+  const send = append(node('button', null, 'button primary'), symbol('send'), node('span', 'Отправить'));
+  send.type = 'submit';
+  const hint = node('small', 'Имя и сообщение увидят все, кому доступен урок.', 'cv-meta');
+  hint.id = 'cv-discussion-visibility';
+  input.setAttribute('aria-describedby', hint.id);
+  const cancel = action('Отмена', 'close', () => compose(null));
+  const recipient = node('strong');
+  const context = append(node('div', null, 'cv-reply-context'), recipient, cancel);
+  context.hidden = true;
+  append(form, context, input, send, hint);
+
+  let busy = false, canPost = false, active = threads;
+  const sync = () => { send.disabled = busy || !input.value.trim(); };
+  input.addEventListener('input', sync);
+  input.addEventListener('focus', () => {
+    // When the on-screen keyboard opens, the visual viewport can be smaller than the layout.
+    const viewport = window.visualViewport;
+    const reveal = () => {
+      if (document.activeElement !== input) return;
+      const rect = input.getBoundingClientRect();
+      const top = viewport?.offsetTop ?? 0;
+      const height = viewport?.height ?? innerHeight;
+      if (rect.top < top + 12 || rect.bottom > top + height - 90)
+        window.scrollBy(0, rect.top - top - Math.max(12, (height - rect.height - 70) / 2));
+    };
+    requestAnimationFrame(reveal);
+    input.addEventListener('input', reveal);
+    viewport?.addEventListener('resize', reveal);
+    input.addEventListener('blur', () => {
+      input.removeEventListener('input', reveal);
+      viewport?.removeEventListener('resize', reveal);
+    }, { once: true });
+  });
+  form.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && active.parent) { event.preventDefault(); compose(null); }
+  });
+
+  function action(label, glyph, click) {
+    return append(button(null, click, 'cv-discussion-action'), symbol(glyph), node('span', label));
+  }
+
+  // One composer, one level of replies. Drafts never move from the main thread into a reply.
+  function compose(target, sent = false) {
+    if (busy && !sent) return;
+    const previous = active;
+    previous.draft = sent ? '' : input.value;
+    if (previous.parent) previous.reply.hidden = false;
+    active = target ?? threads;
+    input.value = active.draft;
+    if (target) {
+      recipient.textContent = 'Ответ: ' + target.parent.author;
+      target.reply.hidden = true;
+      target.slot.append(form);
+    } else controls.append(form);
+    context.hidden = !target;
+    input.setAttribute('aria-label', target ? 'Ответ на комментарий' : 'Ваше сообщение');
+    input.placeholder = target ? 'Напишите ответ…' : 'Напишите сообщение…';
+    sync();
+    if (target) input.focus();
+    else previous.reply?.focus({ preventScroll: sent });
+  }
+
+  async function request(task) {
+    if (busy) return;
+    busy = true;
+    sync();
+    panel.setAttribute('aria-busy', 'true');
+    status.className = 'cv-meta';
+    status.textContent = '';
+    try { await task(); }
+    catch (error) {
+      status.className = 'cv-blocked-status';
+      status.textContent = error.status === 404 ? 'Обсуждение или комментарий недоступны. Откройте урок заново.'
+        : error.status === 401 ? 'Войдите в аккаунт, чтобы написать сообщение.'
+        : error.status === 400 ? error.message : 'Не удалось обновить обсуждение. Попробуйте ещё раз.';
+      status.scrollIntoView({ block: 'nearest' });
+    } finally {
+      busy = false;
+      sync();
+      panel.removeAttribute('aria-busy');
+    }
+  }
+
+  function feed(parent = null) {
+    const list = node('ol');
+    list.setAttribute('aria-label', parent ? 'Ответы на комментарий' : 'Сообщения к блоку');
+    const more = button('Показать ещё', () => request(() => load(group, true)));
+    more.hidden = true;
+    const body = append(node('div', null, parent ? 'cv-replies' : 'cv-comments'), list, more);
+    const group = { parent, list, more, body, draft: '', before: null };
+    if (parent) {
+      group.slot = node('div', null, 'cv-reply-slot');
+      group.reply = action('Ответить', 'reply', () => compose(group));
+      group.toggle = action('', 'expand_more', () => request(async () => {
+        if (body.hidden) await load(group);
+        showReplies(group, body.hidden);
+      }));
+      showReplies(group, false);
+    }
+    return group;
+  }
+
+  function showReplies(group, open) {
+    const count = group.parent.replyCount;
+    group.body.hidden = !open || !count;
+    group.toggle.hidden = !count;
+    group.toggle.setAttribute('aria-expanded', String(!group.body.hidden));
+    group.toggle.querySelector('span').textContent = group.body.hidden ? 'Ответы · ' + count : 'Свернуть';
+  }
+
+  function entry(message, group) {
+    const row = node('li');
+    const time = node('time', new Date(message.createdAt).toLocaleString('ru-RU', {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+    }));
+    time.dateTime = message.createdAt;
+    const identity = append(node('div'), node('strong', message.author),
+      message.courseAuthor ? node('span', 'Автор курса', 'cv-discussion-author') : null, time);
+    const header = append(node('div', null, 'cv-discussion-meta'), identity);
+    if (message.mine) {
+      const remove = button(null, async () => {
+        const warning = message.replyCount ? 'Ответы останутся отдельными сообщениями.' : 'Оно исчезнет из обсуждения для всех.';
+        if (busy || !await confirm('Удалить сообщение?', warning, 'Удалить')) return;
+        await request(async () => {
+          await api(url + '/' + message.id, { method: 'DELETE' });
+          if (group.parent) {
+            row.remove();
+            group.parent.replyCount--;
+            showReplies(group, true);
+            group.reply.focus({ preventScroll: true });
+          } else {
+            if (active.parent) compose(null, true);
+            await load(threads);
+            summary.focus({ preventScroll: true });
+          }
+          status.textContent = 'Сообщение удалено.';
+        });
+      }, 'cv-discussion-remove');
+      remove.setAttribute('aria-label', 'Удалить своё сообщение');
+      remove.title = 'Удалить своё сообщение';
+      remove.append(symbol('delete'));
+      header.append(remove);
+    }
+    append(row, header, node('p', message.text));
+    if (!group.parent && (canPost || message.replyCount)) {
+      const children = feed(message);
+      const tools = append(node('div', null, 'cv-comment-actions'), canPost ? children.reply : null, children.toggle);
+      append(row, tools, children.slot, children.body);
+    }
+    return row;
+  }
+
+  function render(group, page, older = false) {
+    if (!older) group.list.replaceChildren();
+    group.list.append(...page.comments.map(item => entry(item, group)));
+    group.before = page.comments.at(-1)?.id;
+    group.more.hidden = !page.hasMore;
+  }
+
+  async function load(group, older = false) {
+    const query = new URLSearchParams();
+    if (older) query.set('before', group.before);
+    if (group.parent) query.set('parentId', group.parent.id);
+    const page = await api(query.size ? url + '?' + query : url);
+    if (!group.parent && !older) {
+      canPost = page.canPost;
+      controls.replaceChildren(canPost ? form : signIn);
+    }
+    render(group, page, older);
+    status.textContent = threads.list.childElementCount ? '' : 'Здесь пока нет сообщений.';
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    request(async () => {
+      input.disabled = true;
+      try {
+        const page = await post(url, { text, parentId: active.parent?.id });
+        render(active, page);
+        input.value = '';
+        if (active.parent) {
+          const replies = active;
+          replies.parent.replyCount++;
+          showReplies(replies, true);
+          compose(null, true);
+          replies.list.firstElementChild?.scrollIntoView({ block: 'nearest' });
+          status.textContent = 'Ответ отправлен.';
+        } else status.textContent = 'Сообщение отправлено.';
+      } finally { input.disabled = false; }
+    });
+  });
+  panel.addEventListener('toggle', () => {
+    if (!panel.open || active.parent) return;
+    request(async () => {
+      status.textContent = 'Загружаем сообщения…';
+      await load(threads);
+      // A low summary can fit before the messages arrive while the actual composer is offscreen.
+      const bounds = panel.getBoundingClientRect();
+      if (panel.open && bounds.top >= 0 && bounds.bottom > innerHeight - 80)
+        panel.scrollIntoView({ block: 'start' });
+    });
+  });
+  return panel;
+}
+
+function symbol(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '/images/material-icons/discussion-rounded.svg#' + name);
+  svg.append(use);
+  return svg;
+}

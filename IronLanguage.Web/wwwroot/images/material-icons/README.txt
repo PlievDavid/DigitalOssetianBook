@@ -4,3 +4,8 @@
 
 Контуры сохранены без правок; невидимые элементы удалены, SVG объединены в один набор.
 admin-rounded.svg — Dashboard, Group, School, Library Books, History и Menu из того же набора.
+
+discussion-rounded.svg — Google Material Symbols Rounded (Material 3, 24 px):
+chat, expand_more, reply, delete, close, send. Контуры без изменений объединены в SVG-набор.
+Источник: https://github.com/google/material-design-icons/tree/master/symbols/web
+Лицензия: Apache 2.0 (LICENSE.txt).

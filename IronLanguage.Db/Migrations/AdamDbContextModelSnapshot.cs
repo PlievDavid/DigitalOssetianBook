@@ -318,6 +318,12 @@ namespace IronLanguage.Db.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -328,9 +334,11 @@ namespace IronLanguage.Db.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ParentId");
+
                     b.HasIndex("UserId");
 
-                    b.HasIndex("CourseId", "BlockId", "Id");
+                    b.HasIndex("CourseId", "BlockId", "MaterialId", "ParentId", "Id");
 
                     b.ToTable("CourseBlockComments");
                 });
@@ -1611,6 +1619,11 @@ namespace IronLanguage.Db.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("IronLanguage.Db.CourseBlockComment", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("IronLanguage.Db.UserAccount", null)
                         .WithMany()
