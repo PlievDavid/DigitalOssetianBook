@@ -6,20 +6,24 @@ namespace IronLanguage.Web.Services;
 /// <summary>Shared, versioned SVG renderer. Expressions and poses do not modify saved appearance.</summary>
 public static class AvatarRenderer
 {
-    public const string Version = "11";
+    public const string Version = "12";
     public static string SceneUrl(string background) =>
         $"/avatars/render?v={Version}&Background={Uri.EscapeDataString(background)}&sceneOnly=true";
 
     public static string SceneSvg(string background, bool idle = false) =>
         AvatarBackdrop.Render(background, idle);
 
-    public static string Url(AvatarOptions options, AvatarEmotion emotion = AvatarEmotion.Neutral, bool portrait = false) =>
-        "/avatars/render?v=" + Version + "&" + string.Join("&", AvatarCatalog.Groups.Select(g => $"{g.Property}={Uri.EscapeDataString(options.Get(g.Property))}"))
-        + $"&emotion={emotion}&portrait={portrait.ToString().ToLowerInvariant()}";
+    public static string Url(AvatarOptions options, AvatarEmotion emotion = AvatarEmotion.Neutral, bool portrait = false)
+    {
+        var display = options.ForDisplay();
+        return "/avatars/render?v=" + Version + "&" + string.Join("&", AvatarCatalog.Groups.Select(g => $"{g.Property}={Uri.EscapeDataString(display.Get(g.Property))}"))
+            + $"&emotion={emotion}&portrait={portrait.ToString().ToLowerInvariant()}";
+    }
 
     public static string Svg(AvatarOptions o, AvatarEmotion emotion = AvatarEmotion.Neutral, bool portrait = false, bool animate = false, bool idle = false)
     {
         if (!o.IsValid || !Enum.IsDefined(emotion)) throw new ArgumentException("Unknown avatar option.");
+        o = o.ForDisplay();
         var geometry = new AvatarGeometry(o);
         var skin = AvatarCatalog.Color(nameof(o.Skin), o.Skin);
         var hair = AvatarCatalog.Color(nameof(o.HairColor), o.HairColor);
@@ -147,19 +151,30 @@ public static class AvatarRenderer
         var reach = 141 - outer;
         var arch = o.Gender == "female" && o.Age != "child" ? 7 : 10;
         Add($"<g data-avatar-layer=\"brows\" stroke=\"{hair}\" stroke-width=\"{browWidth}\" stroke-linecap=\"round\"><path d=\"M{outer} {browsY}q{arch} {browCurve} {reach} -{lift}M{320 - outer} {rightY}q-{arch} {browCurve} -{reach} -{lift}\"/></g>");
-        Add("<g data-avatar-layer=\"mouth\">");
+        // A darker contour keeps the smile readable without a white line below it.
+        var (lip, shadow) = o.Skin switch
+        {
+            "deep" => ("#361c1d", "#32191b"),
+            "brown" => ("#542926", "#472222"),
+            "tan" => ("#733b31", "#62372e"),
+            _ => ("#854c3e", "#62372e")
+        };
+        Add($"<g data-avatar-layer=\"mouth\" color=\"{lip}\" fill=\"{shadow}\">");
         Add(emotion switch
         {
-            AvatarEmotion.Happy => "<path d=\"M140 174q20 7 40 0-3 23-20 23t-20-23Z\" fill=\"#643e34\"/><path d=\"M144 177q16 6 32 0l-3 6h-26Z\" fill=\"#fffcf3\"/>",
-            AvatarEmotion.Surprised => "<ellipse cx=\"160\" cy=\"182\" rx=\"9\" ry=\"13\" fill=\"#643e34\"/>",
-            AvatarEmotion.Sad => "<path d=\"M147 184q13-9 26 0\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>",
-            AvatarEmotion.Thinking => "<path d=\"M151 179q11 5 21-2\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>",
+            AvatarEmotion.Happy => """
+                <path d="M140 174q20 7 40 0-3 23-20 23t-20-23Z"/>
+                <path d="M149 191Q160 184 171 191Q160 201 149 191Z" fill="#b76959"/>
+                """,
+            AvatarEmotion.Surprised => "<ellipse cx=\"160\" cy=\"182\" rx=\"9\" ry=\"13\"/>",
+            AvatarEmotion.Sad => "<path d=\"M147 184q13-9 26 0\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>",
+            AvatarEmotion.Thinking => "<path d=\"M151 179q11 5 21-2\" stroke=\"currentColor\" fill=\"none\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>",
             AvatarEmotion.Talking when play =>
                 $"""
                 <g class="lips-rest">{RestingMouth}</g>
                 <g class="syllable" opacity="0">
                   <g class="wide-sound">{TalkingMouth}</g>
-                  <path class="round-sound" opacity="0" fill="#62372e" d="M142 184C142 173 178 173 178 184C178 196 142 196 142 184"/>
+                  <path class="round-sound" opacity="0" d="M142 184C142 173 178 173 178 184C178 196 142 196 142 184"/>
                 </g>
                 """,
             AvatarEmotion.Talking => TalkingMouth,
@@ -252,10 +267,10 @@ public static class AvatarRenderer
         return svg.Append("</g>").ToString();
     }
 
-    private const string RestingMouth = "<path d=\"M142 177q18 17 36 0\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M150 186q10 3 20-1\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"2\" stroke-linecap=\"round\"/>";
+    // One closed contour for portraits, breathing, smiles and the pauses between syllables.
+    private const string RestingMouth = """<path d="M142 177q18 17 36 0" stroke="currentColor" fill="none" stroke-width="2.6" stroke-linecap="round"/>""";
     private const string TalkingMouth = """
-        <path d="M142 176Q160 179 178 176C176 186 169 193 160 193S144 186 142 176" fill="#62372e"/>
-        <path d="M146 177Q160 179 174 177L172 181Q160 183 148 181Z" fill="#fff0d9"/>
+        <path d="M142 176Q160 179 178 176C176 186 169 193 160 193S144 186 142 176"/>
         <path d="M151 189Q160 183 169 189Q160 195 151 189" fill="#bd7060"/>
         """;
 

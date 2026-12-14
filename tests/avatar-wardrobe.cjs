@@ -10,6 +10,16 @@ const recommendations = {
   female: { Hair: ["braid", "long", "bob"], Top: ["dress", "sweatshirt", "knit"] }
 };
 
+const paired = { male: "cherkeska", female: "dress" };
+async function checkAvailable(page, gender, js = true) {
+  for (const [who, id] of Object.entries(paired)) {
+    const label = page.locator('label[for="avatar-Top-' + id + '"]');
+    assert.equal(await label.isVisible(), gender === who, "Only the matching outfit is shown: " + id);
+    if (js) assert.equal(await label.locator("input").isDisabled(), gender !== who, "Inactive variant cannot be picked by keyboard");
+  }
+  assert.equal(await page.locator('[data-group="Top"] label:visible').count(), gender ? 7 : 6);
+}
+
 async function order(page, gender) {
   const keys = {};
   for (const [property, first] of Object.entries(recommendations[gender])) {
@@ -40,10 +50,19 @@ function checkLayers({ Top, Hair }) {
   for (let x = 119; x <= 201; x += 2)
     for (let y = 113; y <= 149; y += 2)
       if (hair.isPointInFill(new DOMPoint(x, y))) return false;
+  const outer = [...layer("arms-back").querySelectorAll("[data-over-sleeve]")];
+  if (outer.length !== (Top === "dress" ? 2 : 0)) return false;
   const animations = document.getAnimations();
   if (!animations.length) return false;
   for (const time of [0, 360, 800, 1200, 1700]) {
     animations.forEach(a => { a.pause(); a.currentTime = time; });
+    for (const drape of outer) {
+      const shoulder = drape.parentElement.querySelector('[data-bone="shoulder"]');
+      const relative = shoulder.getCTM().inverse().multiply(drape.getCTM());
+      if (Math.hypot(relative.e, relative.f) > .01) return false;
+      const point = new DOMPoint(37, 121).matrixTransform(document.documentElement.getCTM().inverse().multiply(drape.getCTM()));
+      if (point.x < 0 || point.x > 320 || point.y > 520) return false;
+    }
     for (const cuff of cuffs) {
       // The wrist rotates, but its pivot must stay under its cuff.
       const wrist = cuff.parentElement.querySelector('[data-bone="wrist"]');
@@ -78,15 +97,28 @@ function checkLayers({ Top, Hair }) {
     assert.equal((await state(page)).Hair, "waves");
     assert.equal((await state(page)).Top, "sweatshirt");
 
+    await section("clothes");
+    await checkAvailable(page, null);
+    await section("look");
+    for (const id of Object.values(paired)) {
+      const legacy = await page.request.get(base + "/avatars/render?Gender=neutral&Top=" + id);
+      assert(legacy.ok() && !(await legacy.text()).includes("data-outfit="), "Unspecified avatar gets a common top");
+    }
+
     for (const [width, gender, Hair, Top, Background, Skin, Face, TopColor] of [
       [320, "male", "crop", "cherkeska", "mountains", "golden", "angular", "forest"],
       [390, "female", "braid", "dress", "lake", "warm", "oval", "berry"],
-      [1440, "male", "braid", "dress", "snow", "deep", "round", "blue"]
+      [1440, "male", "braid", "cherkeska", "snow", "deep", "round", "blue"]
     ]) {
       const viewport = { width, height: width < 400 ? 780 : 1000 };
       await page.setViewportSize(viewport);
       await svg.setViewportSize(viewport);
       await choose("Gender-" + gender);
+      for (let i = 0; i < 3; i++) {
+        await page.locator("#avatar-random").click();
+        const { Top: randomTop } = await state(page);
+        assert(!Object.values(paired).includes(randomTop) || randomTop === paired[gender], "Shuffle respects the look");
+      }
       await choose("Age-adult");
       const available = await order(page, gender);
       await section("face");
@@ -94,6 +126,7 @@ function checkLayers({ Top, Hair }) {
       await choose("Skin-" + Skin);
       for (const [group, panel, selected] of [["Hair", "hair", Hair], ["Top", "clothes", Top]]) {
         await section(panel);
+        if (group === "Top") await checkAvailable(page, gender);
         const first = recommendations[gender][group][0];
         await page.locator("#avatar-" + group + "-" + first).focus();
         await page.keyboard.press("ArrowRight");
@@ -110,13 +143,21 @@ function checkLayers({ Top, Hair }) {
       const Gender = gender === "male" ? "female" : "male";
       await section("look");
       await choose("Gender-" + Gender);
-      const expected = { ...before, Gender };
-      assert.deepEqual(await state(page), expected, "Switching recommendations cannot reset a choice");
-      assert.deepEqual(await order(page, Gender), available, "No filtered styles");
+      const expected = { ...before, Gender, Top: paired[Gender] };
+      assert.deepEqual(await state(page), expected, "Changing gender replaces only an incompatible traditional outfit");
+      assert.deepEqual(await order(page, Gender), available, "Same control set after reordering");
+      await checkSource(page, 'label[for="avatar-Gender-' + gender + '"] img', { Gender: gender, Top });
+      await section("clothes");
+      await checkAvailable(page, Gender);
+      await checkSource(page, 'label[for="avatar-Top-' + expected.Top + '"] img', { Gender, Top: expected.Top });
+      await section("look");
       await checkSource(page, "#avatar-preview-image", { ...expected, Background: "plain" });
       await checkSource(page, ".avatar-preview-scene", { Background });
-      await svg.goto(base + "/avatars/render?" + new URLSearchParams({ ...expected, emotion: "Wave", animate: "true" }));
-      assert(await svg.evaluate(checkLayers, { Top, Hair }), "Hair, outfit, hands and moving cuffs at " + width + "px");
+      // A copied URL or old client may send the previous Top with the new Gender.
+      for (const emotion of ["Wave", "Happy", "Talking"]) {
+        await svg.goto(base + "/avatars/render?" + new URLSearchParams({ ...expected, Top, emotion, animate: "true" }));
+        assert(await svg.evaluate(checkLayers, expected), "Corrected outfit and moving sleeves: " + emotion + " at " + width + "px");
+      }
       const onboarding = page.url().includes("onboarding=true");
       await Promise.all([page.waitForURL(base + (onboarding ? "/" : "/profile")),
         page.locator('#avatar-form button[type="submit"]').click()]);
@@ -129,9 +170,22 @@ function checkLayers({ Top, Hair }) {
       await plain.goto(base + "/profile/avatar");
       assert.deepEqual(await state(plain), expected, "Server selection without JS");
       assert.deepEqual(await order(plain, Gender), available, "Server order without JS");
+      await checkAvailable(plain, Gender, false);
+      await plain.locator('label[for="avatar-Gender-' + gender + '"]').click();
+      await checkAvailable(plain, gender, false);
+      // Without JS the previous (now hidden) checked radio is submitted. The server must pair it.
+      await Promise.all([plain.waitForURL(base + "/profile"), plain.locator('#avatar-form button[type="submit"]').click()]);
+      await checkSource(plain, ".profile-portrait img", before);
       await plain.close();
+      await page.reload();
+      assert.deepEqual(await state(page), before, "No-JS save pairs the garment without dropping face or colours");
+      await section("clothes");
+      await choose("Top-hoodie");
+      await section("look");
+      await choose("Gender-" + Gender);
+      assert.equal((await state(page)).Top, "hoodie", "Shared garments do not change with gender");
     }
     assert.deepEqual(errors, []);
-    console.log("Avatar wardrobe passed: 320/390/1440px, both recommendation orders, animated cuffs, three saves and reopens (with and without JS).");
+    console.log("Avatar wardrobe passed: 320/390/1440px, paired and shared garments, animated sleeves, six saves with and without JS.");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

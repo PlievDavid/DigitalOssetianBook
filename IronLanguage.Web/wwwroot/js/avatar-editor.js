@@ -22,7 +22,24 @@
   const wardrobes = [...form.querySelectorAll("[data-male-order]")].map(grid => ({
     grid, labels: new Map([...grid.querySelectorAll("input")].map(input => [input.value, input.closest("label")]))
   }));
+  const pairedTops = new Map([...form.querySelectorAll('[data-group="Top"] label[data-only-for]')]
+    .filter(label => label.dataset.onlyFor)
+    .map(label => [label.querySelector("input").value, label]));
+  function wardrobeTop(gender, top) {
+    const current = pairedTops.get(top);
+    if (!current || current.dataset.onlyFor === gender) return top;
+    return [...pairedTops].find(([, label]) => label.dataset.onlyFor === gender)?.[0] ?? "sweatshirt";
+  }
   function orderWardrobe(gender) {
+    const selected = form.querySelector('[data-avatar-property="Top"]:checked');
+    if (selected) {
+      const match = wardrobeTop(gender, selected.value);
+      if (match !== selected.value) form.querySelector('[data-avatar-property="Top"][value="' + match + '"]').checked = true;
+    }
+    for (const label of pairedTops.values()) {
+      label.hidden = label.dataset.onlyFor !== gender;
+      label.querySelector("input").disabled = label.hidden;
+    }
     for (const { grid, labels } of wardrobes) {
       const ids = grid.dataset[gender + "Order"]?.split(" ") ?? [...labels.keys()];
       ids.forEach((id, i) => {
@@ -38,15 +55,17 @@
   function samples(state) {
     // Hidden sections are updated on entry, not on every keystroke.
     root.querySelectorAll(".avatar-panel:not([hidden]) [data-avatar-thumbnail]").forEach(img => {
+      if (img.closest("label[hidden]")) return;
       const property = img.dataset.avatarThumbnail;
       const sample = { ...state, [property]: img.dataset.avatarChoice };
+      sample.Top = wardrobeTop(sample.Gender, sample.Top);
       if (property === "Gender" || property === "Age") sample.Background = "plain";
       setSource(img, url(sample, "Neutral", property !== "Top" && property !== "Age"));
     });
   }
   function update() {
+    orderWardrobe(form.querySelector('[data-avatar-property="Gender"]:checked')?.value ?? "neutral");
     const state = values();
-    orderWardrobe(state.Gender);
     const figure = { ...state, Background: "plain" };
     const changed = preview.dataset.avatarUrl !== url(figure);
     preview.dataset.avatarUrl = url(figure);
@@ -163,7 +182,7 @@
     properties.delete("Gender");
     properties.delete("Age");
     properties.forEach(property => {
-      const options = fields.filter(x => x.dataset.avatarProperty === property);
+      const options = fields.filter(x => x.dataset.avatarProperty === property && !x.disabled);
       options[Math.floor(Math.random() * options.length)].checked = true;
     });
     update();
@@ -198,6 +217,7 @@
   bindGesture(wave, "Wave");
   reactions.forEach(img => bindGesture(img.closest("figure").querySelector("button"), img.dataset.avatarPreviewEmotion));
   reduced.addEventListener("change", syncMotion);
+  orderWardrobe(values().Gender);
   syncMotion();
   categories.hidden = false;
   root.querySelector(".avatar-tools").hidden = false;

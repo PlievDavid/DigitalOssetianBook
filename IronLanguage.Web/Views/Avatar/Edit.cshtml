@@ -68,7 +68,7 @@
                                     @foreach (var choice in group.EditorChoicesFor(Model.Options.Gender))
                                     {
                                         var id = $"avatar-{group.Property}-{choice.Id}";
-                                        <label class="avatar-choice @(group.IsColor ? "avatar-swatch" : "")" for="@id">
+                                        <label class="avatar-choice @(group.IsColor ? "avatar-swatch" : "")" for="@id" data-only-for="@choice.OnlyFor">
                                             <input type="radio" id="@id" name="Options.@group.Property" value="@choice.Id" checked="@(Model.Options.Get(group.Property) == choice.Id)" required="@gender" data-avatar-property="@group.Property" />
                                             @if (group.Property == nameof(AvatarOptions.Background))
                                             {
@@ -83,6 +83,7 @@
                                             else
                                             {
                                                 var sample = (category.Id == "look" ? figure : Model.Options).With(group.Property, choice.Id);
+                                                if (choice.OnlyFor is not null) sample = sample with { Gender = choice.OnlyFor };
                                                 var portrait = group.Property is not (nameof(AvatarOptions.Top) or nameof(AvatarOptions.Age));
                                                 <img src="@AvatarRenderer.Url(sample, portrait: portrait)" alt="" width="120" height="120" loading="lazy" data-avatar-thumbnail="@group.Property" data-avatar-choice="@choice.Id" />
                                                 <span>@choice.Label</span>

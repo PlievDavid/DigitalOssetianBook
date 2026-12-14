@@ -8,13 +8,20 @@ namespace IronLanguage.Web.Services;
 // neither that transform nor the ground shadow is animated.
 internal static class AvatarFootwork
 {
+    // Paint the soft tops on the existing shin mesh so there is no separate ankle.
+    private const string BootTops = """
+        <path d="M108 424L149 428L145 474H112ZM156 428L195 424L188 475H157Z" fill="#493b35" stroke="#302823" stroke-width="1.5"/>
+        <path d="M109 429L148 433M157 433L194 429M113 458L138 462M162 462L187 458" stroke="#8e7463" stroke-width="1.7" opacity=".68"/>
+        """;
+
     // One fabric panel keeps its continuous gradient and creases. The cuts overlap slightly so
     // antialiasing cannot open seams on a small preview. Both shoes pivot at the tip of the sole.
     internal static string Legs(bool formal) => $$"""
         <defs>
           <g id="trousers">
-            <path d="M116 331h89l-7 72-10 72h-31l-2-104-10 103h-33l-5-65Z" fill="url(#pants)" stroke="#bda98d" stroke-width="1.2"/>
-            <path d="m155 348 1 24m-37-29-7 20m84-20 4 19m-67 33-10 69m57-71-6 70" stroke="#b5a086" stroke-width="2" opacity=".65"/>
+            <path d="M116 331h89l-7 72-10 72h-31l-2-104-10 103h-33l-5-65Z" fill="{{(formal ? "#433c39" : "url(#pants)")}}" stroke="{{(formal ? "#292325" : "#bda98d")}}" stroke-width="1.2"/>
+            <path d="m155 348 1 24m-37-29-7 20m84-20 4 19m-67 33-10 69m57-71-6 70" stroke="{{(formal ? "#635651" : "#b5a086")}}" stroke-width="2" opacity=".65"/>
+            {{(formal ? BootTops : "")}}
           </g>
           <clipPath id="belt"><rect x="95" y="325" width="125" height="48"/></clipPath>
           <clipPath id="upper-l"><path d="M95 369H155L153 412H95Z"/></clipPath>

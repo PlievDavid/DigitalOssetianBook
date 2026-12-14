@@ -14,6 +14,9 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
         public int Shoulder => -UpperAngle;
         public int Elbow => UpperAngle - ForearmAngle;
         public int Wrist => ForearmAngle - HandAngle;
+        // The outer sleeve swings from the same pivot as the upper arm, but its
+        // weight keeps the free end below the shoulder even in a two-handed cheer.
+        public int Drape => Math.Clamp(Shoulder / 4 - 5, -34, 6);
     }
 
     private enum Ease { Soft, Launch, Through, Brake }
@@ -138,6 +141,7 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
         {
             Arm Side(Frame f) => side == "left" ? f.Left : f.Right;
             Track(side + "-upper", f => Side(f).Shoulder);
+            if (options.Top == "dress") Track(side + "-drape", f => Side(f).Drape);
             Track(side + "-lower", f => Side(f).Elbow);
             Track(side + "-hand", f => Side(f).Wrist);
         }
@@ -152,12 +156,15 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
         var top = AvatarCatalog.Color(nameof(options.TopColor), options.TopColor);
         var skin = AvatarCatalog.Color(nameof(options.Skin), options.Skin);
         var tee = options.Top == "tee";
+        var sleeve = options.Top switch { "dress" => "#fff1d9", "tee" => skin, _ => top };
         var s = new StringBuilder($"<g data-avatar-layer=\"arms-{(front ? "front" : "back")}\" stroke-linejoin=\"round\" stroke-linecap=\"round\">");
         foreach (var left in new[] { false, true })
         {
             var side = left ? "left" : "right";
             var arm = left ? Pose.Left : Pose.Right;
             s.Append($"<g data-side=\"{side}\" transform=\"translate({(left ? 119 : 201)} 242) scale({(left ? -1 : 1)} 1)\">");
+            if (!front && options.Top == "dress")
+                s.Append($"<g data-over-sleeve=\"{side}\" class=\"{side}-drape\" transform=\"rotate({arm.Drape})\">{AvatarWardrobe.OverSleeve}</g>");
             s.Append($"<g data-bone=\"shoulder\" class=\"{side}-upper\" transform=\"rotate({arm.Shoulder})\">");
             if (!front)
             {
@@ -167,11 +174,12 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
             {
                 // Keep the shoulder seam behind the body, but bring the upper arm forward
                 // with the elbow. Otherwise a bare forearm seems to grow out of a T-shirt.
-                s.Append($"<path d=\"M-11 8Q0 3 11 8L11 {Upper}a11 11 0 0 1-22 0Z\" fill=\"{(tee ? skin : top)}\" stroke=\"#253e34\" stroke-opacity=\".17\"/>");
+                s.Append($"<path d=\"M-11 8Q0 3 11 8L11 {Upper}a11 11 0 0 1-22 0Z\" fill=\"{sleeve}\" stroke=\"#253e34\" stroke-opacity=\".17\"/>");
+                if (options.Top == "dress") s.Append(AvatarWardrobe.ShoulderTrim);
                 if (tee)
                     s.Append($"<path d=\"M-12 7Q0 1 12 7L13 23Q0 27-13 23Z\" fill=\"{top}\" stroke=\"#253e34\" stroke-opacity=\".23\"/><path d=\"M-11 20q11 4 22 0\" stroke=\"#fff\" opacity=\".28\"/>");
                 s.Append($"<g transform=\"translate(0 {Upper})\"><g data-bone=\"elbow\" class=\"{side}-lower\" transform=\"rotate({arm.Elbow})\">");
-                s.Append($"<path d=\"M-10.5 0C-10-14 10-14 10.5 0Q11 19 7 {Lower}h-14Q-11 19-10.5 0Z\" fill=\"{(tee ? skin : top)}\" stroke=\"#253e34\" stroke-opacity=\".18\"/>");
+                s.Append($"<path d=\"M-10.5 0C-10-14 10-14 10.5 0Q11 19 7 {Lower}h-14Q-11 19-10.5 0Z\" fill=\"{sleeve}\" stroke=\"#253e34\" stroke-opacity=\".18\"/>");
                 s.Append($"<g transform=\"translate(0 {Lower})\"><g data-bone=\"wrist\" class=\"{side}-hand\" transform=\"rotate({arm.Wrist})\">");
                 s.Append(AvatarHands.Draw(skin, expression, left, play));
                 s.Append("</g></g>");

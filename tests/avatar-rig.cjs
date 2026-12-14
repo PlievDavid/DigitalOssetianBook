@@ -89,7 +89,7 @@ function measure() {
     const rest = document.querySelector(".lips-rest");
     const face = document.querySelector('[data-avatar-layer="head"]');
     const vowel = document.querySelector(".round-sound");
-    result.speech = [0, 15, 22, 29, 47, 61, 100].map(at => {
+    result.speech = [0, 15, 22, 29, 47, 61, 100, 110].map(at => {
       motions.forEach(a => { a.currentTime = duration * at / 100; });
       const shape = lips.getBoundingClientRect();
       return { width: shape.width, height: shape.height, chinY: pt(face, 160, 206).y,
@@ -109,6 +109,7 @@ function measure() {
     for (const [Gender, Age, Top, Hair, Accessory] of [["male", "adult", "tee", "waves", "roundglasses"],
       ["female", "adult", "tee", "waves", "none"], ["female", "senior", "jacket", "short", "roundglasses"],
       ["female", "classic", "hoodie", "curls", "scarf"], ["female", "child", "hoodie", "long", "scarf"],
+      ["male", "child", "hoodie", "curls", "roundglasses"],
       ["female", "adult", "dress", "braid", "earrings"], ["male", "classic", "cherkeska", "crop", "glasses"],
       ["neutral", "senior", "jacket", "bob", "earrings"]]) {
       for (const emotion of ["Wave", "Happy", "Supportive", "Surprised", "Thinking", "Sad", "Neutral", "Talking"]) {
@@ -125,8 +126,8 @@ function measure() {
           assert(r.elbowTravel > 16 && r.handTravel > 88, name + " must move elbow and hand independently");
         }
         if (emotion === "Talking") {
-          const [start, wide, narrow, round, pause, next, end] = r.speech;
-          assert([start, pause, end].every(f => f.closed > .99 && f.open < .01), name + " mouth at rest");
+          const [start, wide, narrow, round, pause, next, end, settled] = r.speech;
+          assert([start, pause, end, settled].every(f => f.closed > .99 && f.open < .01), name + " mouth at rest");
           assert([wide, narrow, round, next].every(f => f.open > .99 && f.closed < .01), name + " speech and pause: " + JSON.stringify(r.speech));
           assert(wide.height > narrow.height * 2 && wide.width > round.width * 1.5 && round.vowel > .99 && wide.vowel < .01,
             name + " different mouth shapes");

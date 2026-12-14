@@ -19,13 +19,13 @@ public sealed class AvatarController(IAccountRepository accounts, AvatarService 
     {
         if (model.Options?.Gender is not ("male" or "female"))
             ModelState.AddModelError("Options.Gender", "Выберите пол аватара: «Он» или «Она».");
-        if (!ModelState.IsValid)
+        if (model.Options is null || !ModelState.IsValid)
         {
             model.Options = model.Options?.Sanitize() ?? new();
             return View(model);
         }
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return Unauthorized();
-        if (!await accounts.SaveAvatar(id, JsonSerializer.Serialize(model.Options), ct)) return NotFound();
+        if (!await accounts.SaveAvatar(id, JsonSerializer.Serialize(model.Options.ForDisplay()), ct)) return NotFound();
         TempData["AvatarSaved"] = true;
         return Redirect(model.Onboarding ? "/" : "/profile");
     }

@@ -41,6 +41,31 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       return JSON.stringify(before) === JSON.stringify(after);
     }, { markup, layers, points, alternateBackground });
   }
+  // Render the actual mouth by itself on transparent pixels. A translucent white
+  // stroke blended onto skin can be hard to distinguish from the skin on light looks.
+  async function mouthInk(markup) {
+    return page.evaluate(async markup => {
+      const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+      const layer = doc.querySelector('[data-avatar-layer="mouth"]');
+      const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 163 60 40">' +
+        new XMLSerializer().serializeToString(layer) + "</svg>";
+      const image = new Image();
+      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 180; canvas.height = 120;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let painted = 0, bright = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 24) continue;
+        painted++;
+        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 200) bright++;
+      }
+      return { painted, bright };
+    }, markup);
+  }
   try {
     check(await svg({ Hair: "bob" }) === await svg({ Hair: "bob", Gender: "neutral", Age: "classic" }), "Old query URLs keep their original defaults.");
     const looks = new Set();
@@ -77,6 +102,10 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     check(await reaction.evaluate(() => document.getAnimations().length === 0), "The SVG itself respects reduced motion.");
     await reaction.close();
     for (const skin of ["light", "warm", "golden", "tan", "brown", "deep"]) {
+      for (const emotion of ["Neutral", "Happy", "Talking"]) {
+        const { painted, bright } = await mouthInk(await svg({ Skin: skin, emotion }));
+        check(painted > 100 && !bright, "No pale stripe on the lips: " + skin + "/" + emotion);
+      }
       for (const face of ["oval", "round", "angular"]) {
         const markup = await svg({ Skin: skin, Face: face, Hair: "ponytail", HairColor: "silver" });
         check(await occlusion(markup, ["neck", "ears"], [[160, 201], [113, 140], [204, 140]]), "Ears and neck do not affect pixels inside face: " + skin + "/" + face);

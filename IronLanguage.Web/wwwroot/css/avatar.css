@@ -46,7 +46,15 @@
 .avatar-group[data-group="Age"] .avatar-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .avatar-group legend { font: 600 19px var(--theme-heading-font); margin-bottom: 12px; }
 .avatar-choices { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
-.avatar-group:is([data-group="Hair"], [data-group="Top"]) .avatar-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Both paired garments are present in the form so this also works without JavaScript. */
+#avatar-form:not(:has(#avatar-Gender-male:checked)) [data-only-for="male"],
+#avatar-form:not(:has(#avatar-Gender-female:checked)) [data-only-for="female"],
+.avatar-choice[hidden] { display: none; }
+.avatar-group[data-group="Hair"] .avatar-choices,
+:where(#avatar-form:has([data-avatar-property="Gender"]:checked)) .avatar-group[data-group="Top"] .avatar-choices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.avatar-choice:is([data-only-for="male"], [data-only-for="female"]) { grid-column: span 2; }
 @media (max-width: 459px), (min-width: 701px) and (max-width: 989px) {
   .avatar-group:is([data-group="Hair"], [data-group="Top"]) .avatar-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

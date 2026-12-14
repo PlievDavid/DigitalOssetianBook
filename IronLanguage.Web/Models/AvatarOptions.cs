@@ -49,13 +49,21 @@ public record AvatarOptions : IValidatableObject
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsValid => !Validate(new ValidationContext(this)).Any();
 
+    // A legacy profile can contain a valid key from the other outfit. Correct the
+    // drawing in memory, without replacing the remaining choices or writing on GET.
+    public AvatarOptions ForDisplay()
+    {
+        var top = AvatarCatalog.TopFor(Gender, Top);
+        return top == Top ? this : this with { Top = top };
+    }
+
     public AvatarOptions Sanitize()
     {
         var safe = new AvatarOptions();
         foreach (var group in AvatarCatalog.Groups)
             if (group.Choices.Any(x => x.Id == Get(group.Property)))
                 safe = safe.With(group.Property, Get(group.Property));
-        return safe;
+        return safe.ForDisplay();
     }
 
     public static AvatarOptions Read(string? json)
@@ -64,7 +72,7 @@ public record AvatarOptions : IValidatableObject
         try
         {
             var options = JsonSerializer.Deserialize<AvatarOptions>(json);
-            return options is { IsValid: true } ? options : new();
+            return options is { IsValid: true } ? options.ForDisplay() : new();
         }
         catch (JsonException) { return new(); }
         catch (NotSupportedException) { return new(); }
@@ -79,13 +87,13 @@ public sealed class AvatarEditorModel
 
 public enum AvatarEmotion { Neutral, Happy, Thinking, Surprised, Sad, Supportive, Wave, Talking }
 public record AvatarDisplayModel(AvatarOptions Options, bool Portrait = false, AvatarEmotion Emotion = AvatarEmotion.Neutral);
-public record AvatarChoice(string Id, string Label, string? Color = null, string? FirstFor = null);
+public record AvatarChoice(string Id, string Label, string? Color = null, string? FirstFor = null, string? OnlyFor = null);
 public record AvatarGroup(string Property, string Label, AvatarChoice[] Choices)
 {
     // Retain neutral in the rendering catalog for existing URLs and accounts without a choice.
     public IEnumerable<AvatarChoice> EditorChoices => Property == nameof(AvatarOptions.Gender)
         ? Choices.Where(x => x.Id != "neutral") : Choices;
-    // A recommendation affects display order only. All choices remain valid for every look.
+    // Both traditional labels are rendered once: CSS also handles a gender change without JS.
     public IEnumerable<AvatarChoice> EditorChoicesFor(string gender) => gender is "male" or "female"
         ? EditorChoices.OrderByDescending(c => c.FirstFor == gender) : EditorChoices;
 
@@ -132,7 +140,8 @@ public static class AvatarCatalog
         new("clothes", "Одежда",
         [
             new(nameof(AvatarOptions.Top), "Наряд", [
-                new("cherkeska", "Черкеска", FirstFor: "male"), new("dress", "Осетинское платье", FirstFor: "female"),
+                new("cherkeska", "Черкеска", FirstFor: "male", OnlyFor: "male"),
+                new("dress", "Осетинское платье", FirstFor: "female", OnlyFor: "female"),
                 new("sweatshirt", "Свитшот", FirstFor: "female"), new("hoodie", "Худи"), new("tee", "Футболка"),
                 new("shirt", "Рубашка", FirstFor: "male"), new("jacket", "Куртка", FirstFor: "male"), new("knit", "Джемпер", FirstFor: "female")]),
             new(nameof(AvatarOptions.TopColor), "Цвет одежды", [new("forest", "Зелёный", "#315744"), new("blue", "Синий", "#496e91"), new("cream", "Кремовый", "#d6c49e"), new("berry", "Бордовый", "#92545b"), new("ochre", "Охра", "#c69a4d"), new("slate", "Серый", "#647078")])
@@ -145,5 +154,15 @@ public static class AvatarCatalog
     ];
 
     public static IEnumerable<AvatarGroup> Groups => Sections.SelectMany(x => x.Groups);
+    private static readonly AvatarChoice[] TraditionalOutfits = Groups.Single(g => g.Property == nameof(AvatarOptions.Top))
+        .Choices.Where(c => c.OnlyFor is not null).ToArray();
+
+    // An ordinary garment never changes. Unknown keys still fail the normal catalog validation.
+    public static string TopFor(string gender, string top)
+    {
+        if (!TraditionalOutfits.Any(c => c.Id == top && c.OnlyFor != gender)) return top;
+        return TraditionalOutfits.SingleOrDefault(c => c.OnlyFor == gender)?.Id ?? "sweatshirt";
+    }
+
     public static string Color(string property, string id) => Groups.Single(x => x.Property == property).Choices.Single(x => x.Id == id).Color!;
 }
