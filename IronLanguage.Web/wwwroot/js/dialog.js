@@ -7,6 +7,8 @@
   const list = $("dialog-list");
   const play = $("dialog-play");
   const feed = $("dialog-feed");
+  const cast = $("dialog-cast");
+  const actors = new Map();
   const hintBox = $("dialog-hint");
   const result = $("dialog-result");
   const summaryBox = $("dialog-summary");
@@ -61,6 +63,7 @@
       session = fresh;
       closeWord();
       rememberDictionary(fresh);
+      renderCast();
       feed.replaceChildren();
       renderLines(fresh.lines, null, true);
       updateCounters();
@@ -86,7 +89,7 @@
       const [dialogs, history] = await Promise.all([AdamApi("/dialogs"), (AdamAuthenticated ? AdamApi("/dialogs/sessions/history") : Promise.resolve([]))]);
       list.replaceChildren();
       for (const item of dialogs) {
-        const subtitle = `ДИАЛОГ · ${dialectLabel(item.dialect).toUpperCase()} · УРОВЕНЬ ${item.level}`;
+        const subtitle = `${item.comic ? "КОМИКС" : "ДИАЛОГ"} · ${dialectLabel(item.dialect).toUpperCase()} · УРОВЕНЬ ${item.level}`;
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id), subtitle));
       }
       renderHistory(history);
@@ -128,6 +131,7 @@
       closeWord();
       meanings.clear();
       rememberDictionary(session);
+      renderCast();
       renderLines(session.lines, null, true);
       renderTurn();
       updateCounters();
@@ -205,11 +209,46 @@
     bubble.append(document.createTextNode(line.text.slice(cursor)));
   }
 
+  function illustration(actor) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = actor.image;
+    return image;
+  }
+
+  function renderCast() {
+    actors.clear();
+    play.classList.toggle("is-comic", Boolean(session.comicCast));
+    cast.hidden = !session.comicCast;
+    cast.replaceChildren();
+    for (const actor of session.comicCast || []) {
+      actors.set(actor.id, actor);
+      const role = document.createElement("span");
+      role.setAttribute("role", "listitem");
+      const player = actor.id === "student";
+      role.className = player ? "comic-player" : "comic-actor";
+      role.append(illustration(actor), player ? `Ваша роль: ${actor.name}` : actor.name);
+      cast.append(role);
+    }
+    cast.scrollTop = 0;
+  }
+
   function lineElement(line, correct) {
     const row = document.createElement("div");
     row.className = `dialog-line dialog-line--${line.side}` + (correct === true ? " is-right" : correct === false ? " is-wrong" : "");
     const bubble = document.createElement("div"); bubble.className = "dialog-bubble";
-    if (line.side === "npc") {
+    const actor = actors.get(line.side === "student" ? "student" : line.characterId);
+    if (actor) {
+      const name = document.createElement("strong");
+      name.className = "dialog-name";
+      name.style.setProperty("--speaker-color", actor.color);
+      name.textContent = line.side === "student" ? `${actor.name} (вы)` : actor.name;
+      const text = document.createElement("span");
+      text.className = "comic-speech";
+      appendWords(text, line);
+      bubble.append(name, text);
+      row.append(illustration(actor), bubble);
+    } else if (line.side === "npc") {
       const avatar = document.createElement("span"); avatar.className = "dialog-avatar";
       avatar.style.background = line.color;
       avatar.textContent = (line.name || "?").trim().charAt(0).toUpperCase();
@@ -233,7 +272,7 @@
     items.forEach((line, index) => {
       const isAnswer = !all && index === answerIndex;
       if (isAnswer && pendingRow) {
-        const bubble = pendingRow.querySelector(".dialog-bubble");
+        const bubble = pendingRow.querySelector(".comic-speech") || pendingRow.querySelector(".dialog-bubble");
         bubble.replaceChildren();
         appendWords(bubble, line);
         pendingRow.classList.remove("is-pending");
@@ -278,6 +317,14 @@
       input.value = ""; input.focus();
     }
     setBusy(false);
+    if (actors.size && previousLine !== undefined && previousLine !== turn.line) {
+      // The ӕ/Ӕ controls update their wrapper's visibility after this turn.
+      requestAnimationFrame(() => {
+        if (session?.turn !== turn || busy || !composer.isConnected) return;
+        if (!isChoice) input.focus({ preventScroll: true });
+        composer.scrollIntoView({ block: "nearest" });
+      });
+    }
   }
 
   function renderSummary() {
@@ -389,6 +436,8 @@
       renderLines(response.lines, response.correct, false, pendingRow);
       updateCounters();
       if (response.finished) renderSummary(); else renderTurn(captured.turnId);
+      if (!response.correct && !response.finished && actors.size)
+        result.textContent = "Пока неверно. Попробуйте ещё раз.";
       if (response.correct) hintBox.hidden = true;
       else if (response.hint) showHint(response.hint);
     } catch (error) {

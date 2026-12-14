@@ -118,6 +118,7 @@ CourseAuthoringService.Validate(draft with { Modules = [] }, false);
 var modelOptions = new DbContextOptionsBuilder<AdamDbContext>().UseNpgsql("Host=localhost;Database=model_check").Options;
 using (var modelDb = new AdamDbContext(modelOptions))
 {
+    await DialogueComicChecks.Run(modelDb, Check);
     Check(!modelDb.Database.HasPendingModelChanges(), "Снимок миграции не соответствует модели");
     var enrollmentModel = modelDb.Model.FindEntityType(typeof(CourseEnrollment))!;
     Check(enrollmentModel.GetIndexes().Any(x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] { "UserId", "CourseId" })), "Нет защиты от двойной записи");

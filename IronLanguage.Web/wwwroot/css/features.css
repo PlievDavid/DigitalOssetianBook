@@ -362,6 +362,53 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
     .dialog-line--new { animation: dialog-message-enter 200ms ease-out both; }
     .dialog-line--new .dialog-bubble { transition: background-color 160ms ease-out, border-color 160ms ease-out, opacity 160ms ease-out; }
 }
+/* A comic strip uses the same turn controls and dictionary as the chat. */
+#dialog-play.is-comic { min-width: 0; }
+#dialog-play.is-comic #dialog-title { overflow-wrap: anywhere; }
+.dialog-cast { display: flex; flex-wrap: wrap; gap: 8px; max-height: 100px; overflow: auto; margin: 0 0 12px; padding-bottom: 4px; }
+.dialog-cast > span { display: flex; align-items: center; gap: 6px; flex: none; max-width: 95%; overflow-wrap: anywhere; padding: 3px 12px 3px 4px; font-size: 14px; border-radius: 20px; background: #f0f3ed; color: #203f34; }
+.dialog-cast .comic-player { background: #203f34; color: white; font-weight: 600; }
+.dialog-cast img { width: 34px; height: 34px; flex: none; object-fit: cover; object-position: center top; background: #fdf2d9; border-radius: 50%; }
+#dialog-play.is-comic .dialog-feed { padding: 0; gap: 8px; border: 0; border-radius: 0; background: transparent; max-height: 52dvh; }
+#dialog-play.is-comic .dialog-line {
+  flex: none; min-width: 0; align-items: center; gap: 0;
+  border: 2px solid #203f34; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(#324f3817 1px, transparent 1px) 0 0 / 5px 5px,
+              var(--comic-scene) center 46% / 100% 190% no-repeat, #f1f4ec;
+}
+#dialog-play.is-comic .dialog-line--student { flex-direction: row-reverse; justify-content: flex-start; }
+#dialog-play.is-comic .dialog-line > img {
+  flex: none; width: clamp(80px, 24vw, 154px); height: clamp(112px, 29vw, 162px);
+  align-self: flex-end; object-fit: cover; object-position: center top;
+}
+#dialog-play.is-comic .dialog-bubble {
+  --paper: #fff; position: relative; min-width: 0; max-width: 72%; padding: 12px 16px;
+  margin: 12px 14px 12px 0; border: 2px solid #203f34; border-radius: 22px;
+  color: #172f26; background: var(--paper); box-shadow: 2px 3px 0 #203f3433;
+}
+#dialog-play.is-comic .dialog-name { color: #203f34; font-size: 14px; }
+#dialog-play.is-comic .dialog-name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; background: var(--speaker-color); border-radius: 50%; }
+#dialog-play.is-comic .dialog-bubble::before {
+  content: ""; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px;
+  background: var(--paper); border: solid #203f34; border-width: 0 0 2px 2px; transform: translateY(-50%) rotate(45deg);
+}
+#dialog-play.is-comic .dialog-line--student .dialog-bubble { margin: 12px 0 12px 14px; }
+#dialog-play.is-comic .dialog-line--student .dialog-bubble::before { left: auto; right: -9px; transform: translateY(-50%) rotate(225deg); }
+#dialog-play.is-comic .is-right .dialog-bubble { --paper: #e3f4ea; }
+#dialog-play.is-comic .is-wrong .dialog-bubble { --paper: #fbe7e2; }
+#dialog-play.is-comic .dialog-option { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .green-theme #dialog-play.is-comic { padding: 10px; }
+  .dialog-cast { gap: 4px; }
+  .dialog-cast > span { padding: 2px 5px 2px 2px; gap: 3px; font-size: 13px; }
+  .dialog-cast img { width: 25px; height: 25px; }
+  #dialog-play.is-comic #dialog-composer { scroll-margin-bottom: calc(var(--theme-bottom-height, 68px) + 10px); }
+  #dialog-play.is-comic .dialog-bubble { padding: 9px 10px; margin-right: 8px; border-radius: 16px; }
+  #dialog-play.is-comic .dialog-line--student .dialog-bubble { margin-left: 8px; }
+  #dialog-play.is-comic .dialog-options { gap: 6px; }
+  #dialog-play.is-comic .dialog-option, #dialog-play.is-comic #dialog-send { width: 100%; padding-inline: 8px; }
+  #dialog-play.is-comic #dialog-composer > .letter-field { flex-basis: 100%; min-width: 0; }
+}
 @keyframes dialog-message-enter {
     from { opacity: 0; transform: translateY(7px); }
     to { opacity: 1; transform: translateY(0); }

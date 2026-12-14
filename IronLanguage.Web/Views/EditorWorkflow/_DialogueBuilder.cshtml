@@ -1,8 +1,14 @@
 @model IronLanguage.Web.Models.EditorFormModel
 <div id="dialogue-builder">
+    <label>Формат диалога
+        <select asp-for="DialogueFormat" required>
+            <option value="chat">Чат</option>
+            <option value="comic">Комикс</option>
+        </select>
+    </label>
     <section aria-labelledby="characters-heading">
         <div class="builder-heading"><h2 id="characters-heading">Персонажи <span class="editor-required" aria-label="Обязательно">*</span></h2><button type="button" class="button secondary" id="add-character">Добавить персонажа</button></div>
-        <p class="field-help">Добавьте собеседников. Ученик уже доступен при создании реплики.</p>
+        <p class="field-help" id="characters-help">Добавьте собеседников. Ученик уже доступен при создании реплики.</p>
         <div id="builder-characters" class="builder-list"></div>
     </section>
     <section aria-labelledby="lines-heading">
@@ -10,6 +16,7 @@
         <p class="field-help">Соберите разговор по порядку. Для ученика настройте ответ прямо в реплике.</p>
         <div id="builder-lines" class="builder-list"></div>
     </section>
+    <input asp-for="ComicPlayerText" type="hidden" />
     <input asp-for="CharactersText" type="hidden" />
     <input asp-for="LinesText" type="hidden" />
     <input asp-for="TurnsText" type="hidden" />
@@ -18,6 +25,19 @@
 </div>
 <dialog id="character-dialog" class="builder-dialog" aria-labelledby="character-dialog-title">
     <div class="builder-heading"><h2 id="character-dialog-title">Добавить персонажа</h2><button type="button" data-close aria-label="Закрыть настройки персонажа">×</button></div>
+    <fieldset id="character-portraits" hidden>
+        <legend>Образ персонажа</legend>
+        <div class="builder-portraits">
+            @foreach (var portrait in IronLanguage.Web.Services.DialoguePortrait.Templates)
+            {
+                <label>
+                    <input type="radio" name="character-portrait" value="@portrait.Id" data-name="@portrait.Name" />
+                    <img src="@IronLanguage.Web.Services.AvatarRenderer.Url(portrait.Options, portrait: true)" loading="lazy" alt="" width="68" height="68" />
+                    <span>@portrait.Name</span>
+                </label>
+            }
+        </div>
+    </fieldset>
     <label>Имя персонажа<input id="character-name" data-ossetian maxlength="100" autocomplete="off" /></label>
     <label>Цвет персонажа
         <select id="character-color">

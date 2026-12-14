@@ -48,6 +48,8 @@ public sealed class EditorFormModel
     public string DialogueTitle { get; set; } = "";
     public string Dialect { get; set; } = "Iron";
     public int Level { get; set; } = 1;
+    public string DialogueFormat { get; set; } = "chat";
+    public string? ComicPlayerText { get; set; }
     public string CharactersText { get; set; } = "";
     public string LinesText { get; set; } = "";
     public string TurnsText { get; set; } = "";
@@ -143,7 +145,14 @@ public sealed class EditorFormModel
             var p = JsonSerializer.Deserialize<DialogueMaterial>(json, options)!;
             var names = p.Characters.ToDictionary(x => x.Id, x => x.Name);
             model.DialogueTitle = p.Title; model.Dialect = p.Dialect; model.Level = p.Level;
-            model.CharactersText = string.Join('\n', p.Characters.Select(x => x.Color.Length > 0 ? $"{x.Name} | {x.Color}" : x.Name));
+            static string CharacterText(DialogueCharacter actor) => actor.Portrait is null
+                ? $"{actor.Name} | {actor.Color}" : $"{actor.Name} | {actor.Color} | {actor.Portrait}";
+            if (p.Player is not null)
+            {
+                model.DialogueFormat = "comic";
+                model.ComicPlayerText = CharacterText(p.Player);
+            }
+            model.CharactersText = string.Join('\n', p.Characters.Select(CharacterText));
             model.LinesText = string.Join('\n', p.Lines.Select(x =>
                 $"{(x.CharacterId == Services.DialogueScript.StudentId ? Services.DialogueScript.StudentName : names.GetValueOrDefault(x.CharacterId, "?"))}: {x.Text}"));
             model.TurnsText = string.Join('\n', p.Turns.Select(x =>
