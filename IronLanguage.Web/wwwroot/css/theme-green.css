@@ -221,6 +221,7 @@ html { scrollbar-gutter: stable; }
 .format-dialogs { background: var(--theme-sage); }
 .format-dialogs .format-icon { background: #dce7d3; color: var(--theme-green); }
 .format-dialogs .round-arrow { color: var(--theme-green); }
+.format-word-connect { background: var(--theme-blue); }
 .format-crosswords { background: var(--theme-sage); }
 .format-crosswords .format-icon { background: #dce7d3; color: var(--theme-green); }
 .format-crosswords .round-arrow { color: var(--theme-green); }

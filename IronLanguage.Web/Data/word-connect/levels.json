@@ -1,0 +1,2032 @@
+{
+  "levels": [
+    {
+      "id": 1,
+      "letters": "ЫФС",
+      "words": [
+        {
+          "word": "СЫФ",
+          "translation": "лист",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1597,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФЫС",
+          "translation": "овца",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 2113,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "letters": "РСУ",
+      "words": [
+        {
+          "word": "УРС",
+          "translation": "белый",
+          "row": 0,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 112,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РУС",
+          "translation": "щека",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4145,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "letters": "ДМАӔ",
+      "words": [
+        {
+          "word": "АДӔМ",
+          "translation": "народ",
+          "row": 0,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1874,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МАД",
+          "translation": "мать",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1669,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "letters": "ДНЗО",
+      "words": [
+        {
+          "word": "ЗОНД",
+          "translation": "ум",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 3886,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДОН",
+          "translation": "вода",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 396,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "letters": "БАОН",
+      "words": [
+        {
+          "word": "АБОН",
+          "translation": "сегодня",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3307,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БОН",
+          "translation": "день",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 813,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "letters": "РКАК",
+      "words": [
+        {
+          "word": "КАРК",
+          "translation": "курица",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 1533,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КАР",
+          "translation": "возраст",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 427,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "letters": "ГЫФН",
+      "words": [
+        {
+          "word": "ФЫНГ",
+          "translation": "стол",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3624,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФЫН",
+          "translation": "сон",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 3508,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "letters": "РУАД",
+      "words": [
+        {
+          "word": "ДУАР",
+          "translation": "дверь",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 777,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДУР",
+          "translation": "камень",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1318,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "letters": "ӔДСР",
+      "words": [
+        {
+          "word": "СӔРД",
+          "translation": "лето",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1583,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СӔР",
+          "translation": "голова",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 665,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДӔС",
+          "translation": "десять",
+          "row": 1,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 818,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "letters": "АРЦД",
+      "words": [
+        {
+          "word": "ЦАРД",
+          "translation": "жизнь",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 997,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЦАД",
+          "translation": "озеро",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2137,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РАД",
+          "translation": "очередь",
+          "row": 1,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 2320,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "letters": "МГЫДӔ",
+      "words": [
+        {
+          "word": "ДЫМГӔ",
+          "translation": "ветер",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 321,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ГӔДЫ",
+          "translation": "кошка",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 1467,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МЫД",
+          "translation": "мёд",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 1711,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "letters": "ДУИАР",
+      "words": [
+        {
+          "word": "УАРДИ",
+          "translation": "роза",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 3188,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УАРИ",
+          "translation": "сокол",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3494,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ИРД",
+          "translation": "яркий",
+          "row": 2,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 4190,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "letters": "БЫАРЗ",
+      "words": [
+        {
+          "word": "БАЗЫР",
+          "translation": "крыло",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1505,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РАЗЫ",
+          "translation": "довольный",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 856,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БАЗ",
+          "translation": "подушка",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 2563,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "letters": "МТСЫӔ",
+      "words": [
+        {
+          "word": "МӔСТЫ",
+          "translation": "злой",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 1166,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МЫСТ",
+          "translation": "мышь",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1797,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МӔТ",
+          "translation": "забота",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1018,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "letters": "ЫАЦТР",
+      "words": [
+        {
+          "word": "ЦАТЫР",
+          "translation": "палатка",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2335,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЦЫРТ",
+          "translation": "памятник",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 2338,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЦАР",
+          "translation": "потолок",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 2771,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "letters": "МНӔОГ",
+      "words": [
+        {
+          "word": "ӔНГОМ",
+          "translation": "сплочённый",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 3558,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НОГ",
+          "translation": "новый",
+          "row": 1,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 2016,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НОМ",
+          "translation": "имя",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1232,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "letters": "АСАЛМ",
+      "words": [
+        {
+          "word": "АСЛАМ",
+          "translation": "дешёвый",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 826,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АМАЛ",
+          "translation": "возможность",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 417,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МАЛ",
+          "translation": "лужа",
+          "row": 0,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 1619,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "letters": "ЫНЗЫУ",
+      "words": [
+        {
+          "word": "УЫЗЫН",
+          "translation": "ёж",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 948,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УЗЫН",
+          "translation": "качать",
+          "row": 2,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 1341,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗЫН",
+          "translation": "трудный",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3790,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "letters": "ФДНИӔ",
+      "words": [
+        {
+          "word": "ФИДӔН",
+          "translation": "будущее",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 228,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФӔНД",
+          "translation": "желание",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 963,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФӔД",
+          "translation": "след",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 3390,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "letters": "ХУӔСК",
+      "words": [
+        {
+          "word": "УӔХСК",
+          "translation": "плечо",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 2453,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХУС",
+          "translation": "сухой",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3675,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХӔС",
+          "translation": "долг",
+          "row": 2,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 866,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "letters": "ЛЪБАУК",
+      "words": [
+        {
+          "word": "КЪУБАЛ",
+          "translation": "шея",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4113,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БУЛКЪ",
+          "translation": "редька",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 3153,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БАЛ",
+          "translation": "вишня",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 355,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КЪУЛ",
+          "translation": "стена",
+          "row": 4,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 3614,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "letters": "ТӔСРКӔ",
+      "words": [
+        {
+          "word": "КӔСТӔР",
+          "translation": "младший",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1723,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СӔКӔР",
+          "translation": "сахар",
+          "row": 0,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 3253,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔРТӔ",
+          "translation": "три",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3779,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КӔРТ",
+          "translation": "двор",
+          "row": 2,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 783,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "letters": "ӔОХЗХР",
+      "words": [
+        {
+          "word": "ХОРЗӔХ",
+          "translation": "благодеяние",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 153,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХОРЗ",
+          "translation": "хороший",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 4004,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗӔХХ",
+          "translation": "земля",
+          "row": 1,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1157,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХОХ",
+          "translation": "гора",
+          "row": 4,
+          "col": 3,
+          "direction": "across",
+          "sourceRow": 673,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "letters": "ТӔАСЦН",
+      "words": [
+        {
+          "word": "СТАНЦӔ",
+          "translation": "станция",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 3598,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЦӔСТ",
+          "translation": "глаз",
+          "row": 4,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 636,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НАС",
+          "translation": "тыква",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3808,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АСТ",
+          "translation": "восемь",
+          "row": 3,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 455,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "letters": "ӔДЪОРК",
+      "words": [
+        {
+          "word": "КЪӔДОР",
+          "translation": "творог",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3715,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КЪОРД",
+          "translation": "группа",
+          "row": 1,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 730,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РОД",
+          "translation": "телёнок",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 3719,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КӔРДО",
+          "translation": "груша",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 738,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "letters": "НФӔЫЗД",
+      "words": [
+        {
+          "word": "ФӔЗЫНД",
+          "translation": "появление",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 2808,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФЫНДЗ",
+          "translation": "нос",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2024,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НӔЗЫ",
+          "translation": "сосна",
+          "row": 1,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 3522,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФЫД",
+          "translation": "отец",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 2261,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "letters": "ЫУЗНРА",
+      "words": [
+        {
+          "word": "УАРЗЫН",
+          "translation": "любить",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1635,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗАРЫН",
+          "translation": "петь",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 2406,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НУРЫ",
+          "translation": "чеснок",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 4056,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НАУ",
+          "translation": "корабль",
+          "row": 1,
+          "col": 3,
+          "direction": "across",
+          "sourceRow": 1433,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "letters": "АРОТФК",
+      "words": [
+        {
+          "word": "КАРТОФ",
+          "translation": "картофель",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 1335,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРТ",
+          "translation": "костёр",
+          "row": 3,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 1453,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КАФТ",
+          "translation": "танец",
+          "row": 2,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 3702,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРФ",
+          "translation": "глубина",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 639,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "letters": "РХӔАЗД",
+      "words": [
+        {
+          "word": "ХӔДЗАР",
+          "translation": "дом",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 869,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХӔРЗАД",
+          "translation": "вкусный",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 364,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔРДЗ",
+          "translation": "природа",
+          "row": 0,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 2895,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХАРДЗ",
+          "translation": "расход",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3139,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "letters": "ЙДМӔАР",
+      "words": [
+        {
+          "word": "МӔЙДАР",
+          "translation": "безлунный",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 99,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МӔРА",
+          "translation": "дупло",
+          "row": 1,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4256,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МАЙ",
+          "translation": "май",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1643,
+          "sourceColumn": 4
+        },
+        {
+          "word": "МӔЙ",
+          "translation": "луна",
+          "row": 0,
+          "col": 3,
+          "direction": "across",
+          "sourceRow": 1623,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "letters": "ГТӔСЫН",
+      "words": [
+        {
+          "word": "СЫНТӔГ",
+          "translation": "кровать",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1493,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СТӔГ",
+          "translation": "кость",
+          "row": 0,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 1454,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ТЫН",
+          "translation": "луч",
+          "row": 3,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1625,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СТЫН",
+          "translation": "вставать",
+          "row": 1,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 510,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "letters": "АХДБРӔ",
+      "words": [
+        {
+          "word": "ХӔДБАР",
+          "translation": "независимый",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 1941,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРӔХ",
+          "translation": "часто",
+          "row": 4,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 4040,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БАР",
+          "translation": "право",
+          "row": 5,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2820,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БӔХ",
+          "translation": "конь",
+          "row": 1,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 1426,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "letters": "ЪӔАРГВ",
+      "words": [
+        {
+          "word": "ӔВРАГЪ",
+          "translation": "облако",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2058,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РАВГ",
+          "translation": "настроение",
+          "row": 2,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 1889,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РАГЪ",
+          "translation": "спина",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 3552,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРВ",
+          "translation": "небо",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1919,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "letters": "ТСРЫФА",
+      "words": [
+        {
+          "word": "РАФЫСТ",
+          "translation": "перепись",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 2391,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФАРСТ",
+          "translation": "вопрос",
+          "row": 1,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 449,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РАСТ",
+          "translation": "правильный",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2816,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СТЫР",
+          "translation": "большой",
+          "row": 0,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 191,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФЫРТ",
+          "translation": "сын",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 3688,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "letters": "ӔХӔГТР",
+      "words": [
+        {
+          "word": "ТӔРХӔГ",
+          "translation": "полка",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2629,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ТӔГӔР",
+          "translation": "клён",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 1373,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔРТӔХ",
+          "translation": "роса",
+          "row": 2,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 3191,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХӔРӔГ",
+          "translation": "осёл",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 2201,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ТӔХӔГ",
+          "translation": "лётчик",
+          "row": 6,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 1592,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "letters": "УЗДРГЫН",
+      "words": [
+        {
+          "word": "РУДЗЫНГ",
+          "translation": "окно",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 2143,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДУРЫН",
+          "translation": "каменный",
+          "row": 1,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 1317,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗЫНГ",
+          "translation": "огонь",
+          "row": 6,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2115,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УЫГ",
+          "translation": "сова",
+          "row": 4,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 3461,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УЫНГ",
+          "translation": "улица",
+          "row": 0,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 3883,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "letters": "ЫУДӔЗРХ",
+      "words": [
+        {
+          "word": "ХУЫЗДӔР",
+          "translation": "лучший",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1628,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔРДУЗ",
+          "translation": "лужайка",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1620,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УӔЗ",
+          "translation": "вес",
+          "row": 4,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 307,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХУР",
+          "translation": "солнце",
+          "row": 2,
+          "col": 6,
+          "direction": "down",
+          "sourceRow": 3498,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДЗЫХ",
+          "translation": "рот",
+          "row": 2,
+          "col": 3,
+          "direction": "across",
+          "sourceRow": 3197,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "letters": "ДЗЫЛХУЫ",
+      "words": [
+        {
+          "word": "ХУЫЛЫДЗ",
+          "translation": "мокрый",
+          "row": 0,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 1746,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДЗЫЛЫ",
+          "translation": "чиж",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4070,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХУД",
+          "translation": "шапка",
+          "row": 0,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 4102,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДЗУЛ",
+          "translation": "хлеб",
+          "row": 6,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 3983,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХУЫЗ",
+          "translation": "цвет",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4020,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "letters": "ГЗВУӔЫА",
+      "words": [
+        {
+          "word": "АГУЫВЗӔ",
+          "translation": "стакан",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 3596,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔВЗАГ",
+          "translation": "язык",
+          "row": 1,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 4185,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ГАУЫЗ",
+          "translation": "ковёр",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1386,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УАЗӔГ",
+          "translation": "гость",
+          "row": 1,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 698,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ВАЗӔ",
+          "translation": "ваза",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 249,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "letters": "ЪӔМКРУХ",
+      "words": [
+        {
+          "word": "ӔРМКЪУХ",
+          "translation": "перчатка",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 2401,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КЪУХ",
+          "translation": "рука",
+          "row": 4,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 3209,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УӔРМ",
+          "translation": "погреб",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2518,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХЪӔР",
+          "translation": "крик",
+          "row": 0,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 1491,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХЪӔУ",
+          "translation": "село",
+          "row": 0,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 3314,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "letters": "ӔДЪӔСХГ",
+      "words": [
+        {
+          "word": "ХЪӔДГӔС",
+          "translation": "лесник",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1576,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔХГӔД",
+          "translation": "закрытый",
+          "row": 2,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 1068,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СӔГЪ",
+          "translation": "коза",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 1399,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СӔДӔ",
+          "translation": "сто",
+          "row": 2,
+          "col": 6,
+          "direction": "down",
+          "sourceRow": 3621,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХЪӔД",
+          "translation": "лес",
+          "row": 5,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1575,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "letters": "УТЪХРӔС",
+      "words": [
+        {
+          "word": "ТӔРХЪУС",
+          "translation": "заяц",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 1127,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СУРӔТ",
+          "translation": "изображение",
+          "row": 5,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 1221,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УӔРХ",
+          "translation": "ширина",
+          "row": 3,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4118,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ТӔРС",
+          "translation": "бук",
+          "row": 1,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 230,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХЪУС",
+          "translation": "ухо",
+          "row": 1,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 3938,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "letters": "АӔОЦХНД",
+      "words": [
+        {
+          "word": "ӔХЦАДОН",
+          "translation": "кошелёк",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1465,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АХОДӔН",
+          "translation": "завтрак",
+          "row": 0,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 1030,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔНДАХ",
+          "translation": "нитка",
+          "row": 2,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 2007,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔХЦА",
+          "translation": "деньги",
+          "row": 2,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 812,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ХӔДОН",
+          "translation": "рубашка",
+          "row": 0,
+          "col": 6,
+          "direction": "down",
+          "sourceRow": 3200,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "letters": "НОДРЗӔБ",
+      "words": [
+        {
+          "word": "БӔРЗОНД",
+          "translation": "высокий",
+          "row": 0,
+          "col": 6,
+          "direction": "down",
+          "sourceRow": 580,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔРДЗОН",
+          "translation": "природный",
+          "row": 5,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 2896,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗӔРОНД",
+          "translation": "старый",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 3605,
+          "sourceColumn": 4
+        },
+        {
+          "word": "БӔРЗ",
+          "translation": "берёза",
+          "row": 0,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 117,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РОН",
+          "translation": "ремень",
+          "row": 3,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 3159,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "letters": "НЪЫКХСА",
+      "words": [
+        {
+          "word": "СКЪАХЫН",
+          "translation": "выкопать",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 548,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СЫКЪА",
+          "translation": "рог",
+          "row": 2,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 3175,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КЪАХ",
+          "translation": "нога",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 2017,
+          "sourceColumn": 4
+        },
+        {
+          "word": "КАС",
+          "translation": "каша",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1346,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НЫХ",
+          "translation": "лоб",
+          "row": 1,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 1603,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "letters": "ДСӔЫНДФ",
+      "words": [
+        {
+          "word": "ФЫНДДӔС",
+          "translation": "пятнадцать",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 3021,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДӔСНЫ",
+          "translation": "искусный",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1249,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ФӔНДЫ",
+          "translation": "хочется",
+          "row": 5,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 4007,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НЫФС",
+          "translation": "надежда",
+          "row": 0,
+          "col": 1,
+          "direction": "across",
+          "sourceRow": 1822,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДЫС",
+          "translation": "рукав",
+          "row": 4,
+          "col": 6,
+          "direction": "down",
+          "sourceRow": 3210,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "letters": "МНЗГӔЫО",
+      "words": [
+        {
+          "word": "ЗЫМӔГОН",
+          "translation": "зимний",
+          "row": 4,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1164,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗЫМӔГ",
+          "translation": "зима",
+          "row": 2,
+          "col": 2,
+          "direction": "down",
+          "sourceRow": 1163,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НӔМЫГ",
+          "translation": "зёрнышко",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 1162,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ГОМ",
+          "translation": "открытый",
+          "row": 6,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 2269,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ЗОНГӔ",
+          "translation": "знакомый",
+          "row": 0,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 1170,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "letters": "ӔТЪАУРГ",
+      "words": [
+        {
+          "word": "ТАУРӔГЪ",
+          "translation": "предание",
+          "row": 0,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 2827,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УӔРАГ",
+          "translation": "колено",
+          "row": 1,
+          "col": 2,
+          "direction": "across",
+          "sourceRow": 1402,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРГЪ",
+          "translation": "цена",
+          "row": 5,
+          "col": 3,
+          "direction": "across",
+          "sourceRow": 4027,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ТАГ",
+          "translation": "нить",
+          "row": 4,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 2008,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ТУАГ",
+          "translation": "кислый",
+          "row": 6,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 1361,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УАТ",
+          "translation": "комната",
+          "row": 4,
+          "col": 0,
+          "direction": "down",
+          "sourceRow": 1417,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "letters": "СРУАГДӔ",
+      "words": [
+        {
+          "word": "ДУАРГӔС",
+          "translation": "охранник",
+          "row": 2,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2312,
+          "sourceColumn": 4
+        },
+        {
+          "word": "УАСӔГ",
+          "translation": "петух",
+          "row": 2,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 2405,
+          "sourceColumn": 4
+        },
+        {
+          "word": "САГ",
+          "translation": "олень",
+          "row": 0,
+          "col": 4,
+          "direction": "down",
+          "sourceRow": 2150,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ДАРӔС",
+          "translation": "одежда",
+          "row": 0,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 2122,
+          "sourceColumn": 4
+        },
+        {
+          "word": "РӔДАУ",
+          "translation": "щедрый",
+          "row": 5,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 4144,
+          "sourceColumn": 4
+        },
+        {
+          "word": "САУ",
+          "translation": "чёрный",
+          "row": 4,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 4068,
+          "sourceColumn": 4
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "letters": "АСНХӔЫР",
+      "words": [
+        {
+          "word": "АРӔХСЫН",
+          "translation": "уметь",
+          "row": 0,
+          "col": 3,
+          "direction": "down",
+          "sourceRow": 3892,
+          "sourceColumn": 4
+        },
+        {
+          "word": "НЫХАС",
+          "translation": "беседа",
+          "row": 0,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 120,
+          "sourceColumn": 4
+        },
+        {
+          "word": "СЫРХ",
+          "translation": "красный",
+          "row": 4,
+          "col": 3,
+          "direction": "across",
+          "sourceRow": 1475,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРӔН",
+          "translation": "граница",
+          "row": 6,
+          "col": 0,
+          "direction": "across",
+          "sourceRow": 711,
+          "sourceColumn": 4
+        },
+        {
+          "word": "ӔХСЫР",
+          "translation": "молоко",
+          "row": 2,
+          "col": 1,
+          "direction": "down",
+          "sourceRow": 1756,
+          "sourceColumn": 4
+        },
+        {
+          "word": "АРС",
+          "translation": "медведь",
+          "row": 3,
+          "col": 5,
+          "direction": "down",
+          "sourceRow": 1675,
+          "sourceColumn": 4
+        }
+      ]
+    }
+  ]
+}

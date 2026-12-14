@@ -1,0 +1,11 @@
+@model bool
+<a class="format-card format-word-connect" href="/games/word-connect">
+    <span class="format-icon" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <circle cx="16" cy="6" r="3.5"/><circle cx="26" cy="16" r="3.5"/><circle cx="16" cy="26" r="3.5"/><circle cx="6" cy="16" r="3.5"/>
+            <path d="M8.5 13.5 13.5 8.5M16 9.5v13M18.5 23.5l5-5"/>
+        </svg>
+    </span>
+    <h3>Словесный круг</h3><p>Соединяйте буквы и узнавайте значения слов. 50 уровней</p>
+    @if (Model) { <span class="round-arrow" aria-hidden="true">→</span> }
+</a>
