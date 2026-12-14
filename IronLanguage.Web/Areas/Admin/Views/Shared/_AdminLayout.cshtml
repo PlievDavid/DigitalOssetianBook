@@ -42,6 +42,7 @@
     @if (TempData["AdminSuccess"] is string message) { <p class="notice" role="status">@message</p> }
     @RenderBody()
 </main>
+<script src="~/js/touch-feedback.js" asp-append-version="true" defer></script>
 <script src="~/js/admin.js" asp-append-version="true" defer></script>
 </body>
 </html>

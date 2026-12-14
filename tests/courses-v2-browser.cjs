@@ -811,6 +811,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('button', { name: 'Опубликовать курс', exact: true }).click();
     await page.getByRole('heading', { name: 'Курс опубликован', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Продолжить редактирование', exact: true }).click();
+    await require('./touch-feedback-browser.cjs')({ api, base, browser, author, id, check, errors });
     await login(student, fixture.learner); await student.goto(base + '/courses/' + id);
     await student.getByRole('heading', { name: 'Проверка курса Ӕ/ӕ' }).waitFor();
     check(await student.locator('.cv-course-outcomes .cr-text span').evaluate(el => getComputedStyle(el).fontWeight === '700'),
