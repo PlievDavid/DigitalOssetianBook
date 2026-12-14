@@ -5,7 +5,7 @@ const hints = {
   outcomes: 'Что ученик сможет сделать после курса? Например: «Представиться и задать собеседнику два вопроса».',
   author: 'Это имя увидят ученики. Если оставить поле пустым, на странице курса появится имя из профиля.',
   level: 'Выберите уровень, с которым ученик может начать курс. По нему можно отфильтровать курсы в каталоге.',
-  order: '«Любой урок» позволяет начать с любой темы. В режиме «Строго по порядку» следующий урок откроется после завершения предыдущего.',
+  order: '«Строго по порядку»: сначала нужно пройти предыдущий урок.',
   theme: 'Цветовая тема меняет оформление страницы курса. Содержание уроков останется прежним.',
   module: 'Модуль объединяет уроки по теме. Например, в модуль «Знакомство» можно включить уроки «Приветствие» и «Как представиться».',
   lesson: 'Ученики увидят это название в программе курса. Назовите урок по его цели, например «Как спросить дорогу».',
@@ -17,16 +17,50 @@ const hints = {
 };
 
 let sequence = 0;
+const nativePopover = typeof HTMLElement.prototype.showPopover === 'function'
+  && typeof HTMLElement.prototype.hidePopover === 'function' && CSS.supports('selector(:popover-open)');
+const openSelector = nativePopover ? '.cv-help-tip:popover-open' : '.cv-help-tip:not([hidden])';
+
+function closeTip(tip) {
+  if (nativePopover) tip.hidePopover();
+  else {
+    tip.hidden = true;
+    tip.previousElementSibling.setAttribute('aria-expanded', 'false');
+  }
+}
+
+// Без Popover API браузер сам не закрывает подсказку по Escape или нажатию снаружи.
+if (!nativePopover) {
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const tip = document.querySelector(openSelector);
+    if (!tip) return;
+    e.preventDefault(); // Не закрываем окно редактирования под подсказкой.
+    closeTip(tip);
+  }, true);
+  document.addEventListener('pointerdown', e => {
+    const tip = document.querySelector(openSelector);
+    if (tip && !tip.parentElement.contains(e.target)) closeTip(tip);
+  }, true);
+}
+
 function position(tip) {
   const rect = tip.previousElementSibling.getBoundingClientRect();
-  if (rect.bottom <= 0 || rect.top >= innerHeight) { tip.hidePopover(); return; }
+  if (rect.bottom <= 0 || rect.top >= innerHeight) { closeTip(tip); return; }
   const left = rect.left + (rect.width - tip.offsetWidth) / 2;
   const above = rect.top - tip.offsetHeight;
+  const field = tip.closest('.cv-field, .cr-editor');
+  const below = field.getBoundingClientRect().bottom + 4;
+  // Используем свободное место под полем, не перекрывая следующую кнопку или панель сохранения.
+  let row = field;
+  while (!row.nextElementSibling && row.parentElement) row = row.parentElement;
+  const limit = Math.min(innerHeight - 8, row.nextElementSibling?.getBoundingClientRect().top ?? innerHeight);
+  const placeBelow = below + tip.offsetHeight <= limit || above < 8;
   tip.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - tip.offsetWidth - 8)) + 'px';
-  tip.style.top = Math.max(8, above >= 8 ? above : Math.min(rect.bottom, innerHeight - tip.offsetHeight - 8)) + 'px';
+  tip.style.top = Math.max(8, placeBelow ? Math.min(below, innerHeight - tip.offsetHeight - 8) : above) + 'px';
 }
 function reposition() {
-  const tip = document.querySelector('.cv-help-tip:popover-open');
+  const tip = document.querySelector(openSelector);
   if (tip) position(tip);
 }
 window.addEventListener('resize', reposition);
@@ -43,10 +77,15 @@ function helpButton(control, text, id) {
   const tip = document.createElement('span');
   tip.id = id + '-tip';
   tip.className = 'cv-help-tip';
-  tip.popover = 'auto';
+  if (nativePopover) {
+    tip.popover = 'auto';
+    trigger.popoverTargetElement = tip;
+  } else {
+    tip.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
   tip.setAttribute('role', 'tooltip');
   tip.textContent = text;
-  trigger.popoverTargetElement = tip;
   trigger.setAttribute('aria-controls', tip.id);
   trigger.setAttribute('aria-describedby', tip.id);
   control.setAttribute('aria-describedby', tip.id);
@@ -54,18 +93,26 @@ function helpButton(control, text, id) {
 
   let pinned = false;
   function show() {
-    if (!tip.matches(':popover-open')) tip.showPopover();
+    if (!tip.matches(openSelector)) {
+      pinned = false;
+      if (nativePopover) tip.showPopover();
+      else {
+        const previous = document.querySelector(openSelector);
+        if (previous) closeTip(previous);
+        tip.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+      }
+    }
     position(tip);
   }
-  function hide() { if (tip.matches(':popover-open')) tip.hidePopover(); }
-  tip.addEventListener('beforetoggle', e => { if (e.newState === 'closed') pinned = false; });
+  function hide() { if (tip.matches(openSelector)) closeTip(tip); }
   group.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
   group.addEventListener('pointerleave', () => { if (!pinned && !trigger.matches(':focus-visible')) hide(); });
   trigger.addEventListener('focus', () => { if (trigger.matches(':focus-visible')) show(); });
   trigger.addEventListener('blur', hide);
   trigger.addEventListener('click', e => {
     e.preventDefault();
-    if (pinned) hide();
+    if (pinned && tip.matches(openSelector)) hide();
     else { show(); pinned = true; }
   });
   return group;

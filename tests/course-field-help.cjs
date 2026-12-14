@@ -63,25 +63,67 @@ module.exports = async function checkCourseHelp({ api, base, page, browser, auth
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
     storageState: await author.storageState() });
   try {
-    const mobile = await phone.newPage();
-    await mobile.goto(base + url);
-    await mobile.getByRole('tab', { name: 'О курсе' }).tap();
-    const orderHelp = hint(mobile, 'Порядок уроков');
-    const mobileTip = mobile.getByRole('tooltip');
-    await orderHelp.evaluate(button => button.scrollIntoView({ block: 'center' }));
-    await orderHelp.tap();
-    check(await mobileTip.count() === 1 && await mobileTip.evaluate(inViewport) && (await orderHelp.boundingBox()).height >= 40,
-      'Подсказка на телефоне недоступна с первого касания');
-    await mobile.screenshot({ path: path.join(out, 'course-help-390.png') });
-    await orderHelp.tap();
-    check(await mobileTip.count() === 0, 'Повторное касание не закрывает подсказку');
-    await mobile.setViewportSize({ width: 320, height: 720 });
-    await hint(mobile, 'Уровень').tap();
-    await orderHelp.tap();
-    check(await mobileTip.count() === 1 && await mobileTip.evaluate(inViewport) && (await mobileTip.textContent()).includes('Строго по порядку'),
-      'На 320 px видны две подсказки или текст за краем экрана');
-    await mobile.locator('.cs-settings-heading').tap();
-    check(await mobileTip.count() === 0, 'Касание вне подсказки не закрывает её');
+    for (const fallback of [false, true]) {
+      const mobile = await phone.newPage();
+      const errors = [];
+      mobile.on('pageerror', e => errors.push(e.message));
+      if (fallback) await mobile.addInitScript(() => {
+        // Chromium без методов и селектора Popover API, как в старом WebKit.
+        for (const key of ['popover', 'showPopover', 'hidePopover', 'togglePopover']) delete HTMLElement.prototype[key];
+        for (const [proto, key] of [[Document.prototype, 'querySelector'], [Element.prototype, 'matches']]) {
+          const original = proto[key];
+          proto[key] = function (selector) {
+            if (String(selector).includes(':popover-open')) throw new SyntaxError('Нет поддержки :popover-open');
+            return original.apply(this, arguments);
+          };
+        }
+      });
+      await mobile.goto(base + url);
+      await mobile.getByRole('tab', { name: 'О курсе' }).tap();
+      const orderHelp = hint(mobile, 'Порядок уроков');
+      const mobileTip = mobile.getByRole('tooltip');
+      await orderHelp.evaluate(button => button.scrollIntoView({ block: 'center' }));
+      const before = await orderHelp.boundingBox();
+      check(await mobileTip.count() === 0, 'Текст подсказок виден до касания');
+      await orderHelp.tap();
+      check(await mobileTip.count() === 1 && await mobileTip.evaluate(inViewport) && (await orderHelp.boundingBox()).height >= 40,
+        'Подсказка на телефоне недоступна с первого касания');
+      const orderField = mobile.getByLabel('Порядок уроков', { exact: true });
+      const fieldBox = await orderField.boundingBox();
+      const tipBox = await mobileTip.boundingBox();
+      check((await orderHelp.boundingBox()).y === before.y && (tipBox.y + tipBox.height <= before.y ||
+        tipBox.y >= fieldBox.y + fieldBox.height), 'Подсказка сдвинула форму или закрыла поле');
+      await mobile.screenshot({ path: path.join(out, fallback ? 'course-help-fallback-390.png' : 'course-help-390.png') });
+      await orderHelp.tap();
+      check(await mobileTip.count() === 0, 'Повторное касание не закрывает подсказку');
+      await mobile.setViewportSize({ width: 320, height: 720 });
+      await orderHelp.evaluate(button => button.scrollIntoView({ block: 'center' }));
+      await hint(mobile, 'Уровень').tap();
+      await orderHelp.tap();
+      check(await mobileTip.count() === 1 && await mobileTip.evaluate(inViewport) && (await mobileTip.textContent()).includes('Строго по порядку'),
+        'На 320 px видны две подсказки или текст за краем экрана');
+      if (fallback) await mobile.screenshot({ path: path.join(out, 'course-help-fallback-320.png') });
+      const level = mobile.getByLabel('Уровень', { exact: true });
+      await level.tap({ trial: true, timeout: 2000 });
+      await hint(mobile, 'Уровень').tap({ timeout: 2000 });
+      check(await mobileTip.count() === 1 && (await mobileTip.textContent()).includes('уровень'), 'Подсказка перекрыла соседний вопрос');
+      await mobile.locator('.cs-settings-heading').tap();
+      check(await mobileTip.count() === 0, 'Касание вне подсказки не закрывает её');
+
+      if (fallback) {
+        await mobile.goto(base + '/author/courses');
+        await mobile.getByRole('button', { name: 'Создать курс', exact: true }).tap();
+        const modal = mobile.getByRole('dialog', { name: 'Новый курс' });
+        await modal.getByLabel('Название курса', { exact: true }).press('Tab');
+        check(await mobileTip.count() === 1 && await mobileTip.evaluate(inViewport), 'Без Popover API не работает Tab');
+        check(await hint(modal, 'Результаты обучения').evaluate(el => el.matches(':focus-visible')
+          && getComputedStyle(el).outlineStyle !== 'none'), 'Не виден фокус на вопросе');
+        await mobile.keyboard.press('Escape');
+        check(await modal.isVisible() && await mobileTip.count() === 0, 'Без Popover API Escape закрыл окно курса');
+      }
+      check(errors.length === 0, 'Ошибки подсказок: ' + errors.join('; '));
+      await mobile.close();
+    }
   } finally { await phone.close(); }
   check((await api(page, url)).data.draftStamp === course.draftStamp, 'Просмотр подсказок изменил черновик');
 };

@@ -24,10 +24,12 @@
     background:transparent; cursor:help;
 }
 .cv-help-button::before { content:""; position:absolute; width:18px; height:18px; border:1.5px solid currentColor; border-radius:50%; box-sizing:border-box; }
-.cv-help-button:is(:hover, :focus-visible), .cv-help-group:has(:popover-open) .cv-help-button { color:var(--theme-green); background:var(--theme-sage); }
+.cv-help-button:is(:hover, :focus-visible, [aria-expanded="true"]),
+:is(.cv-help-group:has(:popover-open)) .cv-help-button { color:var(--theme-green); background:var(--theme-sage); }
 .cv-help-button:focus-visible { outline:2px solid var(--theme-focus); outline-offset:1px; }
+.cv-help-tip[hidden] { display:none; }
 .cv-help-tip {
-    position:fixed; inset:auto; margin:0; padding:10px 13px;
+    position:fixed; z-index:65; inset:auto; margin:0; padding:10px 13px;
     box-sizing:border-box; width:max-content; max-width:min(20rem, calc(100vw - 24px));
     max-height:calc(100dvh - 16px); overflow:auto;
     color:white; background:var(--theme-green); border:0; border-radius:10px;
@@ -35,6 +37,7 @@
 }
 @media (pointer:coarse) {
     .cv-help-group .cv-help-button { width:44px; min-height:44px; }
+    .cv-help-tip { padding-block:8px; line-height:1.35; }
 }
 .cv-tools .cv-field { margin:0; flex:1 1 230px; }
 .cv-tools .cv-field:has(select) { flex:0 1 210px; }
