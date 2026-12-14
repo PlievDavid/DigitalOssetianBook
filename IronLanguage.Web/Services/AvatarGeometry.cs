@@ -14,8 +14,9 @@ internal sealed class AvatarGeometry(AvatarOptions o)
     private readonly double headWidth = o.Gender switch { "male" => 1.05, "female" => .97, _ => 1 };
 
     private double Chin => 495 - 289 * height;
-    public string Body => Invariant($"translate(160 495) scale({shoulders:0.###} {height:0.###}) translate(-160 -495)");
-    public string Head => Invariant($"translate(160 {Chin:0.###}) scale({head * headWidth:0.###} {head:0.###}) translate(-160 -206)");
+    public string Body => Invariant($"translate(160 495) scale({shoulders:0.######} {height:0.###}) translate(-160 -495)");
+    // The spine owns both halves of the head. Undo the torso's non-uniform scale locally.
+    public string Head => Invariant($"translate(160 206) scale({head * headWidth / shoulders:0.######} {head / height:0.######}) translate(-160 -206)");
     public string Portrait => Invariant($"{160 - 120 * head:0.###} {Chin - 194 * head:0.###} {240 * head:0.###} {240 * head:0.###}");
 
     public string Face()

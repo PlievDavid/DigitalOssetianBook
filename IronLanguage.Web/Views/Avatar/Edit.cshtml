@@ -23,16 +23,20 @@
             <div class="avatar-preview-column">
                 <div class="avatar-preview" aria-label="Предпросмотр вашего персонажа">
                     <img class="avatar-preview-scene" src="@AvatarRenderer.SceneUrl(Model.Options.Background)" alt="" />
-                    <img id="avatar-preview-image" class="adam-avatar" src="@previewUrl" data-avatar-url="@previewUrl" width="320" height="520" alt="Ваш персонаж во весь рост" />
+                    <img id="avatar-preview-image" tabindex="-1" class="adam-avatar" src="@previewUrl" data-avatar-url="@previewUrl" width="320" height="520" alt="Ваш персонаж во весь рост" />
                 </div>
                 <div class="avatar-tools" hidden>
-                    <button type="button" id="avatar-random" title="Поменять детали, сохранив пол и возраст аватара">
+                    <button type="button" id="avatar-random" aria-label="Случайный образ" title="Поменять детали, сохранив пол и возраст аватара">
                         <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#shuffle" /></svg>
-                        Случайный образ
+                        <span>Случайный образ</span>
                     </button>
-                    <button type="button" id="avatar-wink">
+                    <button type="button" id="avatar-wink" data-avatar-duration="@AvatarRig.Duration(AvatarEmotion.Neutral)">
                         <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#face_retouching_natural" /></svg>
                         Подмигнуть
+                    </button>
+                    <button type="button" id="avatar-wave" data-avatar-duration="@AvatarRig.Duration(AvatarEmotion.Wave)">
+                        <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#waving_hand" /></svg>
+                        Помахать
                     </button>
                 </div>
                 <p id="avatar-preview-status" class="avatar-note" role="status"></p>
@@ -94,7 +98,7 @@
     </form>
     <section class="avatar-emotions" aria-labelledby="avatar-emotions-title">
         <h2 id="avatar-emotions-title">Эмоции аватара</h2>
-        <p id="avatar-reaction-hint" hidden>Нажмите на персонажа, чтобы увидеть его реакцию.</p>
+        <p id="avatar-reaction-hint" hidden>Выберите эмоцию, чтобы увидеть её на большом аватаре.</p>
         <div class="avatar-emotion-grid">
             @foreach (var (emotion, label) in new[] { (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, "Радость"), (AvatarEmotion.Thinking, "Задумчивость"), (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть"), (AvatarEmotion.Supportive, "Поддержка") })
             {
@@ -102,7 +106,7 @@
                 <figure>
                     <img src="@reactionUrl" data-avatar-url="@reactionUrl" alt="" width="160" height="260" loading="lazy" data-avatar-preview-emotion="@emotion" />
                     <figcaption>@label</figcaption>
-                    <button type="button" class="avatar-play" aria-label="Оживить: @label" hidden>
+                    <button type="button" class="avatar-play" data-avatar-duration="@AvatarRig.Duration(emotion)" aria-label="Оживить: @label" hidden>
                         <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#play_arrow" /></svg>
                     </button>
                 </figure>

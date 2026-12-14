@@ -12,13 +12,23 @@
 .avatar-preview { position: relative; isolation: isolate; border-radius: 20px; overflow: hidden; background: var(--theme-surface); }
 .avatar-preview-scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: -1; }
 .avatar-preview .adam-avatar { aspect-ratio: 320 / 520; max-height: 535px; }
-.avatar-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.avatar-tools { container-type: inline-size; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .avatar-tools button {
   display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px;
   min-height: 46px; padding: 8px 12px; background: var(--theme-sage); border: none; border-radius: 24px;
   color: var(--theme-green); font: 600 15px/1.3 var(--theme-font); cursor: pointer;
 }
 .avatar-tools svg, .avatar-play svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+@container (max-width: 485px) {
+  #avatar-random { flex: 0 0 46px; }
+  #avatar-random span { display: none; }
+}
+@container (max-width: 325px) {
+  .avatar-tools button:not(#avatar-random) { font-size: 13px; padding-inline: 5px; gap: 4px; }
+}
+@container (max-width: 284px) {
+  .avatar-tools button:not(#avatar-random) svg { display: none; }
+}
 .avatar-tools button:hover { background: #e0ead9; }
 #avatar-preview-status:empty { display: none; }
 #avatar-preview-status { color: var(--theme-error); }
@@ -108,5 +118,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .avatar-shell * { scroll-behavior: auto; }
-  .avatar-play, #avatar-wink { display: none; }
+  .avatar-play, #avatar-wink, #avatar-wave { display: none; }
+  #avatar-random { flex: 1 1 auto; }
+  #avatar-random span { display: inline; }
 }

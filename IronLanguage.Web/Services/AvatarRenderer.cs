@@ -6,7 +6,7 @@ namespace IronLanguage.Web.Services;
 /// <summary>Shared, versioned SVG renderer. Expressions and poses do not modify saved appearance.</summary>
 public static class AvatarRenderer
 {
-    public const string Version = "8";
+    public const string Version = "9";
     public static string SceneUrl(string background) =>
         $"/avatars/render?v={Version}&Background={Uri.EscapeDataString(background)}&sceneOnly=true";
 
@@ -40,9 +40,25 @@ public static class AvatarRenderer
         </defs>
         """);
         var play = animate && !portrait;
-        if (play) Add(Motion);
+        var rig = new AvatarRig(o, emotion, play);
+        if (play)
+        {
+            Add(Motion);
+            Add(rig.Animation());
+        }
         Add(Scene(o.Background, rounded: true));
         Add("<ellipse cx=\"160\" cy=\"495\" rx=\"76\" ry=\"9\" fill=\"#536347\" opacity=\".14\"/>");
+        Add($"<g data-avatar-layer=\"body\" transform=\"{geometry.Body}\"><g data-avatar-layer=\"pelvis\">");
+        // Fixed lower outfit.
+        Add("""
+        <path d="M116 331h89l-7 72-10 72h-31l-2-104-10 103h-33l-5-65Z" fill="url(#pants)" stroke="#bda98d" stroke-width="1.2"/>
+        <path d="m155 348 1 24m-37-29-7 20m84-20 4 19m-67 33-10 69m57-71-6 70" stroke="#b5a086" stroke-width="2" opacity=".65"/>
+        <path d="M112 469h30l1 16q-9 12-39 7-5-10 8-23ZM158 469h29l13 14q7 9-2 11h-42q-5-11 2-25Z" fill="#fafaf3" stroke="#c5c8bf" stroke-width="1.5"/>
+        <path d="m106 490 33 1m17 0h42m-85-13 19 1m30-1 21 1m-69-5 17 2m32-2 15 2" stroke="#b5bdb7" stroke-width="2"/>
+        """);
+        Add("</g><g transform=\"translate(160 337)\"><g data-bone=\"spine\" class=\"spine\"><g transform=\"translate(-160 -337)\">");
+        const string HeadPivot = "<g transform=\"translate(160 206)\"><g class=\"nod\"><g transform=\"translate(-160 -206)\">";
+        Add(HeadPivot);
         Add($"<g data-avatar-layer=\"head-back\" transform=\"{geometry.Head}\">");
         // A continuous scalp joins every fringe to the temples, independently of face shape.
         Add("<path data-avatar-layer=\"scalp\" d=\"M106 139C99 125 96 102 103 82C111 59 130 47 160 47C191 47 210 61 217 83C225 104 221 126 214 139L205 120L115 120Z\" fill=\"url(#hair)\"/>");
@@ -59,20 +75,13 @@ public static class AvatarRenderer
         {
             Add("<path d=\"M211 79q42-9 32 53l-10 62q-19-5-17-38l-5-54Z\" fill=\"url(#hair)\"/><path d=\"m217 91 19 4\" stroke=\"#d6b470\" stroke-width=\"6\"/>");
         }
-        Add($"</g><g data-avatar-layer=\"body\" transform=\"{geometry.Body}\">");
-        // Fixed lower outfit.
-        Add("""
-        <path d="M116 331h89l-7 72-10 72h-31l-2-104-10 103h-33l-5-65Z" fill="url(#pants)" stroke="#bda98d" stroke-width="1.2"/>
-        <path d="m155 348 1 24m-37-29-7 20m84-20 4 19m-67 33-10 69m57-71-6 70" stroke="#b5a086" stroke-width="2" opacity=".65"/>
-        <path d="M112 469h30l1 16q-9 12-39 7-5-10 8-23ZM158 469h29l13 14q7 9-2 11h-42q-5-11 2-25Z" fill="#fafaf3" stroke="#c5c8bf" stroke-width="1.5"/>
-        <path d="m106 490 33 1m17 0h42m-85-13 19 1m30-1 21 1m-69-5 17 2m32-2 15 2" stroke="#b5bdb7" stroke-width="2"/>
-        """);
+        Add("</g></g></g></g>");
         // Neck and body.
         Add("""
         <g data-avatar-layer="neck"><path d="M143 190h34v38q-14 20-34 0Z" fill="url(#skin)"/>
         <path d="M143 192h34v16q-15 8-34-1Z" fill="#894c37" opacity=".18"/></g>
         """);
-        Add(Arms(o, emotion, front: false));
+        Add(rig.Arms(front: false));
         Add("<g data-avatar-layer=\"torso\">");
         Add("<path d=\"M139 220q-19 0-29 14l-2 90 8 16q43 12 89 0l7-18-5-83q-7-17-29-19-19 13-39 0Z\" fill=\"url(#top)\" stroke=\"#263e36\" stroke-opacity=\".25\" stroke-width=\"1.4\"/>");
         if (o.Top == "hoodie")
@@ -94,9 +103,8 @@ public static class AvatarRenderer
         Add("</g>");
         if (o.Accessory == "scarf")
             Add("<g data-avatar-layer=\"scarf\"><path d=\"M134 216q27 19 53-1l3 16q-20 20-59 1ZM153 232h20l-2 51-19-3Z\" fill=\"#bb8c5b\"/><path d=\"m156 250 15 2m-16 9 16 2\" stroke=\"#ebd6b9\" stroke-width=\"2\"/></g>");
-        Add(Arms(o, emotion, front: true));
-        Add(Hands(o, emotion, afterFace: false));
-        Add($"</g><g data-avatar-layer=\"head\" transform=\"{geometry.Head}\">");
+        Add(HeadPivot);
+        Add($"<g data-avatar-layer=\"head\" transform=\"{geometry.Head}\">");
         // Ears are behind an opaque face, including the jaw over the neck.
         Add("<g data-avatar-layer=\"ears\">");
         Add("<ellipse cx=\"107\" cy=\"139\" rx=\"13\" ry=\"22\" fill=\"url(#skin)\"/><ellipse cx=\"213\" cy=\"139\" rx=\"13\" ry=\"22\" fill=\"url(#skin)\"/><path d=\"M104 130q-8 7 3 18m109-18q8 7-3 18\" stroke=\"#92553d\" stroke-opacity=\".4\" stroke-width=\"2\"/>");
@@ -179,18 +187,14 @@ public static class AvatarRenderer
         }
         if (o.Accessory == "earrings") Add("<circle cx=\"106\" cy=\"158\" r=\"5\" stroke=\"#d6ad55\" stroke-width=\"3\"/><circle cx=\"214\" cy=\"158\" r=\"5\" stroke=\"#d6ad55\" stroke-width=\"3\"/>");
         Add("</g>");
-        if (emotion == AvatarEmotion.Thinking)
-        {
-            Add($"<g transform=\"{geometry.Body}\">");
-            Add(Hands(o, emotion, afterFace: true));
-            Add("</g>");
-        }
-        Add("</svg>");
+        Add("</g></g></g>");
+        Add(rig.Arms(front: true));
+        Add("</g></g></g></g></svg>");
         return s.ToString();
     }
 
     // The preview and explicit reactions play once. A portrait or ordinary catalog render
-    // contains no animation code. Only facial features move, never the frames or hairstyle.
+    // contains no animation code. The frames and hairstyle ride the head, not the eyelids.
     private const string Motion = """
         <style>
           @media (prefers-reduced-motion: no-preference) {
@@ -283,111 +287,6 @@ public static class AvatarRenderer
         return rounded
             ? "<defs><clipPath id=\"scene-clip\"><rect width=\"320\" height=\"520\" rx=\"20\"/></clipPath></defs><g clip-path=\"url(#scene-clip)\">" + scene + "</g>"
             : scene;
-    }
-
-    private record ArmPaths(string Full, string Forearm, string ShortSleeve);
-
-    private static (ArmPaths Left, ArmPaths Right) Pose(AvatarEmotion emotion) => emotion switch
-    {
-        AvatarEmotion.Happy => (
-            new("M119 242Q102 232 92 210Q80 185 70 164", "M92 210Q80 185 70 164", "M119 242Q107 234 102 225"),
-            new("M201 242Q218 232 228 210Q240 185 250 164", "M228 210Q240 185 250 164", "M201 242Q213 234 218 225")),
-        AvatarEmotion.Surprised => (
-            new("M119 242Q104 260 98 287Q86 267 77 235", "M98 287Q86 267 77 235", "M119 242Q110 254 107 261"),
-            new("M201 242Q216 260 222 287Q234 267 243 235", "M222 287Q234 267 243 235", "M201 242Q210 254 213 261")),
-        AvatarEmotion.Thinking => (
-            new("M119 242Q103 254 112 280Q130 255 143 228", "M112 280Q130 255 143 228", "M119 242Q111 254 111 262"),
-            new("M201 242Q218 256 216 282Q180 291 145 290", "M216 282Q180 291 145 290", "M201 242Q213 254 215 262")),
-        AvatarEmotion.Supportive => (
-            new("M119 242Q105 262 98 292Q107 312 118 321", "M98 292Q107 312 118 321", "M119 242Q110 254 107 264"),
-            new("M201 242Q218 257 224 280Q232 256 228 232", "M224 280Q232 256 228 232", "M201 242Q213 254 217 264")),
-        _ => (
-            new("M119 242Q105 262 98 292Q107 312 118 321", "M98 292Q107 312 118 321", "M119 242Q110 254 107 264"),
-            new("M201 242Q215 262 222 292Q213 312 202 321", "M222 292Q213 312 202 321", "M201 242Q210 254 213 264"))
-    };
-
-    private static string Arms(AvatarOptions o, AvatarEmotion emotion, bool front)
-    {
-        var skin = AvatarCatalog.Color(nameof(o.Skin), o.Skin);
-        var top = AvatarCatalog.Color(nameof(o.TopColor), o.TopColor);
-        var (left, right) = Pose(emotion);
-        var s = new StringBuilder($"<g data-avatar-layer=\"arms-{(front ? "front" : "back")}\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
-        void Stroke(string path, string color, int width) => s.Append($"<path d=\"{path}\" stroke=\"{color}\" stroke-width=\"{width}\"/>");
-        void Limb(string path, bool bare)
-        {
-            var color = bare ? skin : top;
-            Stroke(path, Mix(color, bare ? "#75472e" : "#142a25", .18), bare ? 22 : 27);
-            Stroke(path, color, bare ? 20 : 25);
-        }
-        if (!front)
-        {
-            foreach (var arm in new[] { left, right })
-            {
-                Limb(arm.Full, o.Top == "tee");
-                if (o.Top == "tee") Limb(arm.ShortSleeve, bare: false);
-            }
-        }
-        else if (emotion == AvatarEmotion.Thinking)
-        {
-            Limb(right.Forearm, o.Top == "tee");
-            Limb(left.Forearm, o.Top == "tee");
-        }
-        else if (emotion == AvatarEmotion.Supportive)
-            Limb(right.Forearm, o.Top == "tee");
-        s.Append("</g>");
-        return s.ToString();
-    }
-
-    private static string Hands(AvatarOptions o, AvatarEmotion emotion, bool afterFace)
-    {
-        var skin = AvatarCatalog.Color(nameof(o.Skin), o.Skin);
-        var edge = Mix(skin, "#75472e", .22);
-        var s = new StringBuilder($"<g data-avatar-layer=\"hands-{(afterFace ? "chin" : "front")}\" fill=\"{skin}\" stroke=\"{edge}\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
-        void Rest(int x, int y, bool mirror = false) => s.Append($$"""
-            <g transform="translate({{x}} {{y}}) scale({{(mirror ? "-1" : "1")}} 1)">
-              <path d="M-8-4Q-12 1-7 7L1 12Q5 14 8 10L11 4Q12 0 8-3L2-8Q-2-11-5-8Z"/>
-              <path d="m-3 2 6 6m-3-9 6 6" fill="none" stroke-opacity=".35"/>
-            </g>
-            """);
-        void Open(int x, int y, int rotation, bool mirror = false) => s.Append($$"""
-            <g transform="translate({{x}} {{y}}) rotate({{rotation}}) scale({{(mirror ? "-1" : "1")}} 1)">
-              <ellipse cx="0" cy="-6" rx="8" ry="11"/>
-              <g fill="none" stroke="{{skin}}" stroke-width="4.5">
-                <path d="m-6-12-3-11m7 9-1-15m5 15 1-15m3 18 4-11M-6-3q-7-2-9-9"/>
-              </g>
-              <path d="m-3-8 5 2" fill="none" stroke-opacity=".25"/>
-            </g>
-            """);
-        if (afterFace)
-        {
-            if (emotion == AvatarEmotion.Thinking)
-                s.Append("""
-                <path d="M136 227q-5-8 1-15l8-6q7-2 10 3l-7 8 3 9-7 8Z"/>
-                <path d="M140 214q-2-8 6-14" fill="none" stroke="inherit" stroke-width="4"/>
-                <path d="m142 221 5 1" fill="none" stroke-opacity=".3"/>
-                """);
-        }
-        else if (emotion is AvatarEmotion.Happy or AvatarEmotion.Surprised)
-        {
-            var happy = emotion == AvatarEmotion.Happy;
-            Open(happy ? 70 : 77, happy ? 164 : 235, -15);
-            Open(happy ? 250 : 243, happy ? 164 : 235, 15, mirror: true);
-        }
-        else if (emotion == AvatarEmotion.Thinking)
-            Rest(141, 290, mirror: true);
-        else if (emotion == AvatarEmotion.Supportive)
-        {
-            Rest(118, 321);
-            s.Append("""
-            <g transform="translate(228 232)">
-              <path d="M-8 2q-4-7 1-15l5-7v-12q0-7 5-5l3 5 1 14h9q6 1 4 7l-3 12q-2 5-8 5Z"/>
-              <path d="m8-13 9 1m-10 5 9 1m-10 5 7 1" fill="none" stroke-opacity=".4"/>
-            </g>
-            """);
-        }
-        else { Rest(118, 321); Rest(202, 321, mirror: true); }
-        s.Append("</g>");
-        return s.ToString();
     }
 
     private static string Mix(string first, string second, double amount)

@@ -77,7 +77,7 @@ public sealed class AvatarEditorModel
     public bool Onboarding { get; set; }
 }
 
-public enum AvatarEmotion { Neutral, Happy, Thinking, Surprised, Sad, Supportive }
+public enum AvatarEmotion { Neutral, Happy, Thinking, Surprised, Sad, Supportive, Wave }
 public record AvatarDisplayModel(AvatarOptions Options, bool Portrait = false, AvatarEmotion Emotion = AvatarEmotion.Neutral);
 public record AvatarChoice(string Id, string Label, string? Color = null);
 public record AvatarGroup(string Property, string Label, AvatarChoice[] Choices)

@@ -160,11 +160,17 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
         const rect = el.getBoundingClientRect();
         return rect.height >= 44 && [rect.top + 2, rect.bottom - 2].every(y => el.contains(document.elementFromPoint(rect.x + rect.width / 2, y)));
       }), "Mobile navigation does not cover the save action at " + width);
+      const wave = mobile.getByRole("button", { name: "Помахать" });
+      check(await wave.evaluate(el => el.getBoundingClientRect().height >= 44), "Wave touch target at " + width);
+      await wave.tap();
+      check((await figure.getAttribute("src")).includes("emotion=Wave") &&
+        await figure.evaluate(img => img.getBoundingClientRect().top >= 0 && img.getBoundingClientRect().bottom <= innerHeight),
+        "The wave is visible at " + width);
       await mobile.locator("#avatar-wink").tap();
       check((await figure.getAttribute("src")).includes("animate=true"), "A tap triggers the wink at " + width);
       await mobile.emulateMedia({ reducedMotion: "reduce" });
       await mobile.locator("#avatar-wink").waitFor({ state: "hidden" });
-      check(await mobile.locator("#avatar-random").isVisible() && await look.isVisible(), "Reduced motion leaves all customization controls available at " + width);
+      check(await wave.isHidden() && await mobile.locator("#avatar-random").isVisible() && await look.isVisible(), "Reduced motion leaves all customization controls available at " + width);
       await mobile.emulateMedia({ reducedMotion: "no-preference" });
     }
     await phone.close();
@@ -194,9 +200,19 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     const play = p.getByRole("button", { name: "Оживить: Поддержка" });
     await play.focus();
     await p.keyboard.press("Enter");
-    const reactionUrl = await supportive.getAttribute("src");
+    const reactionUrl = await preview.getAttribute("src");
+    check(!(await supportive.getAttribute("src")).includes("animate=true"), "The emotion catalog remains static.");
     check(["Hair=bob", "Top=hoodie", "Gender=female", "Age=senior", "emotion=Supportive", "animate=true"].every(key => reactionUrl.includes(key)), "A reaction uses the saved appearance and chosen emotion.");
     check(await p.locator('img[src*="animate=true"]').count() === 1, "Only the activated reaction animates.");
+    const wave = p.getByRole("button", { name: "Помахать" });
+    await wave.focus();
+    await p.keyboard.press("Space");
+    check((await preview.getAttribute("src")).includes("emotion=Wave"), "Space triggers a full-body greeting.");
+    await p.waitForFunction(() => {
+      const img = document.querySelector("#avatar-preview-image");
+      return img.getAttribute("src") === img.dataset.avatarUrl;
+    }, null, { timeout: 6000 });
+    check((await preview.getAttribute("src")).includes("emotion=Neutral"), "Gesture returns to neutral.");
     await p.locator("#avatar-wink").click();
     const firstWink = await preview.getAttribute("src");
     await p.locator("#avatar-wink").click();
@@ -207,7 +223,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     check(await play.isHidden() && await supportive.isVisible(), "Reduced motion removes playback controls but keeps the static reactions.");
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await play.waitFor({ state: "visible" });
-    for (const emotion of ["Neutral", "Happy", "Thinking", "Surprised", "Sad", "Supportive"]) {
+    for (const emotion of ["Neutral", "Happy", "Thinking", "Surprised", "Sad", "Supportive", "Wave"]) {
       const response = await p.request.get(base + "/avatars/render?emotion=" + emotion);
       check(response.ok() && (await response.text()).includes('<svg xmlns='), "Valid SVG for " + emotion);
     }
@@ -223,7 +239,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     const plain = await plainContext.newPage();
     await plain.goto(base + "/profile/avatar");
     check(await plain.locator("#avatar-panel-clothes").isVisible(), "All categories remain available without JavaScript.");
-    check(await plain.locator("#avatar-wink").isHidden() && await plain.locator(".avatar-play").first().isHidden(), "No dead playback controls without JavaScript.");
+    check(await plain.locator("#avatar-wave").isHidden() && await plain.locator("#avatar-wink").isHidden() && await plain.locator(".avatar-play").first().isHidden(), "No dead playback controls without JavaScript.");
     await plain.locator('label[for="avatar-Gender-male"]').click();
     await plain.locator('label[for="avatar-Age-adult"]').click();
     await plain.locator('label[for="avatar-Hair-short"]').click();

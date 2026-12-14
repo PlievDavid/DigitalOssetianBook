@@ -61,15 +61,18 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       const timeline = document.getAnimations();
       timeline.forEach(animation => animation.pause());
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      // The head now tilts. Check the glasses in the moving face's local coordinate space.
+      const face = document.querySelector('[data-avatar-layer="face"]');
+      const glasses = document.querySelector('[data-avatar-layer="glasses"]');
       function frame(at) {
         timeline.forEach(animation => { animation.currentTime = at; });
         return [rect(".blink").height, rect('[data-avatar-layer="mouth"]').width,
-          rect('[data-avatar-layer="brows"]').top, rect('[data-avatar-layer="glasses"]').top];
+          rect('[data-avatar-layer="brows"]').top, face.getCTM().toString() === glasses.getCTM().toString()];
       }
       return { initial: frame(0), mid: frame(500), end: frame(1800) };
     });
     check(motion.mid[0] < motion.initial[0] / 4 && motion.mid[1] > motion.initial[1] && motion.mid[2] < motion.initial[2], "Eyelid, smile and brows move in the SVG.");
-    check(motion.mid[3] === motion.initial[3] && motion.initial.every((v, i) => v === motion.end[i]), "The glasses stay anchored and the gesture ends in the original pose.");
+    check(motion.mid[3] && motion.initial[3] && motion.initial.every((v, i) => v === motion.end[i]), "The glasses stay anchored and the gesture ends in the original pose.");
     await reaction.emulateMedia({ reducedMotion: "reduce" });
     check(await reaction.evaluate(() => document.getAnimations().length === 0), "The SVG itself respects reduced motion.");
     await reaction.close();

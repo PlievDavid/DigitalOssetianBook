@@ -10,6 +10,7 @@
   const buttons = [...categories.querySelectorAll("button")];
   const random = document.getElementById("avatar-random");
   const wink = document.getElementById("avatar-wink");
+  const wave = document.getElementById("avatar-wave");
   const reactions = [...root.querySelectorAll("[data-avatar-preview-emotion]")];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const values = () => Object.fromEntries(fields.filter(x => x.checked).map(x => [x.dataset.avatarProperty, x.value]));
@@ -49,7 +50,7 @@
     samples(values());
   }
   function syncMotion() {
-    wink.hidden = reduced.matches;
+    wink.hidden = wave.hidden = reduced.matches;
     document.getElementById("avatar-reaction-hint").hidden = reduced.matches;
     root.querySelectorAll(".avatar-play").forEach(button => { button.hidden = reduced.matches; });
     if (reduced.matches) [preview, ...reactions].forEach(img => setSource(img, img.dataset.avatarUrl));
@@ -68,11 +69,29 @@
     });
     update();
   });
-  wink.addEventListener("click", () => AdamAvatar.setEmotion(preview.parentElement, "Neutral"));
-  reactions.forEach(img => {
-    const figure = img.closest("figure");
-    figure.querySelector("button").addEventListener("click", () => AdamAvatar.setEmotion(figure, img.dataset.avatarPreviewEmotion));
-  });
+  // Play only on the large figure, never on a thumbnail or saved portrait.
+  let returnToRest;
+  function bindGesture(button, emotion) {
+    button.addEventListener("click", async () => {
+      if (reduced.matches) return;
+      clearTimeout(returnToRest);
+      const rect = preview.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight) {
+        preview.scrollIntoView({ block: "center", behavior: "instant" });
+        preview.focus({ preventScroll: true });
+      }
+      AdamAvatar.setEmotion(preview.parentElement, emotion);
+      const source = preview.src;
+      try { await preview.decode(); } catch { return; } // A new gesture may supersede this request.
+      if (preview.src !== source) return;
+      returnToRest = setTimeout(() => {
+        if (preview.src === source) setSource(preview, preview.dataset.avatarUrl);
+      }, Number(button.dataset.avatarDuration) + 60);
+    });
+  }
+  bindGesture(wink, "Neutral");
+  bindGesture(wave, "Wave");
+  reactions.forEach(img => bindGesture(img.closest("figure").querySelector("button"), img.dataset.avatarPreviewEmotion));
   reduced.addEventListener("change", syncMotion);
   syncMotion();
   categories.hidden = false;
