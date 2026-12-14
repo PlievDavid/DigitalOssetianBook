@@ -1,0 +1,15 @@
+@{
+    var language = Ui.IsOssetian ? "ru" : "os";
+    var label = Ui.IsOssetian ? "Русский" : "Ирон";
+    var hint = Ui.IsOssetian ? "Переключить на русский" : "Переключить на осетинский";
+}
+<div class="ui-language">
+    <button type="submit" form="ui-language-form" name="language" value="@language" title="@hint" aria-label="@label: @hint" lang="ru">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="4" ry="9" />
+            <path d="M3 12h18" />
+        </svg>
+        <span lang="@language">@label</span>
+    </button>
+</div>

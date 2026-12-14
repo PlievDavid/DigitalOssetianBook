@@ -1,4 +1,5 @@
 (window.AdamExercisePlayers ??= {}).dialogue = function (root, embedded) {
+  const ui = window.AdamText ?? String;
   const lessonUrl = root.dataset.startUrl;
   const inLesson = Boolean(embedded || lessonUrl);
   const events = new AbortController();
@@ -47,7 +48,7 @@
         const ok = await resync(captured, token);
         if (!ok && !isStale(token)) showSyncError(captured, token, "Не удалось загрузить состояние диалога.");
       }, "button primary"),
-      button("К списку", back, "button secondary")
+      button(ui('К списку'), back, "button secondary")
     );
     status.textContent = message;
   }
@@ -74,7 +75,7 @@
     }
   }
 
-  const dialectLabel = dialect => dialect === "Dval" ? "Дигорский" : "Иронский";
+  const dialectLabel = dialect => dialect === "Dval" ? ui('Дигорский') : ui('Иронский');
   const button = (label, action, className = "button secondary") => {
     const b = document.createElement("button"); b.type = "button"; b.className = className;
     b.textContent = label; b.addEventListener("click", action); return b;
@@ -86,14 +87,14 @@
       const [dialogs, history] = await Promise.all([AdamApi("/dialogs"), (AdamAuthenticated ? AdamApi("/dialogs/sessions/history") : Promise.resolve([]))]);
       list.replaceChildren();
       for (const item of dialogs) {
-        const subtitle = `ДИАЛОГ · ${dialectLabel(item.dialect).toUpperCase()} · УРОВЕНЬ ${item.level}`;
+        const subtitle = `${ui('ДИАЛОГ')} · ${dialectLabel(item.dialect).toUpperCase()} · ${ui('УРОВЕНЬ')} ${item.level}`;
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id), subtitle));
       }
       renderHistory(history);
-      window.AdamExerciseUx.catalog(status, dialogs.length ? "" : "Пока нет опубликованных диалогов.");
+      window.AdamExerciseUx.catalog(status, dialogs.length ? "" : ui('Пока нет опубликованных диалогов.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -156,7 +157,7 @@
     const header = document.createElement("div"); header.className = "reader-popup-header";
     const heading = document.createElement("strong"); heading.textContent = word.text;
     const close = document.createElement("button"); close.type = "button"; close.textContent = "×";
-    close.setAttribute("aria-label", "Закрыть перевод");
+    close.setAttribute("aria-label", ui('Закрыть перевод'));
     close.addEventListener("click", closeWord);
     header.append(heading, close); wordPopup.append(header);
     const entries = (word.matches || []).map(match => ({ match, meaning: meanings.get(match.senseId) }))
@@ -164,13 +165,13 @@
     for (const { match, meaning } of entries) {
       const entry = document.createElement("div"); entry.className = "reader-meaning";
       const title = document.createElement("strong");
-      title.textContent = `${match.approximate ? "Возможно: " : ""}${meaning.ossetian} — ${meaning.russianHeadword}`;
+      title.textContent = `${match.approximate ? ui('Возможно: ') : ""}${meaning.ossetian} — ${meaning.russianHeadword}`;
       entry.append(title);
       if (meaning.note) { const note = document.createElement("p"); note.textContent = meaning.note; entry.append(note); }
-      const save = button("В мой словарь", async () => {
+      const save = button(ui('В мой словарь'), async () => {
         try {
           await AdamApi(`/vocabulary/dictionary/${meaning.id}`, { method: "POST" });
-          save.textContent = "Сохранено"; save.disabled = true;
+          save.textContent = ui('Сохранено'); save.disabled = true;
         } catch (error) { status.textContent = error.message; }
       }, "book-text-button");
       AdamSavedWordButton(save, `/vocabulary/dictionary/${meaning.id}`);
@@ -179,7 +180,7 @@
     }
     if (!entries.length) {
       const missing = document.createElement("p");
-      missing.textContent = "Перевод пока не найден в словаре.";
+      missing.textContent = ui('Перевод пока не найден в словаре.');
       wordPopup.append(missing);
     }
     wordPopup.hidden = false; wordPopup.scrollTop = 0;
@@ -291,8 +292,8 @@
       : "Диалог уже завершён.";
     summaryBox.append(text);
     if (!inLesson) summaryBox.append(
-      button("Пройти заново", () => start(session.dialogueId), "button primary"),
-      button("К списку", back, "button secondary"));
+      button(ui('Пройти заново'), () => start(session.dialogueId), "button primary"),
+      button(ui('К списку'), back, "button secondary"));
   }
 
   function setBusy(value) {

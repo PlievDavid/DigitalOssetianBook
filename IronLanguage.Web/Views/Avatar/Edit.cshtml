@@ -1,17 +1,17 @@
 @using IronLanguage.Web.Services
 @model AvatarEditorModel
 @{
-    ViewData["Title"] = Model.Onboarding ? "Настройте свой аватар" : "Мой аватар";
+    ViewData["Title"] = Model.Onboarding ? Ui["Настройте свой аватар"] : Ui["Мой аватар"];
     var cancel = Model.Onboarding ? "/" : "/profile";
 }
 <section class="feature-shell avatar-shell" id="avatar-editor" data-avatar-renderer-version="@AvatarRenderer.Version">
     <div class="avatar-heading">
         <div>
-            @if (!Model.Onboarding) { <a class="back-link" href="/profile">← К профилю</a> }
-            <h1>@(Model.Onboarding ? "Познакомимся?" : "Создайте своего персонажа")</h1>
+            @if (!Model.Onboarding) { <a class="back-link" href="/profile">@Ui["← К профилю"]</a> }
+            <h1>@(Model.Onboarding ? Ui["Познакомимся?"] : Ui["Создайте своего персонажа"])</h1>
             <p>Выберите внешность, причёску и одежду — всё можно изменить позже.</p>
         </div>
-        @if (Model.Onboarding) { <a class="avatar-skip" href="/">Пропустить →</a> }
+        @if (Model.Onboarding) { <a class="avatar-skip" href="/">@Ui["Пропустить →"]</a> }
     </div>
     <form method="post" action="/profile/avatar" id="avatar-form">
         @Html.AntiForgeryToken()
@@ -69,8 +69,8 @@
                     </section>
                 }
                 <div class="avatar-save-actions">
-                    <button type="submit" class="theme-button theme-button-primary">@(Model.Onboarding ? "Сохранить и продолжить" : "Сохранить аватар")</button>
-                    <a class="avatar-cancel" href="@cancel">@(Model.Onboarding ? "Настроить позже" : "Отмена")</a>
+                    <button type="submit" class="theme-button theme-button-primary">@(Model.Onboarding ? Ui["Сохранить и продолжить"] : Ui["Сохранить аватар"])</button>
+                    <a class="avatar-cancel" href="@cancel">@(Model.Onboarding ? Ui["Настроить позже"] : Ui["Отмена"])</a>
                 </div>
                 <p class="avatar-note">@(Model.Onboarding ? "Настройку можно пропустить и вернуться к ней в профиле." : "Аватар появится в профиле и заданиях.")</p>
             </div>
@@ -80,7 +80,7 @@
         <h2 id="avatar-emotions-title">Ваш персонаж в заданиях</h2>
         <p>Внешность остаётся вашей, а выражение лица меняется вместе с заданием.</p>
         <div class="avatar-emotion-grid">
-            @foreach (var (emotion, label) in new[] { (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, "Радость"), (AvatarEmotion.Thinking, "Задумчивость"), (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть"), (AvatarEmotion.Supportive, "Поддержка") })
+            @foreach (var (emotion, label) in new[] { (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, Ui["Радость"]), (AvatarEmotion.Thinking, "Задумчивость"), (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, Ui["Грусть"]), (AvatarEmotion.Supportive, "Поддержка") })
             {
                 <figure>
                     <img src="@AvatarRenderer.Url(Model.Options.With("Background", "plain"), emotion)" alt="" width="160" height="260" loading="lazy" data-avatar-preview-emotion="@emotion" />

@@ -1,24 +1,24 @@
-@{ ViewData["Title"] = "Мои результаты"; }
+@{ ViewData["Title"] = Ui["Мои результаты"]; }
 <div class="account-layout profile-page">
     @await Html.PartialAsync("_AccountNavigation")
     <section class="profile-content" id="progress-app" aria-labelledby="results-title">
-        <a class="progress-back" href="/profile">К профилю</a>
-        <h1 id="results-title" tabindex="-1">Мои результаты</h1>
-        <section class="progress-summary" aria-label="Очки и серия занятий">
+        <a class="progress-back" href="/profile">@Ui["К профилю"]</a>
+        <h1 id="results-title" tabindex="-1">@Ui["Мои результаты"]</h1>
+        <section class="progress-summary" aria-label="@Ui["Очки и серия занятий"]">
             @await Html.PartialAsync("_ProgressStats")
             <div class="progress-feedback">
                 <p id="progress-status" role="status"></p>
-                <button id="progress-retry" type="button" hidden>Повторить</button>
+                <button id="progress-retry" type="button" hidden>@Ui["Повторить"]</button>
             </div>
         </section>
         <section class="progress-awards" id="progress-awards" aria-labelledby="progress-awards-title" hidden>
-            <h2 id="progress-awards-title">Награды</h2>
+            <h2 id="progress-awards-title">@Ui["Награды"]</h2>
             <ul id="progress-achievements" class="progress-award-list" hidden></ul>
-            <p class="progress-empty" id="progress-empty" hidden>Пока нет наград. Первая появится после завершения занятия.</p>
+            <p class="progress-empty" id="progress-empty" hidden>@Ui["Пока нет наград. Первая появится после завершения занятия."]</p>
             <template id="progress-award-template">
                 <li class="progress-award">
                     <span class="progress-award-icon">@await Html.PartialAsync("_NavIcon", "progress")</span>
-                    <div><strong></strong><span>Получена</span></div>
+                    <div><strong></strong><span>@Ui["Получена"]</span></div>
                 </li>
             </template>
         </section>

@@ -1,4 +1,5 @@
 (() => {
+    const ui = window.AdamText ?? String;
     const root = document.getElementById("progress-app");
     if (!root) return;
 
@@ -10,9 +11,9 @@
     const empty = document.getElementById("progress-empty");
     const template = document.getElementById("progress-award-template");
     const names = new Map([
-        ["first", "Первое занятие"],
-        ["streak-7", "7 дней подряд"],
-        ["streak-30", "30 дней подряд"]
+        ["first", ui('Первое занятие')],
+        ["streak-7", ui('7 дней подряд')],
+        ["streak-30", ui('30 дней подряд')]
     ]);
 
     function showAwards(codes) {
@@ -44,7 +45,7 @@
                 retry.hidden = true;
             }
         } catch {
-            status.textContent = "Не удалось загрузить результаты.";
+            status.textContent = ui('Не удалось загрузить результаты.');
             if (retry) retry.hidden = false;
         } finally {
             stats?.removeAttribute("aria-busy");

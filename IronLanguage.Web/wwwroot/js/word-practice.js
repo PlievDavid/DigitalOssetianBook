@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const root = document.getElementById('spaced-review'); if (!root) return;
   const el = id => document.getElementById(id);
   const status = el('review-status');
@@ -35,8 +36,8 @@
   async function counts() {
     const data = await AdamApi('/word-review/summary');
     summary = data;
-    const plural = new Intl.PluralRules('ru');
-    const words = n => `${n} ${{ one: 'слово', few: 'слова', many: 'слов', other: 'слов' }[plural.select(n)]}`;
+    const plural = new Intl.PluralRules(document.documentElement.lang || 'ru');
+    const words = n => `${n} ${{ one: ui('слово'), few: ui('слова'), many: ui('слов'), other: ui('слов') }[plural.select(n)]}`;
     setText('review-count-due', words(data.due));
     setText('review-count-new', words(data.new));
     setText('review-count-mixed', words(data.due + data.new));
@@ -59,7 +60,7 @@
       el('review-finish-title').focus();
       return;
     }
-    setText('review-step', `Шаг ${session.index + 1}`);
+    setText('review-step', `${ui('Шаг')} ${session.index + 1}`);
     const progress = el('review-word-progress');
     progress.max = Math.max(1, session.totalWords);
     progress.value = session.seenWords;
@@ -78,11 +79,12 @@
       flip.querySelector('.review-flip-inner').style.transition = '';
     }
     const direction = card.direction.toLocaleLowerCase('ru');
-    setText('review-direction', direction); setText('review-prompt', AdamWordText(card.prompt));
+    const directionLabel = ['русский → осетинский', 'осетинский → русский'].includes(direction) ? ui(direction) : direction;
+    setText('review-direction', directionLabel); setText('review-prompt', AdamWordText(card.prompt));
     setText('review-translation', AdamWordText(card.translation)); setText('review-original', session.revealed ? AdamWordText(card.prompt) : '');
     flip.classList.toggle('is-flipped', session.revealed);
     flip.setAttribute('aria-expanded', String(session.revealed));
-    flip.setAttribute('aria-label', session.revealed ? `Перевод: ${card.translation}` : `${card.prompt}. Перевернуть карточку`);
+    flip.setAttribute('aria-label', session.revealed ? `${ui('Перевод')}: ${card.translation}` : `${card.prompt}. ${ui('Перевернуть карточку')}`);
     flip.querySelector('.review-front').setAttribute('aria-hidden', String(session.revealed));
     flip.querySelector('.review-back').setAttribute('aria-hidden', String(!session.revealed));
     // Keep the front button focusable, but a second click cannot reveal or award again.
@@ -91,11 +93,11 @@
     el('review-next').hidden = !done; el('review-skip').hidden = done;
     el('review-check').hidden = flash || pairs || done;
     el('review-pairs-check').hidden = !pairs || done;
-    const correction = done && !flash && !pairs && !session.result.correct ? `Правильный ответ: ${AdamWordText(session.result.expected)}` : '';
-    setText('review-feedback', done && !flash ? (pairs ? 'Пары проверены.' : correction || 'Ответ правильный.') : '');
+    const correction = done && !flash && !pairs && !session.result.correct ? `${ui('Правильный ответ')}: ${AdamWordText(session.result.expected)}` : '';
+    setText('review-feedback', done && !flash ? (pairs ? ui('Пары проверены.') : correction || ui('Ответ правильный.')) : '');
     if (!flash && !pairs) {
-      setText('review-test-direction', direction); setText('review-test-prompt', AdamWordText(card.prompt));
-      setText('review-choice-days', card.kind === 'choice' ? 'Выберите перевод' : 'Введите перевод');
+      setText('review-test-direction', directionLabel); setText('review-test-prompt', AdamWordText(card.prompt));
+      setText('review-choice-days', card.kind === 'choice' ? ui('Выберите перевод') : ui('Введите перевод'));
       const options = el('review-options'); options.querySelectorAll('label').forEach(x => x.remove());
       options.hidden = card.kind !== 'choice'; el('review-input-wrap').hidden = card.kind !== 'input';
       el('review-letter').hidden = direction !== 'русский → осетинский';

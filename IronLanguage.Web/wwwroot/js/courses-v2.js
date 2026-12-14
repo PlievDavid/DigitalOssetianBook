@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const ui = window.AdamText ?? String;
   const root = document.querySelector('#courses-workspace');
   if (!root) return;
   const api = window.AdamApi, path = location.pathname;
@@ -36,10 +37,10 @@
     input.addEventListener(options.values ? 'change' : 'input', () => oninput(input.value)); wrapper.append(input);
     return wrapper;
   };
-  const confirm = (title, description, label = 'Продолжить') => new Promise(resolve => {
+  const confirm = (title, description, label = ui('Продолжить')) => new Promise(resolve => {
     const dialog = node('dialog', null, 'cv-dialog'); const previous = document.activeElement;
     const finish = value => { dialog.close(); dialog.remove(); previous?.focus(); resolve(value); };
-    append(dialog, node('h2', title), node('p', description), actions(button('Отмена', () => finish(false)), button(label, () => finish(true), 'button primary')));
+    append(dialog, node('h2', title), node('p', description), actions(button(ui('Отмена'), () => finish(false)), button(label, () => finish(true), 'button primary')));
     dialog.addEventListener('cancel', e => { e.preventDefault(); finish(false); }); document.body.append(dialog); dialog.showModal();
   });
   const run = async (control, task) => { control.disabled = true; control.setAttribute('aria-busy', 'true'); try { await task(); } catch (e) { showError(e); } finally { control.disabled = false; control.removeAttribute('aria-busy'); } };
@@ -57,10 +58,11 @@
     location.href = `/courses/sessions/${session.id}${query}`;
   }
   const courseLevels = ['', 'Начальный', 'Средний', 'Продвинутый'];
+  const levelLabel = value => courseLevels.includes(value) ? ui(value) : value;
   function levelFilter(level, onChange) {
     const group = node('div', null, 'cv-level-options');
     group.setAttribute('role', 'radiogroup');
-    group.setAttribute('aria-label', 'Уровень курса');
+    group.setAttribute('aria-label', ui('Уровень курса'));
     for (const value of courseLevels) {
       const input = node('input');
       input.type = 'radio';
@@ -69,7 +71,7 @@
       input.checked = value === level;
       input.addEventListener('change', () => { if (input.checked) onChange(value); });
       const chip = append(node('span', null, 'cv-level-chip'),
-        icon('m5 12 4 4L19 6'), node('span', value || 'Все уровни', 'cv-level-label'));
+        icon('m5 12 4 4L19 6'), node('span', ui(value || 'Все уровни'), 'cv-level-label'));
       group.append(append(node('label', null, 'cv-level-option'), input, chip));
     }
     return group;
@@ -84,8 +86,8 @@
   function coursePhoneNavigation() {
     if (!window.AdamAuthenticated) return null;
     const nav = node('nav', null, 'cm-phone-navigation');
-    nav.setAttribute('aria-label', 'Навигация по курсам');
-    for (const [label, href] of [['Каталог', '/courses'], ['Мои курсы', '/my-courses']]) {
+    nav.setAttribute('aria-label', ui('Навигация по курсам'));
+    for (const [label, href] of [[ui('Каталог'), '/courses'], [ui('Мои курсы'), '/my-courses']]) {
       const item = link(label, href, '');
       if (path === href) item.setAttribute('aria-current', 'page');
       nav.append(item);
@@ -132,7 +134,7 @@
   }
   function myCourseAction(course, featured) {
     const state = myCourseState(course);
-    const title = { new: 'Начать курс', active: 'Продолжить', done: featured ? 'Продолжить' : 'Повторить курс' }[state];
+    const title = { new: ui('Начать курс'), active: ui('Продолжить'), done: featured ? ui('Продолжить') : ui('Повторить курс') }[state];
     const control = button(title, e => run(e.currentTarget, () => continueCourse(course.id, null, state === 'active' ? null : 'first')), featured ? 'cm-cta' : 'cm-row-action');
     control.setAttribute('aria-label', title + ': ' + course.title);
     return control;
@@ -140,39 +142,39 @@
   function myCourseOverview(rows) {
     const done = rows.filter(course => myCourseState(course) === 'done').length;
     const focus = rows.find(course => myCourseState(course) === 'active') || rows.find(course => myCourseState(course) === 'new') || rows[0];
-    root.append(courseIntro('Мои курсы', 'Продолжайте учиться и следите за своим прогрессом.'));
+    root.append(courseIntro(ui('Мои курсы'), ui('Продолжайте учиться и следите за своим прогрессом.')));
     if (!focus) {
       const mark = append(node('div', null, 'cm-empty-icon'), icon(myCourseIcons.book));
-      root.append(append(node('section', null, 'cm-welcome'), mark, node('h2', 'Вы ещё не записались на курс'),
-        node('p', 'Выберите курс в каталоге — здесь появятся ваши уроки и прогресс.'),
-        append(link('Открыть каталог', '/courses', 'cm-cta'), icon(myCourseIcons.arrow))));
+      root.append(append(node('section', null, 'cm-welcome'), mark, node('h2', ui('Вы ещё не записались на курс')),
+        node('p', ui('Выберите курс в каталоге — здесь появятся ваши уроки и прогресс.')),
+        append(link(ui('Открыть каталог'), '/courses', 'cm-cta'), icon(myCourseIcons.arrow))));
       return;
     }
     const state = myCourseState(focus);
-    const kicker = { new: 'Готов к старту', active: 'Продолжить обучение', done: 'Курс завершён' }[state];
+    const kicker = { new: ui('Готов к старту'), active: ui('Продолжить обучение'), done: ui('Курс завершён') }[state];
     const feature = node('article', null, 'cm-feature');
     feature.dataset.state = state;
     const copy = append(node('div', null, 'cm-feature-copy'),
       append(node('p', null, 'cm-kicker'), icon(myCourseIcons[state === 'done' ? 'done' : 'book']), node('span', kicker)),
       node('h2', focus.title), myCourseProgress(focus),
-      actions(myCourseAction(focus, true), link('О курсе', '/courses/' + focus.id, 'cm-feature-link')));
+      actions(myCourseAction(focus, true), link(ui('О курсе'), '/courses/' + focus.id, 'cm-feature-link')));
     feature.append(copy, courseArtwork(focus));
     const stats = node('dl', null, 'cm-stats');
-    for (const [key, label, count] of [['book', 'Всего курсов', rows.length], ['active', 'Активные', rows.length - done], ['done', 'Завершённые', done]]) {
+    for (const [key, label, count] of [['book', ui('Всего курсов'), rows.length], ['active', ui('Активные'), rows.length - done], ['done', ui('Завершённые'), done]]) {
       const symbol = append(node('span', null, 'cm-stat-icon is-' + key), icon(myCourseIcons[key]));
       stats.append(append(node('div', null, 'cm-stat'), node('dt', label), node('dd', count), symbol));
     }
     root.append(append(node('div', null, 'cm-overview'), feature,
-      append(node('section', null, 'cm-summary'), node('h2', 'Ваш прогресс'), stats)));
+      append(node('section', null, 'cm-summary'), node('h2', ui('Ваш прогресс')), stats)));
   }
   function myCourseRow(course) {
     const state = myCourseState(course);
     const row = node('article', null, 'cm-row');
     row.dataset.state = state;
-    const status = { new: 'Не начат', active: 'В процессе', done: 'Завершён' }[state];
+    const status = { new: ui('Не начат'), active: ui('В процессе'), done: ui('Завершён') }[state];
     const detail = append(node('div', null, 'cm-row-copy'),
       append(node('h3'), link(course.title, '/courses/' + course.id, 'cm-course-name')),
-      append(node('div', null, 'cm-row-meta'), node('span', status, 'cm-status'), course.level ? node('span', course.level) : null));
+      append(node('div', null, 'cm-row-meta'), node('span', status, 'cm-status'), course.level ? node('span', levelLabel(course.level)) : null));
     const info = append(node('div', null, 'cm-row-info'), courseArtwork(course, true), detail);
     row.append(info, myCourseProgress(course), myCourseAction(course, false));
     return row;
@@ -180,8 +182,8 @@
   function catalogCard(course, enrolled) {
     const card = link(null, '/courses/' + course.id, 'cm-catalog-card');
     const state = myCourseState(course);
-    const meta = append(node('div', null, 'cm-catalog-meta'), course.level ? node('span', course.level, 'cm-catalog-level') : null,
-      enrolled ? node('span', { new: 'В моих курсах', active: 'В процессе', done: 'Завершён' }[state], 'cm-status') : node('span', 'Уроков: ' + course.lessons));
+    const meta = append(node('div', null, 'cm-catalog-meta'), course.level ? node('span', levelLabel(course.level), 'cm-catalog-level') : null,
+      enrolled ? node('span', { new: ui('В моих курсах'), active: ui('В процессе'), done: ui('Завершён') }[state], 'cm-status') : node('span', ui('Уроков: ') + course.lessons));
     const title = node('h3', course.title);
     title.id = 'cm-catalog-course-' + course.id;
     card.setAttribute('aria-labelledby', title.id);
@@ -206,29 +208,29 @@
       if (!rows.length) return;
     } else if (!authored) {
       root.classList.add('cm-catalog');
-      root.append(courseIntro('Каталог курсов', 'Выберите курс по осетинскому языку и учитесь в своём темпе.', true));
+      root.append(courseIntro(ui('Каталог курсов'), ui('Выберите курс по осетинскому языку и учитесь в своём темпе.'), true));
     }
-    const create = button('Создать курс', e => run(e.currentTarget, async () => {
+    const create = button(ui('Создать курс'), e => run(e.currentTarget, async () => {
       const trigger = e.currentTarget;
       await import('/js/course-rich-text.js');
       await window.AdamCourseRichText.load();
       const dialog = node('dialog', null, 'cv-dialog cv-create-dialog');
-      const title = node('h2', 'Новый курс');
+      const title = node('h2', ui('Новый курс'));
       title.id = 'cv-new-course-title';
       dialog.setAttribute('aria-labelledby', title.id);
-      const titleField = field('Название курса', '', () => {}, { max: 150 });
+      const titleField = field(ui('Название курса'), '', () => {}, { max: 150 });
       const titleInput = titleField.querySelector('input');
       titleInput.required = true;
       let outcomes = '', outcomesRichText = null;
       const outcomesEditor = window.AdamCourseRichText.editor({}, (text, document) => {
         outcomes = text;
         outcomesRichText = document;
-      }, 'Результаты обучения', { showHint: false });
+      }, ui('Результаты обучения'), { showHint: false });
       const form = node('form');
       const error = node('p', null, 'cv-notice error');
       error.setAttribute('role', 'alert');
       const submit = node('button', 'Создать черновик', 'button primary');
-      const cancel = button('Отмена', () => dialog.close(), 'cv-create-cancel');
+      const cancel = button(ui('Отмена'), () => dialog.close(), 'cv-create-cancel');
       form.addEventListener('submit', async event => {
         event.preventDefault();
         const title = titleInput.value.trim();
@@ -257,7 +259,7 @@
       titleInput.focus();
     }), 'button primary');
     if (authored) root.append(append(node('section', null, 'cv-teaching-hero cv-report-banner'),
-      heading('Преподавание', 'Управляйте своими курсами, сохраняйте уроки и следите за результатами учеников.', create)));
+      heading(ui('Преподавание'), 'Управляйте своими курсами, сохраняйте уроки и следите за результатами учеников.', create)));
     const grid = node('div', null, mine ? 'cm-list' : authored ? 'cv-author-list' : 'cm-catalog-grid'); const params = new URLSearchParams(location.search);
     let query = params.get('q') || '', level = params.get('level') || '';
     let status = mine && ['active', 'done'].includes(params.get('status')) ? params.get('status') : '';
@@ -267,7 +269,7 @@
     input.type = 'search';
     input.id = 'cv-catalog-query';
     input.value = query;
-    input.placeholder = 'Найти курс';
+    input.placeholder = ui('Найти курс');
     input.addEventListener('input', () => {
       query = input.value;
       syncClear();
@@ -280,14 +282,14 @@
       syncClear();
       draw();
     }, 'cv-search-clear');
-    clear.setAttribute('aria-label', 'Очистить поиск');
-    clear.title = 'Очистить поиск';
+    clear.setAttribute('aria-label', ui('Очистить поиск'));
+    clear.title = ui('Очистить поиск');
     clear.append(icon('m6 6 12 12M18 6 6 18'));
     function syncClear() { clear.inert = !query; }
     syncClear();
     // Keep the clear action outside the input label while reserving its space inside the field.
     const searchField = node('div', null, 'cv-field cv-catalog-search');
-    const searchLabel = node('label', 'Поиск по названию');
+    const searchLabel = node('label', ui('Поиск по названию'));
     searchLabel.htmlFor = input.id;
     if (!authored) {
       searchLabel.id = 'cv-catalog-query-label';
@@ -300,14 +302,14 @@
     const resultsStatus = node('div', null, 'cv-results-status');
     resultsStatus.setAttribute('role', 'status');
     const catalogPanel = authored
-      ? append(node('section', null, 'cv-report-panel cv-teaching-panel'), node('h2', 'Ваши курсы'), tools, resultsStatus, grid)
+      ? append(node('section', null, 'cv-report-panel cv-teaching-panel'), node('h2', ui('Ваши курсы')), tools, resultsStatus, grid)
       : null;
     if (catalogPanel) root.append(catalogPanel);
     else if (mine) {
       const filters = node('div', null, 'cm-filters');
       filters.setAttribute('role', 'group');
-      filters.setAttribute('aria-label', 'Статус курса');
-      for (const [key, label] of [['', 'Все курсы'], ['active', 'Активные'], ['done', 'Завершённые']]) {
+      filters.setAttribute('aria-label', ui('Статус курса'));
+      for (const [key, label] of [['', ui('Все курсы')], ['active', ui('Активные')], ['done', ui('Завершённые')]]) {
         const filter = button(label, () => {
           if (status === key) return;
           status = key;
@@ -318,14 +320,14 @@
         filters.append(filter);
       }
       const library = node('section', null, 'cm-library');
-      const title = node('h2', 'Ваши курсы');
+      const title = node('h2', ui('Ваши курсы'));
       title.id = 'cm-library-title';
       library.setAttribute('aria-labelledby', title.id);
       append(library, append(node('header', null, 'cm-library-heading'), title,
         append(node('div', null, 'cm-library-toolbar'), filters, tools)), resultsStatus, grid);
       root.append(library);
     } else {
-      const title = node('h2', 'Все курсы');
+      const title = node('h2', ui('Все курсы'));
       title.id = 'cm-library-title';
       const library = append(node('section', null, 'cm-library cm-catalog-library'),
         append(node('header', null, 'cm-library-heading'), title, tools, levels), resultsStatus, grid);
@@ -334,7 +336,7 @@
     }
     if (authored) {
       const library = node('section', null, 'cv-report-panel cv-teaching-panel cv-library');
-      const libraryTitle = node('h2', 'Библиотека уроков');
+      const libraryTitle = node('h2', ui('Библиотека уроков'));
       const libraryIntro = node('p', 'Добавляйте сохранённые уроки в свои курсы как независимые копии или связанные уроки.', 'cv-meta');
       const lessonGrid = node('div', null, 'cv-author-list');
       library.append(libraryTitle, libraryIntro, lessonGrid);
@@ -351,8 +353,8 @@
         if (showLibrary) url.searchParams.set('library', '1'); else url.searchParams.delete('library');
         history.replaceState(null, '', url);
       }
-      const courseTab = button('Курсы', () => showSection(false));
-      const lessonTab = button('Библиотека уроков', e => {
+      const courseTab = button(ui('Курсы'), () => showSection(false));
+      const lessonTab = button(ui('Библиотека уроков'), e => {
         showSection(true);
         lessonGrid.replaceChildren(node('p', 'Загружаем уроки…', 'cv-meta'));
         return run(e.currentTarget, async () => {
@@ -363,7 +365,7 @@
           lessons.forEach(x => lessonGrid.append(append(node('article', null, 'cv-author-row'),
             append(node('div', null, 'cv-author-copy'), node('h3', x.lesson.title), node('p',
               `Блоков: ${x.lesson.blocks.length} · ${new Date(x.createdAt).toLocaleDateString('ru-RU')}`, 'cv-meta')),
-            actions(x.sourceAvailable ? link('Открыть оригинал', `/author/courses/${x.sourceCourseId}?lesson=${x.sourceLessonId}`, 'cv-button cv-teaching-primary')
+            actions(x.sourceAvailable ? link(ui('Открыть оригинал'), `/author/courses/${x.sourceCourseId}?lesson=${x.sourceLessonId}`, 'cv-button cv-teaching-primary')
               : node('span', 'Исходный курс удалён', 'cv-meta'),
               button('Обновить курсы', e => run(e.currentTarget, () => updateLinkedCourses(x)))))));
         });
@@ -372,8 +374,8 @@
       lessonTab.setAttribute('aria-controls', library.id);
       const tabs = append(node('nav', null, 'cv-teaching-nav'),
         append(node('div', null, 'cv-teaching-switch'), courseTab, lessonTab),
-        link('Материалы упражнений', '/editor', 'cv-teaching-materials'));
-      tabs.setAttribute('aria-label', 'Разделы преподавания');
+        link(ui('Материалы упражнений'), '/editor', 'cv-teaching-materials'));
+      tabs.setAttribute('aria-label', ui('Разделы преподавания'));
       root.insertBefore(tabs, catalogPanel);
       root.append(library);
       if (params.has('library')) lessonTab.click(); else showSection(false);
@@ -388,7 +390,7 @@
         (!status || (myCourseState(x) === 'done') === (status === 'done')));
       if (displayed?.length === filtered.length && displayed.every((row, index) => row === filtered[index])) return;
       if (displayed) {
-        resultsStatus.textContent = filtered.length ? `Курсов найдено: ${filtered.length}` : 'Курсы не найдены';
+        resultsStatus.textContent = filtered.length ? `${ui('Курсов найдено:')} ${filtered.length}` : ui('Курсы не найдены');
         resultMotion?.cancel();
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
           resultMotion = grid.animate([{ opacity: 0.45, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 200, easing: 'ease-out' });
@@ -398,16 +400,16 @@
       if (mine) {
         if (filtered.length) {
           for (const course of filtered) grid.append(myCourseRow(course));
-        } else grid.append(empty('Курсы не найдены', 'Измените запрос или сбросьте фильтры.', link('Сбросить фильтры', '/my-courses')));
+        } else grid.append(empty(ui('Курсы не найдены'), 'Измените запрос или сбросьте фильтры.', link(ui('Сбросить фильтры'), '/my-courses')));
         return;
       }
       if (!filtered.length) {
         if (authored) {
-          grid.append(empty(rows.length ? 'Курсы не найдены' : 'Здесь появится ваш первый курс',
+          grid.append(empty(rows.length ? ui('Курсы не найдены') : 'Здесь появится ваш первый курс',
             rows.length ? 'Измените запрос или сбросьте фильтры.' : 'Начните с названия, затем добавьте модули и уроки.'));
           return;
         }
-        const reset = rows.length ? button('Сбросить фильтры', () => {
+        const reset = rows.length ? button(ui('Сбросить фильтры'), () => {
           input.value = query = '';
           level = '';
           levels.querySelector('input[value=""]').checked = true;
@@ -415,8 +417,8 @@
           draw();
           input.focus();
         }, 'cm-empty-reset') : null;
-        const panel = empty(rows.length ? 'Курсы не найдены' : 'Курсы готовятся',
-          rows.length ? 'Попробуйте другое название или уровень.' : 'Опубликованные курсы появятся здесь.', reset);
+        const panel = empty(rows.length ? ui('Курсы не найдены') : ui('Курсы готовятся'),
+          rows.length ? ui('Попробуйте другое название или уровень.') : ui('Опубликованные курсы появятся здесь.'), reset);
         panel.classList.add('cm-catalog-empty');
         panel.prepend(append(node('span', null, 'cm-catalog-empty-icon'),
           icon('M15.5 15.5 20 20 M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')));
@@ -428,10 +430,10 @@
           const row = node('article', null, 'cv-author-row');
           const state = c.blockReason ? 'Заблокирован' : c.archived ? 'В архиве' : c.published ? 'Опубликован' : 'Черновик';
           const body = append(node('div', null, 'cv-author-copy'), node('span', state, c.blockReason ? 'cv-report-badge cv-blocked-status' : 'cv-report-badge' + (state === 'Опубликован' ? ' is-done' : '')),
-            node('h3', c.title), node('p', `Модулей: ${c.modules || 0} · Уроков: ${c.lessons || 0}`, 'cv-meta'),
+            node('h3', c.title), node('p', `Модулей: ${c.modules || 0} · ${ui('Уроков:')} ${c.lessons || 0}`, 'cv-meta'),
             c.blockReason ? node('p', 'Причина: ' + c.blockReason, 'cv-blocked-status') : null);
-          row.append(body, actions(link('Редактировать курс', `/author/courses/${c.id}`, 'cv-button cv-teaching-primary'),
-            c.published ? link('Результаты учеников', `/author/courses/${c.id}/analytics`, 'cv-button') : null)); grid.append(row); return;
+          row.append(body, actions(link(ui('Редактировать курс'), `/author/courses/${c.id}`, 'cv-button cv-teaching-primary'),
+            c.published ? link(ui('Результаты учеников'), `/author/courses/${c.id}/analytics`, 'cv-button') : null)); grid.append(row); return;
         }
         grid.append(catalogCard(c, enrolled.has(c.id)));
       });
@@ -463,7 +465,7 @@
       } catch (error) { feedback.textContent = error.message; }
       finally { control.disabled = false; }
     }, 'button primary');
-    dialog.append(feedback, actions(button('Закрыть', () => dialog.close()), rows.length ? commit : null));
+    dialog.append(feedback, actions(button(ui('Закрыть'), () => dialog.close()), rows.length ? commit : null));
     document.body.append(dialog); dialog.showModal();
   }
   async function analytics(id) {
@@ -476,7 +478,7 @@
     const overviewUrl = `/author/courses/${id}/analytics` + (overviewParams.size ? '?' + overviewParams : '');
     root.append(report.student
       ? link('← Результаты курса', overviewUrl, 'back-link')
-      : link('← Преподавание', '/courses/teaching', 'back-link'));
+      : link(ui('← Преподавание'), '/courses/teaching', 'back-link'));
     const date = value => value ? new Date(value).toLocaleString('ru-RU') : '—';
     function table(labels, rows, label) {
       const head = append(node('thead'), append(node('tr'), ...labels.map(label => {
@@ -519,7 +521,7 @@
       const bar = node('progress');
       bar.max = 100;
       bar.value = counts.percent;
-      bar.setAttribute('aria-label', 'Прогресс обучения');
+      bar.setAttribute('aria-label', ui('Прогресс обучения'));
       return append(node('div', null, 'cv-report-progress'),
         node('strong', counts.percent + '%'), bar, node('small', `${counts.completedBlocks} из ${counts.totalBlocks} блоков`));
     }
@@ -536,7 +538,7 @@
       report.modules.forEach(module => {
         const section = panel(module.title);
         module.lessons.forEach(lesson => {
-          section.append(node('h3', lesson.title), table(['Блок', 'Статус', 'Попытки', 'Верные', 'Последняя активность'],
+          section.append(node('h3', lesson.title), table(['Блок', ui('Статус'), 'Попытки', 'Верные', 'Последняя активность'],
             lesson.blocks.map(b => [b.title, badge(b.completed ? 'Пройден' : 'Не пройден', b.completed), b.attempts, b.correct, date(b.lastSeen)]), lesson.title));
         });
         root.append(section);
@@ -546,22 +548,22 @@
     const period = field('Период', String(report.days), days => { params.set('days', days); params.delete('page'); location.search = params; }, {
       values: [{ value: '7', label: '7 дней' }, { value: '30', label: '30 дней' }, { value: '90', label: '90 дней' }]
     });
-    root.append(append(node('section', null, 'cv-report-banner'), heading('Результаты учеников', report.title, period)),
+    root.append(append(node('section', null, 'cv-report-banner'), heading(ui('Результаты учеников'), report.title, period)),
       append(node('div', null, 'cv-report-metrics'),
         metric('Начали курс', report.started, `За период: ${report.startedInPeriod}`, 'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m-3-3h6'),
         metric('Завершили программу', report.finished, `За период: ${report.finishedInPeriod}`, 'M4 12l5 5L20 6'),
         metric('Средний прогресс', report.averageProgress + '%', 'По всем начавшим курс', 'M4 19V5m0 14h16M8 15l4-4 3 2 5-6')));
     const students = panel('Ученики');
     if (!report.students.length) students.append(node('p', 'Курс пока никто не начал.', 'cv-meta'));
-    else students.append(table(['Ученик', 'Прогресс', 'Статус', 'Начало', 'Активность'], report.students.map(student => {
+    else students.append(table(['Ученик', 'Прогресс', ui('Статус'), 'Начало', 'Активность'], report.students.map(student => {
       const target = new URLSearchParams(overviewParams);
       target.set('learner', student.id);
       const name = link(student.name, '?' + target, 'cv-report-student');
       return [name, progress(student.counts), badge(student.status, student.counts.percent === 100), date(student.startedAt), date(student.lastActive)];
-    }), 'Результаты учеников'));
+    }), ui('Результаты учеников')));
     const page = Number(params.get('page')) || 1;
     const pageLink = (number, label) => { const next = new URLSearchParams(params); next.set('page', number); return link(label, '?' + next); };
-    if (page > 1 || report.hasMore) students.append(actions(page > 1 ? pageLink(page - 1, 'Назад') : null, report.hasMore ? pageLink(page + 1, 'Дальше') : null));
+    if (page > 1 || report.hasMore) students.append(actions(page > 1 ? pageLink(page - 1, ui('Назад')) : null, report.hasMore ? pageLink(page + 1, ui('Дальше')) : null));
     root.append(students, panel('Блоки актуальной программы',
       table(['Блок', 'Открыли', 'Завершили', 'Попытки', 'Верно с первого ответа'], report.blocks.map(b =>
         [b.title, b.opened, b.completed, b.attempts, b.firstCorrectPercent == null ? '—' : b.firstCorrectPercent + '%']), 'Блоки актуальной программы')));
@@ -573,7 +575,7 @@
     const count = node('span', completed + '/' + lessons.length, 'cv-program-count');
     count.setAttribute('aria-label', 'Пройдено ' + completed + ' из ' + lessons.length + ' уроков');
     const label = append(node('span', null, 'cv-program-module-name'),
-      node('small', 'Модуль ' + number), node('strong', title));
+      node('small', ui('Модуль ') + number), node('strong', title));
     group.append(append(node('summary', null, 'cv-program-module-summary'), label, count));
     return group;
   }
@@ -593,7 +595,7 @@
 
   async function details(id) {
     await import('/js/course-rich-text.js');
-    const c = await api(`/courses/${id}`); shell(); root.append(link('← Каталог курсов', '/courses', 'back-link'));
+    const c = await api(`/courses/${id}`); shell(); root.append(link(ui('← Каталог курсов'), '/courses', 'back-link'));
     root.classList.add('cv-course-detail');
     const lessons = c.modules.flatMap(m => m.lessons);
     const first = lessons.find(l => l.available);
@@ -604,22 +606,22 @@
     const hero = node('section', null, 'cv-material-hero');
     root.dataset.theme = c.theme || 'sage';
     const intro = append(node('div', null, 'cv-hero-intro'), append(node('div', null, 'cv-course-chips'),
-      node('span', c.level), node('span', `Уроков: ${lessons.length}`)), heading(c.title, c.author || 'Автор курса'));
+      node('span', levelLabel(c.level)), node('span', `${ui('Уроков:')} ${lessons.length}`)), heading(c.title, c.author || ui('Автор курса')));
     const copy = append(node('div', null, 'cv-hero-copy'), window.AdamCourseRichText.render({ text: c.description, richText: c.descriptionRichText }));
-    if (c.outcomes) copy.append(append(node('div', null, 'cv-course-outcomes'), node('h2', 'Чему вы научитесь'),
+    if (c.outcomes) copy.append(append(node('div', null, 'cv-course-outcomes'), node('h2', ui('Чему вы научитесь')),
       window.AdamCourseRichText.render({ text: c.outcomes, richText: c.outcomesRichText })));
     const status = node('div', null, 'cv-course-status');
     const entry = !c.started || repeat ? first : next;
-    if (entry) status.append(button(repeat ? 'Повторить курс' : c.started ? 'Продолжить' : 'Начать курс', start(entry, !c.started || repeat ? 'first' : null), 'button primary'));
+    if (entry) status.append(button(repeat ? ui('Повторить курс') : c.started ? ui('Продолжить') : ui('Начать курс'), start(entry, !c.started || repeat ? 'first' : null), 'button primary'));
     if (c.started || c.firstCompletedAt) status.append(append(node('div'),
-      node('strong', c.percent === 100 ? 'Курс пройден' : c.firstCompletedAt ? 'Добавлены новые блоки' : 'Обучение начато'),
+      node('strong', c.percent === 100 ? ui('Курс пройден') : c.firstCompletedAt ? 'Добавлены новые блоки' : ui('Обучение начато')),
       node('span', `Пройдено блоков: ${c.completedBlocks} из ${c.totalBlocks} · ${c.percent}%`, 'cv-meta')));
     copy.append(status);
-    if (!window.AdamAuthenticated) copy.append(node('p', 'Войдите, чтобы сохранить прогресс между посещениями.', 'cv-meta'));
+    if (!window.AdamAuthenticated) copy.append(node('p', ui('Войдите, чтобы сохранить прогресс между посещениями.'), 'cv-meta'));
     hero.append(append(node('div', null, 'cv-hero-text'), intro, copy));
     if (c.coverPath) { const img = node('img', null, 'cv-hero-image'); img.src = c.coverPath; img.alt = ''; hero.append(img); }
     root.append(hero);
-    const program = append(node('section', null, 'cv-course-program'), node('h2', 'Программа курса'));
+    const program = append(node('section', null, 'cv-course-program'), node('h2', ui('Программа курса')));
     c.modules.forEach((module, index) => {
       const section = programModule(module.title, module.lessons, index + 1, 'cv-material-module');
       module.lessons.forEach(lesson => {
@@ -629,8 +631,8 @@
           : node('div', null, 'cv-material-lesson');
         const { marker, count } = lessonProgress(row, lesson, lesson.blocks);
         const title = node('span', lesson.title, 'cv-lesson-title');
-        const state = lesson.completed ? 'Завершён' : lesson.started || lesson.completedBlocks > 0 ? 'В процессе'
-          : lesson.available ? 'Не начат' : 'Сначала завершите предыдущий урок';
+        const state = lesson.completed ? ui('Завершён') : lesson.started || lesson.completedBlocks > 0 ? ui('В процессе')
+          : lesson.available ? ui('Не начат') : ui('Сначала завершите предыдущий урок');
         const progress = node('span', state, 'cv-meta');
         if (lesson.available) {
           title.id = 'cv-lesson-title-' + lesson.id;
@@ -689,10 +691,10 @@
         const word = block.practice.board;
         let revealed = block.practice.complete;
         host.classList.add('cv-word-card');
-        const front = append(node('span', null, 'cv-word-face'), node('span', 'Слово'),
-          node('strong', word.ossetian), node('span', 'Показать перевод'));
-        const back = append(node('span', null, 'cv-word-face cv-word-back'), node('span', 'Перевод'),
-          node('strong', word.russian), node('span', 'Показать слово'));
+        const front = append(node('span', null, 'cv-word-face'), node('span', ui('Слово')),
+          node('strong', word.ossetian), node('span', ui('Показать перевод')));
+        const back = append(node('span', null, 'cv-word-face cv-word-back'), node('span', ui('Перевод')),
+          node('strong', word.russian), node('span', ui('Показать слово')));
         const flip = button('', () => { revealed = !revealed; renderCard(); }, 'cv-word-flip');
         flip.append(append(node('span', null, 'cv-word-faces'), front, back));
         const details = node('div', null, 'cv-word-details');
@@ -705,14 +707,14 @@
         if (word.audioPath) {
           const audio = new Audio(word.audioPath);
           audio.preload = 'none';
-          details.append(button('Прослушать слово', async () => {
+          details.append(button(ui('Прослушать слово'), async () => {
             audio.currentTime = 0;
             try { await audio.play(); }
             catch { if (host.isConnected) showError(new Error('Не удалось воспроизвести запись.')); }
           }, 'button secondary'));
           disposePlayer = () => audio.pause();
         }
-        const complete = button('Продолжить', e => run(e.currentTarget, async () => {
+        const complete = button(ui('Продолжить'), e => run(e.currentTarget, async () => {
           const result = await post(`/course-sessions/${id}/practice`, { blockId: block.id, revision: block.practice.revision });
           if (result.stale) { await refresh(block.id); return; }
           state.steps[state.viewStep].completed = true;
@@ -734,7 +736,7 @@
       if (!template || !player) throw new Error('Не удалось загрузить задание.');
       const sessionPath = `/course-sessions/${id}`;
       let revision = block.practice?.revision;
-      const titles = { matching: 'Соотнесение', grammar: 'Форма слова', picture: 'Картинка и слово' };
+      const titles = { matching: ui('Соотнесение'), grammar: ui('Форма слова'), picture: ui('Картинка и слово') };
       const practiceData = practice => ({ title: titles[block.kind], sessionId: block.attemptId, ...practice.board });
       const request = async action => {
         pendingExerciseRequests++;
@@ -755,7 +757,7 @@
       function offerRetry(action) {
         const footer = next.parentElement;
         if (!host.isConnected || footer.querySelector('.cv-exercise-retry')) return;
-        footer.prepend(button('Попробовать снова', event => run(event.currentTarget, action), 'button primary cv-exercise-retry'));
+        footer.prepend(button(ui('Попробовать снова'), event => run(event.currentTarget, action), 'button primary cv-exercise-retry'));
       }
       const reload = () => refresh(block.id);
       if (block.result && !block.result.correct) offerRetry(retryAttempt);
@@ -825,20 +827,20 @@
       disposePlayer?.();
       disposePlayer = null;
       area.replaceChildren(); root.dataset.theme = state.theme || "sage";
-      area.append(link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? `/author/courses/${state.courseId}` : `/courses/${state.courseId}`, 'back-link'));
+      area.append(link(state.preview ? '← В конструктор' : ui('← К программе курса'), state.preview ? `/author/courses/${state.courseId}` : `/courses/${state.courseId}`, 'back-link'));
       if (state.preview) area.append(node('p', 'Предпросмотр. Прогресс и очки не сохраняются.', 'cv-notice'));
-      else if (!window.AdamAuthenticated) area.append(node('p', 'Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice'));
+      else if (!window.AdamAuthenticated) area.append(node('p', ui('Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.'), 'cv-notice'));
       const header = node('section', null, 'cv-player-header');
-      const top = append(node('div', null, 'cv-player-top'), heading(state.title, state.block ? `Шаг ${state.viewStep + 1} из ${state.count}` : 'Урок завершён'));
+      const top = append(node('div', null, 'cv-player-top'), heading(state.title, state.block ? `${ui('Шаг')} ${state.viewStep + 1}${ui(' из ')}${state.count}` : ui('Урок завершён')));
       if (!state.preview) {
         const drawer = node('dialog', null, 'cv-course-drawer');
-        drawer.setAttribute('aria-label', 'Программа курса');
+        drawer.setAttribute('aria-label', ui('Программа курса'));
         let closing = false, mouseEntered = false, openedAt = 0;
         const closeDrawer = async () => { if (!drawer.open || closing) return; closing = true; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await drawer.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 180, easing: 'ease-in' }).finished; drawer.close(); closing = false; };
         const toggle = button(null, () => { mouseEntered = false; openedAt = performance.now(); drawer.showModal(); document.addEventListener('pointermove', trackDrawerMouse); toggle.setAttribute('aria-expanded', 'true'); }, 'cv-content-tab');
-        toggle.append(node('span', 'Содержание'), icon('m9 5 7 7-7 7'));
+        toggle.append(node('span', ui('Содержание')), icon('m9 5 7 7-7 7'));
         toggle.setAttribute('aria-haspopup', 'dialog'); toggle.setAttribute('aria-expanded', 'false');
-        drawer.append(append(node('header'), node('h2', 'Программа курса')));
+        drawer.append(append(node('header'), node('h2', ui('Программа курса'))));
         if (state.courseProgress) {
           const { completedBlocks, totalBlocks } = state.courseProgress;
           const progress = node('progress', null, 'cv-drawer-course-progress');
@@ -885,22 +887,22 @@
         drawer.addEventListener('click', e => { if (e.target === drawer) { const r = drawer.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDrawer(); } });
         area.append(drawer, toggle);
       }
-      const steps = node('nav', null, 'cv-steps'); steps.setAttribute('aria-label', 'Шаги урока');
+      const steps = node('nav', null, 'cv-steps'); steps.setAttribute('aria-label', ui('Шаги урока'));
       state.steps.forEach((step, index) => {
         const b = button(String(index + 1), e => run(e.currentTarget, () => refresh(step.id)), 'cv-step' + (step.completed ? ' is-complete' : ''));
         b.disabled = !step.available; b.title = `${step.title}${step.completed ? ' — пройден' : step.available ? '' : ' — сначала завершите предыдущие шаги'}`;
-        b.setAttribute('aria-label', `Шаг ${index + 1}: ${step.title}${step.completed ? ', пройден' : ''}`); if (index === state.viewStep) b.setAttribute('aria-current', 'step'); steps.append(b);
+        b.setAttribute('aria-label', `${ui('Шаг')} ${index + 1}: ${step.title}${step.completed ? ', пройден' : ''}`); if (index === state.viewStep) b.setAttribute('aria-current', 'step'); steps.append(b);
       }); header.append(top, steps); area.append(header);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);
         const action = state.preview ? link('Вернуться в конструктор', `/author/courses/${state.courseId}`, 'button primary')
-          : nextLesson ? button('Продолжить курс', e => run(e.currentTarget, () => continueCourse(state.courseId, nextLesson.id, 'first')), 'button primary')
-          : link('К программе курса', `/courses/${state.courseId}`, 'button primary');
-        area.append(empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
+          : nextLesson ? button(ui('Продолжить курс'), e => run(e.currentTarget, () => continueCourse(state.courseId, nextLesson.id, 'first')), 'button primary')
+          : link(ui('К программе курса'), `/courses/${state.courseId}`, 'button primary');
+        area.append(empty(ui('Урок пройден'), nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
       }
       const b = state.block, card = append(node('section', null, 'cv-player-card'),
         b.kind === 'theory' ? node('h2', b.title) : window.AdamCourseExerciseHeading(b));
-      const next = button('Продолжить', e => run(e.currentTarget, async () => {
+      const next = button(ui('Продолжить'), e => run(e.currentTarget, async () => {
         const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
         if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
         await refresh(nextBlock, !nextBlock);
@@ -923,7 +925,7 @@
         const host = node('div', null, 'cv-course-exercise');
         card.classList.add('cv-exercise-block');
         next.disabled = next.hidden = !state.steps[state.viewStep].completed;
-        const replay = b.kind === 'translation' ? node('button', 'Собрать заново', 'button secondary') : null;
+        const replay = b.kind === 'translation' ? node('button', ui('Собрать заново'), 'button secondary') : null;
         if (replay) { replay.type = 'button'; replay.hidden = true; }
         const footer = actions(next, replay);
         footer.classList.add('cv-exercise-actions');
@@ -951,7 +953,7 @@
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   root.addEventListener('click', async e => {
     const a = e.target.closest('a'); if (!a || !dirty || e.defaultPrevented || e.ctrlKey || e.metaKey) return;
-    e.preventDefault(); if (await confirm('Выйти из конструктора?', 'Есть несохранённые изменения. Останьтесь и сохраните курс, если хотите продолжить позже.', 'Выйти')) { dirty = false; location.href = a.href; }
+    e.preventDefault(); if (await confirm('Выйти из конструктора?', 'Есть несохранённые изменения. Останьтесь и сохраните курс, если хотите продолжить позже.', ui('Выйти'))) { dirty = false; location.href = a.href; }
   });
   (async () => {
     const parts = path.split('/').filter(Boolean);
@@ -962,5 +964,5 @@
     if (parts[1] === 'sessions') return player(parts[2]);
     if (parts[0] === 'courses' && parts[1]) return details(parts[1]);
     return catalog();
-  })().catch(e => { shell(); root.append(heading('Не удалось открыть курсы', 'Попробуйте загрузить страницу ещё раз.'), button('Повторить', () => location.reload())); showError(e); });
+  })().catch(e => { shell(); root.append(heading('Не удалось открыть курсы', 'Попробуйте загрузить страницу ещё раз.'), button(ui('Повторить'), () => location.reload())); showError(e); });
 })();

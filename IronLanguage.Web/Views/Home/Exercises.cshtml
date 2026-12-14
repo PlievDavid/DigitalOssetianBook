@@ -1,35 +1,36 @@
 @model IReadOnlyDictionary<string, int>?
 @{
-    ViewData["Title"] = "Задания";
+    ViewData["Title"] = Ui["Задания"];
 
     var groups = new (string Id, string Name, string Icon, (string Kind, string Path, string Title, string Description)[] Exercises)[]
     {
-        ("listen", "На слух", "headphones", [
-            ("audio", "/audio-puzzles", "Собери фразу на слух", "Слушайте запись и выбирайте услышанные слова по порядку."),
-            ("listening", "/listening", "Ответь по записи", "Послушайте запись и выберите ответ на вопрос."),
-            ("dialogue", "/dialogs", "Диалоги", "Слушайте реплики и отвечайте собеседнику.")
+        ("listen", Ui["На слух"], "headphones", [
+            ("audio", "/audio-puzzles", Ui["Собери фразу на слух"], Ui["Слушайте запись и выбирайте услышанные слова по порядку."]),
+            ("listening", "/listening", Ui["Ответь по записи"], Ui["Послушайте запись и выберите ответ на вопрос."]),
+            ("dialogue", "/dialogs", Ui["Диалоги"], Ui["Слушайте реплики и отвечайте собеседнику."])
         ]),
-        ("phrases", "Фразы", "chat", [
-            ("choice", "/choice", "Прочитай и выбери ответ", "Отметьте все верные варианты ответа."),
-            ("translation", "/translate", "Переведи и собери фразу", "Составьте осетинскую фразу из слов по русской подсказке."),
-            ("grammar", "/grammar", "Вставь форму слова", "Выберите подходящую форму слова для пропуска в предложении.")
+        ("phrases", Ui["Фразы"], "chat", [
+            ("choice", "/choice", Ui["Прочитай и выбери ответ"], Ui["Отметьте все верные варианты ответа."]),
+            ("translation", "/translate", Ui["Переведи и собери фразу"], Ui["Составьте осетинскую фразу из слов по русской подсказке."]),
+            ("grammar", "/grammar", Ui["Вставь форму слова"], Ui["Выберите подходящую форму слова для пропуска в предложении."])
         ]),
-        ("words", "Слова", "menu_book", [
-            ("matching", "/matching", "Найди соответствия", "Соедините подходящие друг другу элементы двух колонок."),
-            ("picture", "/picture", "Назови картинку", "Посмотрите на картинку и выберите или впишите слово."),
-            ("grouping", "/grouping", "Разложи слова по группам", "Распределите слова по группам с общим признаком.")
+        ("words", Ui["Слова"], "menu_book", [
+            ("matching", "/matching", Ui["Найди соответствия"], Ui["Соедините подходящие друг другу элементы двух колонок."]),
+            ("picture", "/picture", Ui["Назови картинку"], Ui["Посмотрите на картинку и выберите или впишите слово."]),
+            ("grouping", "/grouping", Ui["Разложи слова по группам"], Ui["Распределите слова по группам с общим признаком."])
         ])
     };
     var countWidth = Math.Max(3, Model?.Values.DefaultIfEmpty().Max().ToString().Length ?? 0);
 }
 @functions {
-    private static string CountDescription(int? count)
+    private string CountDescription(int? count)
     {
-        if (count is not int value) return "Количество заданий недоступно";
+        if (count is not int value) return Ui["Количество заданий недоступно"];
         return $"{value} {CountNoun(value)}";
     }
 
-    private static string CountNoun(int value) =>
+    private string CountNoun(int value) =>
+        Ui.IsOssetian ? (value == 1 ? Ui["задание"] : Ui["заданий"]) :
         value % 100 is >= 11 and <= 14 ? "заданий" : (value % 10) switch
         {
             1 => "задание",
@@ -40,8 +41,8 @@
 
 <div class="exercises-shell" style="--exercise-count-digits: @countWidth">
     <header class="exercises-heading catalog-heading catalog-heading--compact">
-        <h1>Задания</h1>
-        <p>Тренируйте осетинский на коротких заданиях.</p>
+        <h1>@Ui["Задания"]</h1>
+        <p>@Ui["Тренируйте осетинский на коротких заданиях."]</p>
     </header>
 
     <div class="exercise-tracks">

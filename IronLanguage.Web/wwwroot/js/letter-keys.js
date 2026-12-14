@@ -1,5 +1,6 @@
 (() => {
-  const LETTERS = [["\u04D5", "Вставить букву ӕ"], ["\u04D4", "Вставить букву Ӕ"]];
+  const ui = window.AdamText ?? String;
+  const LETTERS = [["\u04D5", ui('Вставить букву ӕ')], ["\u04D4", ui('Вставить букву Ӕ')]];
   const caretMemory = new WeakMap();
 
   const caretOf = (field) => {

@@ -1,4 +1,9 @@
 (() => {
+    const ui = window.AdamText ?? String;
+    const languageForm = document.getElementById('ui-language-form');
+    languageForm?.addEventListener('submit', () => {
+        languageForm.elements.returnUrl.value = location.pathname + location.search + location.hash;
+    });
     const header = document.querySelector('.site-header');
     if (!header) return;
     const toggle = header.querySelector('.mobile-menu-toggle');
@@ -17,7 +22,7 @@
         open = open && compact.matches;
         header.classList.toggle('mobile-is-open', open);
         toggle.setAttribute('aria-expanded', String(open));
-        toggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
+        toggle.setAttribute('aria-label', open ? ui('Закрыть меню') : ui('Открыть меню'));
         document.body.classList.toggle('mobile-nav-open', open && compact.matches);
         backdrop.hidden = !open || !compact.matches;
         outside.forEach(element => { element.inert = open && compact.matches; });

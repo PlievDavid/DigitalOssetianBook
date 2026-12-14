@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const root = document.getElementById('books-app');
   if (!root) return;
   const $ = id => document.getElementById(id);
@@ -48,24 +49,24 @@
         card.className = 'book-card';
         const art = document.createElement('span'); art.className = 'book-card-cover'; cover(art, item);
         const copy = document.createElement('span'); copy.className = 'book-card-copy';
-        const difficulty = document.createElement('span'); difficulty.className = 'book-difficulty'; difficulty.textContent = item.difficulty || 'Книга';
+        const difficulty = document.createElement('span'); difficulty.className = 'book-difficulty'; difficulty.textContent = item.difficulty || ui('Книга');
         const title = document.createElement('strong'); title.textContent = item.title;
-        const authors = document.createElement('span'); authors.className = 'book-card-authors'; authors.textContent = item.authors || 'Автор не указан';
+        const authors = document.createElement('span'); authors.className = 'book-card-authors'; authors.textContent = item.authors || ui('Автор не указан');
         const description = document.createElement('span'); description.className = 'book-card-description'; description.textContent = item.description;
-        const read = document.createElement('span'); read.className = 'book-card-open'; read.textContent = 'О книге →';
+        const read = document.createElement('span'); read.className = 'book-card-open'; read.textContent = ui('О книге →');
         copy.append(difficulty, title, authors, description, read);
         card.append(art, copy);
         card.onclick = () => openDetail(item);
         $('books-list').append(card);
       }
-      status.textContent = books.length ? '' : 'Книг пока нет.';
+      status.textContent = books.length ? '' : ui('Книг пока нет.');
     } catch (error) { status.textContent = error.message; }
   }
 
   function openDetail(item) {
     selectedItem = item;
     $('detail-title').textContent = item.title;
-    $('detail-authors').textContent = item.authors || 'Автор не указан';
+    $('detail-authors').textContent = item.authors || ui('Автор не указан');
     $('detail-difficulty').textContent = item.difficulty || 'Сложность не указана';
     $('detail-description').textContent = item.description;
     cover($('detail-cover'), item);
@@ -212,16 +213,16 @@
     popup.replaceChildren();
     const header = document.createElement('div'); header.className = 'reader-popup-header';
     const heading = document.createElement('strong'); heading.textContent = token.text;
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', 'Закрыть перевод');
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', ui('Закрыть перевод'));
     close.onclick = closeWord;
     header.append(heading, close); popup.append(header);
     const appendSave = (container, path) => {
       if (!AdamAuthenticated) return;
       const save = document.createElement('button'); save.type = 'button'; save.className = 'book-text-button';
-      save.textContent = 'В мой словарь';
+      save.textContent = ui('В мой словарь');
       AdamSavedWordButton(save, path);
       save.onclick = async () => {
-        try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; save.disabled = true; }
+        try { await AdamApi(path, { method: 'POST' }); save.textContent = ui('Сохранено'); save.disabled = true; }
         catch (error) { status.textContent = error.message; }
       };
       container.append(save);
@@ -240,7 +241,7 @@
     for (const { match, meaning } of matches) {
       const entry = document.createElement('div'); entry.className = 'reader-meaning';
       const title = document.createElement('strong');
-      title.textContent = `${match.approximate ? 'Возможно: ' : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
+      title.textContent = `${match.approximate ? ui('Возможно: ') : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
       entry.append(title);
       if (meaning.note) { const note = document.createElement('p'); note.textContent = meaning.note; entry.append(note); }
       appendSave(entry, `/vocabulary/dictionary/${meaning.id}`);
@@ -248,7 +249,7 @@
     }
     if (!word && !matches.length) {
       const missing = document.createElement('p');
-      missing.textContent = 'Перевод пока не найден в словаре.';
+      missing.textContent = ui('Перевод пока не найден в словаре.');
       popup.append(missing);
     }
     popup.hidden = false;

@@ -1,4 +1,5 @@
 (window.AdamExercisePlayers ??= {}).picture = function (root, embedded) {
+  const ui = window.AdamText ?? String;
   const $ = id => root.querySelector("#" + id);
   const status = $("picture-status");
   const list = $("picture-list");
@@ -51,10 +52,10 @@
       for (const item of items) {
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id)));
       }
-      window.AdamExerciseUx.catalog(status, items.length ? "" : "Пока нет опубликованных заданий.");
+      window.AdamExerciseUx.catalog(status, items.length ? "" : ui('Пока нет опубликованных заданий.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -194,12 +195,12 @@
     result.hidden = false;
     result.className = correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
     const message = document.createElement("span");
-    message.textContent = correct ? "Верно!" : `Пока неверно. Правильное слово: «${correctWord}».`;
+    message.textContent = correct ? ui('Верно!') : `${ui('Пока неверно.')} ${ui('Правильное слово')}: «${correctWord}».`;
     const actions = document.createElement("div");
     actions.className = "picture-result-actions";
     if (!embedded) actions.append(
-      button("Пройти заново", () => start(session.materialId), "button primary"),
-      button("К списку", back, "button secondary")
+      button(ui('Пройти заново'), () => start(session.materialId), "button primary"),
+      button(ui('К списку'), back, "button secondary")
     );
     result.replaceChildren(message);
     if (!embedded) result.append(actions);
@@ -216,7 +217,7 @@
     wordsBox.replaceChildren();
     if (!session.words || !session.words.length) return;
     const heading = document.createElement("h2");
-    heading.textContent = "Связанные слова";
+    heading.textContent = ui('Связанные слова');
     wordsBox.append(heading);
     for (const word of session.words) {
       const card = document.createElement("article"); card.className = "exercise-entry";
@@ -225,10 +226,10 @@
       const translation = document.createElement("p"); translation.textContent = word.russian;
       copy.append(title, translation);
       if (AdamAuthenticated && !embedded?.preview) {
-        const save = button("В мой словарь", async () => {
+        const save = button(ui('В мой словарь'), async () => {
           try {
             await AdamApi(`/vocabulary/${word.id}`, { method: "POST" });
-            save.textContent = "Сохранено"; save.disabled = true;
+            save.textContent = ui('Сохранено'); save.disabled = true;
           } catch (error) { status.textContent = error.message; }
         }, "book-text-button");
       AdamSavedWordButton(save, `/vocabulary/${word.id}`);

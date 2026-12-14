@@ -1,13 +1,13 @@
 @model IronLanguage.Web.Controllers.AccountInput
-@{ ViewData["Title"] = "Вход"; }
-<div class="auth-scene"><section class="feature-shell narrow auth-shell auth-panel"><h1>Войти</h1><p>Продолжите занятия и работу со словарём.</p>
+@{ ViewData["Title"] = Ui["Вход"]; }
+<div class="auth-scene"><section class="feature-shell narrow auth-shell auth-panel"><h1>@Ui["Войти"]</h1><p>@Ui["Продолжите занятия и работу со словарём."]</p>
 <form method="post" asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" class="stack-form">
     <div asp-validation-summary="ModelOnly" class="form-error"></div>
     <div class="auth-field">
         <div class="auth-control">
             <input asp-for="Email" type="email" autocomplete="email" placeholder=" " required aria-describedby="login-email-error"
                    aria-invalid="@(ViewData.ModelState["Email"]?.Errors.Count > 0 ? "true" : null)" />
-            <label asp-for="Email">Электронная почта</label>
+            <label asp-for="Email">@Ui["Электронная почта"]</label>
         </div>
         <span asp-validation-for="Email" class="form-error" id="login-email-error"></span>
     </div>
@@ -19,5 +19,5 @@
         </div>
         <span asp-validation-for="Password" class="form-error" id="login-password-error"></span>
     </div>
-    <button class="button primary" type="submit">Войти</button>
-</form><p class="auth-switch">Нет аккаунта? <a asp-action="Register">Зарегистрироваться</a></p></section></div>
+    <button class="button primary" type="submit">@Ui["Войти"]</button>
+</form><p class="auth-switch">@Ui["Нет аккаунта?"] <a asp-action="Register">@Ui["Зарегистрироваться"]</a></p></section></div>

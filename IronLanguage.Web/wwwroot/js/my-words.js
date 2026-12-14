@@ -1,9 +1,10 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const list = document.getElementById('my-words-list');
   if (!list) return;
   const $ = id => document.getElementById(id);
   const text = window.AdamWordText;
-  const stateLabels = { new: 'Изучаю', learning: 'Изучаю', mastered: 'Выучено' };
+  const stateLabels = { new: ui('Изучаю'), learning: ui('Изучаю'), mastered: ui('Выучено') };
   let sequence = 0, pendingRemoval = null, requestAbort = null;
   const make = (tag, className, value) => {
     const node = document.createElement(tag); if (className) node.className = className;
@@ -17,7 +18,7 @@
   }
   function renderTabs(counts, active) {
     const tabs = $('words-counts'), focused=tabs.contains(document.activeElement);tabs.replaceChildren();
-    for (const [key,label,count] of [['all','Все',counts.total],['learning','Изучаю',counts.learning],['mastered','Выучено',counts.mastered]]) {
+    for (const [key,label,count] of [['all',ui('Все'),counts.total],['learning',ui('Изучаю'),counts.learning],['mastered',ui('Выучено'),counts.mastered]]) {
       const params = new URLSearchParams(location.search);params.set('status',key);params.delete('page');
       const a=link('',`${location.pathname}?${params}`,'words-tab');a.append(make('span','',label),make('span','words-tab-count',count));
       if(key===active) {a.classList.add('is-current');a.setAttribute('aria-current','page');}tabs.append(a);
@@ -31,7 +32,7 @@
     const copy=make('div','words-row-copy');copy.append(make('strong','',text(word.ossetian)));
     const translation=make('span','words-row-translation',text(word.russian));
     const state=make('span','words-row-status',stateLabels[word.status]);state.dataset.status=word.status;
-    const remove=make('button','words-delete');remove.type='button';remove.title='Удалить из словаря';remove.setAttribute('aria-label',`Удалить «${text(word.ossetian)}» из словаря`);
+    const remove=make('button','words-delete');remove.type='button';remove.title=ui('Удалить из словаря');remove.setAttribute('aria-label',`Удалить «${text(word.ossetian)}» из словаря`);
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('aria-hidden','true');
     const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7');svg.append(path);remove.append(svg);
     if(word.example || word.dictionaryNote || word.audioPath) {
@@ -50,9 +51,9 @@
   function pagination(data) {
     const target=$('words-pagination');target.replaceChildren();if(data.pages<=1)return;
     const pageLink=(n,label)=>{const q=new URLSearchParams(location.search);q.set('page',n);return link(label,`${location.pathname}?${q}`,'words-page-link');};
-    if(data.page>1)target.append(pageLink(data.page-1,'← Назад'));
+    if(data.page>1)target.append(pageLink(data.page-1,ui('← Назад')));
     const indicator=make('span','words-page-indicator',`${data.page} / ${data.pages}`);indicator.setAttribute('aria-label',`Страница ${data.page} из ${data.pages}`);target.append(indicator);
-    if(data.page<data.pages)target.append(pageLink(data.page+1,'Далее →'));
+    if(data.page<data.pages)target.append(pageLink(data.page+1,ui('Далее →')));
   }
   async function loadWords() {
     const request=++sequence, params=new URLSearchParams(location.search), form=$('words-search');
@@ -60,7 +61,7 @@
     requestAbort?.abort();requestAbort=new AbortController();const signal=requestAbort.signal;
     const state=params.get('status')||'all';form.elements.search.value=params.get('search')||'';form.elements.status.value=state;form.elements.sort.value=params.get('sort')||'due';
     const option=[...document.querySelectorAll('[data-sort]')].find(x=>x.dataset.sort===form.elements.sort.value);
-    $('words-sort-label').textContent=option?.textContent || 'Пора повторить';
+    $('words-sort-label').textContent=option?.textContent || ui('Пора повторить');
     document.querySelectorAll('[data-sort]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.sort===form.elements.sort.value)));
     const results=$('words-results');results.setAttribute('aria-busy','true');message('');
     try {
@@ -71,15 +72,15 @@
       document.querySelector('.words-table-head').hidden=!data.items.length;
       if(!data.items.length) {
         const searched=!!params.get('search');
-        results.append(empty(searched?'Ничего не найдено':state==='mastered'?'Выученные слова появятся здесь':state==='new'?'Новых слов пока нет':state==='learning'?'Здесь будут слова в изучении':'Ваш словарь пока пуст',
+        results.append(empty(searched?ui('Ничего не найдено'):state==='mastered'?'Выученные слова появятся здесь':state==='new'?'Новых слов пока нет':state==='learning'?'Здесь будут слова в изучении':'Ваш словарь пока пуст',
           searched?'Попробуйте другое написание или перевод.':state==='mastered'?'Повторяйте слова или отмечайте знакомые кнопкой «Знаю».':'Выберите интересную тему — добавьте несколько слов для первого занятия.',
-          searched?'Сбросить поиск':'Выбрать тему',searched?`${location.pathname}?status=${state}`:'/vocabulary/available'));
+          searched?ui('Сбросить поиск'):ui('Выбрать тему'),searched?`${location.pathname}?status=${state}`:'/vocabulary/available'));
       }
       pagination(data);
       if(params.has('page') && Number(params.get('page'))!==data.page){params.set('page',data.page);history.replaceState(null,'',`${location.pathname}?${params}`);}
     } catch(error) {
       if(request!==sequence || error.name==='AbortError')return;
-      results.replaceChildren(empty('Не удалось загрузить слова',error.message,'Попробовать снова',location.href));
+      results.replaceChildren(empty('Не удалось загрузить слова',error.message,ui('Попробовать снова'),location.href));
     } finally {if(request===sequence)results.setAttribute('aria-busy','false');}
   }
   const navigate=async(href,scroll=false)=>{const url=new URL(href,location.href);if(url.href!==location.href)history.pushState(null,'',`${url.pathname}${url.search}`);await loadWords();if(scroll)list.scrollIntoView({block:'start'});};
@@ -125,7 +126,7 @@
       addForm.reset();
       addDialog.close();
       await navigate(location.pathname + '?sort=recent');
-      message(result.created ? 'Слово добавлено. Оно появится в новом занятии с новыми словами.' : 'Это слово уже есть в вашем словаре.');
+      message(result.created ? 'Слово добавлено. Оно появится в новом занятии с новыми словами.' : ui('Это слово уже есть в вашем словаре.'));
     } catch (error) {
       addError.textContent = error.message;
     } finally {
@@ -135,7 +136,7 @@
   $('words-remove-dialog').addEventListener('close',async()=>{
     if($('words-remove-dialog').returnValue!=='confirm'||!pendingRemoval)return;
     const word=pendingRemoval;pendingRemoval=null;
-    try {await AdamApi(`/vocabulary/${word.wordId}`,{method:'DELETE'});await loadWords();message('Слово удалено из словаря.');$('words-search').elements.search.focus();}
+    try {await AdamApi(`/vocabulary/${word.wordId}`,{method:'DELETE'});await loadWords();message(ui('Слово удалено из словаря.'));$('words-search').elements.search.focus();}
     catch(error){message(error.message);}
   });
   document.addEventListener('click',event=>{document.querySelectorAll('.words-menu[open]').forEach(x=>{if(!x.contains(event.target))x.open=false;});});

@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const ui = window.AdamText ?? String;
   const $ = id => document.getElementById(`wl-${id}`);
   const api = window.AdamApi;
   const input = $('input');
@@ -8,7 +9,7 @@
   const syncInputMode = () => { input.inputMode = phoneInput.matches ? 'none' : 'text'; };
   syncInputMode(); phoneInput.addEventListener('change', syncInputMode);
   const keyboard = ['йцукенгшщзхъ', 'фывапролджэ', 'ӕячсмитьбю'];
-  const markLabels = { correct: 'на своём месте', present: 'есть в другом месте', absent: 'нет в слове' };
+  const markLabels = { correct: ui('на своём месте'), present: ui('есть в другом месте'), absent: ui('нет в слове') };
   let state = null, busy = true, typed = '', pending = null;
   let savedDay = null, saving = false, loading = null;
   let noticeTimer = 0, shareTimer = 0, resultTimer = 0;
@@ -87,7 +88,7 @@
       const row = state?.rows[r], letter = row ? row.word[c] : state && !state.finished && r === state.revision ? typed[c] || '' : '';
       const cell = $('board').children[r * 5 + c] || document.createElement('span');
       cell.className = 'wl-cell'; cell.textContent = letter.toUpperCase(); cell.onclick = null;
-      let description = `Попытка ${r + 1}, буква ${c + 1}: ${letter || 'пусто'}`;
+      let description = `${ui('Попытка')} ${r + 1}, ${ui('буква')} ${c + 1}: ${letter || ui('пусто')}`;
       if (row) {
         const mark = row.marks[c]; cell.classList.add(`is-${mark}`); description += `, ${markLabels[mark]}`;
         if ((ranks[letters[letter]] || 0) < ranks[mark]) letters[letter] = mark;
@@ -111,18 +112,18 @@
     $('result').hidden = !state?.finished;
     $('save').hidden = !state?.finished || !window.AdamAuthenticated;
     $('save').disabled = saving || savedDay === state?.day;
-    $('save').textContent = savedDay === state?.day ? 'В словаре' : 'В мой словарь';
+    $('save').textContent = savedDay === state?.day ? ui('В словаре') : ui('В мой словарь');
     if (state?.finished) {
-      $('result-title').textContent = state.won ? 'Слово угадано!' : 'Сегодня не получилось';
-      $('result-summary').textContent = `Попытки: ${state.revision} из 6`;
+      $('result-title').textContent = state.won ? ui('Слово угадано!') : ui('Сегодня не получилось');
+      $('result-summary').textContent = `${ui('Попытки:')} ${state.revision} из 6`;
       $('result-symbol').classList.toggle('is-complete', !state.won);
       $('result-symbol').querySelector('path').setAttribute('d', state.won ? 'm5 12 4 4L19 6' : 'M12 6v6l4 2');
       $('answer').textContent = state.answer.toUpperCase();
       $('translation').textContent = state.russian;
-      $('next').textContent = `Следующее слово — в ${new Date(state.nextDay).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+      $('next').textContent = `${ui('Следующее слово — в')} ${new Date(state.nextDay).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     }
     if (state) {
-      $('date').textContent = new Date(`${state.day}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      $('date').textContent = new Date(`${state.day}T12:00:00Z`).toLocaleDateString(document.documentElement.lang === 'os' ? 'os' : 'ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
       $('date').dateTime = state.day;
     }
   }
@@ -156,7 +157,7 @@
   }
   async function submit() {
     if (busy || !state || state.finished) return;
-    if (typed.length !== 5) { message('Нужно пять букв.'); shakeRow(); return; }
+    if (typed.length !== 5) { message(ui('Нужно пять букв.')); shakeRow(); return; }
     const wasInputFocused = document.activeElement === input;
     pending ??= { day: state.day, revision: state.revision, guess: typed };
     const previousRevision = state.revision;
@@ -171,7 +172,7 @@
       if (state.countedInStreak) document.dispatchEvent(new Event('adam-progress-changed'));
     } catch (error) {
       if (error.status === 400 && error.message === 'Этого слова нет в нашем словаре. Попытка не потрачена.')
-        message('Нет такого слова', 3000, 'Попытка не потрачена');
+        message(ui('Нет такого слова'), 3000, 'Попытка не потрачена');
       else message(errorText(error));
       if (error.status === 400 || error.status === 422) shakeRow();
       if (error.status === 409) { await load(); message(error.message); }
@@ -180,12 +181,12 @@
   keyboard.forEach((row, i) => {
     const container = document.createElement('div'); container.className = 'wl-key-row';
     const addAction = (label, action) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key is-wide'; button.textContent = label; button.addEventListener('click', action); container.append(button); };
-    if (i === 2) addAction('Ввод', submit);
+    if (i === 2) addAction(ui('Ввод'), submit);
     for (const letter of row) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key'; button.textContent = letter.toUpperCase(); button.dataset.letter = letter;
       button.addEventListener('click', () => type(letter)); container.append(button);
     }
-    if (i === 2) { addAction('⌫', backspace); container.lastChild.setAttribute('aria-label', 'Удалить букву'); }
+    if (i === 2) { addAction('⌫', backspace); container.lastChild.setAttribute('aria-label', ui('Удалить букву')); }
     $('keyboard').append(container);
   });
   input.addEventListener('input', event => { if (!event.isComposing) updateTyped(input.value); });
@@ -207,10 +208,10 @@
   $('save').addEventListener('click', async () => {
     if (saving || !state?.finished || !window.AdamAuthenticated || savedDay === state.day) return;
     const day = state.day;
-    saving = true; $('save').disabled = true; $('save-status').textContent = 'Сохраняем…';
+    saving = true; $('save').disabled = true; $('save-status').textContent = ui('Сохраняем…');
     try {
       await api('/wordle/vocabulary', { method: 'POST', body: JSON.stringify({ day }) });
-      savedDay = day; $('save-status').textContent = 'Слово добавлено в ваш словарь.';
+      savedDay = day; $('save-status').textContent = ui('Слово добавлено в ваш словарь.');
     } catch (error) { $('save-status').textContent = errorText(error); }
     finally { saving = false; render(); }
   });
@@ -220,11 +221,11 @@
   }
   async function openStatistics() {
     $('stats-dialog').showModal(); $('stats-content').hidden = true;
-    if (!window.AdamAuthenticated) { $('stats-status').textContent = 'Войдите в аккаунт, чтобы сохранять результаты и видеть статистику.'; return; }
-    $('stats-status').textContent = 'Загружаем статистику…';
+    if (!window.AdamAuthenticated) { $('stats-status').textContent = ui('Войдите в аккаунт, чтобы сохранять результаты и видеть статистику.'); return; }
+    $('stats-status').textContent = ui('Загружаем статистику…');
     try {
       const stats = await api('/wordle/statistics'); $('stats-metrics').replaceChildren();
-      for (const [label, value] of [['Завершено игр', stats.played], ['Побед', stats.won], ['Процент побед', `${stats.winRate}%`], ['Серия занятий', stats.streak]]) {
+      for (const [label, value] of [[ui('Завершено игр'), stats.played], [ui('Побед'), stats.won], [ui('Процент побед'), `${stats.winRate}%`], [ui('Серия занятий'), stats.streak]]) {
         const metric = document.createElement('div'); metric.className = 'wl-stat'; const number = document.createElement('strong'); number.textContent = value; const text = document.createElement('span'); text.textContent = label; metric.append(number, text); $('stats-metrics').append(metric);
       }
       $('distribution').replaceChildren(); const max = Math.max(1, ...stats.distribution);
@@ -256,13 +257,13 @@
     $('share-status').textContent = '';
     const marks = { correct: '🟩', present: '🟨', absent: '⬜' };
     const link = new URL('/games/wordle', window.location.origin).href;
-    const text = `Адӕм · Пять букв ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
+    const text = `Адӕм · ${ui('Пять букв')} ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
     try {
       await navigator.clipboard.writeText(text);
-      $('share').textContent = 'Скопировано';
-      shareTimer = setTimeout(() => { $('share').textContent = 'Поделиться'; }, 3000);
+      $('share').textContent = ui('Скопировано');
+      shareTimer = setTimeout(() => { $('share').textContent = ui('Поделиться'); }, 3000);
     } catch {
-      $('share').textContent = 'Поделиться';
+      $('share').textContent = ui('Поделиться');
       $('share-status').textContent = 'Не удалось скопировать. Разрешите доступ к буферу обмена.';
     }
   });

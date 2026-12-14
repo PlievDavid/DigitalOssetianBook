@@ -1,20 +1,20 @@
 @{
-    ViewData["Title"] = "Подбор пар";
+    ViewData["Title"] = Ui["Подбор пар"];
     var returnUrl = "/games";
-    var returnLabel = "К играм";
+    var returnLabel = Ui["К играм"];
 }
 <section class="feature-shell game-shell" id="game-app">
     <a class="back-link" href="@returnUrl">← @returnLabel</a>
     <div class="game-page-heading">
-        <div class="game-heading-copy"><span class="game-kicker">СЛОВА И СВЯЗИ</span><h1>Подберите пары</h1><p id="game-instructions">Соедините слово с его переводом: протяните нитку или нажмите на пару по очереди.</p></div>
+        <div class="game-heading-copy"><span class="game-kicker">@Ui["СЛОВА И СВЯЗИ"]</span><h1>@Ui["Подберите пары"]</h1><p id="game-instructions">@Ui["Соедините слово с его переводом: протяните нитку или нажмите на пару по очереди."]</p></div>
         <svg class="game-heading-art" viewBox="0 0 144 100" fill="none" aria-hidden="true"><rect x="4" y="8" width="54" height="34" rx="11" fill="#d7e7bc" transform="rotate(-8 4 8)"/><rect x="86" y="61" width="54" height="34" rx="11" fill="#f6d996" transform="rotate(6 86 61)"/><path d="M52 22C110 16 26 84 91 78" stroke="#286b53" stroke-width="3" stroke-linecap="round"/><circle cx="52" cy="22" r="5" fill="#286b53"/><circle cx="91" cy="78" r="5" fill="#286b53"/></svg>
     </div>
     <div class="game-play-area">
         <div class="game-play-toolbar">
             <div id="game-status" role="status"></div>
-            <button id="game-restart" class="button secondary" hidden>Новая игра</button>
+            <button id="game-restart" class="button secondary" hidden>@Ui["Новая игра"]</button>
         </div>
-        <div class="game-language-labels" aria-hidden="true"><span>По-осетински</span><span>По-русски</span></div>
+        <div class="game-language-labels" aria-hidden="true"><span>@Ui["По-осетински"]</span><span>@Ui["По-русски"]</span></div>
         <div id="game-board" class="game-board"></div>
         <a id="game-find-words" class="button secondary" href="@returnUrl" hidden>@returnLabel</a>
     </div>

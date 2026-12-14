@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   function reveal(element, duration = 160, distance = 4) {
     if (!element?.animate || !motion.matches) return;
@@ -22,10 +23,10 @@
     if (retry) {
       action.type = "button";
       action.addEventListener("click", retry);
-      action.textContent = "Повторить загрузку";
+      action.textContent = ui('Повторить загрузку');
     } else {
       action.href = "/exercises";
-      action.textContent = "Все задания";
+      action.textContent = ui('Все задания');
     }
     const actions = document.createElement("div");
     actions.className = "exercise-catalog-actions";
@@ -78,7 +79,7 @@
     const meta = document.createElement("p");
     meta.className = "exercise-card-meta";
     const author = item.author?.trim();
-    meta.textContent = author ? `Автор: ${author}` : "Автор не указан";
+    meta.textContent = author ? `Автор: ${author}` : ui('Автор не указан');
     const copyControl = document.createElement("div");
     copyControl.className = "exercise-copy-control";
     const feedback = document.createElement("span");
@@ -88,7 +89,7 @@
     const copyNumber = document.createElement("button");
     copyNumber.className = "exercise-copy-number";
     copyNumber.type = "button";
-    copyNumber.title = "Скопировать номер";
+    copyNumber.title = ui('Скопировать номер');
     copyNumber.setAttribute("aria-label", `Скопировать номер задания «${title}»`);
     copyNumber.append(materialIcon("content_copy"));
     let dismissFeedback;
@@ -97,7 +98,7 @@
       feedback.textContent = "";
       try {
         await navigator.clipboard.writeText(item.id);
-        feedback.textContent = "Скопировано";
+        feedback.textContent = ui('Скопировано');
       } catch {
         feedback.textContent = "Не удалось скопировать";
       }

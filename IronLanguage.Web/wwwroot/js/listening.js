@@ -1,4 +1,5 @@
 (window.AdamExercisePlayers ??= {}).listening = function (root, embedded) {
+  const ui = window.AdamText ?? String;
   const $ = id => root.querySelector("#" + id);
   const ux = window.AdamExerciseUx;
   const apiPath = "/" + root.dataset.kind;
@@ -28,10 +29,10 @@
       for (const item of exercises) {
         list.append(window.AdamExerciseUx.card(item, item.question, () => start(item.id)));
       }
-      window.AdamExerciseUx.catalog(status, exercises.length ? "" : "Пока нет опубликованных заданий.");
+      window.AdamExerciseUx.catalog(status, exercises.length ? "" : ui('Пока нет опубликованных заданий.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -123,7 +124,7 @@
     const request = generation;
     const current = () => request === generation && root.isConnected;
     checking = true; chosenIndex = index;
-    result.textContent = "Проверяем…";
+    result.textContent = ui('Проверяем…');
     renderOptions();
     try {
       const saved = embedded ? await embedded.answer(indices) : await AdamApi(`${apiPath}/attempts/${attemptId}/answer`, { method: "POST", body: JSON.stringify(audio ? { optionIndex: index } : { optionIndices: indices }) });
@@ -153,7 +154,7 @@
     answer = saved;
     submitted = true;
     result.className = answer.correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
-    result.textContent = answer.correct ? "Верно!" : `Неверно. ${card.multiple ? "Правильные ответы" : "Правильный ответ"}: ${answer.correctAnswer}.`;
+    result.textContent = answer.correct ? ui('Верно!') : `${ui('Неверно.')} ${card.multiple ? ui('Правильные ответы') : ui('Правильный ответ')}: ${answer.correctAnswer}.`;
     if (answer.transcript && answer.transcript.trim()) {
       transcript.textContent = answer.transcript;
       transcriptBlock.hidden = false;

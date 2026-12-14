@@ -1,9 +1,9 @@
 @{
-    ViewData["Title"] = "Курсы";
+    ViewData["Title"] = Ui["Курсы"];
     var lesson = Context.Request.Path.StartsWithSegments("/courses/sessions");
 }
 <section class="feature-shell courses-v2" id="courses-workspace">
-    <p class="cv-loading" role="status">Загружаем курсы…</p>
+    <p class="cv-loading" role="status">@Ui["Загружаем курсы…"]</p>
 </section>
 <noscript><p class="feature-shell">Для конструктора и прохождения курса включите JavaScript.</p></noscript>
 @if (lesson)
