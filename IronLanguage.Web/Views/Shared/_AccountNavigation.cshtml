@@ -1,6 +1,6 @@
 @{ var path = Context.Request.Path.Value ?? ""; }
-<nav class="account-navigation" aria-label="@Ui["Учётная запись"]">
-    <a href="/profile" aria-current="@(path == "/profile" ? "page" : null)">@await Html.PartialAsync("_NavIcon", "profile")<span>@Ui["Учётная запись"]</span></a>
-    <a href="/progress" aria-current="@(path == "/progress" ? "page" : null)">@await Html.PartialAsync("_NavIcon", "progress")<span>@Ui["Мои результаты"]</span></a>
-    @if (User.IsInRole("Admin")) { <a href="/admin">@await Html.PartialAsync("_NavIcon", "admin")<span>@Ui["Панель администратора"]</span></a> }
+<nav class="account-navigation" ui-aria-label="Учётная запись">
+    <a href="/profile" aria-current="@(path == "/profile" ? "page" : null)">@await Html.PartialAsync("_NavIcon", "profile")<span ui-text="Учётная запись"></span></a>
+    <a href="/progress" aria-current="@(path == "/progress" ? "page" : null)">@await Html.PartialAsync("_NavIcon", "progress")<span ui-text="Мои результаты"></span></a>
+    @if (User.IsInRole("Admin")) { <a href="/admin">@await Html.PartialAsync("_NavIcon", "admin")<span ui-text="Панель администратора"></span></a> }
 </nav>

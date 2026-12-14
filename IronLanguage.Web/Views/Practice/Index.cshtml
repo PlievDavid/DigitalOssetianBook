@@ -1,4 +1,4 @@
 @model string
-@{ ViewData["Title"] = Model == "audio" ? Ui["Аудиопазлы"] : Ui["Собери фразу"]; }
+@{ ViewData["UiTitle"] = Model == "audio" ? "Аудиопазлы" : "Собери фразу"; }
 <partial name="_ExercisePlayer" model="Model" />
 @section Scripts { <script src="~/js/practice.js" asp-append-version="true" defer></script> }

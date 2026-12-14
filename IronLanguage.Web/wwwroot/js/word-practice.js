@@ -60,6 +60,7 @@
       el('review-finish-title').focus();
       return;
     }
+    el('review-step').lang = ui.lang?.('Шаг') ?? 'ru';
     setText('review-step', `${ui('Шаг')} ${session.index + 1}`);
     const progress = el('review-word-progress');
     progress.max = Math.max(1, session.totalWords);
@@ -84,6 +85,7 @@
     setText('review-translation', AdamWordText(card.translation)); setText('review-original', session.revealed ? AdamWordText(card.prompt) : '');
     flip.classList.toggle('is-flipped', session.revealed);
     flip.setAttribute('aria-expanded', String(session.revealed));
+    flip.lang = ui.lang?.(session.revealed ? 'Перевод' : 'Перевернуть карточку') ?? 'ru';
     flip.setAttribute('aria-label', session.revealed ? `${ui('Перевод')}: ${card.translation}` : `${card.prompt}. ${ui('Перевернуть карточку')}`);
     flip.querySelector('.review-front').setAttribute('aria-hidden', String(session.revealed));
     flip.querySelector('.review-back').setAttribute('aria-hidden', String(!session.revealed));

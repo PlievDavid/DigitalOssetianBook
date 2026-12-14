@@ -31,8 +31,13 @@ public sealed class UiText
     public string Language => IsOssetian ? "os" : "ru";
     public string Variant { get; }
 
+    // Most text in the partial catalogs is Russian. Mark exceptions at the label,
+    // not by guessing a language from the rendered text (which may belong to a learner).
+    public string ContentLanguage => IsOssetian && Variant == DefaultVariant ? "os" : "ru";
+    public string LanguageFor(string key) => IsOssetian && Catalogs[Variant].Labels.ContainsKey(key) ? "os" : "ru";
+
     // The platform's os date names and count forms are Iron, not universal.
-    public string FormatLocale => IsOssetian && Variant == DefaultVariant ? "os" : "ru-RU";
+    public string FormatLocale => ContentLanguage == "os" ? "os" : "ru-RU";
     public string this[string label] => IsOssetian ? Catalogs[Variant].Labels.GetValueOrDefault(label, label) : label;
     public static bool IsSupported(string variant) => Catalogs.ContainsKey(variant);
     public static string? ScriptFor(string variant) => Catalogs.GetValueOrDefault(variant)?.ClientScript;
@@ -48,6 +53,8 @@ public sealed class UiText
             Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Cyrillic, UnicodeRanges.GeneralPunctuation)
         });
         return new Catalog(labels, "(() => { const labels = " + json + ";" +
-            "window.AdamText = key => Object.hasOwn(labels, key) ? labels[key] : key; })();");
+            "const has = key => Object.hasOwn(labels, key);" +
+            "window.AdamText = key => has(key) ? labels[key] : key;" +
+            "window.AdamText.lang = key => has(key) ? 'os' : 'ru'; })();");
     }
 }

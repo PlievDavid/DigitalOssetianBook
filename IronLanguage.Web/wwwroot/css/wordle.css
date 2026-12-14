@@ -9,7 +9,7 @@
 #wl-statistics { white-space: nowrap; }
 #wordle-app .button { width: auto; min-height: 42px; padding: 8px 14px; font-size: 14px; }
 #wl-statistics svg { width: 18px; height: 18px; }
-#wl-date { color: #526454; font-size: 14px; white-space: nowrap; }
+#wl-date { color: #526454; font-size: 14px; white-space: nowrap; min-inline-size: 7em; text-align: end; }
 .wl-game { position: relative; text-align: center; }
 .wl-play-footer { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 100%; height: 196px; }
 .wl-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: min(100%, 320px); margin: auto; container-type: inline-size; }
@@ -55,7 +55,7 @@
 .wl-keyboard { display: flex; flex-direction: column; gap: 6px; margin-top: 20px; padding-top: 16px; }
 .wl-key-row { display: flex; justify-content: center; gap: 5px; }
 .green-theme .wl-key { display: grid; place-items: center; flex: 1; min-width: 0; max-width: 48px; min-height: 44px; padding: 4px 1px; border: 1px solid #dce3d3; border-bottom-width: 3px; border-radius: 7px; background: #f0f2ec; color: #244e39; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-.green-theme .wl-key.is-wide { flex: 1.7; max-width: 72px; font-size: 12px; }
+.green-theme .wl-key.is-wide { flex: 1.7; min-width: max-content; max-width: 72px; padding-inline: 3px; font-size: 12px; }
 .wl-key:disabled { cursor: default; }
 .green-theme .wl-key { transition: transform 100ms ease-out; }
 .green-theme .wl-key:active:not(:disabled) { transform: translateY(1px); }
@@ -111,8 +111,8 @@
     .green-theme.wordle-page #main-content > #wordle-app { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-block: 0; }
     .wordle-page .wl-play-footer { height: auto; }
     .wordle-page .wl-shell { display: flex; flex: 1; flex-direction: column; width: 100%; min-height: 0; margin: 0; }
-    .green-theme.wordle-page .wl-heading { flex: none; align-items: center; gap: 12px; margin: 0 0 8px; }
-    .wordle-page .wl-heading h1 { margin: 0; font-size: 26px; }
+    .green-theme.wordle-page .wl-heading { flex: none; flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0 0 8px; }
+    .wordle-page .wl-heading h1 { margin: 0; font-size: clamp(20px, 6.6vw, 26px); }
     .wordle-page #wordle-app > .back-link { flex: none; align-self: flex-start; }
     .green-theme.wordle-page .wl-game { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; min-height: min-content; padding: 8px; }
     .wordle-page .wl-board { flex: none; width: min(100%, calc((5 * var(--wl-cell) + 20px) * var(--wl-board-scale)), var(--wl-board-limit, 100vw)); max-width: none; gap: 4px; }

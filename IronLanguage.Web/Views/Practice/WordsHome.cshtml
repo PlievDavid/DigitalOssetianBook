@@ -1,7 +1,7 @@
 @model IronLanguage.Db.MasteryDay[]
 @using System.Globalization
 @{
-    ViewData["Title"] = Ui["Слова"];
+    ViewData["UiTitle"] = "Слова";
     var total = Model.Sum(day => day.Count);
     var peak = Math.Max(1, Model.Max(day => day.Count));
     var culture = CultureInfo.GetCultureInfo(Ui.FormatLocale);
@@ -10,25 +10,25 @@
 <section class="feature-shell words-page words-home">
     <header class="words-home-hero">
         <div>
-            <h1>@Ui["Слова"]</h1>
-            <p>@Ui["Открывай новые слова и закрепляй знакомые."]</p>
+            <h1 ui-text="Слова"></h1>
+            <p ui-text="Открывай новые слова и закрепляй знакомые."></p>
         </div>
-        <a class="button primary" href="/word-practice">@Ui["К занятию"]</a>
+        <a class="button primary" href="/word-practice" ui-text="К занятию"></a>
     </header>
     <div class="words-home-lower">
-        <nav class="words-home-links" aria-label="@Ui["Разделы словаря"]">
+        <nav class="words-home-links" ui-aria-label="Разделы словаря">
             <a class="words-home-tile" href="/vocabulary/available">
                 <span class="words-home-icon">@await Html.PartialAsync("_MaterialNavigationIcon", "menu_book")</span>
-                <strong>@Ui["Новые слова"]</strong>
+                <strong ui-text="Новые слова"></strong>
             </a>
             <a class="words-home-tile" href="/vocabulary/all">
                 <span class="words-home-icon">@await Html.PartialAsync("_MaterialNavigationIcon", "library_books")</span>
-                <strong>@Ui["Мои слова"]</strong>
+                <strong ui-text="Мои слова"></strong>
             </a>
         </nav>
         <section class="words-week" aria-labelledby="words-week-title">
-            <header><h2 id="words-week-title">@Ui["Выучено за неделю"]</h2><strong class="words-week-total">@total</strong></header>
-            <ol class="words-week-chart" aria-label="@Ui["Выученные слова за последние семь дней"]">
+            <header><h2 id="words-week-title" ui-text="Выучено за неделю"></h2><strong class="words-week-total">@total</strong></header>
+            <ol class="words-week-chart" ui-aria-label="Выученные слова за последние семь дней">
                 @for (var index = 0; index < Model.Length; index++)
                 {
                     var day = Model[index];
@@ -41,7 +41,7 @@
                     </li>
                 }
             </ol>
-            @if (total == 0) { <p>@Ui["Здесь появятся слова, которые ты выучишь."]</p> }
+            @if (total == 0) { <p ui-text="Здесь появятся слова, которые ты выучишь."></p> }
         </section>
     </div>
 </section>

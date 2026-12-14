@@ -1,23 +1,23 @@
 @model IReadOnlyDictionary<string, int>?
 @{
-    ViewData["Title"] = Ui["Задания"];
+    ViewData["UiTitle"] = "Задания";
 
     var groups = new (string Id, string Name, string Icon, (string Kind, string Path, string Title, string Description)[] Exercises)[]
     {
-        ("listen", Ui["На слух"], "headphones", [
-            ("audio", "/audio-puzzles", Ui["Собери фразу на слух"], Ui["Слушайте запись и выбирайте услышанные слова по порядку."]),
-            ("listening", "/listening", Ui["Ответь по записи"], Ui["Послушайте запись и выберите ответ на вопрос."]),
-            ("dialogue", "/dialogs", Ui["Диалоги"], Ui["Слушайте реплики и отвечайте собеседнику."])
+        ("listen", "На слух", "headphones", [
+            ("audio", "/audio-puzzles", "Собери фразу на слух", "Слушайте запись и выбирайте услышанные слова по порядку."),
+            ("listening", "/listening", "Ответь по записи", "Послушайте запись и выберите ответ на вопрос."),
+            ("dialogue", "/dialogs", "Диалоги", "Слушайте реплики и отвечайте собеседнику.")
         ]),
-        ("phrases", Ui["Фразы"], "chat", [
-            ("choice", "/choice", Ui["Прочитай и выбери ответ"], Ui["Отметьте все верные варианты ответа."]),
-            ("translation", "/translate", Ui["Переведи и собери фразу"], Ui["Составьте осетинскую фразу из слов по русской подсказке."]),
-            ("grammar", "/grammar", Ui["Вставь форму слова"], Ui["Выберите подходящую форму слова для пропуска в предложении."])
+        ("phrases", "Фразы", "chat", [
+            ("choice", "/choice", "Прочитай и выбери ответ", "Отметьте все верные варианты ответа."),
+            ("translation", "/translate", "Переведи и собери фразу", "Составьте осетинскую фразу из слов по русской подсказке."),
+            ("grammar", "/grammar", "Вставь форму слова", "Выберите подходящую форму слова для пропуска в предложении.")
         ]),
-        ("words", Ui["Слова"], "menu_book", [
-            ("matching", "/matching", Ui["Найди соответствия"], Ui["Соедините подходящие друг другу элементы двух колонок."]),
-            ("picture", "/picture", Ui["Назови картинку"], Ui["Посмотрите на картинку и выберите или впишите слово."]),
-            ("grouping", "/grouping", Ui["Разложи слова по группам"], Ui["Распределите слова по группам с общим признаком."])
+        ("words", "Слова", "menu_book", [
+            ("matching", "/matching", "Найди соответствия", "Соедините подходящие друг другу элементы двух колонок."),
+            ("picture", "/picture", "Назови картинку", "Посмотрите на картинку и выберите или впишите слово."),
+            ("grouping", "/grouping", "Разложи слова по группам", "Распределите слова по группам с общим признаком.")
         ])
     };
     var countWidth = Math.Max(3, Model?.Values.DefaultIfEmpty().Max().ToString().Length ?? 0);
@@ -41,8 +41,8 @@
 
 <div class="exercises-shell" style="--exercise-count-digits: @countWidth">
     <header class="exercises-heading catalog-heading catalog-heading--compact">
-        <h1>@Ui["Задания"]</h1>
-        <p>@Ui["Тренируйте осетинский на коротких заданиях."]</p>
+        <h1 ui-text="Задания"></h1>
+        <p ui-text="Тренируйте осетинский на коротких заданиях."></p>
     </header>
 
     <div class="exercise-tracks">
@@ -51,7 +51,7 @@
             <section class="exercise-category" aria-labelledby="category-@group.Id">
                 <div class="exercise-category-heading">
                     @await Html.PartialAsync("_MaterialNavigationIcon", group.Icon)
-                    <h2 id="category-@group.Id">@group.Name</h2>
+                    <h2 id="category-@group.Id" ui-text="@group.Name"></h2>
                 </div>
                 <ul class="exercise-catalog-list">
                     @foreach (var exercise in group.Exercises)
@@ -59,7 +59,7 @@
                         var count = Model?.GetValueOrDefault(exercise.Kind);
                         <li>
                             <a class="exercise-catalog-link" href="@exercise.Path" aria-describedby="exercise-count-@exercise.Kind">
-                                <span class="exercise-catalog-copy"><span class="exercise-catalog-title">@exercise.Title</span><span class="exercise-catalog-description">@exercise.Description</span></span>
+                                <span class="exercise-catalog-copy"><span class="exercise-catalog-title" ui-text="@exercise.Title"></span><span class="exercise-catalog-description" ui-text="@exercise.Description"></span></span>
                                 <span class="exercise-quantity" aria-hidden="true">
                                     <span class="exercise-catalog-count">@(count?.ToString() ?? "—")</span>
                                     @if (count.HasValue)

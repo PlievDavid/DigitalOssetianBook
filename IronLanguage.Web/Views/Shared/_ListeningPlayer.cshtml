@@ -11,14 +11,14 @@
             <h2 id="listening-question"></h2>
             @if (!choice)
             {
-            <audio id="listening-audio" controls preload="metadata" aria-label="@Ui["Запись для аудирования"]"></audio>
-            <div id="listening-audio-error" class="form-error" hidden>@Ui["Запись недоступна."] <button id="listening-audio-retry" class="button secondary" type="button">@Ui["Загрузить запись снова"]</button></div>
+            <audio id="listening-audio" controls preload="metadata" ui-aria-label="Запись для аудирования"></audio>
+            <div id="listening-audio-error" class="form-error" hidden>@Ui["Запись недоступна."] <button id="listening-audio-retry" class="button secondary" type="button" ui-text="Загрузить запись снова"></button></div>
             <p class="field-help">Запись можно прослушивать сколько угодно раз. Когда запись загрузится, выберите ответ.</p>
             }
-            <div id="listening-options" class="listening-options" role="group" aria-label="@Ui["Варианты ответа"]"></div>
+            <div id="listening-options" class="listening-options" role="group" ui-aria-label="Варианты ответа"></div>
             @if (choice)
             {
-                <button id="choice-submit" class="button primary" type="button" hidden>@Ui["Проверить ответ"]</button>
+                <button id="choice-submit" class="button primary" type="button" hidden ui-text="Проверить ответ"></button>
             }
             <div id="listening-result" tabindex="-1" role="status" aria-live="polite"></div>
             <section id="listening-transcript-block" class="listening-transcript" hidden>

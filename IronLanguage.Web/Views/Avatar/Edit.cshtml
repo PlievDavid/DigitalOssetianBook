@@ -1,17 +1,17 @@
 @using IronLanguage.Web.Services
 @model AvatarEditorModel
 @{
-    ViewData["Title"] = Model.Onboarding ? Ui["Настройте свой аватар"] : Ui["Мой аватар"];
+    ViewData["UiTitle"] = Model.Onboarding ? "Настройте свой аватар" : "Мой аватар";
     var cancel = Model.Onboarding ? "/" : "/profile";
 }
 <section class="feature-shell avatar-shell" id="avatar-editor" data-avatar-renderer-version="@AvatarRenderer.Version">
     <div class="avatar-heading">
         <div>
-            @if (!Model.Onboarding) { <a class="back-link" href="/profile">@Ui["← К профилю"]</a> }
+            @if (!Model.Onboarding) { <a class="back-link" href="/profile" ui-text="← К профилю"></a> }
             <h1>@(Model.Onboarding ? Ui["Познакомимся?"] : Ui["Создайте своего персонажа"])</h1>
             <p>Выберите внешность, причёску и одежду — всё можно изменить позже.</p>
         </div>
-        @if (Model.Onboarding) { <a class="avatar-skip" href="/">@Ui["Пропустить →"]</a> }
+        @if (Model.Onboarding) { <a class="avatar-skip" href="/" ui-text="Пропустить →"></a> }
     </div>
     <form method="post" action="/profile/avatar" id="avatar-form">
         @Html.AntiForgeryToken()

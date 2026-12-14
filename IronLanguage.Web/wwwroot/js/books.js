@@ -50,6 +50,7 @@
         const art = document.createElement('span'); art.className = 'book-card-cover'; cover(art, item);
         const copy = document.createElement('span'); copy.className = 'book-card-copy';
         const difficulty = document.createElement('span'); difficulty.className = 'book-difficulty'; difficulty.textContent = item.difficulty || ui('Книга');
+        if (!item.difficulty) difficulty.lang = ui.lang?.('Книга') ?? 'ru';
         const title = document.createElement('strong'); title.textContent = item.title;
         const authors = document.createElement('span'); authors.className = 'book-card-authors'; authors.textContent = item.authors || ui('Автор не указан');
         const description = document.createElement('span'); description.className = 'book-card-description'; description.textContent = item.description;

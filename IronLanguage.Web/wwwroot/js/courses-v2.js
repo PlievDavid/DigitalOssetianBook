@@ -58,7 +58,12 @@
     location.href = `/courses/sessions/${session.id}${query}`;
   }
   const courseLevels = ['', 'Начальный', 'Средний', 'Продвинутый'];
-  const levelLabel = value => courseLevels.includes(value) ? ui(value) : value;
+  const labelNode = (key, cls) => {
+    const label = node('span', ui(key), cls);
+    label.lang = ui.lang?.(key) ?? 'ru';
+    return label;
+  };
+  const levelNode = (value, cls) => courseLevels.includes(value) ? labelNode(value, cls) : node('span', value, cls);
   function levelFilter(level, onChange) {
     const group = node('div', null, 'cv-level-options');
     group.setAttribute('role', 'radiogroup');
@@ -71,7 +76,7 @@
       input.checked = value === level;
       input.addEventListener('change', () => { if (input.checked) onChange(value); });
       const chip = append(node('span', null, 'cv-level-chip'),
-        icon('m5 12 4 4L19 6'), node('span', ui(value || 'Все уровни'), 'cv-level-label'));
+        icon('m5 12 4 4L19 6'), labelNode(value || 'Все уровни', 'cv-level-label'));
       group.append(append(node('label', null, 'cv-level-option'), input, chip));
     }
     return group;
@@ -87,8 +92,9 @@
     if (!window.AdamAuthenticated) return null;
     const nav = node('nav', null, 'cm-phone-navigation');
     nav.setAttribute('aria-label', ui('Навигация по курсам'));
-    for (const [label, href] of [[ui('Каталог'), '/courses'], [ui('Мои курсы'), '/my-courses']]) {
-      const item = link(label, href, '');
+    for (const [key, href] of [['Каталог', '/courses'], ['Мои курсы', '/my-courses']]) {
+      const item = link(ui(key), href, '');
+      item.lang = ui.lang?.(key) ?? 'ru';
       if (path === href) item.setAttribute('aria-current', 'page');
       nav.append(item);
     }
@@ -123,9 +129,11 @@
     const percent = total > 0 ? Math.min(completed >= total ? 100 : 99, Math.round(100 * completed / total)) : 0;
     const detail = completed + ' из ' + total + ' блоков';
     const label = append(node('div', null, 'cm-progress-label'), node('span', detail), node('strong', percent + '%'));
+    label.lang = 'ru';
     label.setAttribute('aria-hidden', 'true');
     const track = append(node('div', null, 'cm-track'), node('span'));
     track.setAttribute('role', 'progressbar');
+    track.lang = 'ru';
     track.setAttribute('aria-label', 'Прогресс: ' + course.title);
     track.setAttribute('aria-valuenow', percent);
     track.setAttribute('aria-valuetext', percent + '%, ' + detail);
@@ -174,7 +182,7 @@
     const status = { new: ui('Не начат'), active: ui('В процессе'), done: ui('Завершён') }[state];
     const detail = append(node('div', null, 'cm-row-copy'),
       append(node('h3'), link(course.title, '/courses/' + course.id, 'cm-course-name')),
-      append(node('div', null, 'cm-row-meta'), node('span', status, 'cm-status'), course.level ? node('span', levelLabel(course.level)) : null));
+      append(node('div', null, 'cm-row-meta'), node('span', status, 'cm-status'), course.level ? levelNode(course.level) : null));
     const info = append(node('div', null, 'cm-row-info'), courseArtwork(course, true), detail);
     row.append(info, myCourseProgress(course), myCourseAction(course, false));
     return row;
@@ -182,7 +190,7 @@
   function catalogCard(course, enrolled) {
     const card = link(null, '/courses/' + course.id, 'cm-catalog-card');
     const state = myCourseState(course);
-    const meta = append(node('div', null, 'cm-catalog-meta'), course.level ? node('span', levelLabel(course.level), 'cm-catalog-level') : null,
+    const meta = append(node('div', null, 'cm-catalog-meta'), course.level ? levelNode(course.level, 'cm-catalog-level') : null,
       enrolled ? node('span', { new: ui('В моих курсах'), active: ui('В процессе'), done: ui('Завершён') }[state], 'cm-status') : node('span', ui('Уроков: ') + course.lessons));
     const title = node('h3', course.title);
     title.id = 'cm-catalog-course-' + course.id;
@@ -606,7 +614,7 @@
     const hero = node('section', null, 'cv-material-hero');
     root.dataset.theme = c.theme || 'sage';
     const intro = append(node('div', null, 'cv-hero-intro'), append(node('div', null, 'cv-course-chips'),
-      node('span', levelLabel(c.level)), node('span', `${ui('Уроков:')} ${lessons.length}`)), heading(c.title, c.author || ui('Автор курса')));
+      levelNode(c.level), node('span', `${ui('Уроков:')} ${lessons.length}`)), heading(c.title, c.author || ui('Автор курса')));
     const copy = append(node('div', null, 'cv-hero-copy'), window.AdamCourseRichText.render({ text: c.description, richText: c.descriptionRichText }));
     if (c.outcomes) copy.append(append(node('div', null, 'cv-course-outcomes'), node('h2', ui('Чему вы научитесь')),
       window.AdamCourseRichText.render({ text: c.outcomes, richText: c.outcomesRichText })));
@@ -691,9 +699,9 @@
         const word = block.practice.board;
         let revealed = block.practice.complete;
         host.classList.add('cv-word-card');
-        const front = append(node('span', null, 'cv-word-face'), node('span', ui('Слово')),
+        const front = append(node('span', null, 'cv-word-face'), labelNode('Слово'),
           node('strong', word.ossetian), node('span', ui('Показать перевод')));
-        const back = append(node('span', null, 'cv-word-face cv-word-back'), node('span', ui('Перевод')),
+        const back = append(node('span', null, 'cv-word-face cv-word-back'), labelNode('Перевод'),
           node('strong', word.russian), node('span', ui('Показать слово')));
         const flip = button('', () => { revealed = !revealed; renderCard(); }, 'cv-word-flip');
         flip.append(append(node('span', null, 'cv-word-faces'), front, back));
@@ -838,7 +846,7 @@
         let closing = false, mouseEntered = false, openedAt = 0;
         const closeDrawer = async () => { if (!drawer.open || closing) return; closing = true; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await drawer.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 180, easing: 'ease-in' }).finished; drawer.close(); closing = false; };
         const toggle = button(null, () => { mouseEntered = false; openedAt = performance.now(); drawer.showModal(); document.addEventListener('pointermove', trackDrawerMouse); toggle.setAttribute('aria-expanded', 'true'); }, 'cv-content-tab');
-        toggle.append(node('span', ui('Содержание')), icon('m9 5 7 7-7 7'));
+        toggle.append(labelNode('Содержание'), icon('m9 5 7 7-7 7'));
         toggle.setAttribute('aria-haspopup', 'dialog'); toggle.setAttribute('aria-expanded', 'false');
         drawer.append(append(node('header'), node('h2', ui('Программа курса'))));
         if (state.courseProgress) {

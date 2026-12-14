@@ -18,9 +18,9 @@
   }
   function renderTabs(counts, active) {
     const tabs = $('words-counts'), focused=tabs.contains(document.activeElement);tabs.replaceChildren();
-    for (const [key,label,count] of [['all',ui('Все'),counts.total],['learning',ui('Изучаю'),counts.learning],['mastered',ui('Выучено'),counts.mastered]]) {
+    for (const [key,label,count] of [['all','Все',counts.total],['learning','Изучаю',counts.learning],['mastered','Выучено',counts.mastered]]) {
       const params = new URLSearchParams(location.search);params.set('status',key);params.delete('page');
-      const a=link('',`${location.pathname}?${params}`,'words-tab');a.append(make('span','',label),make('span','words-tab-count',count));
+      const a=link('',`${location.pathname}?${params}`,'words-tab');a.lang=ui.lang?.(label) ?? 'ru';a.append(make('span','',ui(label)),make('span','words-tab-count',count));
       if(key===active) {a.classList.add('is-current');a.setAttribute('aria-current','page');}tabs.append(a);
     }
     const current=tabs.querySelector('.is-current');
@@ -50,10 +50,15 @@
   }
   function pagination(data) {
     const target=$('words-pagination');target.replaceChildren();if(data.pages<=1)return;
-    const pageLink=(n,label)=>{const q=new URLSearchParams(location.search);q.set('page',n);return link(label,`${location.pathname}?${q}`,'words-page-link');};
-    if(data.page>1)target.append(pageLink(data.page-1,ui('← Назад')));
-    const indicator=make('span','words-page-indicator',`${data.page} / ${data.pages}`);indicator.setAttribute('aria-label',`Страница ${data.page} из ${data.pages}`);target.append(indicator);
-    if(data.page<data.pages)target.append(pageLink(data.page+1,ui('Далее →')));
+    const pageLink=(n,key)=>{
+      const q=new URLSearchParams(location.search);q.set('page',n);
+      const item=link(ui(key),`${location.pathname}?${q}`,'words-page-link');
+      item.lang=ui.lang?.(key) ?? 'ru';
+      return item;
+    };
+    if(data.page>1)target.append(pageLink(data.page-1,'← Назад'));
+    const indicator=make('span','words-page-indicator',`${data.page} / ${data.pages}`);indicator.lang='ru';indicator.setAttribute('aria-label',`Страница ${data.page} из ${data.pages}`);target.append(indicator);
+    if(data.page<data.pages)target.append(pageLink(data.page+1,'Далее →'));
   }
   async function loadWords() {
     const request=++sequence, params=new URLSearchParams(location.search), form=$('words-search');

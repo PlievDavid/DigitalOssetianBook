@@ -1,26 +1,26 @@
-@{ ViewData["Title"] = Ui["Изучение слов"]; }
+@{ ViewData["UiTitle"] = "Изучение слов"; }
 @section Styles { <link rel="stylesheet" href="~/css/game.css" asp-append-version="true" /> <link rel="stylesheet" href="~/css/word-review.css" asp-append-version="true" /> }
 <section class="feature-shell review-page" id="spaced-review">
-    <a class="back-link" href="/vocabulary">@Ui["← Слова"]</a>
-    <header class="words-heading"><h1>@Ui["Изучение слов"]</h1><div class="review-header-actions"><button type="button" class="button secondary" id="review-settings-open">@Ui["Настройки"]</button></div></header>
+    <a class="back-link" href="/vocabulary" ui-text="← Слова"></a>
+    <header class="words-heading"><h1 ui-text="Изучение слов"></h1><div class="review-header-actions"><button type="button" class="button secondary" id="review-settings-open" ui-text="Настройки"></button></div></header>
     <p id="review-status" class="words-notice" role="status" aria-live="polite"></p>
     <section id="review-start" class="review-setup" hidden>
-        <fieldset class="review-modes"><legend>@Ui["Выбери занятие"]</legend>
-            <label><input type="radio" name="mode" value="due" /><strong>@Ui["Повторение"]</strong><span id="review-count-due"></span></label>
-            <label><input type="radio" name="mode" value="new" /><strong>@Ui["Первое знакомство"]</strong><span id="review-count-new"></span></label>
-            <label><input type="radio" name="mode" value="mixed" checked /><strong>@Ui["Всё вместе"]</strong><span id="review-count-mixed"></span></label>
+        <fieldset class="review-modes"><legend ui-text="Выбери занятие"></legend>
+            <label><input type="radio" name="mode" value="due" /><strong ui-text="Повторение"></strong><span id="review-count-due"></span></label>
+            <label><input type="radio" name="mode" value="new" /><strong ui-text="Первое знакомство"></strong><span id="review-count-new"></span></label>
+            <label><input type="radio" name="mode" value="mixed" checked /><strong ui-text="Всё вместе"></strong><span id="review-count-mixed"></span></label>
         </fieldset>
-        <div class="review-start-actions"><button type="button" class="button primary" id="review-begin">@Ui["Начать занятие"]</button><button type="button" class="button secondary" id="review-resume" hidden>@Ui["Продолжить занятие"]</button><a class="button secondary" id="review-add-words" href="/vocabulary/available" hidden>@Ui["Новые слова"]</a></div>
+        <div class="review-start-actions"><button type="button" class="button primary" id="review-begin" ui-text="Начать занятие"></button><button type="button" class="button secondary" id="review-resume" hidden ui-text="Продолжить занятие"></button><a class="button secondary" id="review-add-words" href="/vocabulary/available" hidden ui-text="Новые слова"></a></div>
         <p id="review-start-note" class="review-muted" hidden></p>
     </section>
-    <section id="review-study" hidden aria-label="@Ui["Занятие"]">
-        <div class="review-progress"><span id="review-step"></span><progress id="review-word-progress" max="1" value="0" aria-label="Просмотрено слов на занятии"></progress><button type="button" class="review-link" id="review-exit">@Ui["Закончить"]</button></div>
+    <section id="review-study" hidden ui-aria-label="Занятие">
+        <div class="review-progress"><span id="review-step"></span><progress id="review-word-progress" max="1" value="0" lang="ru" aria-label="Просмотрено слов на занятии"></progress><button type="button" class="review-link" id="review-exit" ui-text="Закончить"></button></div>
         <div class="review-stage">
             <div id="review-flashcard" class="review-flashcard" hidden>
-                <button type="button" class="review-flip" id="review-flip" aria-label="@Ui["Перевернуть карточку"]" aria-expanded="false">
-                    <span class="review-flip-inner"><span class="review-face review-front"><span id="review-direction"></span><strong id="review-prompt"></strong><span class="review-flip-hint">@Ui["Вспомните перевод"]</span></span><span class="review-face review-back" aria-hidden="true"><span>@Ui["Перевод"]</span><strong id="review-translation"></strong><span id="review-original"></span></span></span>
+                <button type="button" class="review-flip" id="review-flip" ui-aria-label="Перевернуть карточку" aria-expanded="false">
+                    <span class="review-flip-inner"><span class="review-face review-front"><span id="review-direction"></span><strong id="review-prompt"></strong><span class="review-flip-hint" ui-text="Вспомните перевод"></span></span><span class="review-face review-back" aria-hidden="true"><span ui-text="Перевод"></span><strong id="review-translation"></strong><span id="review-original"></span></span></span>
                 </button>
-                <div class="review-card-controls"><button class="button primary" type="button" id="review-reveal">@Ui["Показать перевод"]</button><div id="review-rating" class="review-rating" hidden><button type="button" class="button secondary" id="review-unknown">@Ui["Не знаю"]</button><button type="button" class="button primary" id="review-known">@Ui["Знаю"]</button></div></div>
+                <div class="review-card-controls"><button class="button primary" type="button" id="review-reveal" ui-text="Показать перевод"></button><div id="review-rating" class="review-rating" hidden><button type="button" class="button secondary" id="review-unknown" ui-text="Не знаю"></button><button type="button" class="button primary" id="review-known" ui-text="Знаю"></button></div></div>
             </div>
             <form id="review-check-form" class="review-check" hidden>
                 <div class="review-question">
@@ -28,39 +28,39 @@
                     <h2 id="review-test-prompt"></h2>
                     <p id="review-choice-days" class="review-muted"></p>
                 </div>
-                <fieldset id="review-options" class="review-options" hidden><legend class="visually-hidden">@Ui["Выберите перевод"]</legend></fieldset>
+                <fieldset id="review-options" class="review-options" hidden><legend class="visually-hidden" ui-text="Выберите перевод"></legend></fieldset>
                 <div id="review-input-wrap" hidden>
-                    <label for="review-input">@Ui["Ваш ответ"]</label>
+                    <label for="review-input" ui-text="Ваш ответ"></label>
                     <div class="review-input-row">
                         <span class="review-input-field"><input id="review-input" maxlength="1000" autocomplete="off" spellcheck="false" aria-describedby="review-input-answer" /><span id="review-input-mark" class="review-input-mark" aria-hidden="true"></span></span>
-                        <button type="button" class="button secondary" id="review-letter" aria-label="@Ui["Вставить осетинскую букву ӕ"]">ӕ</button>
+                        <button type="button" class="button secondary" id="review-letter" ui-aria-label="Вставить осетинскую букву ӕ">ӕ</button>
                     </div>
                     <p class="review-input-answer" id="review-input-answer"></p>
                 </div>
             </form>
-            <section class="review-pairs game-shell" id="review-pairs" hidden><h2>@Ui["Подберите пары"]</h2><p id="review-pairs-instructions" class="review-muted">Соедините слова линиями или нажмите на них по очереди.</p><div id="review-pairs-board" class="game-board"></div><p id="review-pairs-status" role="status"></p></section>
+            <section class="review-pairs game-shell" id="review-pairs" hidden><h2 ui-text="Подберите пары"></h2><p id="review-pairs-instructions" class="review-muted">Соедините слова линиями или нажмите на них по очереди.</p><div id="review-pairs-board" class="game-board"></div><p id="review-pairs-status" role="status"></p></section>
             <p id="review-feedback" class="visually-hidden" role="status"></p>
             <div class="review-step-actions">
-                <button type="submit" form="review-check-form" class="button primary" id="review-check" hidden>@Ui["Проверить"]</button>
-                <button type="button" class="button primary" id="review-pairs-check" disabled hidden>@Ui["Проверить пары"]</button>
-                <button type="button" class="button primary" id="review-next" hidden>@Ui["Далее"]</button>
-                <button type="button" class="review-link" id="review-skip" title="Слово вернётся в следующем занятии">@Ui["Пропустить"]</button>
+                <button type="submit" form="review-check-form" class="button primary" id="review-check" hidden ui-text="Проверить"></button>
+                <button type="button" class="button primary" id="review-pairs-check" disabled hidden ui-text="Проверить пары"></button>
+                <button type="button" class="button primary" id="review-next" hidden ui-text="Далее"></button>
+                <button type="button" class="review-link" id="review-skip" title="Слово вернётся в следующем занятии" ui-text="Пропустить"></button>
             </div>
         </div>
     </section>
     <section id="review-finish" class="review-finish" aria-labelledby="review-finish-title" hidden>
         <span class="review-finish-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12 4 4 8-8"/></svg></span>
-        <h1 tabindex="-1" id="review-finish-title">@Ui["Занятие завершено"]</h1>
+        <h1 tabindex="-1" id="review-finish-title" ui-text="Занятие завершено"></h1>
         <dl id="review-totals">
-            <div><dt>@Ui["Верных"]</dt><dd id="review-total-correct"></dd></div>
-            <div><dt>@Ui["Ошибок"]</dt><dd id="review-total-errors"></dd></div>
-            <div><dt>@Ui["Пропусков"]</dt><dd id="review-total-skipped"></dd></div>
+            <div><dt ui-text="Верных"></dt><dd id="review-total-correct"></dd></div>
+            <div><dt ui-text="Ошибок"></dt><dd id="review-total-errors"></dd></div>
+            <div><dt ui-text="Пропусков"></dt><dd id="review-total-skipped"></dd></div>
         </dl>
         <div class="review-finish-actions">
-            <a class="button primary" href="/vocabulary">@Ui["К словам"]</a>
-            <button type="button" class="button secondary" id="review-again">@Ui["Ещё занятие"]</button>
+            <a class="button primary" href="/vocabulary" ui-text="К словам"></a>
+            <button type="button" class="button secondary" id="review-again" ui-text="Ещё занятие"></button>
         </div>
     </section>
-    <dialog id="review-settings" class="review-settings"><form id="review-settings-form"><h2>@Ui["Настройки занятия"]</h2><p class="review-muted">Сначала — знакомство с новым словом. Незнакомые слова закрепляем заданиями.</p><label class="review-direct"><input type="checkbox" name="directInput" /> @Ui["Сразу вводить перевод"]</label><p class="review-muted">Для незнакомых слов пропускать выбор вариантов и подбор пар. Изменения начнут действовать со следующего занятия.</p><p id="review-settings-error" role="status"></p><div class="review-settings-actions"><button class="button primary" type="submit">@Ui["Сохранить"]</button><button type="button" class="button secondary" id="review-settings-close">@Ui["Отмена"]</button></div></form></dialog>
+    <dialog id="review-settings" class="review-settings"><form id="review-settings-form"><h2 ui-text="Настройки занятия"></h2><p class="review-muted">Сначала — знакомство с новым словом. Незнакомые слова закрепляем заданиями.</p><label class="review-direct"><input type="checkbox" name="directInput" /> @Ui["Сразу вводить перевод"]</label><p class="review-muted">Для незнакомых слов пропускать выбор вариантов и подбор пар. Изменения начнут действовать со следующего занятия.</p><p id="review-settings-error" role="status"></p><div class="review-settings-actions"><button class="button primary" type="submit" ui-text="Сохранить"></button><button type="button" class="button secondary" id="review-settings-close" ui-text="Отмена"></button></div></form></dialog>
 </section>
 @section Scripts { <script src="~/js/word-display.js" asp-append-version="true" defer></script><script src="~/js/review-pairs.js" asp-append-version="true" defer></script><script src="~/js/word-practice.js" asp-append-version="true" defer></script> }

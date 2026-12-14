@@ -1,9 +1,9 @@
 @{
-    ViewData["Title"] = Ui["Аудирование"];
+    ViewData["UiTitle"] = "Аудирование";
 }
 <section class="feature-shell">
-    <a class="back-link" href="/exercises">@Ui["← К заданиям"]</a>
-    @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel(Ui["Аудирование"], Ui["Прослушайте запись и выберите один верный ответ."], "hearing", Material: true))
+    <a class="back-link" href="/exercises" ui-text="← К заданиям"></a>
+    @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel("Аудирование", "Прослушайте запись и выберите один верный ответ.", "hearing", Material: true))
     <partial name="_ListeningPlayer" />
 </section>
 @section Scripts { <script src="~/js/listening.js" asp-append-version="true" defer></script> }

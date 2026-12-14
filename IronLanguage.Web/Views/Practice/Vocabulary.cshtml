@@ -1,38 +1,38 @@
-@{ ViewData["Title"] = Ui["Мои слова"]; }
+@{ ViewData["UiTitle"] = "Мои слова"; }
 @section Styles { <link rel="stylesheet" href="~/css/word-review.css" asp-append-version="true" /> }
 <section class="feature-shell words-page" id="my-words-list" data-kind="saved">
-    <a class="back-link" href="/vocabulary">@Ui["← Слова"]</a>
+    <a class="back-link" href="/vocabulary" ui-text="← Слова"></a>
     <header class="words-heading">
-        <h1>@Ui["Мои слова"]</h1>
-        <button id="words-add" class="button secondary" type="button">@Ui["Добавить слово"]</button>
+        <h1 ui-text="Мои слова"></h1>
+        <button id="words-add" class="button secondary" type="button" ui-text="Добавить слово"></button>
     </header>
-    <nav class="words-tabs" id="words-counts" aria-label="@Ui["Состояние слов"]"></nav>
+    <nav class="words-tabs" id="words-counts" ui-aria-label="Состояние слов"></nav>
     <form id="words-search" class="words-tools" role="search">
-        <label class="words-search-field"><span class="words-sr">@Ui["Найти слово или перевод"]</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" name="search" maxlength="100" placeholder="@Ui["Найти слово или перевод"]" /></label>
+        <label class="words-search-field"><span class="words-sr" ui-text="Найти слово или перевод"></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" name="search" maxlength="100" placeholder="@Ui["Найти слово или перевод"]" /></label>
         <input type="hidden" name="status" value="all" />
         <input type="hidden" name="sort" value="due" />
-        <details class="words-sort-control" id="words-sort-menu"><summary class="words-sort-trigger" aria-haspopup="menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h11M4 18h6"/></svg><span id="words-sort-label">@Ui["Пора повторить"]</span><svg class="words-sort-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7 10 5 5 5-5"/></svg></summary><div class="words-sort-options" role="menu" aria-label="@Ui["Сортировка"]"><button type="button" role="menuitemradio" aria-checked="true" data-sort="due">@Ui["Пора повторить"]</button><button type="button" role="menuitemradio" aria-checked="false" data-sort="recent">@Ui["Недавно добавленные"]</button><button type="button" role="menuitemradio" aria-checked="false" data-sort="alphabet">@Ui["По алфавиту"]</button><button type="button" role="menuitemradio" aria-checked="false" data-sort="errors">@Ui["Сначала трудные"]</button></div></details>
-        <button class="button secondary words-search-submit" type="submit">@Ui["Найти"]</button>
+        <details class="words-sort-control" id="words-sort-menu"><summary class="words-sort-trigger" aria-haspopup="menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h11M4 18h6"/></svg><span id="words-sort-label" ui-text="Пора повторить"></span><svg class="words-sort-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7 10 5 5 5-5"/></svg></summary><div class="words-sort-options" role="menu" ui-aria-label="Сортировка"><button type="button" role="menuitemradio" aria-checked="true" data-sort="due" ui-text="Пора повторить"></button><button type="button" role="menuitemradio" aria-checked="false" data-sort="recent" ui-text="Недавно добавленные"></button><button type="button" role="menuitemradio" aria-checked="false" data-sort="alphabet" ui-text="По алфавиту"></button><button type="button" role="menuitemradio" aria-checked="false" data-sort="errors" ui-text="Сначала трудные"></button></div></details>
+        <button class="button secondary words-search-submit" type="submit" ui-text="Найти"></button>
     </form>
     <p id="words-status" class="words-notice" role="status"></p>
-    <div class="words-table-head" aria-hidden="true"><span>@Ui["Слово"]</span><span>@Ui["Перевод"]</span><span>@Ui["Статус"]</span><span></span></div>
+    <div class="words-table-head" aria-hidden="true"><span ui-text="Слово"></span><span ui-text="Перевод"></span><span ui-text="Статус"></span><span></span></div>
     <div id="words-results" class="words-rows" aria-live="polite"></div>
-    <nav id="words-pagination" class="words-pagination" aria-label="@Ui["Страницы словаря"]"></nav>
+    <nav id="words-pagination" class="words-pagination" ui-aria-label="Страницы словаря"></nav>
     <dialog id="words-add-dialog" class="builder-dialog words-add-dialog" aria-labelledby="words-add-title">
         <form id="words-add-form" class="editor-form">
-            <h2 id="words-add-title">@Ui["Добавить слово"]</h2>
+            <h2 id="words-add-title" ui-text="Добавить слово"></h2>
             <div class="editor-field">
-                <label for="words-add-ossetian">@Ui["Слово на осетинском"]</label>
+                <label for="words-add-ossetian" ui-text="Слово на осетинском"></label>
                 <input id="words-add-ossetian" name="ossetian" required maxlength="100" autocomplete="off" data-ossetian autofocus />
             </div>
             <label>@Ui["Перевод на русский"] <input name="russian" required maxlength="100" /></label>
             <p id="words-add-error" class="form-error" role="alert"></p>
             <div class="words-dialog-actions">
-                <button class="button secondary" id="words-add-cancel" type="button">@Ui["Отмена"]</button>
-                <button class="button primary" type="submit">@Ui["Добавить"]</button>
+                <button class="button secondary" id="words-add-cancel" type="button" ui-text="Отмена"></button>
+                <button class="button primary" type="submit" ui-text="Добавить"></button>
             </div>
         </form>
     </dialog>
-    <dialog id="words-remove-dialog" class="words-dialog"><form method="dialog"><h2>@Ui["Удалить слово?"]</h2><p id="words-remove-copy"></p><p class="words-secondary">Прогресс повторения этого слова будет сброшен.</p><div class="words-dialog-actions"><button class="button secondary" value="cancel">@Ui["Оставить"]</button><button class="button primary" id="words-remove-confirm" value="confirm">@Ui["Удалить"]</button></div></form></dialog>
+    <dialog id="words-remove-dialog" class="words-dialog"><form method="dialog"><h2 ui-text="Удалить слово?"></h2><p id="words-remove-copy"></p><p class="words-secondary" lang="ru">Прогресс повторения этого слова будет сброшен.</p><div class="words-dialog-actions"><button class="button secondary" value="cancel" ui-text="Оставить"></button><button class="button primary" id="words-remove-confirm" value="confirm" ui-text="Удалить"></button></div></form></dialog>
 </section>
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/word-display.js" asp-append-version="true" defer></script><script src="~/js/my-words.js" asp-append-version="true" defer></script> }
