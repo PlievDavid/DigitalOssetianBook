@@ -1,5 +1,5 @@
 // Keep the URL bound to this block even when the learner switches steps during a request.
-export function blockDiscussion(sessionId, blockId, { api, post, node, append, link, button, confirm, discussionDrafts }) {
+export function blockDiscussion(sessionId, blockId, { api, post, node, append, link, button, confirm, discussionDrafts, focusReply }) {
   const url = '/course-sessions/' + sessionId + '/blocks/' + blockId + '/comments';
   // A session belongs to one account and one course snapshot (including the block's material).
   const draft = discussionDrafts.get(url) ?? { parentId: null, texts: new Map() };
@@ -151,6 +151,10 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
 
   function entry(message, group) {
     const row = node('li');
+    if (group.parent?.id === focusReply?.question && message.id === focusReply?.reply) {
+      row.classList.add('notice-target');
+      row.tabIndex = -1;
+    }
     const time = node('time', new Date(message.createdAt).toLocaleString('ru-RU', {
       day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
     }));
@@ -207,6 +211,10 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     const query = new URLSearchParams();
     if (older) query.set('before', group.before);
     if (group.parent) query.set('parentId', group.parent.id);
+    // Keep the focus ID on older pages only while this list still contains the pinned row.
+    if (!older) group.pinned = !group.parent ? focusReply?.question
+      : group.parent.id === focusReply?.question ? focusReply.reply : null;
+    if (group.pinned) query.set('focusId', group.pinned);
     const page = await api(query.size ? url + '?' + query : url);
     if (!group.parent && !older) {
       canPost = page.canPost;
@@ -232,6 +240,7 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
       input.disabled = true;
       try {
         const page = await post(url, { text, parentId: draft.parentId });
+        active.pinned = null;
         render(active, page);
         if (active.parent) {
           const replies = active;
@@ -259,6 +268,22 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
       status.textContent = 'Загружаем сообщения…';
       await draft.sending;
       await load(threads);
+      if (focusReply && panel.open && panel.isConnected) {
+        const replies = parents.get(focusReply.question);
+        if (replies) {
+          await load(replies);
+          showReplies(replies, true);
+        }
+        focusReply = null;
+        if (!panel.open || !panel.isConnected) return;
+        const target = replies?.list.querySelector('.notice-target');
+        if (target) {
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ block: 'center' });
+          return;
+        }
+        status.textContent = 'Ответ уже недоступен.';
+      }
       if (panel.open && draft.parentId !== null) {
         form.scrollIntoView({ block: 'center' });
         return;

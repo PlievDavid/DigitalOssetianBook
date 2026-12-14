@@ -37,6 +37,8 @@ builder.Services.AddSingleton<CourseTheoryMediaStore>();
 builder.Services.AddScoped<ICourseLearningRepository, EfCourseLearningRepository>();
 builder.Services.AddScoped<ICourseDiscussionRepository, EfCourseDiscussionRepository>();
 builder.Services.AddScoped<CourseLearningService>();
+builder.Services.AddScoped<INotificationRepository, EfNotificationRepository>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<CourseAnalytics>();
 builder.Services.AddScoped<CurriculumService>();
 builder.Services.AddScoped<IProgressRepository, EfProgressRepository>();

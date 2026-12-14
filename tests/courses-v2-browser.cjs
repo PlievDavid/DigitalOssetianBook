@@ -61,6 +61,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
         && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
     }
+    await require('./course-notifications-browser.cjs')({ browser, base, login, api, fixture, check, out });
     await require('./course-discussion-browser.cjs')({ browser, base, login, api, fixture, check, out });
     const choiceContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const choicePage = await choiceContext.newPage();
