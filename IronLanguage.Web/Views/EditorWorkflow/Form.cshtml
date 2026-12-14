@@ -3,7 +3,7 @@
 @using System.Text.Json
 @using IronLanguage.Web.Services
 @{
-    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "video" => "Видеопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
     ViewData["Title"] = Model.ContentId is null ? $"Добавить: {title}" : $"Изменить: {title}";
     ViewData["PageClass"] = "editor-page";
     var action = Model.RevisionId is Guid revisionId ? $"/editor/revisions/{revisionId}/edit"
@@ -33,9 +33,27 @@
             <label>Пример на осетинском <textarea asp-for="Example" rows="3" data-ossetian></textarea></label>
             <label>Перевод примера на русский <textarea asp-for="ExampleRussian" rows="3"></textarea></label>
         }
-        else if (Model.Kind is "audio" or "translation")
+        else if (Model.Kind is "audio" or "video" or "translation")
         {
-            @if (Model.Kind == "audio")
+            @if (Model.Kind == "video")
+            {
+                var clip = CourseTheoryMediaStore.IsPuzzleVideo(Model.VideoFile) ? $"/api/v1/author/theory-media/{Model.VideoFile}" : null;
+                <div class="editor-audio-field" id="editor-video-field">
+                    <span class="editor-field-label">Видео на осетинском <span class="editor-required" aria-label="Обязательно">*</span></span>
+                    <span class="field-help" id="editor-video-help">Выберите видео, где слышна одна фраза. MP4 или WebM до 80 МБ.</span>
+                    <input type="hidden" asp-for="VideoFile" />
+                    <div class="editor-audio-actions">
+                        <label class="editor-file-button" for="editor-video">Выбрать видео</label>
+                        <input type="file" id="editor-video" class="editor-file-input" accept=".mp4,.webm,video/mp4,video/webm" aria-describedby="editor-video-help editor-video-status" />
+                        <button class="button secondary" type="button" id="editor-video-cancel" hidden>Отменить загрузку</button>
+                    </div>
+                    <progress id="editor-video-progress" max="100" aria-label="Загрузка видео" hidden></progress>
+                    <span id="editor-video-status" class="field-help" role="status"></span>
+                    <video id="editor-video-preview" class="puzzle-video" controls playsinline preload="metadata" hidden="@(clip is null)" src="@clip" aria-label="Видео к заданию"></video>
+                    <span asp-validation-for="VideoFile" class="form-error"></span>
+                </div>
+            }
+            @if (Model.Kind is "audio" or "video")
             {
                 <label>Перевод предложения <span class="field-help">Показывается ученику всегда, во время прохождения.</span><input asp-for="RussianPrompt" required /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
                 <label>Правильное предложение <span class="field-help">Введите предложение целиком. Слова разделятся по пробелам.</span><textarea asp-for="TokensText" rows="2" required data-ossetian></textarea><span asp-validation-for="TokensText" class="form-error"></span></label>
@@ -218,6 +236,7 @@
 }
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }
+    @if (Model.Kind == "video") { <script src="~/js/editor-video.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "book") { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/book-cover-builder.js" asp-append-version="true" defer></script> }
     @if (Model.Kind is "picture" or "book") { <script src="~/js/picture-crop.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "dialogue") { <script src="~/js/dialogue-builder.js" asp-append-version="true" defer></script> }

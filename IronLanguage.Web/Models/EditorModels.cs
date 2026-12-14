@@ -77,6 +77,7 @@ public sealed class EditorFormModel
     public string GroupingWordsText { get; set; } = "";
     public string? ExistingAudioPath { get; set; }
     public IFormFile? Audio { get; set; }
+    public string? VideoFile { get; set; }
 
     public static EditorFormModel FromPayload(string kind, string json, Guid? contentId = null, Guid? revisionId = null)
     {
@@ -87,11 +88,12 @@ public sealed class EditorFormModel
             var p = JsonSerializer.Deserialize<WordMaterial>(json, options)!;
             model.Ossetian = OssetianText.FixAe(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExampleRussian = p.ExampleRussian; model.ExistingAudioPath = p.AudioPath;
         }
-        else if (kind is "audio" or "translation")
+        else if (kind is "audio" or "video" or "translation")
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            if (kind == "audio") model.TokensText = OssetianText.FixAe(string.Join(' ', p.Tokens));
+            if (kind == "video") model.VideoFile = p.AudioPath;
+            if (kind is "audio" or "video") model.TokensText = OssetianText.FixAe(string.Join(' ', p.Tokens));
             else
             {
                 var remaining = p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)

@@ -165,7 +165,8 @@
 .audio-replace { border: 0; padding: 0; background: transparent; color: #315b78; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .editor-audio-field > :is(audio, fieldset) { width: 100%; min-width: 0; }
 .editor-audio-field [hidden] { display: none !important; }
-.editor-audio-field #audio-studio-status:empty { display: none; }
+.editor-audio-field #audio-studio-status:empty, #editor-video-status:empty { display: none; }
+#editor-video-status.form-error { width:100%; box-sizing:border-box; margin:0; padding:10px 12px; color:#8d2b1d; background:#fff1ec; border-radius:10px; line-height:1.45; scroll-margin-block:28px; }
 .editor-audio-field #audio-studio-status { margin: 0; }
 .editor-audio-field[data-recording="true"] #audio-studio-status { color: #a33426; font-variant-numeric: tabular-nums; }
 .editor-audio-trim { box-sizing: border-box; margin: 0; padding: 16px; border: 1px solid #cbd7d2; border-radius: 12px; background: #ffffffb3; }

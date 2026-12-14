@@ -313,6 +313,11 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
 .exercise-play-body h2 { margin: 18px 0 8px; font-size: clamp(25px, 3vw, 34px); }
 .exercise-play-body > p { color: #5e7086; line-height: 1.5; }
 #exercise-audio { width: 100%; margin: 20px 0 30px; }
+.puzzle-video { display: block; width: min(100%, 640px); max-width: 100%; max-height: min(44vh, 360px); margin: 14px auto; background: #17241f; border-radius: 12px; object-fit: contain; }
+.puzzle-video[hidden] { display: none; }
+.video-page .exercise-tiles-label { margin-top: 12px; }
+.video-page #exercise-options .word-tile.is-hint { outline: 3px solid #347356; outline-offset: 2px; background: #e5f4ce; color: #173c2e; }
+.video-page #exercise-options .word-tile.is-hint:focus-visible { box-shadow: inset 0 0 0 2px #173c2e; }
 .exercise-tiles-label { display: block; margin-top: 25px; color: #52657c; font-size: 14px; font-weight: 700; }
 #exercise-picked { min-height: 76px; margin-top: 8px; padding: 8px; border: 1px dashed #bccadb; border-radius: 10px; }
 #exercise-picked:empty::before { content: 'Нажмите на слова ниже'; align-self: center; padding-left: 9px; color: #8b98a9; font-size: 14px; }

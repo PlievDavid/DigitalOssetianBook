@@ -65,6 +65,10 @@ Check(Fingerprint(block) != Fingerprint(block with { RichText = formatting }),
 var photo = new CourseTheoryMedia(new string('a', 32) + ".png", "Подпись", "Описание");
 var otherPhoto = new CourseTheoryMedia(new string('b', 32) + ".jpg", Alt: "Второе изображение");
 var video = new CourseTheoryMedia(new string('c', 32) + ".mp4");
+Check(CourseTheoryMediaStore.IsPuzzleVideo(video.File) && CourseTheoryMediaStore.IsPuzzleVideo(new string('d', 32) + ".webm"),
+    "Видеопазл не принимает допустимое имя MP4 или WebM");
+Check(!CourseTheoryMediaStore.IsPuzzleVideo(photo.File) && !CourseTheoryMediaStore.IsPuzzleVideo("../" + video.File) &&
+    !CourseTheoryMediaStore.IsPuzzleVideo(null), "Видеопазл принимает картинку, внешний путь или пустое имя");
 CourseDraft WithTheory(CourseDraftBlock theory) => draft with { Modules = [module with {
     Lessons = [lesson with { Blocks = [theory] }]
 }] };
@@ -389,6 +393,14 @@ try
     Check(await runner.Retry(guestAudio.Id, audioBlock.Id, guestAttempt, null, guestOwner, ct), "Гостевая повторная попытка недоступна");
     Check((await runner.Answer(guestAudio.Id, audioBlock.Id, [2], null, guestOwner, ct))!.Correct && await runner.Advance(guestAudio.Id, audioBlock.Id, null, guestOwner, ct), "Гость не завершил повторную попытку");
     var materialEditor = new EfEditorRepository(db);
+    var clipFile = Guid.NewGuid().ToString("N") + ".webm";
+    var puzzle = new ExerciseMaterial("video", "Проверка", "Ӕ Б", ["Ӕ", "Б"], [], "", [], clipFile, [["В", "Г"], ["Д", "Е"]]);
+    var puzzleId = await materialEditor.Create("video", JsonSerializer.Serialize(puzzle, CourseAuthoringService.JsonOptions), ct, owner.Id);
+    var clipReferenced = false;
+    await foreach (var document in repo.MediaReferenceDocuments().WithCancellation(ct))
+        if (document.Contains(clipFile)) clipReferenced = true;
+    Check(clipReferenced, "Очистка хранилища не учитывает видео из черновика");
+    Check(await materialEditor.DeleteDraft("video", puzzleId, ct), "Черновик видеопазла не удаляется");
     var archivedBook = new Book { Title = "Проверка удаления из архива", Published = true, Archived = true,
         Chapters = [new BookChapter { Number = 1 }] };
     var protectedBook = new Book { Title = "Произведение с позицией чтения", Published = true, Archived = true };
@@ -766,6 +778,15 @@ try
         start.Environment["DataProtection__KeysDirectory"] = Path.GetFullPath(".run-local/course-v2-checks/keys");
         browserTheoryMedia = Directory.CreateTempSubdirectory("adam-course-theory-");
         start.Environment["CourseTheoryMedia__Root"] = browserTheoryMedia.FullName;
+        // A pre-validation draft and revision can both still reference an old, video-only clip.
+        using var clips = JsonDocument.Parse(await File.ReadAllTextAsync("tests/video-clips.json", ct));
+        var ownerMedia = browserTheoryMedia.CreateSubdirectory(owner.Id.ToString("N"));
+        await File.WriteAllBytesAsync(Path.Combine(ownerMedia.FullName, clipFile), clips.RootElement.GetProperty("videoOnlyWebm").GetBytesFromBase64(), ct);
+        var silentJson = JsonSerializer.Serialize(puzzle with { RussianPrompt = "Запись без звука" }, CourseAuthoringService.JsonOptions);
+        var silentDraft = await materialEditor.Create("video", silentJson, ct, owner.Id);
+        var silentPublished = await materialEditor.Create("video", silentJson, ct, owner.Id);
+        Check(await materialEditor.PublishDraft("video", silentPublished, owner.Id, ct), "Не создана старая версия видеопазла");
+        var silentRevision = await materialEditor.StartRevision("video", silentPublished, owner.Id, ct);
         site = Process.Start(start)!; site.OutputDataReceived += (_, _) => { }; site.ErrorDataReceived += (_, _) => { }; site.BeginOutputReadLine(); site.BeginErrorReadLine();
         using var http = new HttpClient(); var ready = false;
         for (var i = 0; i < 80; i++) { if (site.HasExited) throw new Exception("Тестовый сайт остановился"); try { ready = (await http.GetAsync(url + "/account/login")).IsSuccessStatusCode; if (ready) break; } catch (HttpRequestException) { } await Task.Delay(250); }
@@ -774,7 +795,7 @@ try
         try
         {
             var fallback = System.Net.WebUtility.HtmlDecode(await http.GetStringAsync(url + "/exercises", ct));
-            Check(fallback.Split("Количество заданий недоступно").Length == 10 && fallback.Contains("href=\"/grouping\""),
+            Check(fallback.Split("Количество заданий недоступно").Length == 11 && fallback.Contains("href=\"/grouping\"") && fallback.Contains("href=\"/video-puzzles\""),
                 "Сбой подсчёта скрыл ссылки или показал ложные нули");
         }
         finally
@@ -786,10 +807,15 @@ try
         browser.Environment["ADAM_COURSE_FIXTURE"] = JsonSerializer.Serialize(new { owner = owner.Email, learner = learner.Email, other = other.Email, password, phraseId = phrase.Id, tokens = LearningService.ParseTokens(phrase.TokensJson), expected = phrase.OssetianAnswer,
             legacySettingsId = legacySettings.Id,
             practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id, choiceBlockId = practiceBlocks.Single(x => x.Kind == "choice").Id, previewMatchingId = previewMatching, previewDialogueId = previewDialogue, previewGroupingId = previewGrouping, archiveBookId = archiveBrowserBook.Id,
+            silentDraft, silentPublished, silentRevision, clipFile,
             admin = browserAdmin.Email, phraseTitle = phrase.RussianPrompt, missingAudioId = audioExercise.Id, playableAudioId = playable.Id, audioPath = playable.AudioPath });
         using var process = Process.Start(browser)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync(); Console.Write(await output); Console.Error.Write(await error); Check(process.ExitCode == 0, "Браузерная проверка не прошла");
+        Check((await materialEditor.Material("video", silentDraft, ct)) is { Published: false } &&
+            (await materialEditor.Material("video", silentPublished, ct)) is { Published: true, Version: 1 } &&
+            (await materialEditor.Revision(silentRevision!.Value, ct)) is { Published: false },
+            "Заблокированная публикация изменила черновик или старую версию видеопазла");
         Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
             "Новое слово должно храниться в авторском регистре");
     }

@@ -308,7 +308,15 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
             materials is not null && (await materials.Access(block.Kind, materialId, ct))?.Blocked != true)
             exercise = storedExercise;
         if (exercise is null || exercise.Kind != block.Kind) throw new ArgumentException(unavailable);
-        CheckFile(exercise.AudioPath, $"Запись блока «{block.Title}»", required: exercise.Kind is "audio" or "listening");
+        if (exercise.Kind == "video")
+        {
+            if (theoryMedia is null || materials is null ||
+                await materials.Access("video", exercise.Id, ct) is not { OwnerId: Guid author, Blocked: false })
+                throw new ArgumentException($"Видео блока «{block.Title}» недоступно. Проверьте вложение видеопазла.");
+            if (await theoryMedia.PuzzleVideoError(author, exercise.AudioPath, ct) is { } problem)
+                throw new ArgumentException($"Видеопазл «{block.Title}»: {problem}");
+        }
+        else CheckFile(exercise.AudioPath, $"Запись блока «{block.Title}»", required: exercise.Kind is "audio" or "listening");
         return block with { PublishedExercise = exercise };
     }
 

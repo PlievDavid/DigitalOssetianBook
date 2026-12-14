@@ -89,7 +89,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             var word = await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.PersonalOwnerId == null, ct);
             return word is null ? null : new(kind, id, word.Published, word.Version, Capture(word));
         }
-        if (kind is "audio" or "translation" or "listening" or "choice")
+        if (kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await db.Exercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind, ct);
             return exercise is null ? null : new(kind, id, exercise.Published, exercise.Version, Capture(exercise));
@@ -143,7 +143,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             var word = new WordEntry { Ossetian = p.Ossetian, Russian = p.Russian, Example = p.Example, ExampleRussian = p.ExampleRussian, AudioPath = p.AudioPath };
             db.Words.Add(word); return await SaveNew(word.Id);
         }
-        if (kind is "audio" or "translation")
+        if (kind is "audio" or "video" or "translation")
         {
             var p = Parse<ExerciseMaterial>(payloadJson);
             var exercise = new Exercise { Kind = kind, RussianPrompt = p.RussianPrompt, OssetianAnswer = p.OssetianAnswer,
@@ -212,7 +212,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             if (word is null) return false;
             Apply(word, Parse<WordMaterial>(payloadJson));
         }
-        else if (kind is "audio" or "translation")
+        else if (kind is "audio" or "video" or "translation")
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind && !x.Published, ct);
             if (exercise is null) return false;
@@ -342,7 +342,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             if (word is null) return false;
             Apply(word, Parse<WordMaterial>(revision.PayloadJson)); word.Version++;
         }
-        else if (revision.Kind is "audio" or "translation")
+        else if (revision.Kind is "audio" or "video" or "translation")
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == revision.ContentId && x.Kind == revision.Kind && x.Published && x.Version == revision.BaseVersion, ct);
             if (exercise is null) return false;
@@ -419,7 +419,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             if (word is null) return false;
             db.Words.Remove(word);
         }
-        else if (kind is "audio" or "translation" or "listening" or "choice")
+        else if (kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind && !x.Published, ct);
             if (exercise is null) return false;
@@ -488,7 +488,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         {
             "word" => await db.Words.Where(x => x.Id == id && x.Published && x.Archived && x.DictionarySenseId == null).ExecuteDeleteAsync(ct),
             "book" => await db.Books.Where(x => x.Id == id && x.Published && x.Archived).ExecuteDeleteAsync(ct),
-            "audio" or "translation" or "listening" or "choice" => await db.Exercises.Where(x =>
+            "audio" or "video" or "translation" or "listening" or "choice" => await db.Exercises.Where(x =>
                 x.Id == id && x.Kind == kind && x.Published && x.Archived).ExecuteDeleteAsync(ct),
             "dialogue" => await db.Dialogues.Where(x => x.Id == id && x.Published && x.Archived).ExecuteDeleteAsync(ct),
             "matching" => await db.Matchings.Where(x => x.Id == id && x.Published && x.Archived).ExecuteDeleteAsync(ct),
@@ -508,7 +508,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     {
         var hasStoredProgress = kind switch
         {
-            "audio" or "translation" or "listening" or "choice" =>
+            "audio" or "video" or "translation" or "listening" or "choice" =>
                 await db.Attempts.AnyAsync(x => x.ExerciseId == id, ct)
                 || await db.ExerciseRewards.AnyAsync(x => x.ExerciseId == id, ct),
             "dialogue" => await db.DialogueSessions.AnyAsync(x => x.DialogueId == id, ct)
@@ -544,7 +544,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
 
         var referenceProperty = kind switch
         {
-            "audio" or "translation" or "listening" or "choice" => "exerciseId",
+            "audio" or "video" or "translation" or "listening" or "choice" => "exerciseId",
             "dialogue" => "dialogueId",
             "book" => "bookId",
             "word" => "wordId",
@@ -635,7 +635,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         if (kind == "word")
             return await db.Words.Where(x => x.Id == id && x.Published && x.DictionarySenseId == null && x.Archived != archived)
                 .ExecuteUpdateAsync(x => x.SetProperty(p => p.Archived, archived), ct) == 1;
-        if (kind is "audio" or "translation" or "listening" or "choice")
+        if (kind is "audio" or "video" or "translation" or "listening" or "choice")
             return await db.Exercises.Where(x => x.Id == id && x.Kind == kind && x.Published && x.Archived != archived)
                 .ExecuteUpdateAsync(x => x.SetProperty(p => p.Archived, archived), ct) == 1;
         if (kind == "book")
