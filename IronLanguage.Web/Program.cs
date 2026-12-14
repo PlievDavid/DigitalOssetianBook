@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using IronLanguage.Db;
 using IronLanguage.Web.Services;
+using IronLanguage.Web.Services.Mcp;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
@@ -104,6 +105,7 @@ var keysPath = builder.Configuration["DataProtection:KeysDirectory"] ?? Path.Com
 Directory.CreateDirectory(keysPath);
 builder.Services.AddDataProtection().SetApplicationName("Adam").PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
+builder.AddDraftMcp();
 var app = builder.Build();
 
 if (args.FirstOrDefault() == "course-media-cleanup")
@@ -242,11 +244,13 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseDraftMcp();
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthentication();
 
 app.UseAuthorization();
+if (app.Services.GetRequiredService<McpEndpoint>().Origin is not null) app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     await next();

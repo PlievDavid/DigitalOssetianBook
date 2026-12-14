@@ -48,6 +48,11 @@ public sealed class DictionaryForm
 
 public sealed class Exercise
 {
+    // Null on ordinary materials. The review nonce only leaves the server in the owner's preview form.
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? McpCreatorId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? McpReviewNonce { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public DateTimeOffset? McpReviewedAt { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Kind { get; set; } = ""; // audio, translation or listening
     public string RussianPrompt { get; set; } = "";
@@ -133,6 +138,7 @@ public sealed class ExerciseAttempt
 
 public sealed class ContentRevision
 {
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? McpReviewNonce { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Kind { get; set; } = "";
     public Guid ContentId { get; set; }

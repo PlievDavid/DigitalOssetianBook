@@ -6,6 +6,10 @@
         <span class="editor-eyebrow">Конструктор заданий</span>
         <h1>Что вы хотите добавить?</h1>
         <p>Выберите материал. Проверить и опубликовать его можно после сохранения черновика.</p>
+        @if (ViewData["CanConnectMcp"] is true)
+        {
+            <a class="button secondary" href="/editor/mcp">Подключение ИИ</a>
+        }
     </header>
     <div class="editor-choices">
         <a href="/editor/new/word"><span aria-hidden="true">Ӕ</span><strong>Слово</strong><small>Перевод, пример и запись</small></a>
@@ -33,7 +37,7 @@
         @foreach (var item in Model.Items.Where(x => !x.Published))
         {
             <article class="editor-item" data-kind="@item.Kind">
-                <div><span class="editor-item-type">@TypeName(item.Kind) · черновик</span><h3>@item.Title</h3></div>
+                <div><span class="editor-item-type">@TypeName(item.Kind) · @(item.FromMcp ? "ИИ · нужна проверка" : "черновик")</span><h3>@item.Title</h3></div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
                     <a class="editor-icon-button" href="/editor/draft/@item.Kind/@item.Id" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>
@@ -47,7 +51,7 @@
         @foreach (var item in Model.Items.Where(x => x.PendingRevisionId is not null))
         {
             <article class="editor-item" data-kind="@item.Kind">
-                <div><span class="editor-item-type">@TypeName(item.Kind) · новая версия</span><h3>@item.Title</h3></div>
+                <div><span class="editor-item-type">@TypeName(item.Kind) · новая версия@(item.FromMcp ? " · ИИ · нужна проверка" : "")</span><h3>@item.Title</h3></div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
                     <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/edit" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>

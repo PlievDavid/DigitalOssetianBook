@@ -175,7 +175,19 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         SetReturn(courseId, lessonId);
         var material = await editor.Material(kind, id, ct);
+        if (material?.McpCreatorId is Guid creator)
+        {
+            if (creator != User.UserId()) return NotFound();
+            SetMcpReview(material.McpReviewNonce);
+        }
         return material is null ? NotFound() : View("Preview", await PreviewModel(kind, id, null, material.Version, material.Published, false, material.PayloadJson, ct));
+    }
+
+    private void SetMcpReview(Guid? nonce)
+    {
+        ViewData["FromMcp"] = true;
+        ViewData["McpReviewNonce"] = nonce;
+        Response.Headers.CacheControl = "no-store";
     }
 
     [HttpGet("revisions/{id:guid}/preview")]
@@ -183,6 +195,11 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         SetReturn(courseId, lessonId);
         var revision = await editor.Revision(id, ct);
+        if (revision?.McpReviewNonce is Guid nonce)
+        {
+            if (revision.EditorId != User.UserId()) return NotFound();
+            SetMcpReview(nonce);
+        }
         return revision is null ? NotFound() : View("Preview", await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, revision.Published, revision.Published, revision.PayloadJson, ct));
     }
 
@@ -292,18 +309,25 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     [HttpPost("revisions/{id:guid}/publish"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> PublishRevision(Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> PublishRevision(Guid id, [FromForm] bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, [FromForm] Guid? mcpReviewNonce = null)
     {
         SetReturn(courseId, lessonId);
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
+        if (revision.McpReviewNonce is Guid nonce)
+        {
+            if (revision.EditorId != User.UserId()) return NotFound();
+            if (!confirmReviewed) return BadRequest("Подтвердите проверку текста, ответов и прав на публикацию.");
+            if (nonce != mcpReviewNonce) return Conflict("Откройте актуальный предпросмотр и проверьте новую версию.");
+            SetMcpReview(nonce);
+        }
         var model = await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, false, false, revision.PayloadJson, ct);
         if (!confirmReviewed) { model.Error = "Подтвердите проверку текста, перевода и прав на материал."; return View("Preview", model); }
         if (model.Book is not null && BookTranslationReview.HasWarnings(model.Book))
         { model.Error = "Сначала исправьте отмеченные строки перевода."; return View("Preview", model); }
         if (!PublishedLinksValid(revision.Kind, revision.PayloadJson, model.Words.Keys.ToHashSet()))
         { model.Error = "Сначала опубликуйте связанные слова."; return View("Preview", model); }
-        if (!await editor.PublishRevision(id))
+        if (!await editor.PublishRevision(id, ct, User.UserId(), mcpReviewNonce))
         { model.Error = "Материал уже изменился. Откройте его заново перед публикацией."; return View("Preview", model); }
         return Redirect($"/editor/{revision.Kind}/{revision.ContentId}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }

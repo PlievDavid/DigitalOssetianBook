@@ -172,7 +172,7 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
         return true;
     }
     public async Task AddWord(WordEntry word, CancellationToken ct = default) { db.Words.Add(word); await db.SaveChangesAsync(ct); }
-    public async Task<bool> PublishExercise(Guid id, CancellationToken ct = default) => await db.Exercises.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
+    public async Task<bool> PublishExercise(Guid id, CancellationToken ct = default) => await db.Exercises.Where(x => x.Id == id && !x.Published && x.McpCreatorId == null).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
     public async Task<bool> PublishBook(Guid id, CancellationToken ct = default) => await db.Books.Where(x => x.Id == id && !x.Published).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
     public async Task<bool> PublishWord(Guid id, CancellationToken ct = default) => await db.Words.Where(x => x.Id == id && !x.Published && x.PersonalOwnerId == null).ExecuteUpdateAsync(x => x.SetProperty(p => p.Published, true), ct) == 1;
 }
