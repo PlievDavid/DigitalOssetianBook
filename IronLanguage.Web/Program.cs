@@ -35,6 +35,7 @@ builder.Services.AddScoped<ILessonLibraryRepository, EfLessonLibraryRepository>(
 builder.Services.AddScoped<CourseAuthoringService>();
 builder.Services.AddSingleton<CourseTheoryMediaStore>();
 builder.Services.AddScoped<ICourseLearningRepository, EfCourseLearningRepository>();
+builder.Services.AddScoped<ICourseDiscussionRepository, EfCourseDiscussionRepository>();
 builder.Services.AddScoped<CourseLearningService>();
 builder.Services.AddScoped<CourseAnalytics>();
 builder.Services.AddScoped<CurriculumService>();

@@ -555,9 +555,20 @@ try
     Check(aged > 0 && report.GetProperty("started").GetInt32() == 1 && reportBlock.GetProperty("attempts").GetInt32() == 0,
         "Период отчёта включил старый ответ или исключил ученика");
     var administration = new EfCourseAdministrationRepository(db);
+    var discussions = new EfCourseDiscussionRepository(db);
+    var discussionRunner = new CourseLearningService(repo, lessons, progress, learning, guests, materialAccess);
+    var practiceThread = (await discussionRunner.Discussion(practiceSession.Id, practiceBlock, learner.Id, guestOwner, ct))!;
+    Check(await discussions.Post(practiceThread, "Ӕ и ӕ", ct), "Не удалось написать под заданием");
+    var discussionMaterial = practiceBlocks[0].MaterialId!.Value;
+    await db.CourseMaterialAccesses.Where(a => a.MaterialId == discussionMaterial).ExecuteUpdateAsync(s => s.SetProperty(a => a.Blocked, true), ct);
+    Check(await discussionRunner.Discussion(practiceSession.Id, practiceBlock, learner.Id, guestOwner, ct) is null,
+        "Открыто обсуждение заблокированного материала");
+    await db.CourseMaterialAccesses.Where(a => a.MaterialId == discussionMaterial).ExecuteUpdateAsync(s => s.SetProperty(a => a.Blocked, false), ct);
     Check(await administration.ChangeCourse(owner.Id, practiceCourse.Id, true, "Проверка блокировки", ct), "Курс не заблокирован");
     Check(await lessons.Version(practiceCourse.Id, learner.Id, ct) is null, "Записанный ученик видит заблокированный курс");
     Check(!await runner.Advance(practiceSession.Id, practiceBlocks[0].Id, learner.Id, guestOwner, ct), "Старая ссылка обошла блокировку курса");
+    Check(await discussionRunner.Discussion(practiceSession.Id, practiceBlock, learner.Id, guestOwner, ct) is null &&
+        !await discussions.Post(practiceThread, "После блокировки", ct), "Блокировка курса не закрыла обсуждение");
     Check(await administration.ChangeCourse(owner.Id, practiceCourse.Id, false, "Проверка разблокировки", ct), "Курс не разблокирован");
     var guestPractice = (await runner.Start(practiceCourse.Id, practiceLesson.Id, null, guestOwner, ct))!;
     var practiceVersion = (await lessons.Snapshot(practiceSession.VersionId, ct))!;
@@ -571,6 +582,8 @@ try
     Check(await repo.Delete(practiceCourse.Id, other.Id, 0, ct) is null, "Чужой автор удалил курс");
     Check(await repo.Delete(practiceCourse.Id, owner.Id, 1, ct) == false, "Устаревший черновик позволил удалить курс");
     Check(await lessons.Archive(practiceCourse.Id, owner.Id, ct) && await repo.Delete(practiceCourse.Id, owner.Id, 0, ct) == true, "Владелец не смог удалить архивный курс");
+    Check(!await db.CourseBlockComments.AnyAsync(c => c.CourseId == practiceCourse.Id, ct) &&
+        !await discussions.Post(practiceThread, "После удаления", ct), "Удаление курса оставило обсуждение");
     Check(await repo.Delete(practiceCourse.Id, owner.Id, 0, ct) is null, "Повторное удаление не распознано");
     Check(await runner.State(practiceSession.Id, learner.Id, guestOwner, ct) is null &&
         await runner.State(guestPractice.Id, null, guestOwner, ct) is null &&
@@ -618,6 +631,10 @@ try
     var previewLesson = (await runner.Start(orderedCourse.Id, lesson.Id, owner.Id, guestOwner, ct, orderedVersion))!;
     Check(await runner.State(previewLesson.Id, other.Id, guestOwner, ct) is null, "Предпросмотр доступен другому аккаунту с тем же гостевым cookie");
     Check(await runner.State(previewLesson.Id, null, guestOwner, ct) is null, "Предпросмотр доступен после выхода из аккаунта");
+    Check(await runner.Discussion(previewLesson.Id, block.Id, owner.Id, guestOwner, ct) is null,
+        "Предпросмотр публикации открыл настоящее обсуждение");
+    Check(await runner.Discussion(firstLesson.Id, following.Blocks[0].Id, learner.Id, guestOwner, ct) is null,
+        "Сессия разрешила обсуждение другого урока");
     Check(await runner.Advance(previewLesson.Id, block.Id, owner.Id, guestOwner, ct), "Предпросмотр не завершается");
     Check(await db.CourseLessonSessions.CountAsync() == sessionsBeforePreview, "Предпросмотр записал учебный прогресс");
     Check(await lessons.Archive(orderedCourse.Id, other.Id, ct) == false, "Чужой автор архивировал курс");
@@ -625,12 +642,25 @@ try
     Check(await repo.Enroll(orderedCourse.Id, other.Id, ct) is null, "Архивный курс принимает новых учеников");
     Check(await runner.Start(orderedCourse.Id, lesson.Id, null, Guid.NewGuid(), ct) is null, "Гость начал архивный курс");
     Check(await runner.Start(orderedCourse.Id, following.Id, learner.Id, guestOwner, ct) is not null, "Архив удалил доступ записанного ученика");
+    Check(await runner.Discussion(firstLesson.Id, block.Id, learner.Id, guestOwner, ct) is not null,
+        "Архив закрыл обсуждение записанному ученику");
     var evolving = await service.Create(owner.Id, draft, ct);
     await service.Publish(evolving.Id, owner.Id, 0, true, ct);
     var evolvingSession = (await runner.Start(evolving.Id, lesson.Id, learner.Id, guestOwner, ct))!;
     await runner.Advance(evolvingSession.Id, block.Id, learner.Id, guestOwner, ct);
     var guestEvolution = (await runner.Start(evolving.Id, lesson.Id, null, guestOwner, ct))!;
     await runner.Advance(guestEvolution.Id, block.Id, null, guestOwner, ct);
+    var thread = (await runner.Discussion(evolvingSession.Id, block.Id, learner.Id, guestOwner, ct))!;
+    Check(await runner.Discussion(evolvingSession.Id, block.Id, other.Id, guestOwner, ct) is null &&
+        await runner.Discussion(guestEvolution.Id, block.Id, null, Guid.NewGuid(), ct) is null, "Открыто обсуждение по чужой сессии");
+    Check(await discussions.Post(thread, "Вопрос про Ӕ", ct), "Ученик не может написать под теорией");
+    var guestThread = (await runner.Discussion(guestEvolution.Id, block.Id, null, guestOwner, ct))!;
+    var firstComment = (await discussions.Read(guestThread, null, ct)).Comments.Single();
+    Check(!firstComment.Mine && firstComment.Author == "Участник" && firstComment.Text == "Вопрос про Ӕ" &&
+        !await discussions.Post(guestThread, "От гостя", ct), "Права гостя или имя в обсуждении");
+    var sameBlockElsewhere = (await runner.Discussion(session.Id, block.Id, learner.Id, guestOwner, ct))!;
+    Check((await discussions.Read(sameBlockElsewhere, null, ct)).Comments.Length == 0 &&
+        !await discussions.DeleteOwn(sameBlockElsewhere, firstComment.Id, ct), "Одинаковые ID блоков разных курсов смешали обсуждения");
     var extra = new CourseDraftBlock(Guid.NewGuid(), "theory", "Добавленный блок", "Новый текст");
     var revised = draft with { Modules = [module with { Lessons = [lesson with { Blocks = [block, extra] }] }] };
     await service.Save(evolving.Id, owner.Id, 0, revised, ct);
@@ -642,6 +672,22 @@ try
     var lessonProgress = refreshed.GetProperty("lessons")[0];
     Check(lessonProgress.GetProperty("completedBlocks").GetInt32() == 1 && lessonProgress.GetProperty("totalBlocks").GetInt32() == 2,
         "Программа не показывает частичный прогресс после добавления блока");
+    Check(await runner.Discussion(evolvingSession.Id, block.Id, learner.Id, guestOwner, ct) is null &&
+        !await discussions.Post(thread, "Старая вкладка", ct), "Устаревшая сессия открыла обсуждение");
+    var newSessionId = refreshed.GetProperty("id").GetGuid();
+    var stableThread = (await runner.Discussion(newSessionId, block.Id, learner.Id, guestOwner, ct))!;
+    var otherThread = (await runner.Discussion(newSessionId, extra.Id, learner.Id, guestOwner, ct))!;
+    Check((await discussions.Read(stableThread, null, ct)).Comments.Single().Id == firstComment.Id &&
+        (await discussions.Read(otherThread, null, ct)).Comments.Length == 0, "После публикации обсуждение потеряно или смешалось с новым блоком");
+    for (var i = 0; i < 20; i++)
+        db.CourseBlockComments.Add(new() { CourseId = evolving.Id, BlockId = block.Id, UserId = owner.Id, Text = $"Ответ {i}" });
+    await db.SaveChangesAsync(ct);
+    var page = await discussions.Read(stableThread, null, ct);
+    var older = await discussions.Read(stableThread, page.Comments[^1].Id, ct);
+    Check(page.HasMore && page.Comments.Length == 20 && page.Comments.All(c => c.CourseAuthor && !c.Mine) &&
+        !older.HasMore && older.Comments.Single().Id == firstComment.Id, "Страницы обсуждения пропустили или повторили сообщения");
+    Check(!await discussions.DeleteOwn(stableThread, page.Comments[0].Id, ct) &&
+        await discussions.DeleteOwn(stableThread, firstComment.Id, ct), "Участник может удалить только своё сообщение");
     var refreshedGuest = JsonSerializer.SerializeToElement(await runner.State(guestEvolution.Id, null, guestOwner, ct), CourseAuthoringService.JsonOptions);
     Check(refreshedGuest.GetProperty("count").GetInt32() == 2 && refreshedGuest.GetProperty("steps")[0].GetProperty("completed").GetBoolean(), "Гостевая программа не обновилась");
     var altered = revised with { Modules = [module with { Lessons = [lesson with { Blocks = [block with { Text = "Изменённый текст" }, extra] }] }] };
@@ -672,6 +718,8 @@ try
             u.UserName = u.Email; u.NormalizedEmail = u.Email!.ToUpperInvariant(); u.NormalizedUserName = u.NormalizedEmail;
             u.PasswordHash = new PasswordHasher<UserAccount>().HashPassword(u, password); u.PublicName = "Проверка курсов";
         }
+        owner.PublicName = "Зарина";
+        learner.PublicName = "Сослан";
         var linkedSense = new DictionarySense
         {
             SourceRow = 345678, SourceColumn = 4, Ossetian = "дзурын",

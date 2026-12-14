@@ -649,6 +649,127 @@
     await import('/js/course-studio.js');
     return window.AdamCourseStudio({ root, api, post, node, append, link, button, actions, field, confirm, run, showError, notice, message, setDirty: value => dirty = value });
   }
+
+  function blockDiscussion(sessionId, blockId, courseId) {
+    // Bind requests to this block, not to the player's mutable state during navigation.
+    const url = '/course-sessions/' + sessionId + '/blocks/' + blockId + '/comments';
+    const panel = node('details', null, 'cv-discussion');
+    const summary = append(node('summary'), icon('M4 4h16v13H9l-5 4z M8 9h8 M8 13h5'),
+      node('span', 'Обсуждение блока'), icon('m6 9 6 6 6-6'));
+    const controls = node('div');
+    const status = node('p', '', 'cv-meta');
+    status.setAttribute('role', 'status');
+    const list = node('ol');
+    list.setAttribute('aria-label', 'Сообщения к блоку');
+    const more = button('Показать ещё', () => load(true));
+    more.hidden = true;
+    append(panel, summary, controls, status, list, more);
+
+    const form = node('form');
+    const input = node('textarea');
+    input.rows = 2;
+    input.placeholder = 'Напишите сообщение…';
+    input.setAttribute('aria-label', 'Ваше сообщение');
+    input.maxLength = 2000;
+    input.required = true;
+    input.dataset.ossetian = '';
+    const send = node('button', 'Отправить', 'button primary');
+    send.type = 'submit';
+    const hint = node('small', 'Имя и сообщение увидят все, кому доступен урок.', 'cv-meta');
+    hint.id = 'cv-discussion-visibility';
+    input.setAttribute('aria-describedby', hint.id);
+    append(form, input, send, hint);
+    const course = '/courses/' + courseId;
+    const signIn = window.AdamAuthenticated
+      ? link('Откройте курс из своего аккаунта, чтобы написать', course)
+      : link('Войдите, чтобы написать сообщение', '/account/login?returnUrl=' + encodeURIComponent(course));
+
+    let busy = false, before;
+    const sync = () => { send.disabled = busy || !input.value.trim(); };
+    input.addEventListener('input', sync);
+    async function request(task) {
+      if (busy) return;
+      busy = true;
+      more.disabled = true;
+      sync();
+      panel.setAttribute('aria-busy', 'true');
+      status.className = 'cv-meta';
+      status.textContent = '';
+      try { await task(); }
+      catch (error) {
+        status.className = 'cv-blocked-status';
+        status.textContent = error.status === 404 ? 'Обсуждение недоступно. Откройте урок заново.'
+          : error.status === 401 ? 'Войдите в аккаунт, чтобы написать сообщение.'
+          : error.status === 400 ? error.message : 'Не удалось обновить обсуждение. Попробуйте ещё раз.';
+      } finally {
+        busy = false;
+        more.disabled = false;
+        sync();
+        panel.removeAttribute('aria-busy');
+      }
+    }
+    function entry(message) {
+      const row = node('li');
+      const time = node('time', new Date(message.createdAt).toLocaleString('ru-RU', {
+        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      }));
+      time.dateTime = message.createdAt;
+      const name = node('strong', message.author);
+      const role = message.courseAuthor ? node('span', 'Автор курса', 'cv-discussion-author') : null;
+      const header = append(node('div', null, 'cv-discussion-meta'), name, role, time);
+      if (message.mine) {
+        const remove = button(null, async () => {
+          if (busy || !await confirm('Удалить сообщение?', 'Оно исчезнет из обсуждения для всех.', 'Удалить')) return;
+          await request(async () => {
+            await api(url + '/' + message.id, { method: 'DELETE' });
+            row.remove();
+            status.textContent = 'Сообщение удалено.';
+            if (panel.open) input.focus({ preventScroll: true });
+          });
+        }, 'cv-discussion-remove');
+        remove.setAttribute('aria-label', 'Удалить своё сообщение');
+        remove.title = 'Удалить своё сообщение';
+        remove.append(icon('M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7'));
+        header.append(remove);
+      }
+      return append(row, header, node('p', message.text));
+    }
+    function render(page, older = false) {
+      if (!older) list.replaceChildren();
+      list.append(...page.comments.map(entry));
+      before = page.comments.at(-1)?.id;
+      more.hidden = !page.hasMore;
+    }
+    function load(older = false) {
+      return request(async () => {
+        if (!older) { controls.replaceChildren(); list.replaceChildren(); more.hidden = true; }
+        status.textContent = 'Загружаем сообщения…';
+        const page = await api(older ? url + '?before=' + before : url);
+        if (!older) controls.replaceChildren(page.canPost ? form : signIn);
+        render(page, older);
+        status.textContent = list.childElementCount ? '' : 'Здесь пока нет сообщений.';
+      });
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      request(async () => {
+        input.disabled = true;
+        try {
+          render(await post(url, { text }));
+          input.value = '';
+          status.textContent = 'Сообщение отправлено.';
+        } finally {
+          input.disabled = false;
+          if (panel.open) input.focus({ preventScroll: true });
+        }
+      });
+    });
+    panel.addEventListener('toggle', () => { if (panel.open) load(); });
+    return panel;
+  }
+
   async function player(id) {
     await import('/js/course-rich-text.js');
     const { renderTheoryGallery } = await import('/js/course-theory-media.js');
@@ -679,6 +800,8 @@
         state = await api(`/course-sessions/${id}?block=${blockId}`);
       }
       const url = new URL(location.href); url.searchParams.delete('start'); blockId ? url.searchParams.set('block', blockId) : url.searchParams.delete('block'); history.replaceState(null, '', url); draw();
+      if (!state.preview && state.block && !state.block.unavailable)
+        area.append(blockDiscussion(id, state.block.id, state.courseId));
       if (updated) notice('Программа курса обновилась. Зачёт неизменённых блоков сохранён.');
       if (window.AdamAuthenticated && !state.preview && state.block && !state.block.unavailable)
         post(`/course-sessions/${id}/view`, { blockId: state.block.id }).catch(() => {});

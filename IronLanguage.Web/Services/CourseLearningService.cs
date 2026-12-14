@@ -496,6 +496,19 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         finally { entry.Gate.Release(); }
     }
 
+    public async Task<CourseDiscussion?> Discussion(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct)
+    {
+        if (await Find(id, user, owner, ct) is not { } found) return null;
+        // Previews (including historical publications) also use the guest store but never take part.
+        if (found.Temporary && guests.Find<GuestCourseSession>(owner, id)?.Value.Preview != false) return null;
+        var viewer = found.Temporary ? null : user;
+        var session = found.Session;
+        if ((await repository.Version(session.CourseId, viewer, ct))?.Id != session.VersionId) return null;
+        var block = Lesson(found.Version, session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
+        if (block is null || await Blocked(block, ct)) return null;
+        return new(session.CourseId, session.VersionId, blockId, viewer);
+    }
+
     public async Task<bool> ViewBlock(Guid id, Guid blockId, Guid user, Guid owner, CancellationToken ct)
     {
         if (await Find(id, user, owner, ct) is not { Temporary: false } found) return false;

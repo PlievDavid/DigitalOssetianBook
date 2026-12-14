@@ -43,6 +43,7 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     public DbSet<CourseMaterialAccess> CourseMaterialAccesses => Set<CourseMaterialAccess>();
     public DbSet<CoursePracticeRun> CoursePracticeRuns => Set<CoursePracticeRun>();
     public DbSet<CourseBlockActivity> CourseBlockActivities => Set<CourseBlockActivity>();
+    public DbSet<CourseBlockComment> CourseBlockComments => Set<CourseBlockComment>();
 
     public DbSet<AdminAudit> AdminAudits => Set<AdminAudit>();
     public DbSet<DailyMetric> DailyMetrics => Set<DailyMetric>();
@@ -67,6 +68,10 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<CourseMaterialAccess>().HasKey(x => new { x.Kind, x.MaterialId });
         model.Entity<CoursePracticeRun>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<CoursePracticeRun>().HasOne<CourseLessonSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<CourseBlockComment>().Property(x => x.Text).HasMaxLength(CourseBlockComment.MaxLength);
+        model.Entity<CourseBlockComment>().HasIndex(x => new { x.CourseId, x.BlockId, x.Id });
+        model.Entity<CourseBlockComment>().HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<CourseBlockComment>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseBlockActivity>().HasKey(x => new { x.UserId, x.VersionId, x.BlockId, x.Key });
         model.Entity<CourseBlockActivity>().HasIndex(x => new { x.CourseId, x.At });
         model.Entity<CourseBlockActivity>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);

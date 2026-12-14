@@ -6,7 +6,9 @@ const base = process.env.ADAM_TEST_URL;
 assert(base && new URL(base).hostname === '127.0.0.1');
 const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH, headless: true }
+    : { channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
   const draftMediaFiles = new Set();
   async function trackDraftAudio(page) {
@@ -59,6 +61,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
         && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
     }
+    await require('./course-discussion-browser.cjs')({ browser, base, login, api, fixture, check, out });
     const choiceContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const choicePage = await choiceContext.newPage();
     try {

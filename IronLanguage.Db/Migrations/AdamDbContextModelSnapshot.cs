@@ -301,6 +301,40 @@ namespace IronLanguage.Db.Migrations
                     b.ToTable("CourseBlockActivities");
                 });
 
+            modelBuilder.Entity("IronLanguage.Db.CourseBlockComment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CourseId", "BlockId", "Id");
+
+                    b.ToTable("CourseBlockComments");
+                });
+
             modelBuilder.Entity("IronLanguage.Db.CourseEnrollment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1563,6 +1597,21 @@ namespace IronLanguage.Db.Migrations
 
             modelBuilder.Entity("IronLanguage.Db.CourseBlockActivity", b =>
                 {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.CourseBlockComment", b =>
+                {
+                    b.HasOne("IronLanguage.Db.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("IronLanguage.Db.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("UserId")
