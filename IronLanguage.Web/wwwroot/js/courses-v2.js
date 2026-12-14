@@ -904,10 +904,12 @@
         const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
         if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
         await refresh(nextBlock, !nextBlock);
-        const heading = area.querySelector('h2');
-        if (heading) {
+        const destination = area.querySelector(':scope > .cv-player-card, :scope > .cv-empty');
+        const heading = destination?.querySelector('h2');
+        if (heading && destination !== card) {
           heading.tabIndex = -1;
-          heading.focus();
+          heading.focus({ preventScroll: true });
+          destination.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
       }), 'button primary');
       if (b.unavailable) {

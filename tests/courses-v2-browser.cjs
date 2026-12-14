@@ -851,6 +851,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       'Выравнивание блока не дошло до проигрывателя');
     await student.getByRole('button', { name: 'Продолжить', exact: true }).click();
     await student.getByRole('button', { name: 'Проверить ответ', exact: true }).waitFor();
+    check(await student.locator('.course-exercise-heading h2').evaluate(el => el === document.activeElement),
+      'После объяснения фокус не перешёл к заголовку упражнения');
     await student.locator('.cv-step').first().click();
     await student.locator('.cr-text').waitFor();
     check(await student.locator('.cv-step').first().evaluate(el => el.classList.contains('is-complete')), 'Пройденный квадрат не зелёный');
@@ -1089,7 +1091,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const nextLesson = {
       id: require('node:crypto').randomUUID(), title: 'Следующее занятие',
       blocks: ['Объяснение', 'Закрепление'].map(title => ({
-        id: require('node:crypto').randomUUID(), kind: 'theory', title, text: 'Текст проверки'
+        id: require('node:crypto').randomUUID(), kind: 'theory', title, text: 'Прочитайте пример и повторите его вслух.\n\n'.repeat(30)
       }))
     };
     nextDraft.description = 'Проверка переходов'; nextDraft.modules[0].lessons.push(nextLesson);
@@ -1100,8 +1102,19 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await contentsToggle.waitFor(); const firstSessionUrl = student.url();
     await contentsToggle.click(); await student.locator('.cv-drawer-lesson').filter({ hasText: nextLesson.title }).click();
     await student.getByRole('heading', { name: 'Следующее занятие', exact: true }).waitFor();
-    await student.getByRole('button', { name: 'Продолжить', exact: true }).click();
-    await student.getByRole('button', { name: 'Шаг 2: Закрепление, пройден', exact: true }).waitFor();
+    const continueTheory = student.getByRole('button', { name: 'Продолжить', exact: true });
+    for (const [width, height] of [[320, 568], [1440, 900], [390, 844]]) {
+      await student.setViewportSize({ width, height });
+      if (await student.locator('.cv-step[aria-current="step"]').textContent() === '2') await student.locator('.cv-step').first().click();
+      await student.getByRole('heading', { name: 'Объяснение', exact: true }).waitFor();
+      await continueTheory.scrollIntoViewIfNeeded();
+      if (width === 1440) await continueTheory.press('Enter'); else await continueTheory.click();
+      await student.getByRole('button', { name: 'Шаг 2: Закрепление, пройден', exact: true }).waitFor();
+      check(await student.getByRole('heading', { name: 'Закрепление', exact: true }).evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return document.activeElement === el && rect.top >= 0 && rect.bottom < innerHeight / 2;
+      }), 'После «Продолжить» начало следующего объяснения не в фокусе или вне экрана: ' + width);
+    }
     const completedSession = new URL(student.url()).pathname;
     await contentsToggle.click(); await student.waitForTimeout(350); check(await student.locator('.cv-course-drawer').evaluate(e => e.open), 'Панель свернулась сразу после открытия'); await student.locator('.cv-course-drawer').hover(); await student.mouse.move(student.viewportSize().width - 20, 300); await student.locator('.cv-course-drawer').waitFor({ state: 'hidden' }); check(true, 'Панель закрылась при уходе мыши'); await contentsToggle.click(); await student.keyboard.press('Escape'); await student.locator('.cv-course-drawer').waitFor({ state: 'hidden' }); check(await student.locator('.cv-course-drawer').evaluate(e => !e.open), 'Панель не закрывается Escape'); await contentsToggle.click(); await student.locator('.cv-drawer-lesson').first().click();
     await student.waitForURL(url => url.pathname === new URL(firstSessionUrl).pathname); check(true, 'Переход вернул сохранённую сессию');
