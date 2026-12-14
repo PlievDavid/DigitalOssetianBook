@@ -32,8 +32,18 @@
     position:fixed; z-index:65; inset:auto; margin:0; padding:10px 13px;
     box-sizing:border-box; width:max-content; max-width:min(20rem, calc(100vw - 24px));
     max-height:calc(100dvh - 16px); overflow:auto;
-    color:white; background:var(--theme-green); border:0; border-radius:10px;
-    box-shadow:0 6px 20px #101b3420; font:400 14px/1.5 var(--theme-font); text-align:left;
+    color:white; background:rgb(23 63 49 / 90%); border:0; border-radius:10px;
+    box-shadow:inset 0 0 0 1px rgb(255 255 255 / 16%), 0 3px 10px rgb(23 63 49 / 14%);
+    font:400 14px/1.5 var(--theme-font); text-align:left;
+}
+@supports (backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px)) {
+    .cv-help-tip {
+        background:color-mix(in srgb,var(--theme-green) 78%,transparent);
+        -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    }
+}
+@media (prefers-reduced-transparency:reduce) {
+    .cv-help-tip { background:var(--theme-green); }
 }
 @media (pointer:coarse) {
     .cv-help-group .cv-help-button { width:44px; min-height:44px; }
