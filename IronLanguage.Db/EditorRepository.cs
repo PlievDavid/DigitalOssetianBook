@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace IronLanguage.Db;
@@ -13,10 +14,12 @@ public sealed record ListeningMaterial(string Question, string[] Options, int Co
 public sealed record BookMaterial(string Title, string Description, MaterialChapter[] Chapters, string LiteraryTranslation = "",
     string Authors = "", string Difficulty = "", string? CoverImagePath = null,
     ReadingIllustration[]? Illustrations = null, bool TranslationReviewed = true, BookCoverDesign? CoverDesign = null);
-public sealed record DialogueCharacter(string Id, string Name, string Color);
+public sealed record DialogueCharacter(string Id, string Name, string Color,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Portrait = null);
 public sealed record DialogueLine(int Number, string CharacterId, string Text, string? AudioPath = null);
 public sealed record DialogueTurn(int LineNumber, string Kind, string[] References, string[] Options, int HintThreshold, bool Skippable);
-public sealed record DialogueMaterial(string Title, string Dialect, int Level, DialogueCharacter[] Characters, DialogueLine[] Lines, DialogueTurn[] Turns);
+public sealed record DialogueMaterial(string Title, string Dialect, int Level, DialogueCharacter[] Characters, DialogueLine[] Lines, DialogueTurn[] Turns,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DialogueCharacter? Player = null);
     public sealed record MatchingPair(string Left, string Right);
     public sealed record MatchingMaterial(string Title, MatchingPair[] Pairs, string[] Distractors, Guid[] WordIds);
     public sealed record PictureMaterial(string Title, string PicturePath, string Word, string Mode, string[] Distractors, Guid[] WordIds)

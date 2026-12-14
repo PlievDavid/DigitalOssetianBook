@@ -532,7 +532,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         else if (kind == "dialogue")
         {
             var (material, errors) = DialogueScript.Parse(model.DialogueTitle, model.Dialect, model.Level,
-                model.CharactersText, model.LinesText, model.TurnsText);
+                model.CharactersText, model.LinesText, model.TurnsText, model.DialogueFormat, model.ComicPlayerText);
             foreach (var error in errors) ModelState.AddModelError("", error);
             if (material is not null) payload = JsonSerializer.Serialize(material, JsonOptions);
         }
@@ -633,6 +633,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         else if (kind == "dialogue")
         {
             model.DialogueTitle = OssetianText.FixAe(model.DialogueTitle);
+            model.ComicPlayerText = OssetianText.FixAe(model.ComicPlayerText ?? "");
             model.CharactersText = OssetianText.FixAe(model.CharactersText);
             model.LinesText = OssetianText.FixAe(model.LinesText);
             model.TurnsText = OssetianText.FixAe(model.TurnsText);

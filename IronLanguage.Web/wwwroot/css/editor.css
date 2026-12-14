@@ -315,6 +315,15 @@
 .builder-character, .builder-line { padding: 18px; border: 1px solid var(--theme-border, #dfe5ee); border-radius: 12px; background: white; min-width: 0; overflow-wrap: anywhere; }
 .builder-character { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .builder-character > .builder-actions { margin-left: auto; }
+.builder-portrait { width: 56px; height: 56px; border-radius: 50%; background: var(--theme-sage, #eff2e8); }
+#character-portraits { padding: 0; margin: 18px 0 0; min-width: 0; border: 0; }
+#character-portraits legend { padding: 0; font-size: 15px; font-weight: 600; }
+.builder-portraits { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-top: 8px; }
+.editor-form .builder-portraits label { display: grid; position: relative; justify-items: center; gap: 4px; padding: 4px; border: 2px solid transparent; border-radius: 12px; cursor: pointer; background: var(--theme-sage, #eff2e8); font-size: 13px; overflow-wrap: anywhere; }
+.builder-portraits img { width: 100%; max-width: 68px; height: auto; }
+.builder-portraits input { position: absolute; top: 2px; left: 2px; }
+.builder-portraits label:has(input:checked) { border-color: var(--theme-green, #173f31); }
+.builder-portraits label:has(input:focus-visible) { outline: 2px solid #2474b8; outline-offset: 2px; }
 .builder-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: white; flex-shrink: 0; }
 .builder-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .builder-small-button { min-height: 36px; padding: 6px 10px; border: 1px solid var(--theme-border, #dfe5ee); border-radius: 8px; color: var(--theme-green, #173f31); background: white; font: inherit; cursor: pointer; }
