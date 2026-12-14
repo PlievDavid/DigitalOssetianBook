@@ -8,6 +8,17 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   const wrong = 'Фӕндараст';
   const option = (p, name) => p.locator('#dialog-options').getByRole('button', { name, exact: true });
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+  const atEnd = p => p.locator('#dialog-feed').evaluate(feed =>
+    feed.scrollHeight > feed.clientHeight && Math.abs(feed.scrollHeight - feed.clientHeight - feed.scrollTop) <= 1);
+  const frameVisible = (p, index) => p.locator('#dialog-feed .dialog-line').nth(index).evaluate(async frame => {
+    await Promise.all(frame.getAnimations().map(animation => animation.finished));
+    await new Promise(requestAnimationFrame);
+    const strip = frame.parentElement.getBoundingClientRect();
+    const box = frame.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    return box.top >= strip.top - 1 && box.bottom <= strip.bottom + 1 &&
+      [box.top + 2, box.bottom - 2].every(y => frame.contains(document.elementFromPoint(x, y)));
+  });
   const loaded = async p => p.waitForFunction(() => {
     const images = [...document.querySelectorAll('#dialog-play.is-comic img')];
     return images.length >= 4 && images.every(x => x.complete && x.naturalWidth > 0);
@@ -31,7 +42,7 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
 
   await page.setViewportSize({ width: 1264, height: 1100 });
   await student.setViewportSize({ width: 390, height: 876 });
-  await guestPage.setViewportSize({ width: 320, height: 820 });
+  await guestPage.setViewportSize({ width: 320, height: 568 });
   await page.goto(base + '/editor/new/dialogue');
   check(await page.locator('#DialogueFormat').inputValue() === 'chat', 'Формат новых диалогов изменился');
   await page.locator('#DialogueTitle').fill(title);
@@ -46,9 +57,16 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
     await page.locator('#character-name').fill(name);
     await page.locator('#save-character').click();
   }
+  // Four opening panels and four more after the answer both overflow the strip.
+  await newLine('Зарина', greeting);
+  await newLine('Сослан', 'Куыд дӕ?');
+  await newLine('Зарина', 'Бузныг!');
   await newLine('Зарина', title);
   await newLine('Ученик', 'choice', [wrong, greeting]);
   await newLine('Сослан', 'Куыд дӕ?');
+  await newLine('Зарина', 'Бузныг!');
+  await newLine('Сослан', 'Дӕхӕдӕг?');
+  await newLine('Зарина', 'Куыд дӕ?');
   await newLine('Ученик', 'free', [reply]);
   const cast = await page.locator('#CharactersText').inputValue();
   const turns = await page.locator('#TurnsText').inputValue();
@@ -85,20 +103,27 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
     start.data.comicCast.length === 3 && start.data.turn.kind === 'choice', 'Состав комикса или скрытие эталонов');
   const sessionUrl = '/dialogs/sessions/' + start.data.sessionId;
   check((await api(student, sessionUrl)).status === 404, 'Чужая гостевая сессия доступна ученику');
-  const noToken = await guestPage.request.post(base + '/api/v1' + sessionUrl + '/answer', { data: { turnId: 2, value: greeting } });
+  const noToken = await guestPage.request.post(base + '/api/v1' + sessionUrl + '/answer', { data: { turnId: start.data.turn.line, value: greeting } });
   check(noToken.status() === 400, 'Ответ комикса без CSRF принят');
-  await guestPage.goto(base + '/dialogs');
-  await guestPage.locator('#dialog-list .exercise-entry').filter({ hasText: 'КОМИКС' })
-    .getByRole('button', { name: title, exact: true }).first().click();
-  await loaded(guestPage);
-  check(await fits(guestPage) && await guestPage.locator('#dialog-input').isHidden(), 'Ошибка вёрстки хода выбора на 320 px');
-  await option(guestPage, greeting).press('Enter');
-  await guestPage.locator('#dialog-input').waitFor();
-  check(await fits(guestPage), 'Свободный ввод не помещается на 320 px');
-  await guestPage.locator('#dialog-input').fill(reply);
-  await guestPage.locator('#dialog-input').press('Enter');
-  await guestPage.locator('#dialog-summary').waitFor();
-  check(await guestPage.locator('#dialog-feed .dialog-line--student.is-right').count() === 2, 'Повтор или потеря ответов гостя');
+  for (const viewport of [{ width: 320, height: 568 }, { width: 1264, height: 920 }]) {
+    await guestPage.setViewportSize(viewport);
+    await guestPage.goto(base + '/dialogs');
+    await guestPage.locator('#dialog-list .exercise-entry').filter({ hasText: 'КОМИКС' })
+      .getByRole('button', { name: title, exact: true }).first().click();
+    await loaded(guestPage);
+    check(await fits(guestPage) && await guestPage.locator('#dialog-input').isHidden(), 'Ошибка вёрстки хода выбора');
+    check(await guestPage.locator('#dialog-feed').evaluate(feed => feed.scrollHeight > feed.clientHeight) &&
+      await frameVisible(guestPage, 0), 'Не виден первый кадр комикса: ' + viewport.width);
+    await option(guestPage, greeting).press('Enter');
+    await guestPage.locator('#dialog-input').waitFor();
+    check(await fits(guestPage), 'Свободный ввод не помещается на экране');
+    check(await frameVisible(guestPage, 5), 'Пропущена первая новая реплика: ' + viewport.width);
+    await guestPage.locator('#dialog-input').fill(reply);
+    await guestPage.locator('#dialog-input').press('Enter');
+    await guestPage.locator('#dialog-summary').waitFor();
+    check(await frameVisible(guestPage, -1), 'Не виден последний ответ ученика');
+    check(await guestPage.locator('#dialog-feed .dialog-line--student.is-right').count() === 2, 'Повтор или потеря ответов гостя');
+  }
 
   const block = { id: uuid(), kind: 'dialogue', materialId: id, title: 'Встреча', text: '' };
   const lesson = { id: uuid(), title: 'Знакомство', blocks: [block] };
@@ -115,12 +140,14 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   await option(student, greeting).click();
   await student.locator('#dialog-input').waitFor();
   await loaded(student);
-  check(await student.locator('#dialog-feed .dialog-name').allTextContents().then(names => names.join('/') === 'Зарина/Алан (вы)/Сослан'),
+  check(await student.locator('#dialog-feed .dialog-name').allTextContents().then(names => names.join('/') ===
+    'Зарина/Сослан/Зарина/Зарина/Алан (вы)/Сослан/Зарина/Сослан/Зарина'),
     'Потерян персонаж или перепутан порядок реплик');
   await student.reload();
   await student.locator('#dialog-input').waitFor();
   check(await student.locator('#dialog-feed .dialog-line--student').count() === 1 && await student.locator('#dialog-options').isHidden(),
     'Продолжение комикса сбросило ход');
+  check(await atEnd(student), 'При восстановлении комикса не видна последняя реплика');
   await student.locator('#dialog-input').fill(reply);
   await student.locator('#dialog-input').press('Enter');
   await student.locator('#dialog-summary').waitFor();
@@ -164,4 +191,14 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   await student.locator('#dialog-input').press('Enter');
   await student.locator('#dialog-summary').waitFor();
   check(await student.locator('#dialog-summary').innerText().then(s => s.includes('Ходов: 2, ошибок: 0')), 'Ошибочные итоги комикса');
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole('button', { name: 'Создать новую версию' }).click();
+  await page.locator('#DialogueFormat').selectOption('chat');
+  await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+  await option(page, greeting).waitFor();
+  check(await page.locator('#dialog-cast').isHidden() && await atEnd(page), 'Чат не открылся на последней реплике');
+  await option(page, greeting).click();
+  await page.locator('#dialog-input').waitFor();
+  check(await atEnd(page), 'Чат перестал следовать за последней репликой после ответа');
 };

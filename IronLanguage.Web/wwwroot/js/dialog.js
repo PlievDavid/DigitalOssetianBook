@@ -269,6 +269,7 @@
     const items = lines || [];
     const answerIndex = items.findIndex(line => line.side === "student");
     const follow = all || atLatest();
+    let firstReply;
     items.forEach((line, index) => {
       const isAnswer = !all && index === answerIndex;
       if (isAnswer && pendingRow) {
@@ -283,9 +284,27 @@
       const row = lineElement(line, isAnswer ? correct : null);
       if (!all) row.classList.add("dialog-line--new");
       feed.append(row);
+      if (line.side === "npc") firstReply ??= row;
     });
     if (answerIndex < 0) pendingRow?.remove();
-    if (follow) feed.scrollTop = feed.scrollHeight;
+    // A student line also records a skipped turn or a failed attempt.
+    if (!actors.size || (all && (answerIndex >= 0 || session.finished))) {
+      if (follow) feed.scrollTop = feed.scrollHeight;
+      return;
+    }
+    const frame = firstReply ?? feed.lastElementChild;
+    // Use layout offsets: new frames animate in with a vertical transform.
+    feed.scrollTop = frame ? frame.offsetTop - feed.firstElementChild.offsetTop : 0;
+    const turn = session.turn;
+    // Wait for the ӕ/Ӕ controls to settle, then keep the strip above the mobile navigation.
+    requestAnimationFrame(() => {
+      if (session?.turn !== turn || (busy && !session.finished) || !play.isConnected || events.signal.aborted) return;
+      if (turn?.kind === "free") input.focus({ preventScroll: true });
+      const controls = session.finished ? summaryBox : composer;
+      controls.scrollIntoView({ block: "nearest", behavior: "instant" });
+      // If the whole turn cannot fit, keep the first new panel rather than the last option.
+      if (firstReply) feed.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
   }
 
   function updateCounters() {
@@ -317,14 +336,6 @@
       input.value = ""; input.focus();
     }
     setBusy(false);
-    if (actors.size && previousLine !== undefined && previousLine !== turn.line) {
-      // The ӕ/Ӕ controls update their wrapper's visibility after this turn.
-      requestAnimationFrame(() => {
-        if (session?.turn !== turn || busy || !composer.isConnected) return;
-        if (!isChoice) input.focus({ preventScroll: true });
-        composer.scrollIntoView({ block: "nearest" });
-      });
-    }
   }
 
   function renderSummary() {

@@ -397,12 +397,13 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
 #dialog-play.is-comic .is-right .dialog-bubble { --paper: #e3f4ea; }
 #dialog-play.is-comic .is-wrong .dialog-bubble { --paper: #fbe7e2; }
 #dialog-play.is-comic .dialog-option { max-width: 100%; overflow-wrap: anywhere; }
+#dialog-play.is-comic :is(#dialog-composer, #dialog-summary) { scroll-margin-bottom: 16px; }
 @media (max-width: 600px) {
   .green-theme #dialog-play.is-comic { padding: 10px; }
   .dialog-cast { gap: 4px; }
   .dialog-cast > span { padding: 2px 5px 2px 2px; gap: 3px; font-size: 13px; }
   .dialog-cast img { width: 25px; height: 25px; }
-  #dialog-play.is-comic #dialog-composer { scroll-margin-bottom: calc(var(--theme-bottom-height, 68px) + 10px); }
+  #dialog-play.is-comic :is(#dialog-composer, #dialog-summary) { scroll-margin-bottom: calc(var(--theme-bottom-height, 68px) + 10px + env(safe-area-inset-bottom)); }
   #dialog-play.is-comic .dialog-bubble { padding: 9px 10px; margin-right: 8px; border-radius: 16px; }
   #dialog-play.is-comic .dialog-line--student .dialog-bubble { margin-left: 8px; }
   #dialog-play.is-comic .dialog-options { gap: 6px; }
