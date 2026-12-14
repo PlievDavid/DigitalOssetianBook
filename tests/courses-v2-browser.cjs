@@ -1314,6 +1314,77 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await studio.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
       await studio.locator('#exercise-result.is-correct').waitFor();
       check(true, 'Каждую фразу можно отдельно пройти в уроке');
+
+      // Размер следующего PATCH: как в редакторе, с обёрткой {stamp, draft}, а не длина JSON из БД.
+      const saved = (await api(page, courseUrl)).data;
+      const draft = JSON.parse(saved.draftJson);
+      const lesson = draft.modules[0].lessons[0];
+      const sample = lesson.blocks.slice();
+      let stamp = saved.draftStamp;
+      const patch = async () => {
+        const response = await api(page, courseUrl + '/draft', 'PATCH', { stamp, draft });
+        check(response.status === 200, 'Обычное сохранение рядом с лимитом: ' + response.status);
+        stamp = response.data.draftStamp;
+      };
+      // При первом подтверждении версия перейдёт с 9 на 10: дополнительный байт тоже нужен.
+      while (stamp < 8) await patch();
+      draft.description = 'Ӕӕ «Текст» "кавычки" \\ <>&+\n\t🙂\u2028';
+      const padding = Array.from({ length: 25 }, () => ({
+        ...sample[0], id: uuid(), kind: 'theory', materialId: null, text: 'Ӕ'.repeat(20_000)
+      }));
+      draft.modules[0].lessons.push({ ...lesson, id: uuid(), title: 'Теория', blocks: padding });
+      for (const target of [1_000_001, 1_000_000, 999_999]) {
+        padding.at(-1).text = '';
+        // Два уже созданных блока имеют те же поля и длины UUID, что и будущие.
+        lesson.blocks.push(...sample);
+        const remaining = target - Buffer.byteLength(JSON.stringify({ stamp: stamp + 2, draft }));
+        padding.at(-1).text = 'ӕ'.repeat(Math.floor(remaining / 2)) + 'x'.repeat(remaining % 2);
+        lesson.blocks.splice(-sample.length);
+        await patch();
+        const review = await api(page, endpoint, 'POST', { stamp, text });
+        const result = await api(page, endpoint, 'POST', { stamp, text, confirm: true });
+        if (target > 1_000_000) {
+          check(review.status === 400 && result.status === 400 && result.data.error.includes('автосохранения'),
+            'Импорт на один байт сверх лимита не отклонён до записи');
+          await studio.setViewportSize({ width: 320, height: 568 });
+          await studio.goto(base + courseUrl);
+          await studio.getByRole('button', { name: 'Добавить блок', exact: true }).click();
+          await studio.getByRole('button', { name: /Добавить список фраз/ }).click();
+          const source = text.replace('\t', ' | ');
+          await input.fill(source);
+          await preview.press('Enter');
+          const error = panel.getByRole('status').filter({ hasText: 'автосохранения' });
+          await error.waitFor();
+          for (const [width, height] of [[320, 568], [390, 844]]) {
+            await studio.setViewportSize({ width, height });
+            check(await error.evaluate(e => {
+              const d = e.closest('dialog'), field = d.querySelector('textarea');
+              const rect = e.getBoundingClientRect(), box = d.getBoundingClientRect();
+              return document.activeElement === e && field.getAttribute('aria-describedby') === e.id &&
+                field.getAttribute('aria-invalid') === 'true' && rect.top >= box.top && rect.bottom <= box.bottom &&
+                d.scrollWidth <= d.clientWidth + 1;
+            }), 'Ошибка размера недоступна на ширине ' + width);
+            check(await input.inputValue() === source && await apply.isDisabled(), 'Ввод потерян или подтверждение активно');
+            await panel.screenshot({ path: path.join(out, 'phrase-limit-' + width + '.png') });
+          }
+          await input.fill(source.split('\n')[0]);
+          await preview.click();
+          await panel.getByText('Заданий к добавлению: 1.').waitFor();
+          check(await apply.isEnabled() && !await input.getAttribute('aria-invalid'), 'Нельзя исправить список после ошибки размера');
+          await panel.getByRole('button', { name: 'Закрыть' }).click();
+          const unchanged = (await api(page, courseUrl)).data;
+          check(unchanged.draftStamp === stamp && unchanged.materials.length === sample.length &&
+            JSON.stringify(JSON.parse(unchanged.draftJson)) === JSON.stringify(draft), 'Часть большого пакета сохранилась');
+          continue;
+        }
+        check(review.status === 200 && result.status === 200, 'Допустимый пакет отклонён: ' + target);
+        lesson.blocks.push(...result.data.blocks);
+        stamp = result.data.draftStamp;
+        draft.title = draft.title === 'Осетинский язык' ? 'Осетинский Язык' : 'Осетинский язык';
+        const request = page.waitForRequest(r => r.method() === 'PATCH' && r.url().endsWith(courseUrl + '/draft'));
+        await patch();
+        check((await request).postDataBuffer().length === target, 'Размер PATCH в браузере отличается от ожидаемого');
+      }
       await studio.close();
     }
     const deleteBody = { stamp: withAudio.data.draftStamp };

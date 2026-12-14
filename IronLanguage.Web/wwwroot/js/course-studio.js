@@ -233,6 +233,7 @@ window.AdamCourseStudio = async function (ui) {
       d.classList.add('cs-phrase-batch');
       const endpoint = '/author/courses/' + id + '/lessons/' + lesson.id + '/phrase-batch';
       const status = node('p', '', 'cs-batch-status');
+      status.id = 'cs-batch-status';
       status.setAttribute('role', 'status');
       status.tabIndex = -1;
       const list = node('ol', null, 'cs-batch-preview');
@@ -251,6 +252,8 @@ window.AdamCourseStudio = async function (ui) {
         list.replaceChildren();
         status.textContent = '';
         status.classList.remove('cs-form-error');
+        input.removeAttribute('aria-describedby');
+        input.removeAttribute('aria-invalid');
         apply.disabled = true;
       }
       function busy(value) {
@@ -288,8 +291,10 @@ window.AdamCourseStudio = async function (ui) {
           reset();
           status.classList.add('cs-form-error');
           status.textContent = error.message;
+          input.setAttribute('aria-describedby', status.id);
+          if (error.status === 400) input.setAttribute('aria-invalid', 'true');
         } finally {
-          if (d.open) { busy(false); status.focus({ preventScroll: true }); }
+          if (d.open) { busy(false); status.focus({ preventScroll: !!reviewed }); }
         }
       }
 
