@@ -20,30 +20,41 @@ void Check(bool ok, string message)
     checks++;
 }
 
+static NpgsqlConnectionStringBuilder Target(string connection)
+{
+    var db = new NpgsqlConnectionStringBuilder(connection);
+    return new() { Host = db.Host, Port = db.Port, Database = db.Database, SearchPath = db.SearchPath };
+}
+
 async Task Run(string connection, string? command = null, string environment = "Development",
-    string? auto = null, bool ci = false, string? failure = null)
+    string? auto = null, bool ci = false, string? failure = null, string? approved = null)
 {
     var start = new ProcessStartInfo("dotnet")
     {
         WorkingDirectory = webRoot, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
     };
     start.ArgumentList.Add(dll);
-    if (command is not null) start.ArgumentList.Add(command);
+    if (command is not null)
+        foreach (var argument in command.Split(' ')) start.ArgumentList.Add(argument);
     start.Environment["ConnectionStrings__Adam"] = connection;
     start.Environment["DOTNET_ENVIRONMENT"] = start.Environment["ASPNETCORE_ENVIRONMENT"] = environment;
     start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
     start.Environment["DataProtection__KeysDirectory"] = Path.GetFullPath(".run-local/migration-checks/keys");
     start.Environment["Logging__LogLevel__Microsoft.Hosting.Lifetime"] = "Information";
-    if (auto is null) start.Environment.Remove("Database__AutoMigrate");
-    else start.Environment["Database__AutoMigrate"] = auto;
+    // Also mask the developer's User Secrets when simulating an unconfigured process.
+    start.Environment["Database__AutoMigrate"] = auto ?? "";
+    start.Environment["Database__AutoMigrateFor"] = approved ?? "";
     if (ci) start.Environment["CI"] = "true";
     else start.Environment.Remove("CI");
 
+    var reportedFailure = false;
     var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     using var process = Process.Start(start)!;
     process.OutputDataReceived += (_, e) =>
     {
         if (e.Data?.Contains("Now listening on:") == true) listening.TrySetResult();
+        // Dialogue/exercise seed commands report caught errors on standard output.
+        if (failure is not null && e.Data?.Contains(failure) == true) reportedFailure = true;
     };
     process.BeginOutputReadLine();
     var error = process.StandardError.ReadToEndAsync();
@@ -58,8 +69,8 @@ async Task Run(string connection, string? command = null, string environment = "
     }
     var stderr = await error;
     if (failure is not null)
-        Check(!listening.Task.IsCompleted && process.ExitCode != 0 && stderr.Contains(failure),
-            $"Запуск должен остановиться до HTTP: {failure}");
+        Check(!listening.Task.IsCompleted && process.ExitCode != 0 && (stderr.Contains(failure) || reportedFailure),
+            $"{command ?? "Запуск"}: ожидался отказ до HTTP ({failure})");
     else if (command is null) Check(listening.Task.IsCompleted, "Сайт не запустился");
     else Check(!listening.Task.IsCompleted && process.ExitCode == 0, $"Ошибка команды {command}");
 }
@@ -85,11 +96,10 @@ async Task InSchema(Func<AdamDbContext, string, Task> test)
 }
 
 await Run("", "--migrate-only", failure: "ConnectionStrings__Adam");
-await Run("Host=localhost", failure: "Host и Database");
-await Run("Host=remote.invalid;Database=test", failure: "локального PostgreSQL");
-await Run("Host=127.0.0.1,remote.invalid;Database=test", failure: "локального PostgreSQL");
+var unnamed = new NpgsqlConnectionStringBuilder(original.ConnectionString) { Database = null };
+await Run(unnamed.ConnectionString, "--migrate-only", failure: "Host и Database");
 var missing = new NpgsqlConnectionStringBuilder(original.ConnectionString) { Database = "missing_" + Guid.NewGuid().ToString("N") };
-await Run(missing.ConnectionString, failure: "3D000");
+await Run(missing.ConnectionString, approved: Target(missing.ConnectionString).ConnectionString, failure: "3D000");
 await InSchema(async (db, cs) =>
 {
     await Run(cs, "--migrate-only", environment: "Production", ci: true);
@@ -97,16 +107,38 @@ await InSchema(async (db, cs) =>
 });
 await InSchema(async (db, cs) =>
 {
-    await Run(cs, "migration-check");
-    await Run(cs, environment: "Production");
-    await Run(cs, auto: "false");
-    await Run(cs, ci: true);
-    await Run(cs, ci: true, auto: "true");
-    Check(!(await db.Database.GetAppliedMigrationsAsync()).Any(), "Проверка или отключённый запуск изменили схему");
-    await Task.WhenAll(Run(cs), Run(cs));
+    var approved = Target(cs).ConnectionString;
+    await Run(cs, "migration-check", approved: approved);
+    await Run(cs, auto: "true", failure: "Database__AutoMigrateFor");
+    await Run(cs, approved: "not-a-target", failure: "Database__AutoMigrateFor");
+    var multi = new NpgsqlConnectionStringBuilder(cs) { Host = "127.0.0.1,localhost" }.ConnectionString;
+    await Run(multi, approved: Target(multi).ConnectionString, failure: "Автомиграции не разрешены");
+    var options = new NpgsqlConnectionStringBuilder(cs) { Options = "-c statement_timeout=60000" }.ConnectionString;
+    await Run(options, approved: approved, failure: "Автомиграции не разрешены");
+    // The local endpoint may be a port forward. No permission is implied by loopback.
+    await Run(cs);
+    await Run(cs, environment: "Production", auto: "true", approved: approved);
+    await Run(cs, auto: "false", approved: approved);
+    await Run(cs, ci: true, auto: "true", approved: approved);
+    await Run(cs, "dictionary-import", approved: approved, failure: "актуальная схема");
+    foreach (var change in new Action<NpgsqlConnectionStringBuilder>[] {
+        x => x.Host = x.Host == "localhost" ? "127.0.0.1" : "localhost",
+        x => x.Port = x.Port == 5432 ? 5433 : 5432,
+        x => x.Database += "_other",
+        x => x.SearchPath = "public"
+    })
+    {
+        var other = Target(cs);
+        change(other);
+        await Run(cs, approved: other.ConnectionString, failure: "Автомиграции не разрешены");
+    }
+    Check(!(await db.Database.GetAppliedMigrationsAsync()).Any(), "Запуск без согласия на эту БД изменил схему");
+    await Task.WhenAll(Run(cs, approved: approved), Run(cs, approved: approved));
     Check(!(await db.Database.GetPendingMigrationsAsync()).Any(), "Параллельный первый запуск оставил миграции");
     await Run(cs, "--migrate-only", environment: "Production");
     Check(!await db.DictionarySenses.AnyAsync() && !await db.Exercises.AnyAsync(), "Импорт не должен запускаться автоматически");
+    await Run(cs, "dictionary-import");
+    Check(await db.DictionarySenses.AnyAsync(), "Явный импорт в актуальную схему не сработал");
 });
 await InSchema(async (db, cs) =>
 {
@@ -117,24 +149,31 @@ await InSchema(async (db, cs) =>
         INSERT INTO "Exercises" ("Id","Kind","RussianPrompt","OssetianAnswer","AlternativesJson","TokensJson","Explanation","Published","Version")
         VALUES ({id}, 'audio', '', '', '[]', '[]', '', FALSE, 1)
         """);
-    await Run(cs, failure: "AudioPuzzleSteps");
+    var approved = Target(cs).ConnectionString;
+    var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+    foreach (var command in new[] { "dictionary-import", "reading-seed", "reading-import --replace-library", "dialogue-import", "exercise-seed" })
+        await Run(cs, command, approved: approved, failure: "актуальная схема");
+    await Run(cs, approved: approved, failure: "AudioPuzzleSteps");
+    Check(history.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()), "Импорт или запуск изменил старую схему");
     Check(await db.Exercises.AnyAsync(x => x.Id == id), "Удалён старый аудиопазл");
     await db.Database.ExecuteSqlRawAsync("""UPDATE "Exercises" SET "Kind" = 'translation', "AlternativesJson" = '["а"]'""");
+    await Run(cs, "dictionary-import", failure: "актуальная схема");
     await Run(cs, "--migrate-only", failure: "ClearTranslationAlternatives");
+    Check(await db.Exercises.AnyAsync(x => x.Id == id && x.AlternativesJson != "[]"), "Импорт удалил альтернативы");
     await db.Database.ExecuteSqlRawAsync("""UPDATE "Exercises" SET "AlternativesJson" = '[]'""");
     await db.Database.ExecuteSqlInterpolatedAsync($"""
         INSERT INTO "ContentRevisions" ("Id","Kind","ContentId","Version","BaseVersion","PayloadJson","Published","EditorId","CreatedAt")
         VALUES ({Guid.NewGuid()}, 'audio', {Guid.NewGuid()}, 1, 0, '', FALSE, {Guid.NewGuid()}, now())
         """);
-    await Run(cs, auto: "true", environment: "Production", failure: "AudioPuzzleSteps");
+    await Run(cs, approved: approved, failure: "AudioPuzzleSteps");
     Check(await db.ContentRevisions.AnyAsync() && (await db.Database.GetPendingMigrationsAsync()).Contains("20261008090000_AudioPuzzleSteps"),
         "Блокировка должна срабатывать до изменения схемы или удаления версии");
     await db.Database.ExecuteSqlRawAsync("""UPDATE "ContentRevisions" SET "Kind" = 'translation' WHERE "Kind" = 'audio'""");
-    await Run(cs);
+    await Run(cs, approved: approved);
     Check(!(await db.Database.GetPendingMigrationsAsync()).Any() && await db.Exercises.AnyAsync(x => x.Id == id),
         "Не выполнено безопасное обновление существующей БД");
     await db.Exercises.Where(x => x.Id == id).ExecuteUpdateAsync(set => set.SetProperty(x => x.Kind, "audio"));
-    await Run(cs);
+    await Run(cs, approved: approved);
     Check(await db.Exercises.AnyAsync(x => x.Id == id && x.Kind == "audio"), "Повторный запуск затронул новый аудиопазл");
 });
 Console.WriteLine($"Проверок запуска и миграций: {checks}.");
