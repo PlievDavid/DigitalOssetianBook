@@ -41,7 +41,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     }
     const anonymous = await page.request.get(base + "/profile/avatar", { maxRedirects: 0 });
     check(anonymous.status() === 302, "Editor requires authentication.");
-    for (const query of ["Hair=unknown", "HairColor=%3Cscript%3E", "Gender=%3Csvg%3E", "Age=42", "emotion=99", "portrait=invalid", "animate=unknown"]) {
+    for (const query of ["Hair=unknown", "HairColor=%3Cscript%3E", "Gender=%3Csvg%3E", "Age=42", "emotion=99", "portrait=invalid", "animate=unknown", "idle=unknown"]) {
       const response = await page.request.get(base + "/avatars/render?" + query);
       check(response.status() === 400, "Renderer rejects unknown values: " + query);
     }
@@ -51,9 +51,17 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     const choose = id => p.locator('label[for="avatar-' + id + '"]').click();
     const isChosen = id => p.locator("#avatar-" + id).isChecked();
     const preview = p.locator("#avatar-preview-image");
-    check(await isChosen("Gender-neutral") && await isChosen("Age-classic"), "New profiles use the original body and neutral face.");
-    await p.locator("#avatar-Gender-neutral").focus();
-    await p.keyboard.press("ArrowRight");
+    const gender = p.locator('[data-group="Gender"]');
+    check(await p.locator("#avatar-gender-hint").isHidden() && await gender.locator("input").count() === 2 && !(await gender.locator(":checked").count()) && await isChosen("Age-classic"),
+      "Unconfigured avatars keep the original drawing until a choice, not a preselected gender.");
+    check(await gender.getByRole("radio", { name: "Он", exact: true }).count() === 1 &&
+      await gender.getByRole("radio", { name: "Она", exact: true }).count() === 1, "Only the two character choices are editable.");
+    await p.getByRole("button", { name: "Волосы", exact: true }).click();
+    await p.getByRole("button", { name: "Сохранить и продолжить", exact: true }).click();
+    check(await gender.getAttribute("aria-invalid") === "true" && await p.locator("#avatar-gender-hint").isVisible() && await p.evaluate(() => document.activeElement?.id === "avatar-Gender-male"),
+      "Save reveals and focuses the required radio group even from a hidden section.");
+    await p.locator("#avatar-Gender-female").focus();
+    await p.keyboard.press("ArrowLeft");
     check(await isChosen("Gender-male") && (await preview.getAttribute("src")).includes("Gender=male"), "Gender selection works with arrow keys.");
     await choose("Gender-female");
     await choose("Age-senior");
@@ -76,14 +84,14 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     await p.getByRole("button", { name: "Фон", exact: true }).click();
     const scene = p.locator(".avatar-preview-scene");
     const figure = p.locator("#avatar-preview-image");
-    const figureUrl = await figure.getAttribute("src");
+    const figureUrl = (await figure.getAttribute("src")).replace("&idle=true", "");
     const newScenes = ["lake", "forest", "sunset", "snow"];
     for (const background of newScenes) {
       await p.locator(`label[for="avatar-Background-${background}"]`).click();
       check((await scene.getAttribute("src")).includes("Background=" + background), "Live scene uses " + background);
-      check(await scene.getAttribute("src") === await p.locator(`label[for="avatar-Background-${background}"] img`).getAttribute("src"), "Scene and tile share the same illustration.");
+      check((await scene.getAttribute("src")).replace("&idle=true", "") === await p.locator(`label[for="avatar-Background-${background}"] img`).getAttribute("src"), "Scene and tile share the same illustration.");
     }
-    check(await figure.getAttribute("src") === figureUrl, "Changing a background doesn't reload the character.");
+    check((await figure.getAttribute("src")).replace("&idle=true", "") === figureUrl, "Changing a background doesn't reload the character.");
     check(await p.locator('input[name*="Pants"],input[name*="Shoes"]').count() === 0, "Lower clothes remain fixed.");
     await Promise.all([p.waitForURL(base + "/"), p.getByRole("button", { name: "Сохранить и продолжить", exact: true }).click()]);
     await p.goto(base + "/profile");
@@ -99,15 +107,25 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     check(await p.locator("#avatar-Hair-bob").isChecked(), "Reload restores choices from database.");
     check(await p.locator("#avatar-Background-snow").isChecked(), "Reload restores the background.");
     const token = await p.locator('#avatar-form input[name="__RequestVerificationToken"]').inputValue();
+    for (const extra of [{}, { "Options.Gender": "neutral" }]) {
+      const rejected = await p.request.post(base + "/profile/avatar", {
+        form: { __RequestVerificationToken: token, "Options.Hair": "short", ...extra }, maxRedirects: 0
+      });
+      const html = await rejected.text();
+      check(rejected.status() === 200 && await p.evaluate(markup => {
+        const doc = new DOMParser().parseFromString(markup, "text/html");
+        return doc.querySelector(".validation-summary-errors")?.textContent.includes("Выберите пол аватара");
+      }, html), "Save rejects missing and legacy neutral gender with an actionable message.");
+    }
     const noCsrf = await p.request.post(base + "/profile/avatar", { form: { "Options.Hair": "long" }, maxRedirects: 0 });
     check(noCsrf.status() === 400, "Saving requires CSRF token.");
     const invalid = await p.request.post(base + "/profile/avatar", {
-      form: { __RequestVerificationToken: token, "Options.HairColor": "#fff;script", "Options.Hair": "long" }, maxRedirects: 0
+      form: { __RequestVerificationToken: token, "Options.Gender": "female", "Options.HairColor": "#fff;script", "Options.Hair": "long" }, maxRedirects: 0
     });
     check(invalid.status() === 200 && (await invalid.text()).includes("validation-summary-errors"), "Invalid details return a safe editor with validation.");
     for (const [key, value] of [["Gender", "<svg>"], ["Age", "40"]]) {
       const rejected = await p.request.post(base + "/profile/avatar", {
-        form: { __RequestVerificationToken: token, ["Options." + key]: value }, maxRedirects: 0
+        form: { __RequestVerificationToken: token, "Options.Gender": "female", ["Options." + key]: value }, maxRedirects: 0
       });
       check(rejected.status() === 200 && (await rejected.text()).includes("validation-summary-errors"), "Reject invalid " + key);
     }
@@ -124,7 +142,15 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     await other.getByRole("link", { name: "Пропустить →", exact: true }).click();
     await other.goto(base + "/profile/avatar");
     check(await other.locator("#avatar-Hair-waves").isChecked(), "Skipping leaves default avatar; accounts are isolated.");
-    check(await other.locator("#avatar-Gender-neutral").isChecked() && await other.locator("#avatar-Age-classic").isChecked(), "Skipping does not set a gender or an age.");
+    check(!(await other.locator('[data-group="Gender"] input:checked').count()) && await other.locator("#avatar-Age-classic").isChecked(), "Skipping does not set a gender or an age.");
+    const legacy = await browser.newContext({ javaScriptEnabled: false, storageState: await second.storageState() });
+    const simple = await legacy.newPage();
+    await simple.goto(base + "/profile/avatar");
+    check(await simple.evaluate(() => !document.getElementById("avatar-form").checkValidity()), "No-JS form requires a choice.");
+    await simple.locator('label[for="avatar-Gender-female"]').click();
+    check(await simple.evaluate(() => document.getElementById("avatar-form").checkValidity()), "Age remains optional.");
+    await Promise.all([simple.waitForURL("**/profile"), simple.getByRole("button", { name: "Сохранить аватар", exact: true }).click()]);
+    await legacy.close();
     await second.close();
     // Capture real, touch-operated editors as well as a desktop view.
     await p.locator("#avatar-panel-look img").evaluateAll(images => Promise.all(images.map(img => img.decode())));
@@ -162,8 +188,12 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       }), "Mobile navigation does not cover the save action at " + width);
       const wave = mobile.getByRole("button", { name: "Помахать" });
       check(await wave.evaluate(el => el.getBoundingClientRect().height >= 44), "Wave touch target at " + width);
+      await mobile.locator(".avatar-preview").evaluate(el => el.scrollIntoView({ block: "start" }));
+      await mobile.waitForFunction(() => document.getElementById("avatar-preview-image").src.includes("idle=true"));
+      check(await mobile.locator("img[src*='idle=true']:not(#avatar-preview-image):not(.avatar-preview-scene)").count() === 0,
+        "Idle only reaches the large preview at " + width);
       await wave.tap();
-      check((await figure.getAttribute("src")).includes("emotion=Wave") &&
+      check(!(await figure.getAttribute("src")).includes("idle=true") && (await figure.getAttribute("src")).includes("emotion=Wave") &&
         await figure.evaluate(img => img.getBoundingClientRect().top >= 0 && img.getBoundingClientRect().bottom <= innerHeight),
         "The wave is visible at " + width);
       await mobile.locator("#avatar-wink").tap();
@@ -172,6 +202,9 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       await mobile.locator("#avatar-wink").waitFor({ state: "hidden" });
       check(await wave.isHidden() && await mobile.locator("#avatar-random").isVisible() && await look.isVisible(), "Reduced motion leaves all customization controls available at " + width);
       await mobile.emulateMedia({ reducedMotion: "no-preference" });
+      await mobile.locator(".avatar-emotions").evaluate(el => el.scrollIntoView({ block: "end" }));
+      await mobile.waitForTimeout(4500);
+      check(await mobile.locator("img[src*='idle=true']").count() === 0, "Offscreen preview stays inactive at " + width);
     }
     await phone.close();
     await p.getByRole("button", { name: "Фон", exact: true }).click();
@@ -196,6 +229,17 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     });
     check(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "No horizontal overflow with enlarged text.");
     await p.goto(base + "/profile/avatar");
+    await p.setViewportSize({ width: 1440, height: 1000 });
+    await p.waitForTimeout(1000);
+    check(await preview.evaluate(img => img.src.includes("idle=true")) && !await scene.evaluate(img => img.src.includes("idle=true")),
+      "Breathing starts in the first second, not the landscape.");
+    await p.waitForFunction(() => document.querySelector(".avatar-preview-scene").src.includes("idle=true"));
+    check(await scene.evaluate(img => img.src.includes("idle=true")), "The scene wakes later than the visible avatar.");
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.waitForFunction(() => !document.querySelector("img[src*='idle=true']"));
+    await p.waitForTimeout(4400);
+    check(await p.locator("img[src*='idle=true']").count() === 0, "Reduced motion cancels current and future idle.");
+    await p.emulateMedia({ reducedMotion: "no-preference" });
     const supportive = p.locator('[data-avatar-preview-emotion="Supportive"]');
     const play = p.getByRole("button", { name: "Оживить: Поддержка" });
     await play.focus();
@@ -210,7 +254,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     check((await preview.getAttribute("src")).includes("emotion=Wave"), "Space triggers a full-body greeting.");
     await p.waitForFunction(() => {
       const img = document.querySelector("#avatar-preview-image");
-      return img.getAttribute("src") === img.dataset.avatarUrl;
+      return img.getAttribute("src").replace("&idle=true", "") === img.dataset.avatarUrl;
     }, null, { timeout: 6000 });
     check((await preview.getAttribute("src")).includes("emotion=Neutral"), "Gesture returns to neutral.");
     await p.locator("#avatar-wink").click();

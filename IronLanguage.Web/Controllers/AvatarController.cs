@@ -17,6 +17,8 @@ public sealed class AvatarController(IAccountRepository accounts, AvatarService 
     [Authorize, HttpPost("/profile/avatar"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(AvatarEditorModel model, CancellationToken ct)
     {
+        if (model.Options?.Gender is not ("male" or "female"))
+            ModelState.AddModelError("Options.Gender", "Выберите пол аватара: «Он» или «Она».");
         if (!ModelState.IsValid)
         {
             model.Options = model.Options?.Sanitize() ?? new();
@@ -30,12 +32,12 @@ public sealed class AvatarController(IAccountRepository accounts, AvatarService 
 
     // Only catalog keys are accepted; no user IDs, uploaded SVG or arbitrary CSS enter the renderer.
     [HttpGet("/avatars/render"), ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Any)]
-    public IActionResult Render([FromQuery] AvatarOptions options, AvatarEmotion emotion = AvatarEmotion.Neutral, bool portrait = false, bool sceneOnly = false, bool animate = false)
+    public IActionResult Render([FromQuery] AvatarOptions options, AvatarEmotion emotion = AvatarEmotion.Neutral, bool portrait = false, bool sceneOnly = false, bool animate = false, bool idle = false)
     {
         if (!ModelState.IsValid || !Enum.IsDefined(emotion)) return BadRequest();
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-        var svg = sceneOnly ? AvatarRenderer.SceneSvg(options.Background) : AvatarRenderer.Svg(options, emotion, portrait, animate);
+        var svg = sceneOnly ? AvatarRenderer.SceneSvg(options.Background, idle) : AvatarRenderer.Svg(options, emotion, portrait, animate, idle);
         return Content(svg, "image/svg+xml; charset=utf-8");
     }
 }

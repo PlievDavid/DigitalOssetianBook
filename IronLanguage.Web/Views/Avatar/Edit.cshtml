@@ -53,14 +53,22 @@
                     <section class="avatar-panel" id="avatar-panel-@category.Id" aria-label="@category.Label">
                         @foreach (var group in category.Groups)
                         {
-                            <fieldset class="avatar-group" data-group="@group.Property">
-                                <legend>@group.Label</legend>
+                            var gender = group.Property == nameof(AvatarOptions.Gender);
+                            <fieldset class="avatar-group" data-group="@group.Property" role="@(gender ? "radiogroup" : null)" aria-required="@(gender ? "true" : null)" aria-describedby="@(gender ? "avatar-gender-hint" : null)">
+                                <legend>
+                                    @group.Label
+                                    @if (gender) { <span class="avatar-required" aria-hidden="true">*</span> }
+                                </legend>
+                                @if (gender)
+                                {
+                                    <p class="avatar-gender-hint" id="avatar-gender-hint" role="alert" hidden>Выберите пол аватара: «Он» или «Она».</p>
+                                }
                                 <div class="@(group.IsColor ? "avatar-swatches" : "avatar-choices")">
-                                    @foreach (var choice in group.Choices)
+                                    @foreach (var choice in group.EditorChoices)
                                     {
                                         var id = $"avatar-{group.Property}-{choice.Id}";
                                         <label class="avatar-choice @(group.IsColor ? "avatar-swatch" : "")" for="@id">
-                                            <input type="radio" id="@id" name="Options.@group.Property" value="@choice.Id" checked="@(Model.Options.Get(group.Property) == choice.Id)" data-avatar-property="@group.Property" />
+                                            <input type="radio" id="@id" name="Options.@group.Property" value="@choice.Id" checked="@(Model.Options.Get(group.Property) == choice.Id)" required="@gender" data-avatar-property="@group.Property" />
                                             @if (group.Property == nameof(AvatarOptions.Background))
                                             {
                                                 <img class="avatar-scene-thumbnail @(choice.Id == "plain" ? "avatar-scene-transparent" : "")" src="@AvatarRenderer.SceneUrl(choice.Id)" alt="" width="160" height="100" loading="lazy" />

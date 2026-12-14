@@ -9,15 +9,38 @@ internal sealed class AvatarGeometry(AvatarOptions o)
 {
     private readonly double height = o.Age switch { "child" => .74, "adult" => 1.04, "senior" => .96, _ => 1 };
     private readonly double shoulders = (o.Age switch { "child" => .87, "adult" => 1.07, "senior" => 1.03, _ => 1 })
-        * (o.Gender switch { "male" => 1.08, "female" => .96, _ => 1 });
+        * ((o.Age, o.Gender) switch
+        {
+            ("child", "male") => 1.035, ("child", "female") => .975,
+            (_, "male") => 1.09, (_, "female") => .94, _ => 1
+        });
     private readonly double head = o.Age switch { "child" => 1.05, "adult" => .87, "senior" => .91, _ => 1 };
-    private readonly double headWidth = o.Gender switch { "male" => 1.05, "female" => .97, _ => 1 };
+    private readonly double headWidth = (o.Age, o.Gender) switch
+    {
+        ("child", "male") => 1.025, ("child", "female") => .99,
+        (_, "male") => 1.06, (_, "female") => .96, _ => 1
+    };
 
     private double Chin => 495 - 289 * height;
     public string Body => Invariant($"translate(160 495) scale({shoulders:0.######} {height:0.###}) translate(-160 -495)");
     // The spine owns both halves of the head. Undo the torso's non-uniform scale locally.
     public string Head => Invariant($"translate(160 206) scale({head * headWidth / shoulders:0.######} {head / height:0.######}) translate(-160 -206)");
     public string Portrait => Invariant($"{160 - 120 * head:0.###} {Chin - 194 * head:0.###} {240 * head:0.###} {240 * head:0.###}");
+
+    // Change the cut, not the garment, palette or joint anchors. A child keeps a softer silhouette.
+    public string Torso => (o.Age, o.Gender) switch
+    {
+        (not "child", "male") => "M139 220Q112 218 105 232L109 280L115 322L116 340Q160 350 205 340L206 322L211 283L215 232Q206 218 179 220Q160 235 139 220Z",
+        (not "child", "female") => "M139 220Q119 222 113 238Q113 262 118 282Q120 303 108 326L112 340Q160 352 208 340L212 326Q200 303 202 282Q207 262 207 238Q201 222 179 220Q160 235 139 220Z",
+        _ => "M139 220q-19 0-29 14l-2 90 8 16q43 12 89 0l7-18-5-83q-7-17-29-19-19 13-39 0Z"
+    };
+
+    public string Neck => (o.Age, o.Gender) switch
+    {
+        (not "child", "male") => "translate(160 0) scale(1.13 1) translate(-160 0)",
+        (not "child", "female") => "translate(160 0) scale(.84 1) translate(-160 0)",
+        _ => "translate(0 0)"
+    };
 
     public string Face()
     {
@@ -30,15 +53,23 @@ internal sealed class AvatarGeometry(AvatarOptions o)
             };
 
         var width = o.Face switch { "round" => 52, "angular" => 51, _ => 49 };
-        var jaw = (o.Gender switch { "male" => 38, "female" => 24, _ => 31 })
-            + (o.Age switch { "child" => 4, "senior" => 2, _ => 0 });
-        var chin = o.Gender switch { "male" => 18, "female" => 6, _ => 12 };
+        var jaw = (o.Age, o.Gender) switch
+        {
+            ("child", "male") => 39, ("child", "female") => 32, ("child", _) => 35,
+            (_, "male") => 41, (_, "female") => 25, _ => 31
+        };
+        var chin = (o.Age, o.Gender) switch
+        {
+            ("child", "male") => 16, ("child", "female") => 10,
+            (_, "male") => 21, (_, "female") => 9, _ => 12
+        };
         var left = 160 - width;
         var right = 160 + width;
         var outline = $"M{left} 105Q{left} 58 160 58T{right} 105V145";
         return outline + (o.Face switch
         {
             "round" => $"C{right} 188 {160 + jaw} 208 160 208S{left} 188 {left} 145Z",
+            "oval" when o.Gender == "male" && o.Age != "child" => $"Q{right} 173 201 187Q199 195 181 204Q160 214 139 204Q121 195 119 187Q{left} 173 {left} 145Z",
             "angular" => $"L{right - 3} 168L{160 + jaw} 193L{160 + chin} 206Q160 211 {160 - chin} 206L{160 - jaw} 193L{left + 3} 168Z",
             _ => $"C{right} 178 {160 + jaw} 192 {160 + chin} 204Q160 213 {160 - chin} 204C{160 - jaw} 192 {left} 178 {left} 145Z"
         });

@@ -1,65 +1,120 @@
+using System.Text;
 using IronLanguage.Web.Models;
+using static System.FormattableString;
 
 namespace IronLanguage.Web.Services;
 
-// Draw from the wrist (0,0), along the local +Y axis. The other hand uses the mirrored
-// shoulder frame. The first six units of every palm tuck into the cuff even at full flexion.
+// In the wrist frame +Y follows the fingers. The opposite arm mirrors this entire chain,
+// including the thumb. No silhouette swaps: even the return uses the same finger bones.
 internal static class AvatarHands
 {
-    private const string Relaxed = """
-        <path d="M-6-5L-7 4Q-9 10-7 16L-5 24C-4 27-1 26-1 24Q1 28 3 25Q6 26 7 22L8 16C11 18 13 16 11 12L7 5L6-5Z"/>
-        <path d="M-1 24l-2-8m6 9-2-9m6 6-2-7m3 1-3-7" fill="none" stroke-opacity=".23"/>
-        """;
-    // Matching path commands let the four fingers extend while the thumb swings clear.
-    // The compressed fallback keeps the gesture legible in engines without CSS path morphing.
-    private const string Tucked = "M-6-5L-7 4Q-8 9-7 15L-6 22C-6 25-4 26-3 23L-3.5 16L-2 24C-2 27 1 27 1 24L0 16L2 24C2 27 5 26 5 23L4 16L6 22C7 24 9 23 8 20L7 15Q6 10 6 10L8 16C10 19 13 16 11 12L7 5Q6 3 6-5Z";
-    private const string Spread = "M-6-5L-8 5Q-11 9-11 15L-15 24C-16 27-13 29-11 26L-6 18L-9 31C-10 35-5 36-4 32L-1 20L-1 35C-1 39 4 39 4 35L4 20L8 32C9 35 13 34 12 30L10 19Q9 15 11 14L17 18C21 20 23 16 20 13L12 6Q7 3 6-5Z";
-    private const string Open = $"""
-        <path class="fingers" d="{Spread}"/>
-        <path d="M10 14q-7 1-8-6m-10 6q4 4 11 2M-3 3q4 2 7 0" fill="none" stroke-opacity=".24" stroke-width="1.2"/>
-        """;
-    private const string Thumb = """
-        <path d="M-6-5L-8 3Q-12 5-11 9L-10 19Q-10 23-5 23H0L1 32C2 38 8 37 8 31L9 22Q14 15 12 9L7 4L6-5Z"/>
-        <path d="M-9 5H0C5 5 5 10 1 11H-8M-10 11H1Q6 14 2 17H-9M-9 17H1Q5 21 0 23M9 22Q10 14 5 12" fill="none" stroke-opacity=".36" stroke-width="1.3"/>
-        """;
-    private const string Point = """
-        <path d="M-6-5L-9 5Q-12 10-10 18C-9 20-6 21-4 19Q-1 22 2 20L4 32C5 36 10 35 10 31L9 16L13 12C16 9 14 6 11 7L7 9L6-5Z"/>
-        <path d="M-4 19l-1-8m7 9-1-8m6-3 2 7" fill="none" stroke-opacity=".29"/>
-        """;
+    private enum Pose { Relaxed, Open, Heart, Chin, Brace }
+    private record Digit(string Id, double X, double Y, double Length, double Tip, double Radius,
+        int Rest, int Spread, int At);
+    private static readonly Digit[] Fingers =
+    [
+        new("little", -6.4, 12.4, 5.4, 5.0, 2.04,  6, -18, 19),
+        new("ring",   -2.2, 13.4, 6.9, 6.0, 2.24,  4,  -8, 17),
+        new("middle",  2.1, 14.2, 7.6, 7.0, 2.27,  2,   2, 15),
+        new("index",   6.4, 13.3, 7.1, 6.0, 2.23, -1,  12, 14)
+    ];
+    private static readonly Digit Thumb = new("thumb", 5, 6.8, 6.4, 5.4, 2.65, 23, 62, 12);
+
+    private static Pose Gesture(AvatarEmotion expression, bool left) => expression switch
+    {
+        AvatarEmotion.Wave when !left => Pose.Open,
+        AvatarEmotion.Happy or AvatarEmotion.Surprised => Pose.Open,
+        AvatarEmotion.Supportive when !left => Pose.Heart,
+        AvatarEmotion.Thinking => left ? Pose.Chin : Pose.Brace,
+        _ => Pose.Relaxed
+    };
+
+    // The thumb rolls under the palm when presenting the back of the hand to the viewer.
+    private static (int Angle, int Bend, int ThumbOffset) Joint(Digit finger, Pose pose)
+    {
+        if (finger == Thumb) return pose switch
+        {
+            Pose.Open => (Thumb.Spread, -15, 0),
+            Pose.Heart => (-54, 18, -10),
+            Pose.Chin => (-39, 23, -10),
+            Pose.Brace => (-45, 24, -10),
+            _ => (Thumb.Rest, -14, 0)
+        };
+        return pose switch
+        {
+            Pose.Open => (finger.Spread, finger.Id == "little" ? 4 : 1, 0),
+            Pose.Heart => (finger.Spread / 3, 1, 0),
+            Pose.Chin => (finger.Spread / 4, -3, 0),
+            Pose.Brace => (finger.Spread / 4, 3, 0),
+            _ => (finger.Rest, finger.Id is "little" or "ring" ? 9 : 6, 0)
+        };
+    }
 
     public static string Animation(AvatarEmotion expression, int duration)
     {
-        if (expression is AvatarEmotion.Neutral or AvatarEmotion.Sad) return "";
-        // Change from a side view to a palm view at speed rather than cross-fading two hands.
-        var css = $$$"""
-            .rest-palm,.gesture-palm{animation:unfold {{{duration}}}ms steps(1,end) both}
-            .rest-palm{animation-name:fold}
-            @keyframes unfold{0%,88%,100%{opacity:0}14%{opacity:1}}
-            @keyframes fold{0%,88%,100%{opacity:1}14%{opacity:0}}
-            """;
-        if (expression is AvatarEmotion.Thinking or AvatarEmotion.Supportive) return css;
-        return css + $$$"""
-            .gesture-palm .fingers{animation:spread {{{duration}}}ms ease-in-out both}
-            @keyframes spread{0%,14%,88%,100%{transform:scale(.62,.68)}28%,73%{transform:scale(1)}}
-            @supports (d:path("M0 0L1 1")){
-              @keyframes spread{0%,14%,88%,100%{d:path("{{{Tucked}}}")}28%,73%{d:path("{{{Spread}}}")}}
+        var css = new StringBuilder();
+        var poses = new[] { Gesture(expression, false), Gesture(expression, true) };
+        foreach (var pose in poses.Distinct().Where(p => p != Pose.Relaxed))
+        {
+            foreach (var finger in Fingers.Append(Thumb))
+            {
+                var rest = Joint(finger, Pose.Relaxed);
+                var held = Joint(finger, pose);
+                var key = $"{pose}-{finger.Id}";
+                // Open progressively from the index towards the little finger. The second
+                // phalanx follows the knuckle; the outer fingers soften first on the way down.
+                void Track(string joint, int start, int end, int offset)
+                {
+                    if (start == end) return;
+                    var name = $"{key}-{joint}";
+                    var at = finger.At + offset;
+                    string Value(int value) => joint == "roll" ? $"translateX({value}px)" : $"rotate({-value}deg)";
+                    css.Append($".{name}{{animation:{name} {duration}ms ease-in-out both}}@keyframes {name}{{");
+                    css.Append($"0%,{at}%,{104 - at}%,100%{{transform:{Value(start)}}}");
+                    css.Append($"{at + 15}%,{89 - at}%{{transform:{Value(end)}}}}}");
+                }
+                Track("base", rest.Angle, held.Angle, 0);
+                Track("tip", rest.Bend, held.Bend, 2);
+                Track("roll", rest.ThumbOffset, held.ThumbOffset, 0);
             }
-            """;
+        }
+        return css.ToString();
     }
 
     public static string Draw(string skin, AvatarEmotion expression, bool left, bool animate)
     {
-        var pose = expression switch
+        var pose = Gesture(expression, left);
+        var s = new StringBuilder($"<g data-bone=\"hand\" fill=\"{skin}\" stroke=\"#572f22\" stroke-opacity=\".32\" stroke-width=\".82\">");
+        void DrawFinger(Digit finger)
         {
-            AvatarEmotion.Wave when !left => Open,
-            AvatarEmotion.Happy or AvatarEmotion.Surprised => Open,
-            AvatarEmotion.Supportive when !left => Thumb,
-            AvatarEmotion.Thinking when left => Point,
-            _ => Relaxed
-        };
-        var palm = animate && pose != Relaxed
-            ? $"<g class=\"rest-palm\">{Relaxed}</g><g class=\"gesture-palm\" opacity=\"0\">{pose}</g>"
-            : pose;
-        return $"<g data-bone=\"hand\" fill=\"{skin}\" stroke=\"#572f22\" stroke-opacity=\".3\" stroke-width=\"1\">{palm}</g>";
+            var (angle, bend, offset) = Joint(finger, animate ? Pose.Relaxed : pose);
+            var key = $"{pose}-{finger.Id}";
+            var r = finger.Radius;
+            var w = r - .16;
+            var length = finger.Length;
+            var tip = finger.Tip;
+            s.Append(Invariant($"<g data-finger=\"{finger.Id}\" transform=\"translate({finger.X} {finger.Y})\">"));
+            if (finger == Thumb) s.Append($"<g class=\"{key}-roll\" transform=\"translate({offset} 0)\">");
+            s.Append($"<g data-joint=\"base\" class=\"{key}-base\" transform=\"rotate({-angle})\">");
+            s.Append(Invariant($"<path d=\"M{-r} -1Q{-r - .1} 2 {-w} {length}M{w} {length}Q{r + .1} 2 {r} -1\"/>"));
+            s.Append(Invariant($"<path stroke=\"none\" d=\"M{-r} -1L{-w} {length}H{w}L{r} -1Z\"/>"));
+            s.Append(Invariant($"<g transform=\"translate(0 {length})\"><g data-joint=\"tip\" class=\"{key}-tip\" transform=\"rotate({-bend})\">"));
+            s.Append(Invariant($"<circle r=\"{w - .05:0.##}\" stroke=\"none\"/>"));
+            s.Append(Invariant($"<path d=\"M{-w} -.45L{.1 - w} {tip - 1.8}Q{.2 - w} {tip} 0 {tip}T{w - .1} {tip - 1.8}L{w} -.45\"/>"));
+            s.Append("</g></g></g>");
+            if (finger == Thumb) s.Append("</g>");
+            s.Append("</g>");
+        }
+        DrawFinger(Thumb);
+        foreach (var finger in Fingers) DrawFinger(finger);
+        // The soft knuckle arc covers the roots of the fingers and the cuff covers the wrist.
+        s.Append("""
+            <path d="M-5.8-4Q-5.7 1-7.5 5Q-9 9-8.5 12.8Q-4 14.4 1 14.7Q5 14.8 8.6 13.5Q9.2 8 7.1 4L5.8-4Z" stroke="none"/>
+            <path d="M-5.8-4Q-5.7 1-7.5 5Q-9 9-8.5 12.8M8.6 13.5Q9.2 8 7.1 4L5.8-4" fill="none"/>
+            <path d="M-3.5 2q3.5 1.8 7 0" fill="none" stroke-opacity=".16"/>
+            """);
+        if (pose == Pose.Open)
+            s.Append("<path d=\"M7 11Q3 10 2 6M-6 10q3 2 6 1\" fill=\"none\" stroke-opacity=\".2\"/>");
+        return s.Append("</g>").ToString();
     }
 }

@@ -82,6 +82,9 @@ public record AvatarDisplayModel(AvatarOptions Options, bool Portrait = false, A
 public record AvatarChoice(string Id, string Label, string? Color = null);
 public record AvatarGroup(string Property, string Label, AvatarChoice[] Choices)
 {
+    // Retain neutral in the rendering catalog for existing URLs and accounts without a choice.
+    public IEnumerable<AvatarChoice> EditorChoices => Property == nameof(AvatarOptions.Gender)
+        ? Choices.Where(x => x.Id != "neutral") : Choices;
     public bool IsColor => Choices[0].Color is not null;
 }
 public record AvatarSection(string Id, string Label, AvatarGroup[] Groups);
@@ -99,7 +102,7 @@ public static class AvatarCatalog
     [
         new("look", "Образ",
         [
-            new(nameof(AvatarOptions.Gender), "Пол аватара", [new("neutral", "Не указан"), new("male", "Мужской"), new("female", "Женский")]),
+            new(nameof(AvatarOptions.Gender), "Пол аватара", [new("neutral", "Не указан"), new("male", "Он"), new("female", "Она")]),
             new(nameof(AvatarOptions.Age), "Возраст аватара", [
                 new("classic", "Не указан"), new("child", "Ребёнок"), new("adult", "Взрослый"), new("senior", "Пожилой")])
         ]),

@@ -25,28 +25,36 @@ function measure() {
       for (let i = 0; i < length; i += 2) samples.push(path.getPointAtLength(i));
       return { path, samples };
     });
-    return { side, back: layer("back").querySelector('[data-bone="shoulder"]'), shoulder: joint("shoulder"),
+    const digits = [...joint("hand").querySelectorAll("[data-finger]")].map(finger => {
+      const root = finger.querySelector('[data-joint="base"]');
+      const tip = finger.querySelector('[data-joint="tip"]');
+      const end = tip.querySelector("path").getBBox().height - .45;
+      return { root, tip, end, length: distance(pt(root), pt(tip)) };
+    });
+    if (digits.length !== 5) throw new Error("Missing finger");
+    return { side, digits, back: layer("back").querySelector('[data-bone="shoulder"]'), shoulder: joint("shoulder"),
       elbow: joint("elbow"), wrist: joint("wrist"), hand: joint("hand"), fingerPaths };
   });
-  const result = { duration, mismatch: 0, bend: 0, clearance: 320, maxStep: 0, elbowTravel: 0, handTravel: 0, returnError: 0, faceOverlap: 0 };
-  const palms = [...svg.querySelectorAll(".gesture-palm")];
-  const fingers = svg.querySelector(".gesture-palm .fingers");
-  const width = () => fingers.getBBox().width * transform(fingers, fingers.parentNode).a;
-  if (fingers) {
-    const open = width();
-    motions.forEach(m => { m.currentTime = duration * .14; });
-    if (open < width() * 1.3) throw new Error("Fingers do not unfold");
-  }
+  const result = { duration, mismatch: 0, bend: 0, clearance: 320, maxStep: 0, elbowTravel: 0, handTravel: 0, returnError: 0, faceOverlap: 0, spread: 0 };
   const still = pt(pelvis);
   const steps = Math.ceil(duration * 60 / 1000);
   for (let frame = 0; frame <= steps; frame++) {
     motions.forEach(m => { m.currentTime = duration * frame / steps; });
-    for (const palm of palms) {
-      const shown = Number(getComputedStyle(palm).opacity);
-      const folded = Number(getComputedStyle(palm.previousElementSibling).opacity);
-      if (shown + folded !== 1 || shown * folded !== 0) throw new Error("Missing or doubled hand");
-    }
     for (const arm of arms) {
+      // Both bones are rigid; only the thumb root rolls to the reverse side of the palm.
+      for (const digit of arm.digits) {
+        const joint = pt(digit.tip), end = pt(digit.tip, 0, digit.end);
+        if (!frame) { digit.rest = end; digit.previous = end; }
+        result.mismatch = Math.max(result.mismatch, Math.abs(distance(pt(digit.root), joint) - digit.length),
+          Math.abs(distance(joint, end) - digit.end));
+        result.maxStep = Math.max(result.maxStep, distance(end, digit.previous));
+        if (frame === steps) result.returnError = Math.max(result.returnError, distance(end, digit.rest));
+        digit.previous = end;
+      }
+      const [, little, , , index] = arm.digits;
+      const span = distance(little.previous, index.previous);
+      if (!frame) arm.span = span;
+      result.spread = Math.max(result.spread, span - arm.span);
       const shoulder = pt(arm.shoulder), elbow = pt(arm.elbow), wrist = pt(arm.wrist);
       const hand = pt(arm.hand, 0, 20);
       result.mismatch = Math.max(result.mismatch, distance(pt(pelvis), still),
@@ -66,7 +74,6 @@ function measure() {
       for (const { path, samples } of arm.fingerPaths) {
         if (Number(getComputedStyle(path.parentNode).opacity) === 0) continue;
         const toImage = transform(path, svg), toFace = transform(path, face);
-        // The open contour is also the outer bound of the unfolding fingers.
         for (const point of samples) {
           const pixel = point.matrixTransform(toImage);
           result.clearance = Math.min(result.clearance, pixel.x, 320 - pixel.x, pixel.y, 520 - pixel.y);
@@ -98,6 +105,7 @@ function measure() {
         assert(r.mismatch < .01 && r.returnError < .01, name + " disconnected joint or incomplete return");
         assert(r.bend < 26 && r.maxStep < 23, name + " wrist bend or frame jump");
         assert(r.clearance >= .5 && r.faceOverlap === 0, name + " cropped palm or face collision");
+        if (["Wave", "Happy", "Surprised"].includes(emotion)) assert(r.spread > 4, name + " fingers do not open");
         if (!["Neutral", "Sad"].includes(emotion)) {
           assert(r.elbowTravel > 16 && r.handTravel > 88, name + " must move elbow and hand independently");
         }

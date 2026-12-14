@@ -52,15 +52,17 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
             new(85, 0, 1, new(8, 64, 76), new(8, 50, 62), Ease.Brake),
             new(94, 1, -1, new(12, -12, -18), new(11, -10, -16)),
             Idle(100)], 4),
-        AvatarEmotion.Supportive => new(2120, [
+        // A hand over the heart avoids the inverted fist a thumbs-up would show
+        // halfway through a planar swing. The nod follows the hand, not vice versa.
+        AvatarEmotion.Supportive => new(2240, [
             Idle(0),
-            new(11, 2, 1, new(18, -8, -17), new(18, -19, -25), Ease.Launch),
-            new(24, 0, 0, new(16, -12, -18), new(8, 71, 51), Ease.Brake),
-            new(39, -3, 5, new(14, -12, -19), new(38, 164, 170)),
-            new(51, -2, 0, new(14, -11, -18), new(27, 154, 166)),
-            new(65, -2, 6, new(15, -9, -16), new(35, 162, 171), Ease.Launch),
-            new(80, 0, 1, new(16, -7, -14), new(10, 79, 91), Ease.Brake),
-            new(93, 1, -1, Rest, new(11, -10, -17)),
+            new(10, 1, -1, new(15, -7, -13), new(19, 1, -1), Ease.Launch),
+            new(23, 1, 1, new(16, -9, -15), new(33, -58, -47), Ease.Brake),
+            new(38, -2, 2, new(14, -10, -16), new(29, -117, -129)),
+            new(48, -3, 6, new(14, -9, -15), new(28, -119, -127)),
+            new(63, -2, -1, new(14, -9, -15), new(28, -116, -125), Ease.Launch),
+            new(78, 0, 0, new(15, -7, -13), new(31, -59, -68), Ease.Brake),
+            new(93, 1, 0, Rest, new(16, 2, -4)),
             Idle(100)], 3),
         AvatarEmotion.Surprised => new(1880, [
             Idle(0),
@@ -72,16 +74,18 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
             new(64, 1, -2, new(14, 117, 131), new(12, 112, 125), Ease.Through),
             new(74, 1, -1, new(5, 68, 85), new(7, 59, 76), Ease.Brake),
             new(91, -1, 1, new(12, -12, -18), new(11, -10, -16)),
-            Idle(100)], 3),
-        AvatarEmotion.Thinking => new(2420, [
+            Idle(100)], 4),
+        AvatarEmotion.Thinking => new(2580, [
             Idle(0),
-            new(10, 2, -1, new(22, 4, -3), new(17, -8, -15), Ease.Launch),
-            new(24, 0, 3, new(15, -100, -86), new(22, -62, -65), Ease.Brake),
-            new(42, -3, -5, new(-13, -171, -162), new(16, -98, -97)),
-            new(63, -2, -2, new(-12, -170, -163), new(17, -96, -99), Ease.Launch),
-            new(80, 1, 2, new(12, -85, -92), new(19, -55, -64), Ease.Brake),
+            new(9, 2, -1, new(22, 3, -2), new(17, -8, -15), Ease.Launch),
+            new(21, 0, 3, new(22, -86, -73), new(22, -19, -20), Ease.Through),
+            new(30, -1, 0, new(1, -138, -129), new(29, -64, -57), Ease.Brake),
+            new(43, -3, -5, new(-33, -178, -163), new(16, -92, -90)),
+            new(61, -2, -2, new(-33, -177, -162), new(16, -93, -91), Ease.Launch),
+            new(74, 0, 0, new(2, -132, -138), new(25, -49, -55), Ease.Through),
+            new(82, 1, 2, new(17, -76, -85), new(18, -18, -23), Ease.Brake),
             new(94, 1, -1, new(16, 0, -6), new(15, -1, -11)),
-            Idle(100)], 3),
+            Idle(100)], 4),
         AvatarEmotion.Sad => new(1960, [
             Idle(0), new(13, 1, -3, new(15, -8, -14), new(16, -7, -13)),
             new(47, -3, -6, new(9, 2, 5), new(8, 1, 7)),
@@ -148,12 +152,15 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
             s.Append($"<g data-bone=\"shoulder\" class=\"{side}-upper\" transform=\"rotate({arm.Shoulder})\">");
             if (!front)
             {
-                s.Append($"<path d=\"M-12 0C-12-17 12-17 12 0L11 {Upper}a11 11 0 0 1-22 0Z\" fill=\"{(tee ? skin : top)}\" stroke=\"#253e34\" stroke-opacity=\".2\"/>");
-                if (tee)
-                    s.Append($"<path d=\"M-13 0C-13-17 13-17 13 0L14 23Q0 27-14 23Z\" fill=\"{top}\" stroke=\"#253e34\" stroke-opacity=\".26\"/><path d=\"M-12 20q12 4 24 0\" stroke=\"#fff\" opacity=\".28\"/>");
+                s.Append($"<path d=\"M-12 0C-12-17 12-17 12 0L12 12H-12Z\" fill=\"{top}\" stroke=\"#253e34\" stroke-opacity=\".2\"/>");
             }
             else
             {
+                // Keep the shoulder seam behind the body, but bring the upper arm forward
+                // with the elbow. Otherwise a bare forearm seems to grow out of a T-shirt.
+                s.Append($"<path d=\"M-11 8Q0 3 11 8L11 {Upper}a11 11 0 0 1-22 0Z\" fill=\"{(tee ? skin : top)}\" stroke=\"#253e34\" stroke-opacity=\".17\"/>");
+                if (tee)
+                    s.Append($"<path d=\"M-12 7Q0 1 12 7L13 23Q0 27-13 23Z\" fill=\"{top}\" stroke=\"#253e34\" stroke-opacity=\".23\"/><path d=\"M-11 20q11 4 22 0\" stroke=\"#fff\" opacity=\".28\"/>");
                 s.Append($"<g transform=\"translate(0 {Upper})\"><g data-bone=\"elbow\" class=\"{side}-lower\" transform=\"rotate({arm.Elbow})\">");
                 s.Append($"<path d=\"M-10.5 0C-10-14 10-14 10.5 0Q11 19 7 {Lower}h-14Q-11 19-10.5 0Z\" fill=\"{(tee ? skin : top)}\" stroke=\"#253e34\" stroke-opacity=\".18\"/>");
                 s.Append($"<g transform=\"translate(0 {Lower})\"><g data-bone=\"wrist\" class=\"{side}-hand\" transform=\"rotate({arm.Wrist})\">");
