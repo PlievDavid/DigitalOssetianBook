@@ -40,14 +40,14 @@ async function measure(page, image, fill) {
     ? { executablePath: process.env.CHROMIUM_PATH, headless: true }
     : { channel: "msedge", headless: true });
   const page = await browser.newPage({ deviceScaleFactor: 2, reducedMotion: "no-preference" });
-  const scene = await browser.newPage();
+  const scene = await browser.newPage({ viewport: { width: 343, height: 219 } });
   let discs = 0;
   try {
     for (const bg of ["mountains", "lake", "forest", "sunset", "snow", "plain", "sage", "sky", "sand"]) {
       const still = await page.request.get(url(bg));
       assert(still.ok(), bg);
       const svg = await still.text();
-      assert(!svg.includes("<style>") && !svg.includes("data-avatar-flight"), "Static scene: " + bg);
+      assert(!svg.includes("<style") && !svg.includes("data-avatar-weather"), "Static scene: " + bg);
       if (["plain", "sage", "sky", "sand"].includes(bg)) {
         assert.equal(await (await page.request.get(url(bg, true))).text(), svg, "No idle effects: " + bg);
         continue;
@@ -57,20 +57,38 @@ async function measure(page, image, fill) {
       await scene.goto(url(bg, true));
       const motion = await scene.evaluate(() => {
         const animations = document.getAnimations();
-        animations.forEach(a => a.pause());
-        const pair = document.querySelector(".flock");
+        const kind = document.querySelector("[data-avatar-weather]")?.dataset.avatarWeather;
+        if (animations.length !== 1) throw Error("Expected one moving detail, got " + animations.length);
+        const [animation] = animations;
+        animation.pause();
+        const detail = animation.effect.target;
+        const sun = document.querySelector("[data-avatar-sun]");
         const frame = time => {
-          animations.forEach(a => { a.currentTime = time; });
-          const box = pair.getBoundingClientRect();
-          return { opacity: +getComputedStyle(pair).opacity, x: box.x, side: box.right < innerWidth / 3 || box.left > innerWidth * 2 / 3 };
+          animation.currentTime = time;
+          const box = detail.getBoundingClientRect();
+          const style = getComputedStyle(detail);
+          return { alpha: +(kind === "water" ? style.strokeOpacity : style.opacity),
+            weight: parseFloat(style.strokeWidth), x: box.x, y: box.y,
+            side: box.right < innerWidth / 4 || box.left > innerWidth * .75,
+            sun: sun?.getBoundingClientRect().toJSON() };
         };
-        return { frames: [0, 4000, 6200, 10000, 30000].map(frame), fill: document.querySelector("[data-avatar-sun]")?.getAttribute("fill") };
+        return { kind, frames: [0, 5200, 9600, 16000, 35000].map(frame),
+          fill: sun?.getAttribute("fill") };
       });
       const [start, a, b, end, pause] = motion.frames;
-      assert(start.opacity === 0 && end.opacity === 0 && pause.opacity === 0, "Rest between flights: " + bg);
-      assert(a.opacity > 0 && b.opacity > 0 && a.x !== b.x && a.side && b.side, "Pair moves clear of the character: " + bg);
+      assert.equal(motion.kind, bg === "lake" ? "water" : "sky");
+      assert(a.alpha > start.alpha && end.alpha === start.alpha, "Fades in and out: " + bg);
+      assert.deepEqual(pause, end, "Long still pause: " + bg);
+      if (bg === "lake") {
+        assert(a.weight > start.weight && b.weight === start.weight, "The reflection catches light");
+        assert.deepEqual(end, start, "Water returns to rest");
+      } else {
+        assert(a.x !== b.x && Math.abs(a.x - b.x) < 10, "Gentle drift: " + bg);
+      }
+      assert(motion.frames.every(f => f.side && (bg === "lake" ? f.y > 110 : f.y < 55)), "Outside the face: " + bg);
+      for (const f of motion.frames) assert.deepEqual(f.sun, start.sun, "Sun stays still: " + bg);
       await scene.emulateMedia({ reducedMotion: "reduce" });
-      assert(await scene.evaluate(() => !document.getAnimations().length && +getComputedStyle(document.querySelector(".flock")).opacity === 0), "Reduced motion: " + bg);
+      assert(await scene.evaluate(() => document.getAnimations().length === 0), "Reduced motion: " + bg);
       if (bg === "mountains") continue;
       assert(motion.fill, "Missing sun: " + bg);
 
@@ -88,6 +106,6 @@ async function measure(page, image, fill) {
         discs++;
       }
     }
-    console.log("Avatar backdrop: " + discs + " round suns, five flights and four plain/static options.");
+    console.log("Avatar backdrop: " + discs + " round suns, four drifting clouds, one reflection and four plain/static options.");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

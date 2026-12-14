@@ -63,8 +63,9 @@
                                 {
                                     <p class="avatar-gender-hint" id="avatar-gender-hint" role="alert" hidden>Выберите пол аватара: «Он» или «Она».</p>
                                 }
-                                <div class="@(group.IsColor ? "avatar-swatches" : "avatar-choices")">
-                                    @foreach (var choice in group.EditorChoices)
+                                <div class="@(group.IsColor ? "avatar-swatches" : "avatar-choices")"
+                                     data-male-order="@group.MaleOrder" data-female-order="@group.FemaleOrder">
+                                    @foreach (var choice in group.EditorChoicesFor(Model.Options.Gender))
                                     {
                                         var id = $"avatar-{group.Property}-{choice.Id}";
                                         <label class="avatar-choice @(group.IsColor ? "avatar-swatch" : "")" for="@id">
@@ -108,7 +109,13 @@
         <h2 id="avatar-emotions-title">Эмоции аватара</h2>
         <p id="avatar-reaction-hint" hidden>Выберите эмоцию, чтобы увидеть её на большом аватаре.</p>
         <div class="avatar-emotion-grid">
-            @foreach (var (emotion, label) in new[] { (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, "Радость"), (AvatarEmotion.Thinking, "Задумчивость"), (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть"), (AvatarEmotion.Supportive, "Поддержка") })
+            @foreach (var (emotion, label) in new[]
+            {
+                (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, "Радость"),
+                (AvatarEmotion.Talking, "Разговор"), (AvatarEmotion.Thinking, "Задумчивость"),
+                (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть"),
+                (AvatarEmotion.Supportive, "Поддержка")
+            })
             {
                 var reactionUrl = AvatarRenderer.Url(figure, emotion);
                 <figure>

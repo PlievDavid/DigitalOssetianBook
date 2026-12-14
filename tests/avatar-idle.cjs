@@ -41,14 +41,14 @@ function inspect() {
     : { channel: "msedge", headless: true });
   try {
     const page = await browser.newPage({ reducedMotion: "no-preference" });
-    for (const params of ["", "portrait=true&idle=true", "emotion=Happy&idle=true", "animate=true&idle=true"]) {
+    for (const params of ["", "portrait=true&idle=true", "emotion=Happy&idle=true", "emotion=Talking&idle=true", "animate=true&idle=true"]) {
       const svg = await (await page.request.get(base + "/avatars/render?" + params)).text();
       assert(!svg.includes("soft-blink"), "Idle must not leak into portraits, gestures or static images");
     }
     let count = 0;
     for (const Gender of ["neutral", "male", "female"]) {
       for (const Age of ["classic", "child", "adult", "senior"]) {
-        const params = new URLSearchParams({ Gender, Age, Top: "hoodie", Hair: "long", Accessory: "roundglasses", idle: true });
+        const params = new URLSearchParams({ Gender, Age, Top: Age === "adult" ? "tee" : Age === "senior" ? "jacket" : "hoodie", Hair: "long", Accessory: "roundglasses", idle: true });
         await page.goto(base + "/avatars/render?" + params);
         const r = await page.evaluate(inspect);
         assert(r.mismatch < .01 && r.chest > 2 && r.chest < 4 && r.head > 2 && r.head < r.chest &&
@@ -59,6 +59,9 @@ function inspect() {
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert(await page.evaluate(() => document.getAnimations().length === 0), "Reduced motion also applies inside SVG");
+    await page.goto(base + "/avatars/render?emotion=Talking&animate=true");
+    assert(await page.evaluate(() => !document.getAnimations().length &&
+      getComputedStyle(document.querySelector(".syllable")).opacity === "0"), "No talking motion under reduced motion");
     console.log("Avatar idle passed: " + count + " looks, static defaults, reduced motion.");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.stack); process.exitCode = 1; });

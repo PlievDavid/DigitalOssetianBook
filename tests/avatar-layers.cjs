@@ -5,7 +5,7 @@ const base = process.env.AVATAR_TEST_URL;
 assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set AVATAR_TEST_URL to a local app.");
 
 // Compare in rendered coordinates: child/adult head transforms must move all its layers together.
-function inspect({ Hair, Accessory, portrait }) {
+function inspect({ Hair, Accessory, portrait, emotion }) {
   const svg = document.documentElement;
   if (svg.localName !== "svg") throw new Error("Missing avatar SVG");
   const layer = name => svg.querySelector('[data-avatar-layer="' + name + '"]');
@@ -52,16 +52,31 @@ function inspect({ Hair, Accessory, portrait }) {
   const mouth = layer("mouth").firstElementChild;
   for (const detail of details)
     trace(detail, mouth, point => check(!mouth.isPointInFill(point) && !mouth.isPointInStroke(point), "Face details cross the mouth"));
+  if (emotion === "Happy") return;
+  const eyes = layer("eyes").querySelectorAll('[data-eye="sclera"]');
+  check(eyes.length === 2, "Two eye openings expected");
+  eyes.forEach((eye, index) => {
+    const iris = eye.parentNode.querySelector('[data-eye="iris"]');
+    const pupil = eye.parentNode.querySelector('[data-eye="pupil"]');
+    const center = new DOMPoint(pupil.cx.baseVal.value, pupil.cy.baseVal.value);
+    const anchor = (index ? 189 : 131) + (emotion === "Thinking" ? 2 : 0);
+    check(eye.isPointInFill(center) && center.x === anchor && center.y === (emotion === "Sad" ? 139 : 134),
+      "Pupils must point in the same direction");
+    check(iris.cx.baseVal.value === center.x && iris.cy.baseVal.value === center.y &&
+      iris.r.baseVal.value > pupil.r.baseVal.value + 2, "Keep a visible iris around each pupil");
+    const box = eye.getBBox();
+    check(box.height < box.width * .82 && box.y + box.height <= center.y + iris.r.baseVal.value + .3,
+      "A startled expression must not leave a ring of white under the iris");
+    trace(eye, fringe, point => check(!fringe.isPointInFill(point), "Fringe covers eye"));
+  });
   if (!["glasses", "roundglasses"].includes(Accessory)) return;
 
-  const eyes = layer("eyes").querySelectorAll("g > ellipse:first-of-type"); // Whites, not irises.
   const lenses = layer("glasses").querySelectorAll(Accessory === "glasses" ? "rect" : "circle");
   check(eyes.length === 2 && lenses.length === 2, "Two eyes and two matching lenses expected");
   const brows = layer("brows").querySelector("path");
   eyes.forEach((eye, index) => {
     const lens = lenses[index];
     trace(eye, lens, point => check(lens.isPointInFill(point) && !lens.isPointInStroke(point), "Frame cuts through eye"));
-    trace(eye, fringe, point => check(!fringe.isPointInFill(point), "Fringe covers eye"));
     trace(brows, lens, point => check(!lens.isPointInFill(point) && !lens.isPointInStroke(point), "Brow inside lens"));
     for (const detail of details)
       trace(detail, lens, point => check(!lens.isPointInFill(point) && !lens.isPointInStroke(point), "Face details inside lens"));
@@ -89,8 +104,11 @@ function inspect({ Hair, Accessory, portrait }) {
       cases.push({ ...looks[2 * i], Hair: "long", Top: tops[i], Accessory: "earrings", emotion: "Happy" });
       cases.push({ ...looks[2 * i + 1], Hair: "bob", Top: tops[i], Accessory: "scarf", emotion: "Thinking" });
     }
-    for (const look of looks)
+    for (const look of looks) {
       for (const Hair of ["curls", "waves"]) cases.push({ ...look, Hair, portrait: true });
+      for (const Eyes of ["almond", "round", "relaxed"])
+        cases.push({ ...look, Hair: "waves", Eyes, emotion: "Neutral" });
+    }
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
       for (const options of cases) {

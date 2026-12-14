@@ -77,14 +77,22 @@ public sealed class AvatarEditorModel
     public bool Onboarding { get; set; }
 }
 
-public enum AvatarEmotion { Neutral, Happy, Thinking, Surprised, Sad, Supportive, Wave }
+public enum AvatarEmotion { Neutral, Happy, Thinking, Surprised, Sad, Supportive, Wave, Talking }
 public record AvatarDisplayModel(AvatarOptions Options, bool Portrait = false, AvatarEmotion Emotion = AvatarEmotion.Neutral);
-public record AvatarChoice(string Id, string Label, string? Color = null);
+public record AvatarChoice(string Id, string Label, string? Color = null, string? FirstFor = null);
 public record AvatarGroup(string Property, string Label, AvatarChoice[] Choices)
 {
     // Retain neutral in the rendering catalog for existing URLs and accounts without a choice.
     public IEnumerable<AvatarChoice> EditorChoices => Property == nameof(AvatarOptions.Gender)
         ? Choices.Where(x => x.Id != "neutral") : Choices;
+    // A recommendation affects display order only. All choices remain valid for every look.
+    public IEnumerable<AvatarChoice> EditorChoicesFor(string gender) => gender is "male" or "female"
+        ? EditorChoices.OrderByDescending(c => c.FirstFor == gender) : EditorChoices;
+
+    public string? MaleOrder => OrderFor("male");
+    public string? FemaleOrder => OrderFor("female");
+    private string? OrderFor(string gender) => Choices.Any(c => c.FirstFor == gender)
+        ? string.Join(' ', EditorChoicesFor(gender).Select(c => c.Id)) : null;
     public bool IsColor => Choices[0].Color is not null;
 }
 public record AvatarSection(string Id, string Label, AvatarGroup[] Groups);
@@ -115,12 +123,18 @@ public static class AvatarCatalog
         ]),
         new("hair", "Волосы",
         [
-            new(nameof(AvatarOptions.Hair), "Причёска", [new("short", "Короткая"), new("waves", "Волнистая"), new("curls", "Кудри"), new("long", "Длинная"), new("bob", "Каре"), new("ponytail", "Хвост")]),
+            new(nameof(AvatarOptions.Hair), "Причёска", [
+                new("crop", "Короткая с пробором", FirstFor: "male"), new("braid", "Коса набок", FirstFor: "female"),
+                new("short", "Короткая", FirstFor: "male"), new("waves", "Волнистая", FirstFor: "male"), new("curls", "Кудри"),
+                new("long", "Длинная", FirstFor: "female"), new("bob", "Каре", FirstFor: "female"), new("ponytail", "Хвост")]),
             new(nameof(AvatarOptions.HairColor), "Цвет волос", [new("black", "Чёрный", "#292723"), new("brown", "Тёмно-коричневый", "#493022"), new("chestnut", "Каштановый", "#784d30"), new("copper", "Рыжий", "#b56538"), new("blond", "Светлый", "#d6b470"), new("silver", "Седой", "#92999c")])
         ]),
         new("clothes", "Одежда",
         [
-            new(nameof(AvatarOptions.Top), "Верхняя одежда", [new("sweatshirt", "Свитшот"), new("hoodie", "Худи"), new("tee", "Футболка"), new("shirt", "Рубашка"), new("jacket", "Куртка"), new("knit", "Джемпер")]),
+            new(nameof(AvatarOptions.Top), "Наряд", [
+                new("cherkeska", "Черкеска", FirstFor: "male"), new("dress", "Осетинское платье", FirstFor: "female"),
+                new("sweatshirt", "Свитшот", FirstFor: "female"), new("hoodie", "Худи"), new("tee", "Футболка"),
+                new("shirt", "Рубашка", FirstFor: "male"), new("jacket", "Куртка", FirstFor: "male"), new("knit", "Джемпер", FirstFor: "female")]),
             new(nameof(AvatarOptions.TopColor), "Цвет одежды", [new("forest", "Зелёный", "#315744"), new("blue", "Синий", "#496e91"), new("cream", "Кремовый", "#d6c49e"), new("berry", "Бордовый", "#92545b"), new("ochre", "Охра", "#c69a4d"), new("slate", "Серый", "#647078")])
         ]),
         new("accessories", "Аксессуары",

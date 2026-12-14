@@ -36,7 +36,7 @@ internal static class AvatarBackdrop
             <rect data-avatar-background="true" width="100%" height="100%" fill="url(#scene-sky)"/>
             {sun}
             <svg width="100%" height="100%" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet">{landscape}</svg>
-            """ + (idle ? Birds(background is "forest" or "snow") : "");
+            """ + (idle ? Weather(background) : "");
     }
 
     // A percentage box positions the sun in the open sky, while its own square viewBox
@@ -65,7 +65,10 @@ internal static class AvatarBackdrop
         <path d="M-4000 268H-150L-55 175 47 247 151 166 248 218 351 129 507 254 636 201 704 251 802 177 924 267 1024 211 1160 284H4800V3000H-4000Z" fill="#9aafb8"/>
         <path d="M89 214L151 166 210 198 174 198 153 187 133 206ZM276 194 351 129 426 189 370 176 351 159 323 186ZM596 218 636 201 671 227 629 219 614 225ZM742 222 802 177 859 219 809 199 782 223Z" fill="#e7eef0"/>
         <path d="M-4000 292H-90Q7 258 115 289T345 288Q460 259 560 280T789 268Q952 241 1047 283H4800V3000H-4000Z" fill="#91bcb9"/>
-        <path d="M-20 312H99M162 347h97m250-25h95m72 29h67M281 390h85M48 383h45m465-17h92m49-57h48" stroke="#e5f2ea" stroke-width="4" stroke-linecap="round" opacity=".76"/>
+        <g stroke="#e5f2ea" stroke-width="4" stroke-linecap="round">
+          <path d="M-20 312H99M162 347h97M509 322h95M281 390h85M48 383h45M513 366h92" opacity=".76"/>
+          <path class="lake-ripples" d="M676 351h67M654 309h48" stroke-opacity=".76"/>
+        </g>
         <path d="M-4000 430H-86Q30 372 156 416T435 433Q582 463 733 421T1104 436H4800V3000H-4000Z" fill="#d9dfc2"/>
         """;
 
@@ -101,33 +104,41 @@ internal static class AvatarBackdrop
         <path d="M68 455q63-15 124-7m398 9q50-13 117-18" stroke="#cbdce4" stroke-width="4" stroke-linecap="round"/>
         """;
 
-    // The pair is visible for about five seconds, then the landscape rests for half a minute.
-    private static string Birds(bool right) => $$"""
-        <svg data-avatar-flight="true" x="{{(right ? "68%" : "1%")}}" y="6%" width="31%" height="19%" viewBox="0 0 248 95">
+    // Only the two existing reflections under the sun catch the light; the waterline stays still.
+    private const string Shimmer = """
+        <style data-avatar-weather="water">
+          @media (prefers-reduced-motion: no-preference) {
+            .lake-ripples { animation:shimmer 40s ease-in-out infinite }
+            @keyframes shimmer {
+              0%,32%,100% { stroke-opacity:.76; stroke-width:4; stroke:#e5f2ea }
+              13% { stroke-opacity:1; stroke-width:5.5; stroke:#fffbe4 }
+              22% { stroke-opacity:.66; stroke-width:4; stroke:#e5f2ea }
+            }
+          }
+        </style>
+        """;
+
+    // A single wisp, restricted to the outer sky opposite the sun. Most of the cycle is still.
+    private static string Weather(string background) => background == "lake" ? Shimmer : $$"""
+        <svg data-avatar-weather="sky" x="{{(background is "forest" or "snow" ? "77%" : "2%")}}" y="9%" width="21%" height="12%" viewBox="0 0 200 70">
+          <defs>
+            <linearGradient id="scene-mist">
+              <stop stop-color="#fffef8" stop-opacity="0"/>
+              <stop offset=".37" stop-color="#fffef8"/>
+              <stop offset="1" stop-color="#fffef8" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
           <style>
             @media (prefers-reduced-motion: no-preference) {
-              .flock { animation:pass 34s linear infinite }
-              .wing { animation:soar 34s ease-in-out infinite }
-              .trail { animation-delay:.25s }
-              @keyframes pass {
-                0%,8% { opacity:0; transform:translate(48px,62px) }
-                10% { opacity:.78; transform:translate(69px,54px) }
-                17% { opacity:.78; transform:translate(144px,36px) }
-                22% { opacity:.74; transform:translate(198px,32px) }
-                25%,100% { opacity:0; transform:translate(226px,28px) }
-              }
-              @keyframes soar {
-                0%,9%,13%,18%,22%,100% { transform:scaleY(1) }
-                10%,14%,19% { transform:scaleY(-.33) }
+              .scene-mist { animation:drift 40s linear infinite }
+              @keyframes drift {
+                0%,3% { opacity:0; transform:translateX(0) }
+                14%,23% { opacity:.7 }
+                36%,100% { opacity:0; transform:translateX(38px) }
               }
             }
           </style>
-          <g transform="{{(right ? "translate(248 0) scale(-1 1)" : "translate(0 0)")}}" stroke="#506776" stroke-width="3.2" stroke-linecap="round">
-            <g opacity="0" class="flock">
-              <path class="wing" d="M-19-7Q-5-8 0 0Q7-10 19-8"/>
-              <g transform="translate(-34 17) scale(.74)"><path class="wing trail" d="M-19-7Q-5-8 0 0Q7-10 19-8"/></g>
-            </g>
-          </g>
+          <path class="scene-mist" opacity="0" fill="url(#scene-mist)" d="M2 42Q22 40 34 35T55 32Q78 14 101 32Q114 31 126 36T158 41Q85 47 2 42Z"/>
         </svg>
         """;
 }

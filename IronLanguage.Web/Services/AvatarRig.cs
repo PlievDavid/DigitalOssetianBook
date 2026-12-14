@@ -86,6 +86,15 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
             new(82, 1, 2, new(17, -76, -85), new(18, -18, -23), Ease.Brake),
             new(94, 1, -1, new(16, 0, -6), new(15, -1, -11)),
             Idle(100)], 4),
+        // Two short phrases separated by a beat. Keep the arms at ease: the jaw
+        // and the small nod carry the emphasis, not another full-body gesture.
+        AvatarEmotion.Talking => new(2360, [
+            Idle(0), new(12, 0, -2, Rest, Rest),
+            new(22, 1, 2, new(14, -5, -12), new(15, -3, -11)),
+            new(39, 0, 0, Rest, Rest), Idle(49),
+            new(60, -1, -2, new(15, -4, -12), Rest),
+            new(73, 0, 2, new(14, -5, -12), Rest),
+            new(87, 0, -1, Rest, Rest), Idle(100)], 2),
         AvatarEmotion.Sad => new(1960, [
             Idle(0), new(13, 1, -3, new(15, -8, -14), new(16, -7, -13)),
             new(47, -3, -6, new(9, 2, 5), new(8, 1, 7)),
@@ -166,7 +175,9 @@ internal sealed class AvatarRig(AvatarOptions options, AvatarEmotion expression,
                 s.Append($"<g transform=\"translate(0 {Lower})\"><g data-bone=\"wrist\" class=\"{side}-hand\" transform=\"rotate({arm.Wrist})\">");
                 s.Append(AvatarHands.Draw(skin, expression, left, play));
                 s.Append("</g></g>");
-                if (!tee)
+                if (AvatarWardrobe.Cuff(options.Top) is { } cuff)
+                    s.Append(cuff);
+                else if (!tee)
                     s.Append($"<path d=\"M-9 37q9 2 18 0l-1 10q-8 2-16 0Z\" fill=\"{top}\" stroke=\"#182e27\" stroke-opacity=\".25\"/><path d=\"M-7 39q7 2 14 0\" stroke=\"#fff\" opacity=\".2\"/>");
                 s.Append("</g></g>");
             }

@@ -6,7 +6,7 @@ namespace IronLanguage.Web.Services;
 /// <summary>Shared, versioned SVG renderer. Expressions and poses do not modify saved appearance.</summary>
 public static class AvatarRenderer
 {
-    public const string Version = "10";
+    public const string Version = "11";
     public static string SceneUrl(string background) =>
         $"/avatars/render?v={Version}&Background={Uri.EscapeDataString(background)}&sceneOnly=true";
 
@@ -35,6 +35,7 @@ public static class AvatarRenderer
           <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{{hair}}"/><stop offset=".6" stop-color="{{hair}}"/><stop offset="1" stop-color="#171c1c"/></linearGradient>
           <linearGradient id="top" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="{{top}}"/><stop offset=".65" stop-color="{{top}}"/><stop offset="1" stop-color="{{topShadow}}"/></linearGradient>
           <linearGradient id="pants" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eadbc1"/><stop offset="1" stop-color="#c3ad8e"/></linearGradient>
+          <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#50342a"/><stop offset="1" stop-color="#9d704b"/></linearGradient>
           <radialGradient id="blush"><stop stop-color="#c47562" stop-opacity=".28"/><stop offset="1" stop-color="#c47562" stop-opacity="0"/></radialGradient>
           <pattern id="knit" width="6" height="6" patternUnits="userSpaceOnUse"><path d="m0 0 3 3 3-3" stroke="#fff" opacity=".055"/></pattern>
         </defs>
@@ -45,20 +46,16 @@ public static class AvatarRenderer
         var rig = new AvatarRig(o, emotion, play);
         if (play)
         {
-            Add(Motion);
+            Add(emotion == AvatarEmotion.Talking ? Conversation : Motion);
             Add(rig.Animation());
         }
+        if (play || breathe) Add(AvatarFootwork.Motion(emotion, breathe));
         Add(AvatarBackdrop.InFrame(o.Background));
         Add("<ellipse cx=\"160\" cy=\"495\" rx=\"76\" ry=\"9\" fill=\"#536347\" opacity=\".14\"/>");
         Add($"<g data-avatar-layer=\"body\" transform=\"{geometry.Body}\"><g data-avatar-layer=\"pelvis\">");
-        // Fixed lower outfit.
-        Add("""
-        <path d="M116 331h89l-7 72-10 72h-31l-2-104-10 103h-33l-5-65Z" fill="url(#pants)" stroke="#bda98d" stroke-width="1.2"/>
-        <path d="m155 348 1 24m-37-29-7 20m84-20 4 19m-67 33-10 69m57-71-6 70" stroke="#b5a086" stroke-width="2" opacity=".65"/>
-        <path d="M112 469h30l1 16q-9 12-39 7-5-10 8-23ZM158 469h29l13 14q7 9-2 11h-42q-5-11 2-25Z" fill="#fafaf3" stroke="#c5c8bf" stroke-width="1.5"/>
-        <path d="m106 490 33 1m17 0h42m-85-13 19 1m30-1 21 1m-69-5 17 2m32-2 15 2" stroke="#b5bdb7" stroke-width="2"/>
-        """);
-        Add("</g><g transform=\"translate(160 337)\"><g data-bone=\"spine\" class=\"spine\"><g transform=\"translate(-160 -337)\">");
+        var outfit = AvatarWardrobe.Outfit(o.Top);
+        Add(AvatarFootwork.Legs(outfit is not null));
+        Add("</g><g class=\"weight-shift\" transform=\"translate(160 337)\"><g data-bone=\"spine\" class=\"spine\"><g transform=\"translate(-160 -337)\">");
         const string HeadPivot = "<g transform=\"translate(160 206)\"><g class=\"nod\"><g transform=\"translate(-160 -206)\">";
         Add(HeadPivot);
         Add($"<g data-avatar-layer=\"head-back\" transform=\"{geometry.Head}\">");
@@ -73,6 +70,7 @@ public static class AvatarRenderer
                 Add("<path d=\"M106 150q-9 40-4 83m109-77q8 45 4 78\" stroke=\"#fff\" stroke-opacity=\".1\" stroke-width=\"3\"/>");
             Add("</g>");
         }
+        if (o.Hair == "braid") Add(AvatarWardrobe.BraidBack);
         if (o.Hair == "ponytail")
         {
             Add("<path d=\"M211 79q42-9 32 53l-10 62q-19-5-17-38l-5-54Z\" fill=\"url(#hair)\"/><path d=\"m217 91 19 4\" stroke=\"#d6b470\" stroke-width=\"6\"/>");
@@ -85,11 +83,28 @@ public static class AvatarRenderer
         """);
         Add(rig.Arms(front: false));
         Add("<g data-avatar-layer=\"torso\">");
-        Add($"<path d=\"{geometry.Torso}\" fill=\"url(#top)\" stroke=\"#263e36\" stroke-opacity=\".25\" stroke-width=\"1.4\"/>");
+        var fabric = "top";
+        if (geometry.Fit > 0)
+        {
+            // A single, opaque fabric surface. Soften the fall of light across the
+            // whole garment instead of drawing anatomy or adding a separate overlay.
+            fabric = "drape";
+            Add($$"""
+                <defs><radialGradient id="drape" cx=".5" cy=".29" r=".7" gradientTransform="translate(0 .29) scale(1 .46) translate(0 -.29)">
+                  <stop stop-color="{{Mix(top, "#fff9ef", .025 * geometry.Fit)}}"/>
+                  <stop offset=".48" stop-color="{{top}}"/>
+                  <stop offset=".84" stop-color="{{Mix(top, "#142a25", .04 * geometry.Fit)}}"/>
+                  <stop offset="1" stop-color="{{top}}"/>
+                </radialGradient></defs>
+                """);
+        }
+        Add($"<path d=\"{geometry.Torso}\" fill=\"url(#{fabric})\" stroke=\"#263e36\" stroke-opacity=\".25\" stroke-width=\"1.4\"/>");
         if (o.Top == "hoodie")
             Add("<path d=\"M133 219q-17-30 28-25 39-3 28 25l-11 15-17-9-16 10Z\" fill=\"url(#top)\" stroke=\"#253e34\" stroke-opacity=\".45\"/><path d=\"m150 231 1 30m20-30-1 30m-36 42 12-11h29l11 11v15h-52Z\" stroke=\"#fff\" stroke-opacity=\".27\" stroke-width=\"2\"/>");
         else if (o.Top == "shirt")
             Add("<path d=\"m140 218 20 12-14 14-12-21m45-5-19 12 13 14 14-20M160 230v109m-35-72h21v21h-21Z\" stroke=\"#ecf0e5\" stroke-opacity=\".6\" stroke-width=\"2\"/>");
+        else if (outfit is not null)
+            Add(outfit);
         else
             Add("<path d=\"M139 221q20 22 41-1m-62 111q39 9 83 0\" stroke=\"#ecf0e5\" stroke-opacity=\".28\" stroke-width=\"3\"/>");
         if (o.Top == "jacket")
@@ -101,7 +116,7 @@ public static class AvatarRenderer
         if (o.Top == "shirt")
             Add("<g fill=\"#eee8db\"><circle cx=\"160\" cy=\"255\" r=\"2\"/><circle cx=\"160\" cy=\"277\" r=\"2\"/><circle cx=\"160\" cy=\"299\" r=\"2\"/><circle cx=\"160\" cy=\"321\" r=\"2\"/></g>");
         if (o.Top == "knit") Add("<path d=\"m119 241 81-1 4 86q-38 11-89 0Z\" fill=\"url(#knit)\"/>");
-        Add("<path d=\"m129 264-5 47m64-47 4 48m-61 9 17 3m25-3 13-4\" stroke=\"#152d27\" opacity=\".15\" stroke-width=\"2\"/>");
+        if (outfit is null) Add("<path d=\"m129 264-5 47m64-47 4 48m-61 9 17 3m25-3 13-4\" stroke=\"#152d27\" opacity=\".15\" stroke-width=\"2\"/>");
         Add("</g>");
         if (o.Accessory == "scarf")
             Add("<g data-avatar-layer=\"scarf\"><path d=\"M134 216q27 19 53-1l3 16q-20 20-59 1ZM153 232h20l-2 51-19-3Z\" fill=\"#bb8c5b\"/><path d=\"m156 250 15 2m-16 9 16 2\" stroke=\"#ebd6b9\" stroke-width=\"2\"/></g>");
@@ -117,46 +132,17 @@ public static class AvatarRenderer
         Add(geometry.Features());
         var eyeY = emotion == AvatarEmotion.Sad ? 139 : 134;
         var hasGlasses = o.Accessory is "glasses" or "roundglasses";
-        Add("<g data-avatar-layer=\"eyes\">");
-        if (emotion == AvatarEmotion.Happy)
-            Add("<path d=\"M121 135q10-13 20 0m38 0q10-13 20 0\" stroke=\"#352a24\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
-        else
-        {
-            var eyeHeight = emotion == AvatarEmotion.Surprised || o.Eyes == "round" ? 12 : o.Eyes == "relaxed" ? 7 : 9;
-            if (o.Age != "child" && emotion != AvatarEmotion.Surprised)
-                eyeHeight += o.Gender switch { "male" when o.Age != "senior" => -1, "female" => 1, _ => 0 };
-            if (o.Age == "child" && eyeHeight < 12) eyeHeight += 2;
-            if (o.Age == "senior" && emotion != AvatarEmotion.Surprised) eyeHeight -= 2;
-            foreach (var x in new[] { 131, 189 })
-            {
-                // Wink in the preview; blink with both eyes for other expressions.
-                var closes = breathe || play && (x == 131 || emotion != AvatarEmotion.Neutral);
-                Add(closes ? "<g class=\"blink\">" : "<g>");
-                Add($"<ellipse cx=\"{x}\" cy=\"{eyeY}\" rx=\"12\" ry=\"{eyeHeight}\" fill=\"#fffcf3\"/><ellipse cx=\"{x + (emotion == AvatarEmotion.Thinking ? 3 : 0)}\" cy=\"{eyeY}\" rx=\"6.5\" ry=\"{eyeHeight - 1}\" fill=\"#574536\"/><ellipse cx=\"{x + (emotion == AvatarEmotion.Thinking ? 3 : 0)}\" cy=\"{eyeY + 1}\" rx=\"3.8\" ry=\"{eyeHeight - 2}\" fill=\"#242b27\"/><circle cx=\"{x - 2}\" cy=\"{eyeY - 3}\" r=\"2.3\" fill=\"#fff\"/>");
-                var sign = x == 131 ? 1 : -1;
-                var lid = (o.Age, o.Gender) switch
-                {
-                    (not "child", "male") => $"M{x - sign * 12} {eyeY - 2}Q{x - sign * 7} {eyeY - eyeHeight - 3} {x + sign * 12} {eyeY - 3}",
-                    (not "child", "female") => $"M{x - sign * 13} {eyeY - 5}q{sign * 11} {-eyeHeight - 1} {sign * 25} 3",
-                    _ => $"M{x - 12} {eyeY - 3}q12 {-eyeHeight} 24 0"
-                };
-                Add($"<path d=\"{lid}\" stroke=\"#553b2b\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>");
-                Add("</g>");
-                if (closes)
-                    Add($"<path class=\"lid\" d=\"M{x - 10} {eyeY}q10 6 20 0\" stroke=\"#553b2b\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\"0\"/>");
-            }
-        }
-        Add("</g>");
+        Add(Eyes(o, emotion, eyeY, play, breathe));
         // Mirror the lifted inner corners for sadness. Keep the brows above either frame.
-        var browsY = emotion == AvatarEmotion.Surprised ? 108 : eyeY - (hasGlasses ? 23 : 17);
-        var lift = emotion == AvatarEmotion.Sad ? 7 : 1;
+        var browsY = eyeY - (hasGlasses ? 23 : 15) - (emotion == AvatarEmotion.Surprised ? 5 : 0);
+        var lift = emotion == AvatarEmotion.Sad ? 6 : 0;
         var browCurve = o.Brows == "straight" ? -1 : (o.Age, o.Gender) switch
         {
-            ("child", "female") => -7, ("child", "male") => -4,
-            (_, "female") => -10, (_, "male") => -3, _ => -5
+            ("child", "female") => -5, ("child", "male") => -4,
+            (_, "female") => -6, (_, "male") => -3, _ => -4
         };
-        var browWidth = (o.Brows == "bold" ? 6 : 4) + (o.Gender switch { "male" => 1, "female" => -1, _ => 0 });
-        var rightY = browsY - (emotion == AvatarEmotion.Thinking ? 6 : 0);
+        var browWidth = (o.Brows == "bold" ? 5 : 3) + (o.Gender == "male" ? 1 : 0);
+        var rightY = browsY - (emotion == AvatarEmotion.Thinking ? 4 : 0);
         var outer = o.Gender == "male" && o.Age != "child" ? 117 : 120;
         var reach = 141 - outer;
         var arch = o.Gender == "female" && o.Age != "child" ? 7 : 10;
@@ -168,13 +154,24 @@ public static class AvatarRenderer
             AvatarEmotion.Surprised => "<ellipse cx=\"160\" cy=\"182\" rx=\"9\" ry=\"13\" fill=\"#643e34\"/>",
             AvatarEmotion.Sad => "<path d=\"M147 184q13-9 26 0\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>",
             AvatarEmotion.Thinking => "<path d=\"M151 179q11 5 21-2\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>",
-            _ => "<path d=\"M142 177q18 17 36 0\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M150 186q10 3 20-1\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"2\" stroke-linecap=\"round\"/>"
+            AvatarEmotion.Talking when play =>
+                $"""
+                <g class="lips-rest">{RestingMouth}</g>
+                <g class="syllable" opacity="0">
+                  <g class="wide-sound">{TalkingMouth}</g>
+                  <path class="round-sound" opacity="0" fill="#62372e" d="M142 184C142 173 178 173 178 184C178 196 142 196 142 184"/>
+                </g>
+                """,
+            AvatarEmotion.Talking => TalkingMouth,
+            _ => RestingMouth
         });
         Add("</g>");
-        // Six modular hair silhouettes; shared highlights keep all color choices consistent.
+        // The cropped part and braid have their own strand highlights.
         Add("<g data-avatar-layer=\"hair-front\">");
         Add(o.Hair switch
         {
+            "crop" => AvatarWardrobe.Crop,
+            "braid" => AvatarWardrobe.BraidFront,
             "short" => "<path d=\"M104 117 101 82q-3-28 20-27l-1-8 16 4q17-17 29-6 25-10 34 6 23-1 25 25l-9 42-11-24-3-9q-48 21-83 3l-4 29Z\" fill=\"url(#hair)\"/>",
             "waves" => "<path d=\"m103 126-5-26-8-5 11-12q-13-15 3-23l-3-10 17 1q-2-17 17-12 11-15 27-7 23-9 31 7 21-4 23 16 19 4 10 22 13 11 0 26l-12 23-6-33-10-17q-16 25-48 19l15-19q-23 28-42 23l-10 24Z\" fill=\"url(#hair)\"/>",
             "curls" => "<path d=\"M103 126 96 109q-19-7-9-23-11-17 8-26-4-22 17-23 8-19 26-9 17-16 32-2 22-9 29 11 23-5 27 17 21 7 9 24 12 18-5 29l-13 20-9-30q-14-12-24-5-14-13-28-3-15-9-27 5Z\" fill=\"url(#hair)\"/><g stroke=\"#fff\" opacity=\".13\" stroke-width=\"3\"><path d=\"M112 51q-13 7 0 18m28-29q-12 7 0 18m30-17q-12 7 0 18m31-4q-12 7 0 18M126 68q-10 5 0 15M157 66q-10 6 0 14M188 68q-9 5 0 14\"/></g>",
@@ -182,7 +179,8 @@ public static class AvatarRenderer
             "bob" => "<path d=\"M103 125q-17-65 20-71 56-20 94 21l1 51-11-18-8-28q-42 18-78 10l-8 32-1 6Z\" fill=\"url(#hair)\"/>",
             _ => "<path d=\"M103 126q-18-76 36-75 54-11 78 22l1 51-12-28-24-28q-24 31-61 28l-6 31Z\" fill=\"url(#hair)\"/>"
         });
-        Add("<path d=\"M120 67q18-15 42-13m18 3q15 4 23 18\" stroke=\"#fff\" stroke-opacity=\".14\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
+        if (o.Hair is not ("crop" or "braid"))
+            Add("<path d=\"M120 67q18-15 42-13m18 3q15 4 23 18\" stroke=\"#fff\" stroke-opacity=\".14\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
         if (o.Age == "senior")
             Add("<path d=\"M106 100q-2-26 14-35m-10 26q3-15 12-21m84 10q8 8 8 21m-5-7 2 9\" stroke=\"#eeeae3\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\".8\"/>");
         Add("</g>");
@@ -205,6 +203,98 @@ public static class AvatarRenderer
         Add("</g></g></g></g></svg>");
         return s.ToString();
     }
+
+    private static string Eyes(AvatarOptions o, AvatarEmotion emotion, int y, bool play, bool breathe)
+    {
+        if (emotion == AvatarEmotion.Happy)
+            return """<g data-avatar-layer="eyes"><path d="M121 135q10-12 20 0m38 0q10-12 20 0" stroke="#50352b" stroke-width="2.5" stroke-linecap="round"/></g>""";
+
+        // The lid defines the visible part of a circular iris. A wider expression reveals
+        // more of it, rather than stretching the pupil or adding a white ring around it.
+        var (rise, drop, spread) = o.Eyes switch
+        {
+            "round" => (11, 9, 9),
+            "relaxed" => (7, 7, 6),
+            _ => (9, 8, 6)
+        };
+        var child = o.Age == "child";
+        var age = o.Age switch { "child" => 1, "senior" => -1, _ => 0 };
+        var surprise = emotion == AvatarEmotion.Surprised;
+        var height = rise + age + (surprise ? 2 : 0);
+        var depth = drop + age + (surprise ? 1 : 0);
+        var radius = (o.Eyes == "round" ? 8 : 7) + (child ? 1 : 0) + (surprise ? 1 : 0);
+        var pupil = child ? "4.6" : "4.2";
+        var svg = new StringBuilder("""<g data-avatar-layer="eyes">""");
+        foreach (var x in new[] { 131, 189 })
+        {
+            var side = x == 131 ? 1 : -1;
+            var outer = !child && o.Gender == "female" ? y - 1 : y;
+            var inner = !child && o.Gender == "male" ? y : y + 1;
+            var upper = $"M{x - 12 * side} {outer}C{x - spread * side} {y - height} {x + spread * side} {y - height} {x + 12 * side} {inner}";
+            var opening = $"{upper}C{x + spread * side} {y + depth} {x - spread * side} {y + depth} {x - 12 * side} {outer}Z";
+            var gaze = x + (emotion == AvatarEmotion.Thinking ? 2 : 0);
+            var closes = breathe || play && (x == 131 || emotion != AvatarEmotion.Neutral);
+            svg.Append(closes ? "<g class=\"blink\">" : "<g>");
+            svg.Append($$"""
+                <defs><clipPath id="eye-{{x}}"><path d="{{opening}}"/></clipPath></defs>
+                <path data-eye="sclera" d="{{opening}}" fill="#fff5e8" fill-opacity=".72"/>
+                <g clip-path="url(#eye-{{x}})">
+                  <circle data-eye="iris" cx="{{gaze}}" cy="{{y}}" r="{{radius}}" fill="url(#iris)"/>
+                  <circle data-eye="pupil" cx="{{gaze}}" cy="{{y}}" r="{{pupil}}" fill="#372720"/>
+                  <circle cx="{{gaze - 2}}" cy="{{y - 2}}" r="1.55" fill="#fff7df" opacity=".85"/>
+                </g>
+                <path d="{{upper}}" stroke="#51352a" stroke-width="1.9" stroke-opacity=".82" stroke-linecap="round"/>
+                </g>
+                """);
+            if (closes)
+                svg.Append($"""<path class="lid" d="M{x - 10} {y}q10 6 20 0" stroke="#58382b" stroke-width="2.4" stroke-linecap="round" opacity="0"/>""");
+        }
+        return svg.Append("</g>").ToString();
+    }
+
+    private const string RestingMouth = "<path d=\"M142 177q18 17 36 0\" stroke=\"#854c3e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M150 186q10 3 20-1\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"2\" stroke-linecap=\"round\"/>";
+    private const string TalkingMouth = """
+        <path d="M142 176Q160 179 178 176C176 186 169 193 160 193S144 186 142 176" fill="#62372e"/>
+        <path d="M146 177Q160 179 174 177L172 181Q160 183 148 181Z" fill="#fff0d9"/>
+        <path d="M151 189Q160 183 169 189Q160 195 151 189" fill="#bd7060"/>
+        """;
+
+    // A single, silent utterance. The resting mouth is also the fallback when the
+    // image is viewed with reduced motion. A static Talking tile shows the open pose.
+    private static readonly string Conversation = $$"""
+        <style>
+          @media (prefers-reduced-motion:no-preference) {
+            .syllable,.lips-rest,.wide-sound,.round-sound,.blink,.lid,
+            [data-avatar-layer="head"],[data-avatar-layer="head-back"] {
+              animation-duration:{{AvatarRig.Duration(AvatarEmotion.Talking)}}ms;
+              animation-timing-function:ease-in-out;
+            }
+            .syllable { transform-box:fill-box; transform-origin:50% 25%; animation-name:utter }
+            .lips-rest { animation-name:pause }
+            .wide-sound { animation-name:wide }
+            .round-sound { animation-name:round }
+            .blink { transform-box:fill-box; transform-origin:center; animation-name:talk-blink }
+            .lid { animation-name:talk-lid }
+            [data-avatar-layer="head"],[data-avatar-layer="head-back"] { animation-name:beat }
+            @keyframes utter {
+              0%,6%,42%,51%,91%,100% { opacity:0; transform:scale(.92,.10) }
+              9%,37%,55%,88% { opacity:1; transform:scale(1,.38) }
+              15%,61% { opacity:1; transform:scale(1,.94) }
+              22%,69%,81% { opacity:1; transform:scale(.88,.24) }
+              29%,75% { opacity:1; transform:scale(.55,.88) }
+            }
+            @keyframes wide { 0%,22%,37%,69%,81%,100% { opacity:1 } 28%,31%,74%,76% { opacity:0 } }
+            @keyframes round { 0%,22%,37%,69%,81%,100% { opacity:0 } 28%,31%,74%,76% { opacity:1 } }
+            @keyframes pause { 0%,6%,42%,51%,91%,100% { opacity:1 } 9%,37%,55%,88% { opacity:0 } }
+            @keyframes beat { 0%,44%,100% { translate:0 0 } 12%,59% { translate:0 -1.5px } 23%,74% { translate:0 3px } }
+            @keyframes talk-blink {
+              0%,40%,49%,100% { transform:scaleY(1); opacity:1 }
+              44%,45% { transform:scaleY(.04); opacity:0 }
+            }
+            @keyframes talk-lid { 0%,41%,48%,100% { opacity:0 } 44%,45% { opacity:1 } }
+          }
+        </style>
+        """;
 
     // The preview and explicit reactions play once. A portrait or ordinary catalog render
     // contains no animation code. The frames and hairstyle ride the head, not the eyelids.

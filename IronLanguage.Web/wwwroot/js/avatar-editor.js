@@ -17,6 +17,21 @@
   const values = () => ({ Gender: "neutral", ...Object.fromEntries(fields.filter(x => x.checked).map(x => [x.dataset.avatarProperty, x.value])) });
   const url = (state, emotion = "Neutral", portrait = false) => "/avatars/render?" + new URLSearchParams({ v: root.dataset.avatarRendererVersion, ...state, emotion, portrait });
 
+  // Move the existing labels (not clones): checked values, radio arrow keys and tab order
+  // follow the visible recommendations. No image, age or colour is reset by a gender change.
+  const wardrobes = [...form.querySelectorAll("[data-male-order]")].map(grid => ({
+    grid, labels: new Map([...grid.querySelectorAll("input")].map(input => [input.value, input.closest("label")]))
+  }));
+  function orderWardrobe(gender) {
+    for (const { grid, labels } of wardrobes) {
+      const ids = grid.dataset[gender + "Order"]?.split(" ") ?? [...labels.keys()];
+      ids.forEach((id, i) => {
+        const label = labels.get(id);
+        if (label && grid.children[i] !== label) grid.insertBefore(label, grid.children[i] ?? null);
+      });
+    }
+  }
+
   function setSource(img, source) {
     if (img.getAttribute("src") !== source) img.src = source;
   }
@@ -31,6 +46,7 @@
   }
   function update() {
     const state = values();
+    orderWardrobe(state.Gender);
     const figure = { ...state, Background: "plain" };
     const changed = preview.dataset.avatarUrl !== url(figure);
     preview.dataset.avatarUrl = url(figure);

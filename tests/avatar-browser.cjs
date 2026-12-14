@@ -196,6 +196,10 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       check(!(await figure.getAttribute("src")).includes("idle=true") && (await figure.getAttribute("src")).includes("emotion=Wave") &&
         await figure.evaluate(img => img.getBoundingClientRect().top >= 0 && img.getBoundingClientRect().bottom <= innerHeight),
         "The wave is visible at " + width);
+      await mobile.getByRole("button", { name: "Оживить: Разговор" }).tap();
+      check((await figure.getAttribute("src")).includes("emotion=Talking") && await figure.evaluate(img =>
+        img.getBoundingClientRect().top >= 0 && img.getBoundingClientRect().bottom <= innerHeight),
+        "A tap brings the speaking avatar back into view at " + width);
       await mobile.locator("#avatar-wink").tap();
       check((await figure.getAttribute("src")).includes("animate=true"), "A tap triggers the wink at " + width);
       await mobile.emulateMedia({ reducedMotion: "reduce" });
@@ -257,6 +261,14 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       return img.getAttribute("src").replace("&idle=true", "") === img.dataset.avatarUrl;
     }, null, { timeout: 6000 });
     check((await preview.getAttribute("src")).includes("emotion=Neutral"), "Gesture returns to neutral.");
+    const talk = p.getByRole("button", { name: "Оживить: Разговор" });
+    await talk.focus();
+    await p.keyboard.press("Enter");
+    check((await preview.getAttribute("src")).includes("emotion=Talking") &&
+      !(await p.locator('[data-avatar-preview-emotion="Talking"]').getAttribute("src")).includes("animate=true"),
+      "Talking starts in the large preview only.");
+    await p.waitForFunction(() => document.getElementById("avatar-preview-image").src.includes("emotion=Neutral"));
+    check(await isChosen("Gender-female") && await isChosen("Age-senior"), "Speech keeps appearance intact.");
     await p.locator("#avatar-wink").click();
     const firstWink = await preview.getAttribute("src");
     await p.locator("#avatar-wink").click();
@@ -267,7 +279,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     check(await play.isHidden() && await supportive.isVisible(), "Reduced motion removes playback controls but keeps the static reactions.");
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await play.waitFor({ state: "visible" });
-    for (const emotion of ["Neutral", "Happy", "Thinking", "Surprised", "Sad", "Supportive", "Wave"]) {
+    for (const emotion of ["Neutral", "Happy", "Thinking", "Surprised", "Sad", "Supportive", "Wave", "Talking"]) {
       const response = await p.request.get(base + "/avatars/render?emotion=" + emotion);
       check(response.ok() && (await response.text()).includes('<svg xmlns='), "Valid SVG for " + emotion);
     }

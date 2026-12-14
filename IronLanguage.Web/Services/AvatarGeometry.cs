@@ -27,11 +27,22 @@ internal sealed class AvatarGeometry(AvatarOptions o)
     public string Head => Invariant($"translate(160 206) scale({head * headWidth / shoulders:0.######} {head / height:0.######}) translate(-160 -206)");
     public string Portrait => Invariant($"{160 - 120 * head:0.###} {Chin - 194 * head:0.###} {240 * head:0.###} {240 * head:0.###}");
 
-    // Change the cut, not the garment, palette or joint anchors. A child keeps a softer silhouette.
+    // Keep neckline, shoulder anchors and hem fixed. Broad outerwear follows the body
+    // less closely than a shirt. The child and legacy silhouettes do not use this cut.
+    public int Fit => o.Gender != "female" || o.Age == "child" ? 0 : o.Top switch
+    {
+        "tee" or "shirt" => 3,
+        "knit" or "sweatshirt" => 2,
+        _ => 1
+    };
+
     public string Torso => (o.Age, o.Gender) switch
     {
         (not "child", "male") => "M139 220Q112 218 105 232L109 280L115 322L116 340Q160 350 205 340L206 322L211 283L215 232Q206 218 179 220Q160 235 139 220Z",
-        (not "child", "female") => "M139 220Q119 222 113 238Q113 262 118 282Q120 303 108 326L112 340Q160 352 208 340L212 326Q200 303 202 282Q207 262 207 238Q201 222 179 220Q160 235 139 220Z",
+        (not "child", "female") => $"M139 220Q119 222 113 238C{113 - Fit} 249 {112 - Fit} 258 {114 - Fit} 266"
+            + $"S{119 + Fit} 282 {118 + Fit} 296Q118 308 108 326L112 340Q160 352 208 340L212 326"
+            + $"Q202 308 {202 - Fit} 296C{201 - Fit} 282 {204 + Fit} 274 {206 + Fit} 266"
+            + $"S{207 + Fit} 249 207 238Q201 222 179 220Q160 235 139 220Z",
         _ => "M139 220q-19 0-29 14l-2 90 8 16q43 12 89 0l7-18-5-83q-7-17-29-19-19 13-39 0Z"
     };
 
