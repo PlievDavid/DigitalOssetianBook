@@ -19,17 +19,26 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     public async Task<IActionResult> Catalog(CancellationToken ct)
     {
         var exercises = await catalog.Exercises(ct: ct);
-        var authors = await catalog.ExerciseAuthors(exercises.Select(x => x.Id).ToArray(), ct);
+        var credits = await catalog.ExerciseAttributions(exercises.Select(x => x.Id).ToArray(), ct);
         var books = await catalog.Books(ct);
-        return Ok(new { exercises = exercises.Select(x => new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, Author = authors.GetValueOrDefault((x.Kind, x.Id)) }),
-            books = books.Select(x => new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath }) });
+        return Ok(new
+        {
+            exercises = exercises.Select(x =>
+            {
+                var credit = credits.GetValueOrDefault((x.Kind, x.Id));
+                return new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, credit.Author, credit.Dialect };
+            }),
+            books = books.Select(x => new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath })
+        });
     }
 
     [HttpGet("exercises/{id:guid}")]
     public async Task<IActionResult> Exercise(Guid id, CancellationToken ct)
     {
         var x = await catalog.Exercise(id, ct: ct);
-        return x is null ? NotFound() : Ok(new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, tokens = LearningService.ParseTokens(x.TokensJson) });
+        if (x is null) return NotFound();
+        var credit = (await catalog.ExerciseAttributions([id], ct)).GetValueOrDefault((x.Kind, id));
+        return Ok(new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, credit.Dialect, tokens = LearningService.ParseTokens(x.TokensJson) });
     }
 
     [HttpPost("exercises/{id:guid}/attempts")]

@@ -25,6 +25,12 @@
 .green-theme #exercise-status, .green-theme #dialog-status, .green-theme #practice-status, .green-theme #game-status { color: var(--theme-muted); line-height: 1.6; margin: 18px 0; }
 .green-theme .guest-notice { max-width: 1120px; margin: 12px auto 0; padding: 14px 24px; border-radius: 10px; background: #f5f4ef; color: var(--theme-muted); }
 .green-theme .guest-notice a { color: var(--theme-green); }
+.exercise-dialect { display: inline-flex; width: fit-content; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: #e7f2e7; color: #285841; font-size: .82rem; font-weight: 650; line-height: 1.5; }
+.exercise-dialect-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; color: var(--theme-muted); font-size: .9rem; }
+.exercise-dialect-filter label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--theme-ink); font-weight: 600; }
+.exercise-dialect-filter select { max-width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid var(--theme-border); border-radius: 12px; background: white; color: inherit; font: inherit; }
+.exercise-dialect-filter select:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 3px; }
+.green-theme .exercise-list .exercise-entry[hidden] { display: none; }
 .green-theme .exercise-list { display: grid; gap: 16px; max-width: none; }
 .green-theme .exercise-entry { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding: 24px; border: 1px solid var(--theme-border); border-radius: var(--theme-radius-card); background: white; box-shadow: none; max-width: none; }
 .green-theme .exercise-entry-copy { padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; align-items: center; }

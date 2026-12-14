@@ -202,6 +202,9 @@ namespace IronLanguage.Db.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Dialect")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("EditorId")
                         .HasColumnType("uuid");
 
@@ -385,6 +388,9 @@ namespace IronLanguage.Db.Migrations
 
                     b.Property<bool>("Blocked")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Dialect")
+                        .HasColumnType("text");
 
                     b.Property<bool>("InCatalog")
                         .HasColumnType("boolean");

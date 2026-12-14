@@ -46,7 +46,7 @@ public sealed class EditorFormModel
     public string WordIdsCsv { get; set; } = "";
     public string ChaptersJson { get; set; } = "[]";
     public string DialogueTitle { get; set; } = "";
-    public string Dialect { get; set; } = "Iron";
+    public string? Dialect { get; set; }
     public int Level { get; set; } = 1;
     public string CharactersText { get; set; } = "";
     public string LinesText { get; set; } = "";
@@ -76,9 +76,9 @@ public sealed class EditorFormModel
     public string? ExistingAudioPath { get; set; }
     public IFormFile? Audio { get; set; }
 
-    public static EditorFormModel FromPayload(string kind, string json, Guid? contentId = null, Guid? revisionId = null)
+    public static EditorFormModel FromPayload(string kind, string json, Guid? contentId = null, Guid? revisionId = null, string? dialect = null)
     {
-        var model = new EditorFormModel { Kind = kind, ContentId = contentId, RevisionId = revisionId };
+        var model = new EditorFormModel { Kind = kind, ContentId = contentId, RevisionId = revisionId, Dialect = dialect };
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         if (kind == "word")
         {
@@ -199,6 +199,7 @@ public sealed record EditorIndexModel(List<EditorItem> Items);
 
 public sealed class EditorPreviewModel
 {
+    public string? Dialect { get; init; }
     public string Kind { get; init; } = "";
     public Guid ContentId { get; init; }
     public Guid? RevisionId { get; init; }

@@ -1275,6 +1275,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.setViewportSize({ width: 1440, height: 1000 });
 
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
+    await require('./exercise-dialects-browser.cjs')({ api, base, page, student, check, out });
     const shared = await guest.newPage();
     shared.on('pageerror', error => errors.push(error.message));
     await shared.goto(base + '/courses/' + fixture.practiceCourseId);

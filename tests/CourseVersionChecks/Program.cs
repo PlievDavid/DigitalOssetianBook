@@ -12,6 +12,12 @@ using Microsoft.AspNetCore.Identity;
 
 var count = 0;
 void Check(bool value, string message) { if (!value) throw new Exception(message); count++; }
+foreach (var code in new[] { "", "Iron", "Dval", "Kudar" })
+{
+    var dialogue = DialogueScript.Parse("Буквы", code, 1, "Собеседник", "Собеседник: Ӕ\nУченик:", "2 | free | ӕ | | 2 | нет");
+    Check(dialogue.Material?.Dialect == code, "Диалог потерял вариант осетинского: " + code);
+}
+Check(!ExerciseDialects.Valid("unknown"), "Неизвестный вариант разрешён");
 var draft = new CourseDraft("Проверка Ӕ/ӕ", "Описание", [new(Guid.NewGuid(), "Модуль", [new(Guid.NewGuid(), "Урок", [new(Guid.NewGuid(), "theory", "Теория", "Текст")])])]);
 CourseAuthoringService.Validate(draft, true);
 var describedExercise = new CourseDraftBlock(Guid.NewGuid(), "audio", "Авторское название", "Описание Ӕ")
@@ -156,7 +162,15 @@ try
         LessonId = Guid.NewGuid(), AttemptIdsJson = JsonSerializer.Serialize<Guid?[]>([linkedPractice.Id, null]) };
     db.AddRange(linkedPractice, orphanPractice, legacySession);
     await db.SaveChangesAsync();
+    await migrator.MigrateAsync("20261206074224_PersonalVocabularyWords");
+    var legacyMaterialId = Guid.NewGuid();
+    await db.Database.ExecuteSqlInterpolatedAsync($"""
+        INSERT INTO "CourseMaterialAccesses" ("Kind", "MaterialId", "OwnerId", "InCatalog", "Shared", "Blocked")
+        VALUES ('word', {legacyMaterialId}, {legacyOwner.Id}, false, false, false)
+        """);
     await migrator.MigrateAsync();
+    Check(await db.CourseMaterialAccesses.AnyAsync(x => x.MaterialId == legacyMaterialId && x.Dialect == null && !x.Shared && !x.InCatalog),
+        "Миграция автоматически назначила вариант или открыла старое задание");
     Check(await db.CoursePracticeRuns.AnyAsync(run => run.Id == linkedPractice.Id && run.SessionId == legacySession.Id) &&
         !await db.CoursePracticeRuns.AnyAsync(run => run.Id == orphanPractice.Id), "Миграция потеряла используемую практику или оставила сироту");
     Check(await new EfCourseRepository(db).Delete(legacyCourse.Id, legacyOwner.Id, 0, CancellationToken.None) == true,
@@ -765,6 +779,26 @@ try
         await process.WaitForExitAsync(); Console.Write(await output); Console.Error.Write(await error); Check(process.ExitCode == 0, "Браузерная проверка не прошла");
         Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
             "Новое слово должно храниться в авторском регистре");
+    }
+    // Keep these additional materials out of the browser fixtures.
+    var listeningPayload = new ListeningMaterial("Вопрос", ["А", "Б", "В", "Г"], 0, "Текст", "", "/media/test.mp3");
+    foreach (var (kind, payload) in kinds.Append(("listening", (object)listeningPayload)))
+    {
+        var tagged = payload is DialogueMaterial dialogue ? dialogue with { Dialect = "Dval" } : payload;
+        var json = JsonSerializer.Serialize(tagged, CourseAuthoringService.JsonOptions);
+        var id = await materialEditor.Create(kind, json, ct, owner.Id, "Dval");
+        Check(await materialEditor.UpdateDraft(kind, id, json, ct) && await materialEditor.PublishDraft(kind, id, owner.Id, ct),
+            "Старая форма не смогла сохранить задание: " + kind);
+        var result = await materialAccess.Search(owner.Id, kind, id.ToString(), true, 1, ct, "Dval");
+        Check(result.Items.SingleOrDefault()?.Dialect == "Dval" &&
+            (await materialAccess.Selected(owner.Id, [id], ct)).Single().Dialect == "Dval", "Потерян вариант для курса: " + kind);
+        Check((await materialAccess.Search(owner.Id, kind, id.ToString(), true, 1, ct, "none")).Items.Length == 0,
+            "Размеченное задание попало в «Не указан»: " + kind);
+        var copyId = (await materialEditor.StartRevision(kind, id, owner.Id, ct))!.Value;
+        Check(await materialEditor.UpdateRevision(copyId, json, ct)
+            && ExerciseDialects.ForRevision((await materialEditor.Revision(copyId, ct))!) == "Dval"
+            && ExerciseDialects.ForRevision((await materialEditor.History(kind, id, ct)).Single()) == "Dval",
+            "Новая версия или история потеряла вариант: " + kind);
     }
     Console.WriteLine($"Проверок пройдено: {count}. Изолированная схема будет удалена.");
 }

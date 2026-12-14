@@ -8,6 +8,8 @@ public sealed class CourseMaterialAccess
     public required string Kind { get; set; }
     public Guid MaterialId { get; set; }
     public Guid? OwnerId { get; set; }
+    // Metadata shared by all exercise types except dialogues, which already own their dialect.
+    public string? Dialect { get; set; }
     public bool InCatalog { get; set; }
     public bool Shared { get; set; }
     public bool Blocked { get; set; }
@@ -22,14 +24,14 @@ internal sealed class CourseMaterialItem
     public string? AudioPath { get; init; }
     public string? Fragment { get; init; }
 }
-public sealed record CourseMaterialChoice(Guid Id, string Kind, string Title, string Fragment, string? AudioPath, string? ImagePath, string Author, bool Own, string[] Answers);
+public sealed record CourseMaterialChoice(Guid Id, string Kind, string Title, string Fragment, string? AudioPath, string? ImagePath, string Author, bool Own, string[] Answers, string? Dialect = null);
 public sealed record CourseMaterialPage(CourseMaterialChoice[] Items, bool HasMore);
-public sealed record CourseMaterialSummary(Guid Id, string Kind, string Title, string Author, bool Own);
+public sealed record CourseMaterialSummary(Guid Id, string Kind, string Title, string Author, bool Own, string? Dialect = null);
 
 public interface ICourseMaterialRepository
 {
     Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct);
-    Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct);
+    Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct, string? dialect = null);
     Task<CourseMaterialSummary[]> Selected(Guid owner, Guid[] ids, CancellationToken ct);
     Task<Exercise?> Exercise(Guid owner, string kind, Guid id, CancellationToken ct);
     Task<bool> Available(Guid owner, string kind, Guid id, CancellationToken ct);
@@ -73,7 +75,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
             || await db.Words.AnyAsync(w => publicIds.Contains(w.Id) && w.Published && !w.Archived && w.AudioPath != null && w.AudioPath.ToLower() == normalized, ct);
     }
 
-    public async Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct)
+    public async Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct, string? dialect = null)
     {
         const int size = 15;
         var term = query?.Trim();
@@ -86,7 +88,11 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                           && (byNumber ? access.OwnerId == owner || access.Shared
                               : own ? access.OwnerId == owner : access.OwnerId != owner && access.Shared)
                       select new { material.Id, material.Kind, material.Title, material.ScriptJson, material.AudioPath, material.Fragment,
-                          Author = author.PublicName ?? "Преподаватель", Own = access.OwnerId == owner };
+                          Author = author.PublicName ?? "Преподаватель", Own = access.OwnerId == owner,
+                          Dialect = material.Kind == "dialogue"
+                              ? db.Dialogues.Where(d => d.Id == material.Id).Select(d => d.Dialect).FirstOrDefault() : access.Dialect };
+        if (dialect == "none") choices = choices.Where(x => x.Dialect == null || x.Dialect == "");
+        else if (!string.IsNullOrEmpty(dialect)) choices = choices.Where(x => x.Dialect == dialect);
         if (byNumber)
         {
             choices = choices.Where(x => x.Id == materialId);
@@ -109,7 +115,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                 fragment?.Contains(term, StringComparison.OrdinalIgnoreCase) != true) continue;
             if (skip > 0) { skip--; continue; }
             if (items.Count == size) return new(items.ToArray(), true);
-            items.Add(new(row.Id, row.Kind, row.Title, fragment ?? row.Fragment ?? row.Title, row.AudioPath, image, row.Author, row.Own, answers));
+            items.Add(new(row.Id, row.Kind, row.Title, fragment ?? row.Fragment ?? row.Title, row.AudioPath, image, row.Author, row.Own, answers, row.Dialect));
         }
         return new(items.ToArray(), false);
     }
@@ -164,7 +170,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                 join access in db.CourseMaterialAccesses on new { material.Kind, MaterialId = material.Id } equals new { access.Kind, access.MaterialId }
                 join author in db.Users on access.OwnerId equals (Guid?)author.Id
                 where ids.Contains(material.Id) && !access.Blocked && (access.OwnerId == owner || access.Shared)
-                select new CourseMaterialSummary(material.Id, material.Kind, material.Title, author.PublicName ?? "Преподаватель", access.OwnerId == owner))
+                select new CourseMaterialSummary(material.Id, material.Kind, material.Title, author.PublicName ?? "Преподаватель", access.OwnerId == owner,
+                    material.Kind == "dialogue" ? db.Dialogues.Where(d => d.Id == material.Id).Select(d => d.Dialect).FirstOrDefault() : access.Dialect))
             .ToArrayAsync(ct);
     }
 

@@ -13,8 +13,12 @@ public sealed class PictureApiController(ICatalogRepository catalog, PictureServ
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var items = await catalog.Pictures(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Version, Author = authors.GetValueOrDefault(("picture", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var credit = credits.GetValueOrDefault(("picture", x.Id));
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect };
+        }));
     }
 
     [HttpPost("pictures/{id:guid}/sessions")]

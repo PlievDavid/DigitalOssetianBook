@@ -26,14 +26,29 @@
         <div class="editor-library-controls">
             <label class="editor-filter"><span>Поиск</span><input id="editor-search" type="search" placeholder="Название материала" /></label>
             <label class="editor-filter"><span>Тип</span><select id="editor-kind-filter" aria-label="Тип материала"><option value="all">Все материалы</option><option value="word">Слова</option><option value="audio">Аудиопазлы</option><option value="translation">Собери фразу</option><option value="choice">Выбор варианта ответа</option><option value="listening">Аудирование</option><option value="book">Произведения</option><option value="dialogue">Диалоги</option><option value="matching">Соотнесения</option><option value="picture">Картинки и слова</option><option value="grammar">Формы слова</option><option value="grouping">Группировка слов</option></select></label>
+            <label class="editor-filter">
+                <span>Вариант осетинского</span>
+                <select id="editor-dialect-filter" aria-label="Вариант осетинского">
+                    <option value="">Все варианты</option>
+                    @foreach (var (code, name) in ExerciseDialectLabels.Names) { <option value="@code">@name</option> }
+                    <option value="none">Не указан</option>
+                </select>
+            </label>
             <label class="editor-filter"><span>Сортировка</span><select id="editor-sort"><option value="original">По умолчанию</option><option value="title-asc">Название: А–Я</option><option value="title-desc">Название: Я–А</option><option value="kind">По типу</option></select></label>
         </div>
     </div>
     <div id="editor-drafts" class="editor-items" role="tabpanel">
         @foreach (var item in Model.Items.Where(x => !x.Published))
         {
-            <article class="editor-item" data-kind="@item.Kind">
-                <div><span class="editor-item-type">@TypeName(item.Kind) · черновик</span><h3>@item.Title</h3></div>
+            <article class="editor-item" data-kind="@item.Kind" data-dialect="@DialectKey(item.Kind, item.Dialect)">
+                <div>
+                    <span class="editor-item-type">@TypeName(item.Kind) · черновик</span>
+                    @if (ExerciseDialectLabels.Name(item.Dialect) is { } dialect)
+                    {
+                        <span class="exercise-dialect">@dialect</span>
+                    }
+                    <h3>@item.Title</h3>
+                </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
                     <a class="editor-icon-button" href="/editor/draft/@item.Kind/@item.Id" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>
@@ -46,8 +61,15 @@
         }
         @foreach (var item in Model.Items.Where(x => x.PendingRevisionId is not null))
         {
-            <article class="editor-item" data-kind="@item.Kind">
-                <div><span class="editor-item-type">@TypeName(item.Kind) · новая версия</span><h3>@item.Title</h3></div>
+            <article class="editor-item" data-kind="@item.Kind" data-dialect="@DialectKey(item.Kind, item.PendingDialect)">
+                <div>
+                    <span class="editor-item-type">@TypeName(item.Kind) · новая версия</span>
+                    @if (ExerciseDialectLabels.Name(item.PendingDialect) is { } dialect)
+                    {
+                        <span class="exercise-dialect">@dialect</span>
+                    }
+                    <h3>@item.Title</h3>
+                </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
                     <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/edit" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>
@@ -58,12 +80,12 @@
                 </div>
             </article>
         }
-        <p class="editor-empty" hidden>Материалы не найдены. Попробуйте изменить поиск или тип.</p>
+        <p class="editor-empty" hidden>Материалы не найдены. Измените поиск или фильтры.</p>
     </div>
     <div id="editor-published" class="editor-items" role="tabpanel" hidden>
         @foreach (var item in Model.Items.Where(x => x.Published && !x.Archived))
         {
-            <article class="editor-item" data-kind="@item.Kind">
+            <article class="editor-item" data-kind="@item.Kind" data-dialect="@DialectKey(item.Kind, item.Dialect)">
                 <div>
                     <span class="editor-item-type">@TypeName(item.Kind) · версия @item.Version
                         @if (item.PublishedAt is { } publishedAt)
@@ -71,6 +93,10 @@
                             <span> · </span><time datetime="@publishedAt.ToString("O")" title="Дата публикации (UTC)">@publishedAt.UtcDateTime.ToString("dd.MM.yyyy")</time>
                         }
                     </span>
+                    @if (ExerciseDialectLabels.Name(item.Dialect) is { } dialect)
+                    {
+                        <span class="exercise-dialect">@dialect</span>
+                    }
                     <h3>@item.Title</h3>
                 </div>
                 <div class="editor-item-actions editor-item-icon-actions">
@@ -83,7 +109,7 @@
                 </div>
             </article>
         }
-        <p class="editor-empty" hidden>Материалы не найдены. Попробуйте изменить поиск или тип.</p>
+        <p class="editor-empty" hidden>Материалы не найдены. Измените поиск или фильтры.</p>
     </div>
     <div id="editor-archived" class="editor-items" role="tabpanel" hidden>
         @if (TempData["ArchiveMessage"] is string archiveMessage)
@@ -92,8 +118,15 @@
         }
         @foreach (var item in Model.Items.Where(x => x.Archived))
         {
-            <article class="editor-item" data-kind="@item.Kind">
-                <div><span class="editor-item-type">@TypeName(item.Kind) · в архиве</span><h3>@item.Title</h3></div>
+            <article class="editor-item" data-kind="@item.Kind" data-dialect="@DialectKey(item.Kind, item.Dialect)">
+                <div>
+                    <span class="editor-item-type">@TypeName(item.Kind) · в архиве</span>
+                    @if (ExerciseDialectLabels.Name(item.Dialect) is { } dialect)
+                    {
+                        <span class="exercise-dialect">@dialect</span>
+                    }
+                    <h3>@item.Title</h3>
+                </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Просмотреть" data-tooltip="Просмотреть">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
                     <form method="post" action="/editor/archived/@item.Kind/@item.Id/restore">
@@ -107,11 +140,14 @@
                 </div>
             </article>
         }
-        <p class="editor-empty" hidden>Материалы не найдены. Попробуйте изменить поиск или тип.</p>
+        <p class="editor-empty" hidden>Материалы не найдены. Измените поиск или фильтры.</p>
     </div>
 </section>
 @section Styles { <link rel="stylesheet" href="~/css/editor-library-refined.css" asp-append-version="true" /> }
 @section Scripts { <script src="~/js/editor.js" asp-append-version="true" defer></script> }
 @functions {
+    private static string DialectKey(string kind, string? code) =>
+        kind == "book" ? "book" : ExerciseDialectLabels.Name(code) is null ? "none" : code!;
+
     private static string TypeName(string kind) => kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "book" => "Произведение", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => kind };
 }

@@ -13,8 +13,8 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
     public async Task<IActionResult> Dialogs(CancellationToken ct)
     {
         var items = await catalog.Dialogues(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Dialect, x.Level, x.Version, Author = authors.GetValueOrDefault(("dialogue", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x => new { x.Id, x.Title, x.Dialect, x.Level, x.Version, Author = credits.GetValueOrDefault(("dialogue", x.Id)).Author }));
     }
 
     [HttpGet("dialogs/{id:guid}")]

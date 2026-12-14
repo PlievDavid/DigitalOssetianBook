@@ -13,8 +13,12 @@ public sealed class GrammarApiController(ICatalogRepository catalog, GrammarServ
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var items = await catalog.Grammars(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Version, Author = authors.GetValueOrDefault(("grammar", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var credit = credits.GetValueOrDefault(("grammar", x.Id));
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect };
+        }));
     }
 
     [HttpPost("grammars/{id:guid}/sessions")]

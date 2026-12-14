@@ -27,6 +27,10 @@
     <header class="editor-page-heading editor-preview-heading">
         <a class="back-link" href="@(courseReturn ?? "/editor")">← @(courseReturn is null ? "К материалам" : "В конструктор курса")</a>
         <h1>Предпросмотр</h1>
+        @if (ExerciseDialectLabels.Name(Model.Dialogue?.Dialect ?? Model.Dialect) is { } dialect)
+        {
+            <span class="exercise-dialect">@dialect</span>
+        }
         <span class="editor-status">@title · версия @Model.Version · @(Model.Published ? "опубликовано" : "черновик")</span>
     </header>
     @if (Model.Error is not null) { <p class="form-error" role="alert">@Model.Error</p> }

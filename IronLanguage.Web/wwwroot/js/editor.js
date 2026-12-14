@@ -5,6 +5,7 @@
     let active = location.hash === '#editor-archived' ? 'archived' : 'drafts';
     const search = document.getElementById('editor-search');
     const sort = document.getElementById('editor-sort');
+    const dialect = document.getElementById('editor-dialect-filter');
     const panels = ['drafts', 'published', 'archived'].map(group => document.getElementById(`editor-${group}`));
     panels.forEach(panel => panel.querySelectorAll('.editor-item').forEach((item, index) => { item.dataset.originalOrder = index; }));
     const refresh = () => {
@@ -22,7 +23,9 @@
         });
         let visible = 0;
         items.forEach(item => {
-          item.hidden = (filter.value !== 'all' && item.dataset.kind !== filter.value) || !item.querySelector('h3').textContent.toLocaleLowerCase('ru').includes(query);
+          item.hidden = (filter.value !== 'all' && item.dataset.kind !== filter.value)
+            || (dialect?.value && item.dataset.dialect !== dialect.value)
+            || !item.querySelector('h3').textContent.toLocaleLowerCase('ru').includes(query);
           if (!item.hidden) visible++;
           panel.insertBefore(item, panel.querySelector('.editor-empty'));
         });
@@ -39,6 +42,7 @@
       else return;
       event.preventDefault(); active = tabs[next].dataset.editorTab; refresh(); tabs[next].focus();
     }));
+    dialect?.addEventListener('change', refresh);
     filter.addEventListener('change', refresh); search.addEventListener('input', refresh); sort.addEventListener('change', refresh); refresh();
     document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', event => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();

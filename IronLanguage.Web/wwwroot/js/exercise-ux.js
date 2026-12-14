@@ -1,4 +1,39 @@
 (() => {
+  const dialects = JSON.parse(document.currentScript?.dataset.dialects || "{}");
+  const dialectOptions = [{ value: "", label: "Все варианты" },
+    ...Object.entries(dialects).map(([value, label]) => ({ value, label })),
+    { value: "none", label: "Не указан" }];
+
+  function filterDialects(list) {
+    if (!list || list.querySelector(".exercise-dialect-filter")) return;
+    const cards = [...list.querySelectorAll(".exercise-entry")];
+    const present = new Set(cards.map(card => card.dataset.dialect));
+    if (present.size < 2) return;
+    const controls = document.createElement("div");
+    controls.className = "exercise-dialect-filter";
+    const label = document.createElement("label");
+    label.append("Вариант осетинского");
+    const select = document.createElement("select");
+    for (const option of dialectOptions) {
+      if (!option.value || present.has(option.value)) select.add(new Option(option.label, option.value));
+    }
+    const count = document.createElement("span");
+    count.setAttribute("role", "status");
+    function refresh() {
+      let visible = 0;
+      for (const card of cards) {
+        card.hidden = Boolean(select.value && card.dataset.dialect !== select.value);
+        if (!card.hidden) visible++;
+      }
+      count.textContent = `Показано: ${visible} из ${cards.length}`;
+    }
+    select.addEventListener("change", refresh);
+    label.append(select);
+    controls.append(label, count);
+    list.prepend(controls);
+    refresh();
+  }
+
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   function reveal(element, duration = 160, distance = 4) {
     if (!element?.animate || !motion.matches) return;
@@ -16,7 +51,10 @@
   function catalog(status, message, retry) {
     status.removeAttribute("aria-busy");
     status.replaceChildren();
-    if (!message) return;
+    if (!message) {
+      filterDialects(status.parentElement?.querySelector(":scope > .exercise-list"));
+      return;
+    }
     const action = document.createElement(retry ? "button" : "a");
     action.className = "button secondary";
     if (retry) {
@@ -103,11 +141,21 @@
       }
       dismissFeedback = setTimeout(() => { feedback.textContent = ""; }, 2000);
     });
+    const specified = Object.hasOwn(dialects, item.dialect);
+    entry.dataset.dialect = specified ? item.dialect : "none";
+    if (specified) {
+      const badge = document.createElement("span");
+      badge.className = "exercise-dialect";
+      badge.id = "exercise-dialect-" + item.id;
+      badge.textContent = dialects[item.dialect];
+      open.setAttribute("aria-describedby", badge.id);
+      copy.append(badge);
+    }
     copy.append(heading, meta);
     copyControl.append(copyNumber, feedback);
     entry.append(copy, copyControl);
     return entry;
   }
 
-  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card };
+  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, dialects, dialectOptions };
 })();

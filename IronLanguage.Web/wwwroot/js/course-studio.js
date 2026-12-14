@@ -243,7 +243,11 @@ window.AdamCourseStudio = async function (ui) {
   }
   function chooseMaterial(kind, select, canChangeType = false) {
     modal('Библиотека упражнений', (dialog, close) => {
-      let own = true, query = '', page = 1, request = 0, timer;
+      let own = true, query = '', dialect = '', page = 1, request = 0, timer;
+      const { dialects, dialectOptions } = window.AdamExerciseUx;
+      const variety = field('Вариант осетинского', '', value => {
+        dialect = value; page = 1; clearTimeout(timer); load();
+      }, { values: dialectOptions });
       const list = node('div', null, 'cs-material-results');
       const feedback = node('p', 'Загружаем упражнения…', 'cs-help');
       feedback.setAttribute('role', 'status');
@@ -270,7 +274,7 @@ window.AdamCourseStudio = async function (ui) {
         load();
       }, { values: [{ value: '', label: 'Все типы' }, ...Object.entries(exerciseTypes).map(([value, label]) => ({ value, label }))] })
         : node('p', exerciseTypes[kind], 'cs-help');
-      dialog.append(type, actions(ownButton, sharedButton), search, clear, feedback, list, create);
+      dialog.append(type, actions(ownButton, sharedButton), search, variety, clear, feedback, list, create);
       async function load() {
         const currentRequest = ++request;
         ownButton.setAttribute('aria-pressed', String(own));
@@ -278,14 +282,14 @@ window.AdamCourseStudio = async function (ui) {
         list.replaceChildren();
         feedback.textContent = 'Загружаем упражнения…';
         try {
-          const result = await api('/author/course-materials?' + new URLSearchParams({ kind, own, q: query, page }));
+          const result = await api('/author/course-materials?' + new URLSearchParams({ kind, own, q: query, page, dialect }));
           if (!dialog.open || request !== currentRequest) return;
           const byNumber = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(query.trim());
           feedback.textContent = result.items.length
             ? (byNumber ? 'Найдено по номеру в ваших и доступных материалах.' : `Страница ${page}`)
             : 'Нет подходящих опубликованных упражнений.';
           result.items.forEach(item => {
-            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', `${exerciseTypes[item.kind]} · ${item.author}`, 'cs-help'));
+            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', [exerciseTypes[item.kind], dialects[item.dialect], item.author].filter(Boolean).join(' · '), 'cs-help'));
             const preview = node('details');
             preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${exerciseTypes[item.kind]}`), node('p', item.fragment));
             if (item.answers.length) preview.append(node('strong', 'Правильные ответы'), append(node('ul'), ...item.answers.map(answer => node('li', answer))));
@@ -459,7 +463,7 @@ window.AdamCourseStudio = async function (ui) {
           card.append(field('Описание задания (необязательно)', b.text, value => { b.text = value; dirty(); }, { multiline: true, max: 20000 }));
           const material = materials.get(b.materialId);
           card.append(node('p', material?.title ?? (b.materialId ? 'Сведения об упражнении недоступны' : 'Выберите упражнение'), 'cs-block-body'),
-            material ? node('p', material.author, 'cs-help') : null,
+            material ? node('p', [window.AdamExerciseUx.dialects[material.dialect], material.author].filter(Boolean).join(' · '), 'cs-help') : null,
             actions(action(b.materialId ? 'Заменить' : 'Выбрать упражнение', () => chooseMaterial(b.kind, item => mutate(() => { b.materialId = item.id; }))),
               material?.own ? action('Открыть оригинал', e => run(e.currentTarget, async () => {
                 await save();

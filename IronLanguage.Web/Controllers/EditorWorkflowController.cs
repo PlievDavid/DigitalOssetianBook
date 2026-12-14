@@ -47,6 +47,16 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }
 
+    private string? CurrentDialect => (ViewData["MaterialAccess"] as CourseMaterialAccess)?.Dialect;
+
+    // A form from before the selector existed omits Dialect. An explicit empty selection clears it.
+    private void KeepDialectWhenOmitted(EditorFormModel model, string payload, string? previous)
+    {
+        if (Request.Form.ContainsKey(nameof(model.Dialect))) return;
+        model.Dialect = model.Kind == "dialogue"
+            ? JsonSerializer.Deserialize<DialogueMaterial>(payload, JsonOptions)?.Dialect : previous;
+    }
+
     [HttpGet("new/{kind}")]
     public IActionResult New(string kind, Guid? courseId, Guid? lessonId)
     {
@@ -63,7 +73,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         model.Kind = kind;
         var payload = await BuildPayload(model, null, null, ct);
         if (payload is null) return View("Form", model);
-        var id = await editor.Create(kind, payload, ct, User.UserId());
+        var id = await editor.Create(kind, payload, ct, User.UserId(), model.Dialect);
         return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }
 
@@ -72,7 +82,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         SetReturn(courseId, lessonId);
         var material = await editor.Material(kind, id, ct);
-        return material is null || material.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(kind, material.PayloadJson, id));
+        return material is null || material.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(kind, material.PayloadJson, id, dialect: CurrentDialect));
     }
 
     [HttpPost("draft/{kind}/{id:guid}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
@@ -82,13 +92,14 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         var material = await editor.Material(kind, id, ct);
         if (material is null || material.Published) return NotFound();
         model.Kind = kind; model.ContentId = id;
+        KeepDialectWhenOmitted(model, material.PayloadJson, CurrentDialect);
         var audio = AudioPath(kind, material.PayloadJson);
         model.ExistingAudioPath = audio;
         var cover = CoverPath(kind, material.PayloadJson);
         model.ExistingCoverImagePath = cover;
         var payload = await BuildPayload(model, audio, cover, ct);
         if (payload is null) return View("Form", model);
-        if (!await editor.UpdateDraft(kind, id, payload, ct)) return Conflict();
+        if (!await editor.UpdateDraft(kind, id, payload, ct, model.Dialect)) return Conflict();
         return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }
 
@@ -150,7 +161,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         SetReturn(courseId, lessonId);
         var revision = await editor.Revision(id, ct);
-        return revision is null || revision.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(revision.Kind, revision.PayloadJson, revision.ContentId, id));
+        return revision is null || revision.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(revision.Kind, revision.PayloadJson, revision.ContentId, id, revision.Dialect));
     }
 
     [HttpPost("revisions/{id:guid}/edit"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
@@ -160,13 +171,14 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
         model.Kind = revision.Kind; model.ContentId = revision.ContentId; model.RevisionId = id;
+        KeepDialectWhenOmitted(model, revision.PayloadJson, revision.Dialect);
         var audio = AudioPath(revision.Kind, revision.PayloadJson);
         model.ExistingAudioPath = audio;
         var cover = CoverPath(revision.Kind, revision.PayloadJson);
         model.ExistingCoverImagePath = cover;
         var payload = await BuildPayload(model, audio, cover, ct);
         if (payload is null) return View("Form", model);
-        if (!await editor.UpdateRevision(id, payload, ct)) return Conflict();
+        if (!await editor.UpdateRevision(id, payload, ct, model.Dialect)) return Conflict();
         return Redirect($"/editor/revisions/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
     }
 
@@ -175,7 +187,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         SetReturn(courseId, lessonId);
         var material = await editor.Material(kind, id, ct);
-        return material is null ? NotFound() : View("Preview", await PreviewModel(kind, id, null, material.Version, material.Published, false, material.PayloadJson, ct));
+        return material is null ? NotFound() : View("Preview", await PreviewModel(kind, id, null, material.Version, material.Published, false, material.PayloadJson, ct, CurrentDialect));
     }
 
     [HttpGet("revisions/{id:guid}/preview")]
@@ -183,7 +195,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     {
         SetReturn(courseId, lessonId);
         var revision = await editor.Revision(id, ct);
-        return revision is null ? NotFound() : View("Preview", await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, revision.Published, revision.Published, revision.PayloadJson, ct));
+        return revision is null ? NotFound() : View("Preview", await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, revision.Published, revision.Published, revision.PayloadJson, ct, revision.Dialect));
     }
 
     [HttpPost("/api/v1/editor/preview/{kind}/{id:guid}/sessions"), ValidateAntiForgeryToken]
@@ -288,7 +300,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     public async Task<IActionResult> History(string kind, Guid id, int version, CancellationToken ct)
     {
         var revision = (await editor.History(kind, id, ct)).SingleOrDefault(x => x.Version == version);
-        return revision is null ? NotFound() : View("Preview", await PreviewModel(kind, id, revision.Id, version, true, true, revision.PayloadJson, ct));
+        return revision is null ? NotFound() : View("Preview", await PreviewModel(kind, id, revision.Id, version, true, true, revision.PayloadJson, ct, revision.Dialect));
     }
 
     [HttpPost("revisions/{id:guid}/publish"), ValidateAntiForgeryToken]
@@ -297,7 +309,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         SetReturn(courseId, lessonId);
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
-        var model = await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, false, false, revision.PayloadJson, ct);
+        var model = await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, false, false, revision.PayloadJson, ct, revision.Dialect);
         if (!confirmReviewed) { model.Error = "Подтвердите проверку текста, перевода и прав на материал."; return View("Preview", model); }
         if (model.Book is not null && BookTranslationReview.HasWarnings(model.Book))
         { model.Error = "Сначала исправьте отмеченные строки перевода."; return View("Preview", model); }
@@ -314,12 +326,12 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         ViewData["CourseReturnQuery"] = CourseEditorReturn.Query(courseId, lessonId);
     }
 
-    private async Task<EditorPreviewModel> PreviewModel(string kind, Guid id, Guid? revisionId, int version, bool published, bool historical, string payload, CancellationToken ct)
+    private async Task<EditorPreviewModel> PreviewModel(string kind, Guid id, Guid? revisionId, int version, bool published, bool historical, string payload, CancellationToken ct, string? dialect)
     {
         var words = (await catalog.WordsByIds(LinkedWordIds(kind, payload), ct)).ToDictionary(x => x.Id);
         return new EditorPreviewModel
         {
-            Kind = kind, ContentId = id, RevisionId = revisionId, Version = version, Published = published, Historical = historical,
+            Kind = kind, ContentId = id, RevisionId = revisionId, Version = version, Published = published, Historical = historical, Dialect = dialect,
             Word = kind == "word" ? JsonSerializer.Deserialize<WordMaterial>(payload, JsonOptions) : null,
             Exercise = kind is "audio" or "translation" ? JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions) : null,
             Listening = kind is ("listening" or "choice") ? JsonSerializer.Deserialize<ListeningMaterial>(payload, JsonOptions) : null,
@@ -347,6 +359,11 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         model.PictureDistractor1 ??= ""; model.PictureDistractor2 ??= "";
         model.GroupingTitle ??= ""; model.GroupingGroupsText ??= ""; model.GroupingWordsText ??= "";
         var kind = model.Kind;
+        if (!ExerciseDialects.Valid(model.Dialect))
+        {
+            ModelState.AddModelError(nameof(model.Dialect), "Выберите вариант осетинского из списка.");
+            return null;
+        }
         CleanOssetianText(kind, model);
         var selectedIds = model.WordIdsCsv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToArray();

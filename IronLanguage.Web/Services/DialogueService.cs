@@ -16,7 +16,6 @@ public static class DialogueScript
     public const string DefaultColor = "#203F34";
 
     private static readonly Regex Latin = new("[A-Za-z]", RegexOptions.Compiled);
-    private static readonly string[] Dialects = ["Iron", "Dval"];
     private static readonly char[] EndPunctuation = ['.', ',', '?', '!'];
 
     public static bool HasLatin(string? value) => value is not null && Latin.IsMatch(value);
@@ -59,7 +58,7 @@ public static class DialogueScript
         if (title.Length == 0) errors.Add("Диалог: укажите название.");
         else if (title.Length > 200) errors.Add("Диалог: название длиннее 200 символов.");
         if (HasLatin(title)) errors.Add("Диалог: в названии есть латинские буквы.");
-        if (Array.IndexOf(Dialects, dialect) < 0) errors.Add("Диалог: выберите диалект.");
+        if (!ExerciseDialects.Valid(dialect)) errors.Add("Диалог: выберите вариант осетинского.");
         if (level is < 1 or > 5) errors.Add("Диалог: уровень должен быть от 1 до 5.");
 
         var characters = ParseCharacters(charactersText, errors);
@@ -68,7 +67,7 @@ public static class DialogueScript
         ValidateScript(lines, turns, errors);
 
         var material = errors.Count == 0
-            ? new DialogueMaterial(title, dialect ?? "Iron", level, characters.ToArray(), lines.ToArray(), turns.ToArray())
+            ? new DialogueMaterial(title, dialect ?? "", level, characters.ToArray(), lines.ToArray(), turns.ToArray())
             : null;
         return (material, errors.ToArray());
     }

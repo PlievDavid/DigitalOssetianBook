@@ -13,8 +13,12 @@ public sealed class ChoiceApiController(ICatalogRepository catalog, ListeningSer
     public async Task<IActionResult> Catalog(CancellationToken ct)
     {
         var items = await catalog.Exercises("choice", ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, Question = x.RussianPrompt, x.AudioPath, Author = authors.GetValueOrDefault(("choice", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var credit = credits.GetValueOrDefault(("choice", x.Id));
+            return new { x.Id, Question = x.RussianPrompt, x.AudioPath, credit.Author, credit.Dialect };
+        }));
     }
 
     [HttpPost("choice/{id:guid}/attempts")]

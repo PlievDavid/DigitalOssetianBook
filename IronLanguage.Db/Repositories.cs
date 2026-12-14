@@ -39,10 +39,12 @@ public sealed class EfAccountRepository(AdamDbContext db) : IAccountRepository
 
 }
 
+public readonly record struct ExerciseAttribution(string? Author, string? Dialect);
+
 public interface ICatalogRepository
 {
     Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default);
-    Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default);
+    Task<Dictionary<(string Kind, Guid Id), ExerciseAttribution>> ExerciseAttributions(Guid[] ids, CancellationToken ct = default);
     Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default);
     Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default);
     Task<List<WordEntry>> Words(CancellationToken ct = default);
@@ -74,15 +76,16 @@ public interface ICatalogRepository
 
 public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
 {
-    public async Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default)
+    public async Task<Dictionary<(string Kind, Guid Id), ExerciseAttribution>> ExerciseAttributions(Guid[] ids, CancellationToken ct = default)
     {
         if (ids.Length == 0) return [];
-        var names = await (from access in db.CourseMaterialAccesses.AsNoTracking()
-                           join author in db.Users.AsNoTracking() on access.OwnerId equals (Guid?)author.Id
-                           where ids.Contains(access.MaterialId) && author.PublicName != null
-                           select new { access.Kind, access.MaterialId, author.PublicName }).ToListAsync(ct);
-        return names.Where(x => !string.IsNullOrWhiteSpace(x.PublicName))
-            .ToDictionary(x => (x.Kind, x.MaterialId), x => x.PublicName!.Trim());
+        var rows = await (from access in db.CourseMaterialAccesses.AsNoTracking()
+                          join author in db.Users.AsNoTracking() on access.OwnerId equals (Guid?)author.Id into authors
+                          from author in authors.DefaultIfEmpty()
+                          where ids.Contains(access.MaterialId)
+                          select new { access.Kind, access.MaterialId, access.Dialect, author.PublicName }).ToListAsync(ct);
+        return rows.ToDictionary(x => (x.Kind, x.MaterialId), x => new ExerciseAttribution(
+            string.IsNullOrWhiteSpace(x.PublicName) ? null : x.PublicName.Trim(), x.Dialect));
     }
 
     public Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default) =>
