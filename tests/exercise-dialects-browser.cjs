@@ -101,6 +101,61 @@ module.exports = async function checkExerciseDialects({ api, base, page, student
   await page.waitForURL('**/editor/revisions/*/preview');
   await publish();
   check((await catalog(third))?.dialect == null, 'Не удалось убрать метку');
+
+  // The chosen variety disappeared while the learner was in an exercise.
+  const back = async (control, list) => {
+    const response = student.waitForResponse(r => r.url().endsWith('/api/v1/' + list) && r.request().method() === 'GET');
+    await student.locator(control).press('Enter');
+    await response;
+    await student.locator('.exercise-list:not([inert]) .exercise-card-open:visible').first().waitFor();
+  };
+  await back('#listening-back', 'choice');
+  check(await filter.inputValue() === '' && await rows.count() === 3 &&
+    await filter.locator('option[value="Kudar"]').count() === 0, 'Устаревший вариант оставил список пустым');
+
+  for (const [path, code, name, control, width] of [
+    ['listening', 'Dval', 'Повторите звук', '#listening-back', 320],
+    ['dialogs', 'Kudar', 'Учебный диалог', '#dialog-back-link', 390]
+  ]) {
+    await student.setViewportSize({ width, height: 844 });
+    await student.goto(base + '/' + path);
+    await filter.waitFor();
+    check(await filter.inputValue() === '', 'Фильтр другого списка повлиял на ' + path);
+    await filter.selectOption(code);
+    const launch = student.getByRole('button', { name, exact: true });
+    await launch.press('Enter');
+    await student.locator(control).waitFor();
+    await back(control, path);
+    const shown = student.locator('.exercise-entry:visible');
+    check(await filter.inputValue() === code && await shown.count() === (path === 'listening' ? 2 : 1) &&
+      await shown.evaluateAll((entries, value) => entries.every(row => row.dataset.dialect === value), code),
+      'При возврате из задания сбросился вариант: ' + path);
+    check(await launch.evaluate(element => element === document.activeElement), 'При возврате потерялся фокус: ' + path);
+    check(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Фильтр шире экрана: ' + path);
+    await student.screenshot({ path: out + '/dialect-return-' + path + '.png', animations: 'disabled' });
+  }
+  await student.goto(base + '/listening');
+  await filter.waitFor();
+  check(await filter.inputValue() === 'Dval', 'Диалоги заменили выбранный вариант аудирования');
+  await student.getByRole('button', { name: 'Сбросить фильтр варианта' }).click();
+  check(await filter.inputValue() === '' && await filter.evaluate(el => el === document.activeElement)
+    && await student.locator('.exercise-entry:visible').count() >= 3, 'Сброс не вернул все задания или фокус');
+  await student.reload();
+  await filter.waitFor();
+  check(await filter.inputValue() === '', 'Сброшенный вариант появился снова');
+
+  // A second exercise must also work when the browser refuses per-tab storage.
+  await student.setViewportSize({ width: 1264, height: 900 });
+  await student.evaluate(() => Object.defineProperty(window, 'sessionStorage', {
+    configurable: true, get() { throw new DOMException('Storage blocked', 'SecurityError'); }
+  }));
+  await filter.selectOption('Dval');
+  await student.getByRole('button', { name: 'Первая буква', exact: true }).click();
+  await student.locator('#listening-back').waitFor();
+  await back('#listening-back', 'listening');
+  check(await filter.inputValue() === 'Dval' && await student.locator('.exercise-entry:visible').count() === 2,
+    'Запрет хранения в браузере сбросил фильтр');
+  await student.setViewportSize({ width: 390, height: 844 });
   await page.goto(base + '/editor/history/choice/' + third + '/2');
   check(await page.locator('.editor-preview-heading .exercise-dialect').textContent() === 'Кударский',
     'Старый снимок получил новую метку');

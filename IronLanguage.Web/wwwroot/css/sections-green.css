@@ -29,6 +29,18 @@
 .exercise-dialect-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; color: var(--theme-muted); font-size: .9rem; }
 .exercise-dialect-filter label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--theme-ink); font-weight: 600; }
 .exercise-dialect-filter select { max-width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid var(--theme-border); border-radius: 12px; background: white; color: inherit; font: inherit; }
+.exercise-dialect-results { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.exercise-dialect-reset {
+  min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--theme-green); font: inherit; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.exercise-dialect-reset:hover { background: var(--theme-sage); }
+@media (max-width: 600px) {
+  .exercise-dialect-filter { display: grid; gap: 2px; }
+  .exercise-dialect-filter label { display: grid; }
+  .exercise-dialect-results { justify-content: space-between; }
+}
 .exercise-dialect-filter select:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 3px; }
 .green-theme .exercise-list .exercise-entry[hidden] { display: none; }
 .green-theme .exercise-list { display: grid; gap: 16px; max-width: none; }
@@ -53,6 +65,7 @@
 .exercise-card-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .exercise-choice:has(.exercise-card-open:hover) { border-color: var(--theme-green); }
 .exercise-choice:has(.exercise-card-open:focus-visible) { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
+.exercise-choice:has(.exercise-card-open:focus-visible) .exercise-card-open { outline: none; }
 .exercise-copy-control {
   position: relative;
 }

@@ -415,8 +415,8 @@
     hideSyncActions();
     setBusy(false);
     closeWord();
-    play.hidden = true; list.hidden = false; if ($("dialog-history-block")) $("dialog-history-block").hidden = false;
-    session = null; load();
+    play.hidden = true; if ($("dialog-history-block")) $("dialog-history-block").hidden = false;
+    session = null; window.AdamExerciseUx.returnToList(list, load);
   }
 
   sendButton.addEventListener("click", () => send(input.value));

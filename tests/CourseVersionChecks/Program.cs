@@ -139,6 +139,7 @@ await control.OpenAsync();
 await using (var command = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"", control)) await command.ExecuteNonQueryAsync();
 Process? site = null;
 string? browserAudioFile = null;
+string? dialectAudioFile = null;
 DirectoryInfo? browserTheoryMedia = null;
 try
 {
@@ -742,6 +743,24 @@ try
             writer.Write((short)2); writer.Write((short)16); writer.Write("data"u8); writer.Write(1600);
             writer.Write(new byte[1600]);
         }
+        // The existing audio is private. Give these published examples a separate synthetic recording.
+        var publicRecording = Path.Combine(mediaFolder, $"{Guid.NewGuid():N}.wav");
+        File.Copy(browserAudioFile, publicRecording);
+        dialectAudioFile = publicRecording;
+        var dialogueTemplate = (DialogueMaterial)kinds.Single(x => x.Kind == "dialogue").Payload;
+        foreach (var (kind, code, title) in new[]
+        {
+            ("listening", "Dval", "Первая буква"), ("listening", "Dval", "Повторите звук"),
+            ("listening", "Kudar", "Выберите букву"),
+            ("dialogue", "Kudar", "Учебный диалог"), ("dialogue", "Dval", "Короткий диалог")
+        })
+        {
+            object material = kind == "listening"
+                ? new ListeningMaterial(title, ["А", "Ӕ"], 1, "", "", "/media/" + Path.GetFileName(publicRecording))
+                : dialogueTemplate with { Title = title, Dialect = code };
+            var id = await materialEditor.Create(kind, JsonSerializer.Serialize(material, CourseAuthoringService.JsonOptions), ct, owner.Id, code);
+            Check(await materialEditor.PublishDraft(kind, id, owner.Id, ct), "Не опубликовано задание для проверки фильтра: " + kind);
+        }
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); listener.Start();
         var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
         var url = $"http://127.0.0.1:{port}";
@@ -806,6 +825,7 @@ finally
 {
     if (site is { HasExited: false }) { site.Kill(entireProcessTree: true); await site.WaitForExitAsync(); }
     if (browserAudioFile is not null) File.Delete(browserAudioFile);
+    if (dialectAudioFile is not null) File.Delete(dialectAudioFile);
     if (browserTheoryMedia is not null)
     {
         foreach (var folder in browserTheoryMedia.EnumerateDirectories())

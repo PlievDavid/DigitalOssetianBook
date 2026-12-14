@@ -4,11 +4,20 @@
     ...Object.entries(dialects).map(([value, label]) => ({ value, label })),
     { value: "none", label: "Не указан" }];
 
+  const lastOpened = new WeakMap();
+
+  // The list element survives a refresh even though its cards and controls are rebuilt.
+  // Keep the choice per list and tab. A blocked storage API must not break “К списку”.
   function filterDialects(list) {
     if (!list || list.querySelector(".exercise-dialect-filter")) return;
     const cards = [...list.querySelectorAll(".exercise-entry")];
     const present = new Set(cards.map(card => card.dataset.dialect));
-    if (present.size < 2) return;
+    const key = "adam.exerciseDialect:" + location.pathname + ":" + list.id;
+    let previous = list.dataset.selectedDialect;
+    if (previous === undefined) {
+      try { previous = sessionStorage.getItem(key); } catch { /* use only this page */ }
+    }
+    if (present.size < 2 && !previous && list.dataset.selectedDialect === undefined) return;
     const controls = document.createElement("div");
     controls.className = "exercise-dialect-filter";
     const label = document.createElement("label");
@@ -17,9 +26,26 @@
     for (const option of dialectOptions) {
       if (!option.value || present.has(option.value)) select.add(new Option(option.label, option.value));
     }
+    select.value = present.has(previous) ? previous : "";
     const count = document.createElement("span");
     count.setAttribute("role", "status");
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "exercise-dialect-reset";
+    reset.textContent = "Сбросить";
+    reset.setAttribute("aria-label", "Сбросить фильтр варианта");
+    reset.addEventListener("click", () => {
+      select.value = "";
+      refresh();
+      select.focus({ preventScroll: true });
+    });
     function refresh() {
+      list.dataset.selectedDialect = select.value;
+      try {
+        if (select.value) sessionStorage.setItem(key, select.value);
+        else sessionStorage.removeItem(key);
+      } catch { /* the list itself also keeps the selection */ }
+      reset.hidden = !select.value;
       let visible = 0;
       for (const card of cards) {
         card.hidden = Boolean(select.value && card.dataset.dialect !== select.value);
@@ -29,9 +55,29 @@
     }
     select.addEventListener("change", refresh);
     label.append(select);
-    controls.append(label, count);
+    const results = document.createElement("div");
+    results.className = "exercise-dialect-results";
+    results.append(count, reset);
+    controls.append(label, results);
     list.prepend(controls);
     refresh();
+  }
+
+  async function returnToList(list, load) {
+    // Keep the filtered cards visible (but not actionable) until the fresh list is ready.
+    const previous = lastOpened.get(list);
+    lastOpened.delete(list);
+    list.inert = true;
+    list.hidden = false;
+    if (previous) window.scrollTo({ top: previous.scroll, behavior: "instant" });
+    try { await load(); }
+    finally { list.inert = false; }
+    if (!previous || !list.isConnected || list.hidden || document.activeElement !== document.body) return;
+    const visible = list.querySelectorAll(".exercise-entry:not([hidden]) .exercise-card-open");
+    const target = [...visible].find(button => button.dataset.exerciseId === previous.id)
+      ?? list.querySelector(".exercise-dialect-filter select") ?? visible[0];
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
 
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
@@ -110,7 +156,12 @@
     open.className = "exercise-card-open";
     open.type = "button";
     open.textContent = title;
-    open.addEventListener("click", start);
+    open.dataset.exerciseId = item.id;
+    open.addEventListener("click", event => {
+      const list = entry.closest(".exercise-list");
+      if (list) lastOpened.set(list, { id: open.dataset.exerciseId, scroll: window.scrollY });
+      start(event);
+    });
     heading.append(open);
 
     const meta = document.createElement("p");
@@ -157,5 +208,5 @@
     return entry;
   }
 
-  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, dialects, dialectOptions };
+  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, returnToList, dialects, dialectOptions };
 })();
