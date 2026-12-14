@@ -5,6 +5,9 @@ namespace IronLanguage.Web.Models;
 
 public record AvatarOptions : IValidatableObject
 {
+    // Visual choices for the character only. Old JSON has neither key.
+    public string Gender { get; set; } = "neutral";
+    public string Age { get; set; } = "classic";
     public string Face { get; set; } = "oval";
     public string Skin { get; set; } = "warm";
     public string Eyes { get; set; } = "almond";
@@ -18,6 +21,7 @@ public record AvatarOptions : IValidatableObject
 
     public string Get(string property) => property switch
     {
+        nameof(Gender) => Gender, nameof(Age) => Age,
         nameof(Face) => Face, nameof(Skin) => Skin, nameof(Eyes) => Eyes, nameof(Brows) => Brows,
         nameof(Hair) => Hair, nameof(HairColor) => HairColor, nameof(Top) => Top,
         nameof(TopColor) => TopColor, nameof(Accessory) => Accessory, nameof(Background) => Background,
@@ -26,6 +30,7 @@ public record AvatarOptions : IValidatableObject
 
     public AvatarOptions With(string property, string value) => property switch
     {
+        nameof(Gender) => this with { Gender = value }, nameof(Age) => this with { Age = value },
         nameof(Face) => this with { Face = value }, nameof(Skin) => this with { Skin = value },
         nameof(Eyes) => this with { Eyes = value }, nameof(Brows) => this with { Brows = value },
         nameof(Hair) => this with { Hair = value }, nameof(HairColor) => this with { HairColor = value },
@@ -92,6 +97,12 @@ public static class AvatarCatalog
 
     public static readonly AvatarSection[] Sections =
     [
+        new("look", "Образ",
+        [
+            new(nameof(AvatarOptions.Gender), "Пол аватара", [new("neutral", "Не указан"), new("male", "Мужской"), new("female", "Женский")]),
+            new(nameof(AvatarOptions.Age), "Возраст аватара", [
+                new("classic", "Не указан"), new("child", "Ребёнок"), new("adult", "Взрослый"), new("senior", "Пожилой")])
+        ]),
         new("face", "Лицо",
         [
             new(nameof(AvatarOptions.Face), "Форма лица", [new("oval", "Овальное"), new("round", "Круглое"), new("angular", "Выраженные скулы")]),

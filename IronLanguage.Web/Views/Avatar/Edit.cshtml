@@ -3,13 +3,15 @@
 @{
     ViewData["Title"] = Model.Onboarding ? "Настройте свой аватар" : "Мой аватар";
     var cancel = Model.Onboarding ? "/" : "/profile";
+    var figure = Model.Options with { Background = "plain" };
+    var previewUrl = AvatarRenderer.Url(figure);
 }
 <section class="feature-shell avatar-shell" id="avatar-editor" data-avatar-renderer-version="@AvatarRenderer.Version">
     <div class="avatar-heading">
         <div>
             @if (!Model.Onboarding) { <a class="back-link" href="/profile">← К профилю</a> }
-            <h1>@(Model.Onboarding ? "Познакомимся?" : "Создайте своего персонажа")</h1>
-            <p>Выберите внешность, причёску и одежду — всё можно изменить позже.</p>
+            <h1>@ViewData["Title"]</h1>
+            <p>Пол и возраст относятся только к персонажу.</p>
         </div>
         @if (Model.Onboarding) { <a class="avatar-skip" href="/">Пропустить →</a> }
     </div>
@@ -21,16 +23,25 @@
             <div class="avatar-preview-column">
                 <div class="avatar-preview" aria-label="Предпросмотр вашего персонажа">
                     <img class="avatar-preview-scene" src="@AvatarRenderer.SceneUrl(Model.Options.Background)" alt="" />
-                    <img id="avatar-preview-image" class="adam-avatar" src="@AvatarRenderer.Url(Model.Options with { Background = "plain" })" width="320" height="520" alt="Ваш персонаж во весь рост" />
+                    <img id="avatar-preview-image" class="adam-avatar" src="@previewUrl" data-avatar-url="@previewUrl" width="320" height="520" alt="Ваш персонаж во весь рост" />
                 </div>
-                <button class="avatar-random theme-button theme-button-secondary" type="button" id="avatar-random" hidden>⚄ Случайный образ</button>
-                <p id="avatar-preview-status" class="avatar-note" role="status">Образ сохранится после нажатия кнопки.</p>
+                <div class="avatar-tools" hidden>
+                    <button type="button" id="avatar-random" title="Поменять детали, сохранив пол и возраст аватара">
+                        <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#shuffle" /></svg>
+                        Случайный образ
+                    </button>
+                    <button type="button" id="avatar-wink">
+                        <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#face_retouching_natural" /></svg>
+                        Подмигнуть
+                    </button>
+                </div>
+                <p id="avatar-preview-status" class="avatar-note" role="status"></p>
             </div>
             <div class="avatar-options">
                 <nav class="avatar-categories" aria-label="Детали аватара" hidden>
                     @foreach (var category in AvatarCatalog.Sections)
                     {
-                        <button type="button" data-avatar-section="@category.Id" aria-controls="avatar-panel-@category.Id" aria-expanded="@(category.Id == "face" ? "true" : "false")">@category.Label</button>
+                        <button type="button" data-avatar-section="@category.Id" aria-controls="avatar-panel-@category.Id" aria-expanded="@(category.Id == "look" ? "true" : "false")">@category.Label</button>
                     }
                 </nav>
                 @foreach (var category in AvatarCatalog.Sections)
@@ -38,7 +49,7 @@
                     <section class="avatar-panel" id="avatar-panel-@category.Id" aria-label="@category.Label">
                         @foreach (var group in category.Groups)
                         {
-                            <fieldset class="avatar-group">
+                            <fieldset class="avatar-group" data-group="@group.Property">
                                 <legend>@group.Label</legend>
                                 <div class="@(group.IsColor ? "avatar-swatches" : "avatar-choices")">
                                     @foreach (var choice in group.Choices)
@@ -58,7 +69,9 @@
                                             }
                                             else
                                             {
-                                                <img src="@AvatarRenderer.Url(Model.Options.With(group.Property, choice.Id), portrait: group.Property != nameof(AvatarOptions.Top))" alt="" width="120" height="120" loading="lazy" data-avatar-thumbnail="@group.Property" data-avatar-choice="@choice.Id" />
+                                                var sample = (category.Id == "look" ? figure : Model.Options).With(group.Property, choice.Id);
+                                                var portrait = group.Property is not (nameof(AvatarOptions.Top) or nameof(AvatarOptions.Age));
+                                                <img src="@AvatarRenderer.Url(sample, portrait: portrait)" alt="" width="120" height="120" loading="lazy" data-avatar-thumbnail="@group.Property" data-avatar-choice="@choice.Id" />
                                                 <span>@choice.Label</span>
                                             }
                                         </label>
@@ -72,19 +85,26 @@
                     <button type="submit" class="theme-button theme-button-primary">@(Model.Onboarding ? "Сохранить и продолжить" : "Сохранить аватар")</button>
                     <a class="avatar-cancel" href="@cancel">@(Model.Onboarding ? "Настроить позже" : "Отмена")</a>
                 </div>
-                <p class="avatar-note">@(Model.Onboarding ? "Настройку можно пропустить и вернуться к ней в профиле." : "Аватар появится в профиле и заданиях.")</p>
+                @if (Model.Onboarding)
+                {
+                    <p class="avatar-note">Настройку можно пропустить и вернуться к ней в профиле.</p>
+                }
             </div>
         </div>
     </form>
     <section class="avatar-emotions" aria-labelledby="avatar-emotions-title">
-        <h2 id="avatar-emotions-title">Ваш персонаж в заданиях</h2>
-        <p>Внешность остаётся вашей, а выражение лица меняется вместе с заданием.</p>
+        <h2 id="avatar-emotions-title">Эмоции аватара</h2>
+        <p id="avatar-reaction-hint" hidden>Нажмите на персонажа, чтобы увидеть его реакцию.</p>
         <div class="avatar-emotion-grid">
             @foreach (var (emotion, label) in new[] { (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, "Радость"), (AvatarEmotion.Thinking, "Задумчивость"), (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть"), (AvatarEmotion.Supportive, "Поддержка") })
             {
+                var reactionUrl = AvatarRenderer.Url(figure, emotion);
                 <figure>
-                    <img src="@AvatarRenderer.Url(Model.Options.With("Background", "plain"), emotion)" alt="" width="160" height="260" loading="lazy" data-avatar-preview-emotion="@emotion" />
+                    <img src="@reactionUrl" data-avatar-url="@reactionUrl" alt="" width="160" height="260" loading="lazy" data-avatar-preview-emotion="@emotion" />
                     <figcaption>@label</figcaption>
+                    <button type="button" class="avatar-play" aria-label="Оживить: @label" hidden>
+                        <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#play_arrow" /></svg>
+                    </button>
                 </figure>
             }
         </div>

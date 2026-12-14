@@ -6,7 +6,9 @@ const path = require("node:path");
 const base = process.env.AVATAR_TEST_URL;
 assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set AVATAR_TEST_URL to the local preview.");
 (async () => {
-  const browser = await chromium.launch({ channel: "msedge", headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH, headless: true }
+    : { channel: "msedge", headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   let checks = 0;
   const check = (ok, message) => { assert(ok, message); checks++; };
@@ -40,6 +42,37 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     }, { markup, layers, points, alternateBackground });
   }
   try {
+    check(await svg({ Hair: "bob" }) === await svg({ Hair: "bob", Gender: "neutral", Age: "classic" }), "Old query URLs keep their original defaults.");
+    const looks = new Set();
+    for (const Gender of ["neutral", "female", "male"]) {
+      for (const Age of ["classic", "child", "adult", "senior"]) {
+        const markup = await svg({ Gender, Age });
+        check(!markup.includes("<style>"), "Catalog entries have no animation timelines.");
+        looks.add(markup);
+      }
+    }
+    check(looks.size === 12, "All twelve looks have different artwork.");
+    check(!(await svg({ portrait: true, animate: true })).includes("<style>"), "Even an explicit request cannot animate a portrait.");
+    // Seek genuine SVG animations instead of taking a timing-sensitive screenshot.
+    const reaction = await browser.newPage();
+    await reaction.emulateMedia({ reducedMotion: "no-preference" });
+    await reaction.goto(base + "/avatars/render?Gender=female&Age=child&Accessory=roundglasses&animate=true");
+    const motion = await reaction.evaluate(() => {
+      const timeline = document.getAnimations();
+      timeline.forEach(animation => animation.pause());
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      function frame(at) {
+        timeline.forEach(animation => { animation.currentTime = at; });
+        return [rect(".blink").height, rect('[data-avatar-layer="mouth"]').width,
+          rect('[data-avatar-layer="brows"]').top, rect('[data-avatar-layer="glasses"]').top];
+      }
+      return { initial: frame(0), mid: frame(500), end: frame(1800) };
+    });
+    check(motion.mid[0] < motion.initial[0] / 4 && motion.mid[1] > motion.initial[1] && motion.mid[2] < motion.initial[2], "Eyelid, smile and brows move in the SVG.");
+    check(motion.mid[3] === motion.initial[3] && motion.initial.every((v, i) => v === motion.end[i]), "The glasses stay anchored and the gesture ends in the original pose.");
+    await reaction.emulateMedia({ reducedMotion: "reduce" });
+    check(await reaction.evaluate(() => document.getAnimations().length === 0), "The SVG itself respects reduced motion.");
+    await reaction.close();
     for (const skin of ["light", "warm", "golden", "tan", "brown", "deep"]) {
       for (const face of ["oval", "round", "angular"]) {
         const markup = await svg({ Skin: skin, Face: face, Hair: "ponytail", HairColor: "silver" });
@@ -121,4 +154,4 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     }
     console.log("Avatar artwork checks passed: " + checks);
   } finally { await browser.close(); }
-})().catch(error => { console.error(error.message); process.exitCode = 1; });
+})().catch(error => { console.error(error.stack); process.exitCode = 1; });

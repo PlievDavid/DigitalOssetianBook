@@ -4,3 +4,7 @@
 
 Контуры сохранены без правок; невидимые элементы удалены, SVG объединены в один набор.
 admin-rounded.svg — Dashboard, Group, School, Library Books, History и Menu из того же набора.
+
+avatar-rounded.svg — Google Material Symbols Rounded, 24 px (shuffle, face_retouching_natural, play_arrow).
+Источник: https://github.com/google/material-design-icons/tree/master/symbols/web
+Контуры без изменений объединены в набор. Лицензия: Apache 2.0 (LICENSE.txt).
