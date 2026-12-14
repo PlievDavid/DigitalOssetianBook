@@ -825,7 +825,8 @@
       disposePlayer?.();
       disposePlayer = null;
       area.replaceChildren(); root.dataset.theme = state.theme || "sage";
-      area.append(link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? `/author/courses/${state.courseId}` : `/courses/${state.courseId}`, 'back-link'));
+      const editorUrl = `/author/courses/${state.courseId}?lesson=${state.lessonId}`;
+      area.append(link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? editorUrl : `/courses/${state.courseId}`, 'back-link'));
       if (state.preview) area.append(node('p', 'Предпросмотр. Прогресс и очки не сохраняются.', 'cv-notice'));
       else if (!window.AdamAuthenticated) area.append(node('p', 'Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice'));
       const header = node('section', null, 'cv-player-header');
@@ -893,7 +894,7 @@
       }); header.append(top, steps); area.append(header);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);
-        const action = state.preview ? link('Вернуться в конструктор', `/author/courses/${state.courseId}`, 'button primary')
+        const action = state.preview ? link('Вернуться в конструктор', editorUrl, 'button primary')
           : nextLesson ? button('Продолжить курс', e => run(e.currentTarget, () => continueCourse(state.courseId, nextLesson.id, 'first')), 'button primary')
           : link('К программе курса', `/courses/${state.courseId}`, 'button primary');
         area.append(empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
