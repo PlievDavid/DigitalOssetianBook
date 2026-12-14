@@ -1,6 +1,10 @@
 // Keep the URL bound to this block even when the learner switches steps during a request.
-export function blockDiscussion(sessionId, blockId, { api, post, node, append, link, button, confirm }) {
+export function blockDiscussion(sessionId, blockId, { api, post, node, append, link, button, confirm, discussionDrafts }) {
   const url = '/course-sessions/' + sessionId + '/blocks/' + blockId + '/comments';
+  // A session belongs to one account and one course snapshot (including the block's material).
+  const draft = discussionDrafts.get(url) ?? { parentId: null, texts: new Map() };
+  discussionDrafts.set(url, draft);
+  const parents = new Map();
   const panel = node('details', null, 'cv-discussion');
   const summary = append(node('summary'), symbol('chat'), node('span', 'Обсуждение блока'), symbol('expand_more'));
   const controls = node('div');
@@ -17,15 +21,15 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
   const form = node('form');
   const input = node('textarea');
   input.rows = 2;
-  input.placeholder = 'Напишите сообщение…';
-  input.setAttribute('aria-label', 'Ваше сообщение');
+  input.autocomplete = 'off';
   input.maxLength = 2000;
   input.required = true;
   input.dataset.ossetian = '';
   const send = append(node('button', null, 'button primary'), symbol('send'), node('span', 'Отправить'));
   send.type = 'submit';
-  const hint = node('small', 'Имя и сообщение увидят все, кому доступен урок.', 'cv-meta');
+  const hint = node('small', '', 'cv-meta');
   hint.id = 'cv-discussion-visibility';
+  hint.setAttribute('role', 'status');
   input.setAttribute('aria-describedby', hint.id);
   const cancel = action('Отмена', 'close', () => compose(null));
   const recipient = node('strong');
@@ -34,8 +38,13 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
   append(form, context, input, send, hint);
 
   let busy = false, canPost = false, active = threads;
-  const sync = () => { send.disabled = busy || !input.value.trim(); };
-  input.addEventListener('input', sync);
+  const missingParent = () => draft.parentId !== null && active === threads;
+  const sync = () => { send.disabled = busy || missingParent() || !input.value.trim(); };
+  input.addEventListener('input', () => {
+    if (input.value) draft.texts.set(draft.parentId, input.value);
+    else draft.texts.delete(draft.parentId);
+    sync();
+  });
   input.addEventListener('focus', () => {
     // When the on-screen keyboard opens, the visual viewport can be smaller than the layout.
     const viewport = window.visualViewport;
@@ -56,31 +65,39 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     }, { once: true });
   });
   form.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && active.parent) { event.preventDefault(); compose(null); }
+    if (event.key === 'Escape' && draft.parentId !== null) { event.preventDefault(); compose(null); }
   });
 
   function action(label, glyph, click) {
     return append(button(null, click, 'cv-discussion-action'), symbol(glyph), node('span', label));
   }
 
-  // One composer, one level of replies. Drafts never move from the main thread into a reply.
+  // Rebind to the freshly rendered row by ID, never by position or public name.
+  function restoreComposer() {
+    if (active.parent) active.reply.hidden = false;
+    active = parents.get(draft.parentId) ?? threads;
+    if (active.parent) active.reply.hidden = true;
+    const replying = draft.parentId !== null;
+    context.hidden = !replying;
+    recipient.textContent = active.parent ? 'Ответ: ' + active.parent.author : 'Комментарий недоступен';
+    input.setAttribute('aria-label', replying ? 'Ответ на комментарий' : 'Ваше сообщение');
+    input.placeholder = replying ? 'Напишите ответ…' : 'Напишите сообщение…';
+    input.value = draft.texts.get(draft.parentId) ?? '';
+    hint.textContent = missingParent() ? 'Ответ не отправлен. Скопируйте текст перед отменой.'
+      : 'Имя и сообщение увидят все, кому доступен урок.';
+    hint.classList.toggle('cv-draft-warning', missingParent());
+    for (const group of parents.values()) group.reply.disabled = missingParent();
+    (active.slot ?? controls).append(form);
+    sync();
+  }
+
   function compose(target, sent = false) {
     if (busy && !sent) return;
     const previous = active;
-    previous.draft = sent ? '' : input.value;
-    if (previous.parent) previous.reply.hidden = false;
-    active = target ?? threads;
-    input.value = active.draft;
-    if (target) {
-      recipient.textContent = 'Ответ: ' + target.parent.author;
-      target.reply.hidden = true;
-      target.slot.append(form);
-    } else controls.append(form);
-    context.hidden = !target;
-    input.setAttribute('aria-label', target ? 'Ответ на комментарий' : 'Ваше сообщение');
-    input.placeholder = target ? 'Напишите ответ…' : 'Напишите сообщение…';
-    sync();
-    if (target) input.focus();
+    if (!target) draft.texts.delete(draft.parentId); // Only a successful send or explicit cancellation.
+    draft.parentId = target?.parent.id ?? null;
+    restoreComposer();
+    if (target || (!sent && !previous.parent)) input.focus();
     else previous.reply?.focus({ preventScroll: sent });
   }
 
@@ -111,7 +128,7 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     const more = button('Показать ещё', () => request(() => load(group, true)));
     more.hidden = true;
     const body = append(node('div', null, parent ? 'cv-replies' : 'cv-comments'), list, more);
-    const group = { parent, list, more, body, draft: '', before: null };
+    const group = { parent, list, more, body, before: null };
     if (parent) {
       group.slot = node('div', null, 'cv-reply-slot');
       group.reply = action('Ответить', 'reply', () => compose(group));
@@ -153,9 +170,9 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
             showReplies(group, true);
             group.reply.focus({ preventScroll: true });
           } else {
-            if (active.parent) compose(null, true);
             await load(threads);
-            summary.focus({ preventScroll: true });
+            if (draft.parentId !== null) form.scrollIntoView({ block: 'center' });
+            else summary.focus({ preventScroll: true });
           }
           status.textContent = 'Сообщение удалено.';
         });
@@ -168,6 +185,8 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     append(row, header, node('p', message.text));
     if (!group.parent && (canPost || message.replyCount)) {
       const children = feed(message);
+      children.reply.disabled = missingParent();
+      parents.set(message.id, children);
       const tools = append(node('div', null, 'cv-comment-actions'), canPost ? children.reply : null, children.toggle);
       append(row, tools, children.slot, children.body);
     }
@@ -175,7 +194,10 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
   }
 
   function render(group, page, older = false) {
-    if (!older) group.list.replaceChildren();
+    if (!older) {
+      if (group === threads) parents.clear();
+      group.list.replaceChildren();
+    }
     group.list.append(...page.comments.map(item => entry(item, group)));
     group.before = page.comments.at(-1)?.id;
     group.more.hidden = !page.hasMore;
@@ -188,22 +210,29 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     const page = await api(query.size ? url + '?' + query : url);
     if (!group.parent && !older) {
       canPost = page.canPost;
-      controls.replaceChildren(canPost ? form : signIn);
+      controls.replaceChildren();
+      if (!canPost) controls.append(signIn);
     }
     render(group, page, older);
+    if (group === threads && !older && canPost) {
+      // The selected comment may be on an older page. Stop once its ID has been passed.
+      try {
+        while (draft.parentId !== null && !group.more.hidden && group.before > draft.parentId)
+          await load(group, true);
+      } finally { restoreComposer(); }
+    }
     status.textContent = threads.list.childElementCount ? '' : 'Здесь пока нет сообщений.';
   }
 
   form.addEventListener('submit', event => {
     event.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
-    request(async () => {
+    if (send.disabled) return;
+    draft.sending = request(async () => {
       input.disabled = true;
       try {
-        const page = await post(url, { text, parentId: active.parent?.id });
+        const page = await post(url, { text, parentId: draft.parentId });
         render(active, page);
-        input.value = '';
         if (active.parent) {
           const replies = active;
           replies.parent.replyCount++;
@@ -211,7 +240,16 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
           compose(null, true);
           replies.list.firstElementChild?.scrollIntoView({ block: 'nearest' });
           status.textContent = 'Ответ отправлен.';
-        } else status.textContent = 'Сообщение отправлено.';
+        } else {
+          compose(null, true);
+          status.textContent = 'Сообщение отправлено.';
+        }
+      } catch (error) {
+        if (error.status !== 404 || !active.parent) throw error;
+        // The parent may have been deleted in another tab. Never retry as a top-level post.
+        await load(threads);
+        if (!missingParent()) throw error;
+        form.scrollIntoView({ block: 'center' });
       } finally { input.disabled = false; }
     });
   });
@@ -219,7 +257,12 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     if (!panel.open || active.parent) return;
     request(async () => {
       status.textContent = 'Загружаем сообщения…';
+      await draft.sending;
       await load(threads);
+      if (panel.open && draft.parentId !== null) {
+        form.scrollIntoView({ block: 'center' });
+        return;
+      }
       // A low summary can fit before the messages arrive while the actual composer is offscreen.
       const bounds = panel.getBoundingClientRect();
       if (panel.open && bounds.top >= 0 && bounds.bottom > innerHeight - 80)

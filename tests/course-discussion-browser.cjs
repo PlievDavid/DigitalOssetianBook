@@ -222,9 +222,102 @@ module.exports = async function checkDiscussions({ browser, base, login, api, fi
     await panel(student).getByText('Сообщение удалено.').waitFor();
     check(!(await api(student, thread(studentSession, practice))).data.comments.length &&
       (await api(student, studentThread)).data.comments[0].replyCount === 1, 'Удаление затронуло не тот блок');
-    check((await api(student, studentThread + '/' + questionId, 'DELETE')).status === 204 &&
+    const step = async number => {
+      await student.locator('.cv-step').nth(number - 1).tap();
+      await student.locator('.cv-step[aria-current="step"]').filter({ hasText: String(number) }).waitFor();
+      await expand(student);
+    };
+    const remove = async text => {
+      const row = panel(student).locator('.cv-comments > ol > li').filter({ has: student.getByText(text, { exact: true }) });
+      await row.getByRole('button', { name: 'Удалить своё сообщение' }).tap();
+      await student.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).tap();
+      await row.waitFor({ state: 'detached' });
+      await panel(student).getByText('Сообщение удалено.').waitFor();
+    };
+    const exerciseDraft = 'Можно ещё пример для этого задания?';
+    const mainDraft = 'А как поставить ударение?';
+    const replyDraft = 'А на компьютере тоже есть кнопка Ӕ?';
+    const otherText = 'Уточню вопрос позже.';
+    await message(student).fill(exerciseDraft);
+    await api(student, studentThread, 'POST', { text: otherText });
+    await step(1);
+    check(await message(student).inputValue() === '', 'Текст упражнения попал в обсуждение объяснения');
+    await message(student).fill(mainDraft);
+    const questionRow = panel(student).locator('.cv-comments > ol > li').filter({ has: student.getByText(question, { exact: true }) });
+    await questionRow.getByRole('button', { name: 'Ответить', exact: true }).tap();
+    await replyInput(student).fill(replyDraft);
+    await step(2);
+    check(await message(student).inputValue() === exerciseDraft && !await replyInput(student).count(),
+      'После смены шага потерян самостоятельный черновик упражнения');
+    await student.setViewportSize({ width: 390, height: 844 });
+    await step(1);
+    check(await questionRow.locator('textarea').inputValue() === replyDraft && await fits(student),
+      'При возврате на шаг потерян текст ответа или адресат');
+    await remove(otherText);
+    check(await questionRow.locator('textarea').inputValue() === replyDraft && await post(student).isEnabled(),
+      'Удаление другого сообщения сбросило набираемый ответ');
+    await student.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await student.screenshot({ path: path.join(out, 'discussion-draft-restored-390.png') });
+    await post(student).tap();
+    await panel(student).getByText('Ответ отправлен.').waitFor();
+    check(await message(student).inputValue() === mainDraft &&
+      (await api(student, studentThread + '?parentId=' + questionId)).data.comments.some(c => c.text === replyDraft),
+      'Отправленный ответ потерял адресата или затёр самостоятельный черновик');
+    await step(2);
+    await step(1);
+    await reply(student).tap();
+    check(await replyInput(student).inputValue() === '', 'Отправленный черновик ответа появился снова');
+    await replyInput(student).fill('Пока не отправляю');
+    await panel(student).getByRole('button', { name: 'Отмена' }).tap();
+    await reply(student).tap();
+    check(await replyInput(student).inputValue() === '', 'Отменённый черновик ответа появился снова');
+    const orphan = 'Хочу уточнить, как написать букву ӕ.';
+    await replyInput(student).fill(orphan);
+    await student.setViewportSize({ width: 320, height: 568 });
+    await remove(question);
+    check(await replyInput(student).inputValue() === orphan && await post(student).isDisabled() &&
+      await panel(student).getByText('Комментарий недоступен').isVisible() && await fits(student),
+      'После удаления адресата потерян текст или ответ стал обычным сообщением');
+    await panel(student).locator('form').evaluate(form => form.scrollIntoView({ block: 'center' }));
+    await student.screenshot({ path: path.join(out, 'discussion-draft-unavailable-320.png') });
+    await step(2);
+    await step(1);
+    check(await replyInput(student).inputValue() === orphan && await post(student).isDisabled(),
+      'При смене шага ответ на удалённый комментарий перенесён в другую ветку');
+    await panel(student).getByRole('button', { name: 'Отмена' }).tap();
+    check(await message(student).inputValue() === mainDraft &&
       (await api(author, authorThread)).data.comments.some(c => c.text === answer && c.parentId === null),
-      'Вместе с родительским сообщением удалён чужой ответ');
+      'Удаление родителя затронуло чужой ответ или самостоятельный черновик');
+    await post(student).tap();
+    await panel(student).getByText('Сообщение отправлено.').waitFor();
+    await step(2);
+    await step(1);
+    check(await message(student).inputValue() === '' && await panel(student).getByText(mainDraft).isVisible(),
+      'Самостоятельный комментарий не отправлен или появился повторно в поле');
+    const remoteQuestion = 'Есть ли ещё вопросы?';
+    const target = (await api(author, authorThread, 'POST', { text: remoteQuestion })).data.comments[0];
+    await step(2);
+    await step(1);
+    await panel(student).locator('.cv-comments > ol > li').filter({ hasText: remoteQuestion })
+      .getByRole('button', { name: 'Ответить', exact: true }).tap();
+    await replyInput(student).fill(orphan);
+    await api(author, authorThread + '/' + target.id, 'DELETE');
+    await post(student).tap();
+    await panel(student).getByText('Комментарий недоступен').waitFor();
+    check(await replyInput(student).inputValue() === orphan && await post(student).isDisabled() &&
+      !(await api(student, studentThread)).data.comments.some(c => c.text === orphan),
+      'Исчезнувший во время набора адресат привёл к потере текста или публикации без адресата');
+    await panel(student).getByRole('button', { name: 'Отмена' }).tap();
+    const privateDraft = 'Черновик только для этой страницы';
+    await message(student).fill(privateDraft);
+    check(await student.evaluate(text => ![localStorage, sessionStorage].some(storage =>
+      Object.values(storage).some(value => value.includes(text))), privateDraft), 'Текст сохранён в хранилище браузера');
+    await student.context().clearCookies();
+    await login(student, fixture.owner);
+    await student.goto(base + '/courses/sessions/' + authorSession + '?block=' + theory.id);
+    await expand(student);
+    check(await message(student).inputValue() === '' && (await api(student, studentThread)).status === 404,
+      'На том же устройстве другой аккаунт получил черновик или доступ к чужому занятию');
     check((await api(author, '/author/courses/' + id, 'DELETE', { stamp: 0 })).status === 204,
       'Не удалился курс с обсуждениями');
     check(!errors.length, 'Ошибка обсуждений: ' + errors.join('; '));

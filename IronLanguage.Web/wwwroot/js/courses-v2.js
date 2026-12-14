@@ -653,6 +653,7 @@
   async function player(id) {
     await import('/js/course-rich-text.js');
     const { blockDiscussion } = await import('/js/course-discussion.js');
+    const discussionDrafts = new Map(); // Only for this open player; never store private text in browser storage.
     const { renderTheoryGallery } = await import('/js/course-theory-media.js');
     const entry = new URLSearchParams(location.search);
     let state, disposePlayer, refreshing = false, pendingExerciseRequests = 0;
@@ -682,7 +683,7 @@
       }
       const url = new URL(location.href); url.searchParams.delete('start'); blockId ? url.searchParams.set('block', blockId) : url.searchParams.delete('block'); history.replaceState(null, '', url); draw();
       if (!state.preview && state.block && !state.block.unavailable) {
-        const panel = blockDiscussion(id, state.block.id, { api, post, node, append, link, button, confirm });
+        const panel = blockDiscussion(id, state.block.id, { api, post, node, append, link, button, confirm, discussionDrafts });
         area.append(panel);
         if (openDiscussion && state.block.id === entry.get('block')) {
           panel.open = true;
