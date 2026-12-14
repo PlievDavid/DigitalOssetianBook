@@ -8,7 +8,7 @@ public sealed record DialogueLogEntry(int Line, string CharacterId, string Text)
 public sealed record DialogueWord(string Text, int Position, DictionaryMatch[] Matches);
 
 public sealed record DialogueLineView(int Line, string CharacterId, string Name, string Color, string Text, string Side, DialogueWord[] Words);
-public sealed record DialogueTurnView(int Line, string Kind, string[] Options, bool Skippable, int Attempts);
+public sealed record DialogueTurnView(int Line, string Kind, string[] Options, bool Skippable, int Attempts, bool Guided = false);
 public sealed record DialogueCounters(int Attempts, int Errors, int Hints, int Turns);
 public sealed record DialogueSummary(int Turns, int Errors, int Hints);
 public sealed record DialogueHint(int Stage, string? Prefix, string? Expected, int? CorrectIndex);

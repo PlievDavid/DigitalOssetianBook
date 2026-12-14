@@ -4,6 +4,7 @@
 @using IronLanguage.Web.Services
 @{
     var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "video" => "Видеопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    if (Model.Kind == "dialogue" && Model.DialogueFormat == "comic") title = "Комикс";
     ViewData["Title"] = Model.ContentId is null ? $"Добавить: {title}" : $"Изменить: {title}";
     ViewData["PageClass"] = "editor-page";
     var action = Model.RevisionId is Guid revisionId ? $"/editor/revisions/{revisionId}/edit"
@@ -152,9 +153,11 @@
         }
         else if (Model.Kind == "dialogue")
         {
-            <label>Название диалога <input asp-for="DialogueTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="DialogueTitle" class="form-error"></span></label>
+            <label><span id="dialogue-title-label">@(Model.DialogueFormat == "comic" ? "Название комикса" : "Название диалога")</span> <input asp-for="DialogueTitle" autocomplete="off" required maxlength="200" data-ossetian /><span asp-validation-for="DialogueTitle" class="form-error"></span></label>
+            <div class="dialogue-meta">
             <label>Диалект <select asp-for="Dialect" required><option value="Iron">Иронский</option><option value="Dval">Дигорский</option></select></label>
             <label>Уровень <select asp-for="Level" required>@for (var level = 1; level <= 5; level++) { <option value="@level">@level</option> }</select></label>
+            </div>
             @await Html.PartialAsync("_DialogueBuilder", Model)
 
         }
@@ -231,6 +234,7 @@
 </section>
 <script id="editor-words-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(words))</script>
 @section Styles {
+    @if (Model.Kind == "dialogue") { <link rel="stylesheet" href="~/css/comic-builder.css" asp-append-version="true" /> }
     @if (Model.Kind == "book") { <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" /> }
     @if (Model.Kind == "grouping") { <link rel="stylesheet" href="~/css/grouping.css" asp-append-version="true" /> }
 }
