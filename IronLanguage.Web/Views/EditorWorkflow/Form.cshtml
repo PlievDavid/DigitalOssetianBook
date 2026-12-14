@@ -229,12 +229,24 @@
         <div class="editor-form-actions"><button class="button primary" type="submit">Сохранить черновик</button><a class="button secondary" href="@(courseReturn ?? "/editor")">Отмена</a></div>
     </form>
 </section>
+@if (Model.Kind == "choice")
+{
+    <dialog id="choice-exit" class="builder-dialog" aria-labelledby="choice-exit-title" aria-describedby="choice-exit-description">
+        <div class="builder-heading"><h2 id="choice-exit-title">Выйти из редактора?</h2></div>
+        <p id="choice-exit-description">Изменения в задании не сохранятся.</p>
+        <div class="builder-actions">
+            <button type="button" class="button primary" data-stay autofocus>Остаться</button>
+            <button type="button" class="button secondary" data-leave>Выйти без сохранения</button>
+        </div>
+    </dialog>
+}
 <script id="editor-words-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(words))</script>
 @section Styles {
     @if (Model.Kind == "book") { <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" /> }
     @if (Model.Kind == "grouping") { <link rel="stylesheet" href="~/css/grouping.css" asp-append-version="true" /> }
 }
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
+    @if (Model.Kind == "choice") { <script src="~/js/editor-choice-exit.js" asp-append-version="true" defer></script> }
     @if (Model.Kind is "word" or "audio" or "listening") { <script src="~/js/editor-audio.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "video") { <script src="~/js/editor-video.js" asp-append-version="true" defer></script> }
     @if (Model.Kind == "book") { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/book-cover-builder.js" asp-append-version="true" defer></script> }

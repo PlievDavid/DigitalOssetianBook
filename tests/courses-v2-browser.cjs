@@ -80,6 +80,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check(await choicePage.locator('#listening-options .is-wrong').getByText('Первый', { exact: true }).isVisible(),
         'После перезагрузки урока не восстановилась подсветка неверного варианта');
     } finally { await choiceContext.close(); }
+    await require('./editor-choice-exit-browser.cjs')({ browser, author, base, check, out });
     const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
     const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
     await deleteBook.waitFor();
