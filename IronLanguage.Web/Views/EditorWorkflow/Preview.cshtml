@@ -2,7 +2,7 @@
 @using IronLanguage.Web.Services
 @model IronLanguage.Web.Models.EditorPreviewModel
 @{
-    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
     ViewData["Title"] = $"Предпросмотр: {title}";
     ViewData["PageClass"] = "editor-page";
     var courseReturn = ViewData["CourseReturnUrl"] as string;
@@ -13,6 +13,7 @@
         "picture" when Model.Picture is not null => ("_PicturePlayer", "picture", "picture"),
         "grouping" when Model.Grouping is not null => ("_GroupingPlayer", "grouping", "grouping"),
         "dialogue" when Model.Dialogue is not null => ("_DialoguePlayer", "dialog", null),
+        "choice" when Model.Listening is not null => ("_ListeningPlayer", "listening", null),
         "listening" when Model.Listening is not null => ("_ListeningPlayer", "listening", null),
         _ => ((string?)null, (string?)null, (string?)null)
     };
@@ -40,7 +41,7 @@
         else if (practicePartial is not null)
         {
             <div data-practice-preview="@practiceStart" data-kind="@Model.Kind">
-                @await Html.PartialAsync(practicePartial, null, new ViewDataDictionary(ViewData) { ["EmbeddedExercise"] = true })
+                @await Html.PartialAsync(practicePartial, null, new ViewDataDictionary(ViewData) { ["EmbeddedExercise"] = true, ["ChoicePlayer"] = Model.Kind == "choice" })
                 <button class="button secondary editor-practice-retry" type="button" data-preview-retry>Попробовать заново</button>
             </div>
         }

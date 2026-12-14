@@ -100,10 +100,11 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         if (attempt.CompletedAt is not null)
             return new AnswerResult(attempt.Correct ?? false, attempt.ExpectedAnswer, attempt.Explanation, true);
         var tokens = ParseTokens(attempt.TokensJson);
-        ValidateIndices(tokenIndices, tokens.Length);
+        ValidateAnswerIndices(attempt, tokenIndices, tokens.Length);
         var answer = string.Join(' ', tokenIndices.Select(i => tokens[i]));
-        var correct = attempt.OptionsJson is { Length: > 2 } ? tokenIndices.Length == 1 && tokenIndices[0] == attempt.CorrectOption : IsCorrect(attempt, answer);
-        var saved = await progress.CompleteAttempt(userId, attemptId, answer, correct, ct);
+        var correct = attempt.OptionsJson is { Length: > 2 } ? ListeningService.MatchesAnswer(attempt, tokenIndices) : IsCorrect(attempt, answer);
+        var saved = await progress.CompleteAttempt(userId, attemptId, answer, correct, ct,
+            attempt.OptionsJson is { Length: > 2 } ? JsonSerializer.Serialize(tokenIndices) : null);
         if (!saved)
         {
             var completed = await progress.Attempt(userId, attemptId, ct);
@@ -134,9 +135,9 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
             if (attempt.CompletedAt is not null)
                 return new AnswerResult(attempt.Correct ?? false, attempt.ExpectedAnswer, attempt.Explanation, true);
             var tokens = ParseTokens(attempt.TokensJson);
-            ValidateIndices(tokenIndices, tokens.Length);
+            ValidateAnswerIndices(attempt, tokenIndices, tokens.Length);
             var answer = string.Join(' ', tokenIndices.Select(i => tokens[i]));
-            attempt.Correct = attempt.OptionsJson is { Length: > 2 } ? tokenIndices.Length == 1 && tokenIndices[0] == attempt.CorrectOption : IsCorrect(attempt, answer);
+            attempt.Correct = attempt.OptionsJson is { Length: > 2 } ? ListeningService.MatchesAnswer(attempt, tokenIndices) : IsCorrect(attempt, answer);
             attempt.SubmittedAnswer = answer;
             attempt.DraftIndicesJson = JsonSerializer.Serialize(tokenIndices);
             attempt.CompletedAt = DateTimeOffset.UtcNow;
@@ -144,6 +145,13 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
             return new AnswerResult(attempt.Correct.Value, attempt.ExpectedAnswer, attempt.Explanation, false);
         }
         finally { entry.Gate.Release(); }
+    }
+
+    private static void ValidateAnswerIndices(ExerciseAttempt attempt, int[] indices, int length)
+    {
+        if (attempt.OptionsJson is { Length: > 2 })
+            ListeningService.ValidateIndices(indices, length, ListeningService.CorrectIndices(attempt).Length > 1);
+        else ValidateIndices(indices, length);
     }
 
     private static void ValidateIndices(int[] indices, int length)

@@ -9,7 +9,7 @@ public sealed record MaterialChapter(Guid Id, int Number, string Title, Material
 public sealed record ReadingIllustration(Guid ChapterId, int AfterLine, string ImagePath, string Description);
 public sealed record WordMaterial(string Ossetian, string Russian, string Example, string? AudioPath, string? ExampleRussian = null);
 public sealed record ExerciseMaterial(string Kind, string RussianPrompt, string OssetianAnswer, string[] Tokens, string[] Alternatives, string Explanation, Guid[] WordIds, string? AudioPath, string[][]? Distractors = null);
-public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath);
+public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath, int[]? CorrectOptions = null);
 public sealed record BookMaterial(string Title, string Description, MaterialChapter[] Chapters, string LiteraryTranslation = "",
     string Authors = "", string Difficulty = "", string? CoverImagePath = null,
     ReadingIllustration[]? Illustrations = null, bool TranslationReviewed = true, BookCoverDesign? CoverDesign = null);
@@ -86,7 +86,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             var word = await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.PersonalOwnerId == null, ct);
             return word is null ? null : new(kind, id, word.Published, word.Version, Capture(word));
         }
-        if (kind is "audio" or "translation" or "listening")
+        if (kind is "audio" or "translation" or "listening" or "choice")
         {
             var exercise = await db.Exercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind, ct);
             return exercise is null ? null : new(kind, id, exercise.Published, exercise.Version, Capture(exercise));
@@ -149,11 +149,11 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
                 WordIdsJson = JsonSerializer.Serialize(p.WordIds), Explanation = p.Explanation, AudioPath = p.AudioPath };
             db.Exercises.Add(exercise); return await SaveNew(exercise.Id);
         }
-        if (kind == "listening")
+        if (kind is ("listening" or "choice"))
         {
             var p = Parse<ListeningMaterial>(payloadJson);
             var exercise = new Exercise { Kind = kind, RussianPrompt = p.Question, OptionsJson = JsonSerializer.Serialize(p.Options),
-                CorrectOption = p.CorrectOption, Transcript = p.Transcript, Explanation = p.Explanation, AudioPath = p.AudioPath };
+                CorrectOption = p.CorrectOption, AlternativesJson = JsonSerializer.Serialize(p.CorrectOptions ?? []), Transcript = p.Transcript, Explanation = p.Explanation, AudioPath = p.AudioPath };
             db.Exercises.Add(exercise); return await SaveNew(exercise.Id);
         }
         if (kind == "book")
@@ -215,7 +215,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             if (exercise is null) return false;
             Apply(exercise, Parse<ExerciseMaterial>(payloadJson));
         }
-        else if (kind == "listening")
+        else if (kind is ("listening" or "choice"))
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind && !x.Published, ct);
             if (exercise is null) return false;
@@ -347,7 +347,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             Apply(exercise, Parse<ExerciseMaterial>(revision.PayloadJson) with { Alternatives = [] });
             exercise.Version++;
         }
-        else if (revision.Kind == "listening")
+        else if (revision.Kind is ("listening" or "choice"))
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == revision.ContentId && x.Kind == revision.Kind && x.Published && x.Version == revision.BaseVersion, ct);
             if (exercise is null) return false;
@@ -416,7 +416,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             if (word is null) return false;
             db.Words.Remove(word);
         }
-        else if (kind is "audio" or "translation" or "listening")
+        else if (kind is "audio" or "translation" or "listening" or "choice")
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind && !x.Published, ct);
             if (exercise is null) return false;
@@ -485,7 +485,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         {
             "word" => await db.Words.Where(x => x.Id == id && x.Published && x.Archived && x.DictionarySenseId == null).ExecuteDeleteAsync(ct),
             "book" => await db.Books.Where(x => x.Id == id && x.Published && x.Archived).ExecuteDeleteAsync(ct),
-            "audio" or "translation" or "listening" => await db.Exercises.Where(x =>
+            "audio" or "translation" or "listening" or "choice" => await db.Exercises.Where(x =>
                 x.Id == id && x.Kind == kind && x.Published && x.Archived).ExecuteDeleteAsync(ct),
             "dialogue" => await db.Dialogues.Where(x => x.Id == id && x.Published && x.Archived).ExecuteDeleteAsync(ct),
             "matching" => await db.Matchings.Where(x => x.Id == id && x.Published && x.Archived).ExecuteDeleteAsync(ct),
@@ -505,7 +505,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     {
         var hasStoredProgress = kind switch
         {
-            "audio" or "translation" or "listening" =>
+            "audio" or "translation" or "listening" or "choice" =>
                 await db.Attempts.AnyAsync(x => x.ExerciseId == id, ct)
                 || await db.ExerciseRewards.AnyAsync(x => x.ExerciseId == id, ct),
             "dialogue" => await db.DialogueSessions.AnyAsync(x => x.DialogueId == id, ct)
@@ -541,7 +541,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
 
         var referenceProperty = kind switch
         {
-            "audio" or "translation" or "listening" => "exerciseId",
+            "audio" or "translation" or "listening" or "choice" => "exerciseId",
             "dialogue" => "dialogueId",
             "book" => "bookId",
             "word" => "wordId",
@@ -632,7 +632,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         if (kind == "word")
             return await db.Words.Where(x => x.Id == id && x.Published && x.DictionarySenseId == null && x.Archived != archived)
                 .ExecuteUpdateAsync(x => x.SetProperty(p => p.Archived, archived), ct) == 1;
-        if (kind is "audio" or "translation" or "listening")
+        if (kind is "audio" or "translation" or "listening" or "choice")
             return await db.Exercises.Where(x => x.Id == id && x.Kind == kind && x.Published && x.Archived != archived)
                 .ExecuteUpdateAsync(x => x.SetProperty(p => p.Archived, archived), ct) == 1;
         if (kind == "book")
@@ -658,9 +658,9 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonOptions) ?? throw new ArgumentException("Invalid material payload");
     private static string Capture(WordEntry x) => JsonSerializer.Serialize(new WordMaterial(x.Ossetian, x.Russian, x.Example, x.AudioPath, x.ExampleRussian), JsonOptions);
-    private static string Capture(Exercise x) => x.Kind == "listening"
+    private static string Capture(Exercise x) => x.Kind is ("listening" or "choice")
         ? JsonSerializer.Serialize(new ListeningMaterial(x.RussianPrompt, Parse<string[]>(x.OptionsJson), x.CorrectOption,
-            x.Transcript, x.Explanation, x.AudioPath), JsonOptions)
+            x.Transcript, x.Explanation, x.AudioPath, x.Kind == "choice" ? Parse<int[]>(x.AlternativesJson) : null), JsonOptions)
         : JsonSerializer.Serialize(new ExerciseMaterial(x.Kind, x.RussianPrompt, x.OssetianAnswer,
             Parse<string[]>(x.TokensJson), Parse<string[]>(x.AlternativesJson), x.Explanation, Parse<Guid[]>(x.WordIdsJson), x.AudioPath,
             Parse<string[][]>(x.DistractorsJson)), JsonOptions);
@@ -679,6 +679,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     private static void ApplyListening(Exercise x, ListeningMaterial p)
     {
         x.RussianPrompt = p.Question; x.OptionsJson = JsonSerializer.Serialize(p.Options); x.CorrectOption = p.CorrectOption;
+        if (x.Kind == "choice") x.AlternativesJson = JsonSerializer.Serialize(p.CorrectOptions ?? []);
         x.Transcript = p.Transcript; x.Explanation = p.Explanation; x.AudioPath = p.AudioPath;
     }
     private static string Capture(Dialogue x)

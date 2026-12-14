@@ -183,7 +183,7 @@ public interface IProgressRepository
     Task<ExerciseAttempt?> Attempt(Guid userId, Guid attemptId, CancellationToken ct = default);
     Task CreateAttempt(ExerciseAttempt attempt, CancellationToken ct = default);
     Task<bool> SaveDraft(Guid userId, Guid attemptId, string indicesJson, CancellationToken ct = default);
-    Task<bool> CompleteAttempt(Guid userId, Guid attemptId, string answer, bool correct, CancellationToken ct = default);
+    Task<bool> CompleteAttempt(Guid userId, Guid attemptId, string answer, bool correct, CancellationToken ct = default, string? submittedIndicesJson = null);
     Task<List<SavedWord>> SavedWords(Guid userId, CancellationToken ct = default);
     Task<bool> AddWord(Guid userId, Guid wordId, CancellationToken ct = default);
     Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default);
@@ -211,12 +211,13 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
         await db.Attempts.Where(x => x.Id == attemptId && x.UserId == userId && x.CompletedAt == null)
             .ExecuteUpdateAsync(x => x.SetProperty(p => p.DraftIndicesJson, indicesJson), ct) == 1;
 
-    public async Task<bool> CompleteAttempt(Guid userId, Guid attemptId, string answer, bool correct, CancellationToken ct = default)
+    public async Task<bool> CompleteAttempt(Guid userId, Guid attemptId, string answer, bool correct, CancellationToken ct = default, string? submittedIndicesJson = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var now = DateTimeOffset.UtcNow;
         var updated = await db.Attempts.Where(x => x.Id == attemptId && x.UserId == userId && x.CompletedAt == null)
-            .ExecuteUpdateAsync(x => x.SetProperty(p => p.CompletedAt, now).SetProperty(p => p.SubmittedAnswer, answer).SetProperty(p => p.Correct, correct), ct);
+            .ExecuteUpdateAsync(x => x.SetProperty(p => p.CompletedAt, now).SetProperty(p => p.SubmittedAnswer, answer).SetProperty(p => p.Correct, correct)
+                .SetProperty(p => p.DraftIndicesJson, p => submittedIndicesJson ?? p.DraftIndicesJson), ct);
         if (updated != 1) { await tx.RollbackAsync(ct); return false; }
         var day = DateOnly.FromDateTime(now.UtcDateTime);
         var exerciseId = await db.Attempts.Where(x => x.Id == attemptId).Select(x => x.ExerciseId).SingleAsync(ct);

@@ -3,7 +3,7 @@
 @using System.Text.Json
 @using IronLanguage.Web.Services
 @{
-    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
     ViewData["Title"] = Model.ContentId is null ? $"Добавить: {title}" : $"Изменить: {title}";
     ViewData["PageClass"] = "editor-page";
     var action = Model.RevisionId is Guid revisionId ? $"/editor/revisions/{revisionId}/edit"
@@ -58,12 +58,12 @@
             <label>Пояснение после ответа <textarea asp-for="Explanation" rows="3"></textarea></label>
             <partial name="_EditorWordPicker" model="Model" />
         }
-        else if (Model.Kind == "listening")
+        else if (Model.Kind is "listening" or "choice")
         {
-            <label>Вопрос к записи <span class="field-help">Например: «О чём говорит собеседник?» Текст может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" spellcheck="false" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
+            <label>@(Model.Kind == "choice" ? "Вопрос" : "Вопрос к записи") <span class="field-help">Вопрос может быть на русском или осетинском.</span><input asp-for="RussianPrompt" autocomplete="off" required maxlength="500" spellcheck="false" data-ossetian="@(Model.Kind == "choice" ? "" : null)" /><span asp-validation-for="RussianPrompt" class="form-error"></span></label>
             <fieldset class="editor-listening-options" id="listening-options-editor" data-min="@ListeningService.MinimumOptions" data-max="@ListeningService.MaximumOptions">
                 <legend>Варианты ответа <span class="editor-required" aria-label="Обязательно">*</span></legend>
-                <p class="field-help">Отметьте верный ответ. Варианты будут показаны в этом порядке.</p>
+                <p class="field-help">@(Model.Kind == "choice" ? "Отметьте один или несколько верных вариантов." : "Отметьте верный ответ.") Варианты будут показаны в этом порядке.</p>
                 <div id="listening-option-rows">
                 @for (var i = 0; i < Math.Clamp(Model.ListeningOptions.Length, ListeningService.MinimumOptions, ListeningService.MaximumOptions); i++)
                 {
@@ -71,7 +71,7 @@
                     <div class="editor-listening-option">
                         <label for="@optionId">Вариант @(i + 1)</label>
                         <input id="@optionId" name="ListeningOptions[@i]" value="@Model.ListeningOptions.ElementAtOrDefault(i)" required maxlength="300" autocomplete="off" data-ossetian />
-                        <label class="editor-correct-option"><input type="radio" name="CorrectOption" value="@(i + 1)" checked="@(Model.CorrectOption == i + 1)" required aria-label="Вариант @(i + 1) — правильный" /> Верный</label>
+                        <label class="editor-correct-option"><input type="@(Model.Kind == "choice" ? "checkbox" : "radio")" name="@(Model.Kind == "choice" ? "CorrectOptions" : "CorrectOption")" value="@(i + 1)" checked="@(Model.Kind == "choice" ? Model.CorrectOptions.Contains(i + 1) : Model.CorrectOption == i + 1)" required="@(Model.Kind != "choice")" aria-label="Вариант @(i + 1) — правильный" /> Верный</label>
                         <button type="button" class="editor-icon-button listening-remove" aria-label="Удалить вариант @(i + 1)" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
                     </div>
                 }
@@ -81,15 +81,18 @@
                     <div class="editor-listening-option">
                         <label></label>
                         <input required maxlength="300" autocomplete="off" data-ossetian />
-                        <label class="editor-correct-option"><input type="radio" name="CorrectOption" required /> Верный</label>
+                        <label class="editor-correct-option"><input type="@(Model.Kind == "choice" ? "checkbox" : "radio")" name="@(Model.Kind == "choice" ? "CorrectOptions" : "CorrectOption")" required="@(Model.Kind != "choice")" /> Верный</label>
                         <button type="button" class="editor-icon-button listening-remove" title="Удалить вариант">@await Html.PartialAsync("_MaterialNavigationIcon", "close")</button>
                     </div>
                 </template>
                 <span asp-validation-for="ListeningOptionsText" class="form-error"></span>
                 <span asp-validation-for="CorrectOption" class="form-error"></span>
             </fieldset>
-            <label>Текст записи <span class="field-help">Необязательно. Ученик увидит его только после ответа — для разбора.</span><textarea asp-for="Transcript" rows="6" maxlength="5000" data-ossetian></textarea><span asp-validation-for="Transcript" class="form-error"></span></label>
-            <label>Пояснение после ответа <span class="field-help">Необязательно.</span><textarea asp-for="Explanation" rows="3" maxlength="1000"></textarea><span asp-validation-for="Explanation" class="form-error"></span></label>
+            @if (Model.Kind == "listening")
+            {
+                <label>Текст записи <span class="field-help">Необязательно. Ученик увидит текст записи после ответа.</span><textarea asp-for="Transcript" rows="6" maxlength="5000" data-ossetian></textarea><span asp-validation-for="Transcript" class="form-error"></span></label>
+            }
+            <label>Пояснение после ответа <span class="field-help">Необязательно. Объясните, почему этот вариант верный.</span><textarea asp-for="Explanation" rows="3" maxlength="1000" data-ossetian="@(Model.Kind == "choice" ? "" : null)"></textarea><span asp-validation-for="Explanation" class="form-error"></span></label>
         }
         else if (Model.Kind == "book")
         {

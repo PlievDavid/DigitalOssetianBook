@@ -53,6 +53,8 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await media.getByText('Кадр применён.').waitFor();
   check(await media.getByLabel('Положение изображения').inputValue() === 'right', 'Обрезка сбросила положение изображения');
   saved = await save();
+  const croppedFile = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryMedia.file;
+  check(croppedFile !== storedImage.file, 'Кадрирование не сохранило новый файл');
   check((await publish(saved)).status === 200, 'Фото с описанием не публикуется');
   await student.goto(base + '/courses/sessions/' + await start());
   const image = student.locator('.cv-theory-media img');
@@ -72,7 +74,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await second.getByRole('button', { name: 'Выше', exact: true }).click();
   saved = await save();
   const gallery = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryImages;
-  check(gallery[0].caption === 'Вторая подпись' && gallery[1].file === storedImage.file, 'Порядок и описания карусели не сохранились');
+  check(gallery[0].caption === 'Вторая подпись' && gallery[1].file === croppedFile, 'Порядок и описания карусели не сохранились');
   check((await publish(saved)).status === 200, 'Карусель не публикуется');
   const gallerySession = await start();
   await student.goto(base + '/courses/sessions/' + gallerySession);

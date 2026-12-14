@@ -268,6 +268,7 @@ html { scrollbar-gutter: stable; }
 .editor-page .editor-choices a[href$="/audio"] { --choice-bg: #edf4fc; --choice-border: #d8e5f4; --choice-icon-bg: #cfe2f7; --choice-ink: #28598d; }
 .editor-page .editor-choices a[href$="/translation"] { --choice-bg: #fff5e7; --choice-border: #efdfc7; --choice-icon-bg: #ffe2b6; --choice-ink: #805018; }
 .editor-page .editor-choices a[href$="/book"] { --choice-bg: #f3eef9; --choice-border: #e3d9ef; --choice-icon-bg: #e4d7f2; --choice-ink: #68508a; }
+.editor-page .editor-choices a[href$="/choice"] { --choice-bg: #edf5e6; --choice-border: #d6e5cb; --choice-icon-bg: #e0edd7; --choice-ink: #315d3c; }
 .editor-page .editor-choices a[href$="/dialogue"] { --choice-bg: #fceeed; --choice-border: #efd9d5; --choice-icon-bg: #f6d7d0; --choice-ink: #994c42; }
 .editor-page .editor-choices a:hover { border-color: var(--choice-ink); }
 .editor-page .editor-choices a > span { background: var(--choice-icon-bg); color: var(--choice-ink); border-radius: 50%; }

@@ -21,7 +21,7 @@ public sealed class AnalyticsRecorder(IHttpContextAccessor accessor, TimeProvide
         return exact switch {
             "" => "home", "/courses" => "courses", "/lessons" => "lessons", "/reading" => "reading", "/games" => "games",
             "/games/wordle" => "wordle", "/games/crosswords" => "crosswords", "/vocabulary" or "/word-practice" or "/game" => "words",
-            "/audio-puzzles" or "/translate" or "/listening" => "exercises", "/dialogs" => "dialogues",
+            "/audio-puzzles" or "/translate" or "/listening" or "/choice" => "exercises", "/dialogs" => "dialogues",
             "/matching" => "matching", "/picture" => "picture", _ => DynamicPage(exact) };
     }
     private static string? DynamicPage(string path)

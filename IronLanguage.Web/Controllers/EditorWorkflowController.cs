@@ -12,7 +12,7 @@ namespace IronLanguage.Web.Controllers;
 public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogRepository catalog, DictionaryService dictionary, IWebHostEnvironment environment, ICurriculumRepository curriculum, ICourseMaterialRepository materials, GuestLearningStore previews, LearningService learning, EditorPracticePreviews practicePreviews) : Controller
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly string[] Kinds = ["word", "audio", "translation", "listening", "grammar", "book", "dialogue", "matching", "picture", "grouping"];
+    private static readonly string[] Kinds = ["word", "audio", "translation", "listening", "choice", "grammar", "book", "dialogue", "matching", "picture", "grouping"];
 
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
@@ -322,7 +322,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             Kind = kind, ContentId = id, RevisionId = revisionId, Version = version, Published = published, Historical = historical,
             Word = kind == "word" ? JsonSerializer.Deserialize<WordMaterial>(payload, JsonOptions) : null,
             Exercise = kind is "audio" or "translation" ? JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions) : null,
-            Listening = kind == "listening" ? JsonSerializer.Deserialize<ListeningMaterial>(payload, JsonOptions) : null,
+            Listening = kind is ("listening" or "choice") ? JsonSerializer.Deserialize<ListeningMaterial>(payload, JsonOptions) : null,
             Book = kind == "book" ? JsonSerializer.Deserialize<BookMaterial>(payload, JsonOptions) : null,
             Dialogue = kind == "dialogue" ? JsonSerializer.Deserialize<DialogueMaterial>(payload, JsonOptions) : null,
             Matching = kind == "matching" ? JsonSerializer.Deserialize<MatchingMaterial>(payload, JsonOptions) : null,
@@ -441,30 +441,33 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                     alternatives, model.Explanation.Trim(), wordIds.Distinct().ToArray(), audio, distractors), JsonOptions);
             }
         }
-        else if (kind == "listening")
+        else if (kind is ("listening" or "choice"))
         {
             var options = model.ListeningOptions.Length > 0
                 ? model.ListeningOptions.Select(x => x?.Trim() ?? "").ToArray()
                 : model.ListeningOptionsText.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             options = options.Select(OssetianText.FixAe).ToArray();
             model.ListeningOptions = options;
-            if (string.IsNullOrWhiteSpace(model.RussianPrompt)) ModelState.AddModelError(nameof(model.RussianPrompt), "Укажите вопрос к записи.");
+            if (string.IsNullOrWhiteSpace(model.RussianPrompt)) ModelState.AddModelError(nameof(model.RussianPrompt), "Укажите вопрос.");
             if (model.RussianPrompt.Length > 500) ModelState.AddModelError(nameof(model.RussianPrompt), "Вопрос должен быть короче 500 символов.");
             if (options.Length is < ListeningService.MinimumOptions or > ListeningService.MaximumOptions || options.Any(string.IsNullOrWhiteSpace))
                 ModelState.AddModelError(nameof(model.ListeningOptionsText), "Добавьте от двух до восьми непустых вариантов.");
             if (options.Any(x => x.Length > 300)) ModelState.AddModelError(nameof(model.ListeningOptionsText), "Каждый вариант должен быть короче 300 символов.");
             if (options.Select(LearningService.Normalize).Distinct().Count() != options.Length)
                 ModelState.AddModelError(nameof(model.ListeningOptionsText), "Варианты ответа не должны повторяться.");
-            if (model.CorrectOption < 1 || model.CorrectOption > options.Length) ModelState.AddModelError(nameof(model.CorrectOption), "Отметьте один правильный вариант.");
-            if (model.Transcript.Length > 5000) ModelState.AddModelError(nameof(model.Transcript), "Текст записи должен быть короче 5000 символов.");
+            var correct = kind == "choice" ? model.CorrectOptions : [model.CorrectOption];
+            if (correct.Length == 0 || correct.Distinct().Count() != correct.Length || correct.Any(i => i < 1 || i > options.Length))
+                ModelState.AddModelError(nameof(model.CorrectOption), kind == "choice" ? "Отметьте хотя бы один правильный вариант." : "Отметьте один правильный вариант.");
+            if (model.Transcript.Length > 5000) ModelState.AddModelError(nameof(model.Transcript), "Текст должен быть короче 5000 символов.");
             if (model.Explanation.Length > 1000) ModelState.AddModelError(nameof(model.Explanation), "Пояснение должно быть короче 1000 символов.");
-            if (model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))
+            if (kind == "listening" && model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))
                 ModelState.AddModelError(nameof(model.Audio), "Для аудирования нужна запись.");
             if (ModelState.IsValid)
             {
-                var audio = model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath;
+                var audio = kind == "listening" ? (model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath) : null;
                 payload = JsonSerializer.Serialize(new ListeningMaterial(model.RussianPrompt.Trim(), options,
-                    model.CorrectOption - 1, model.Transcript.Trim(), model.Explanation.Trim(), audio), JsonOptions);
+                    correct[0] - 1, kind == "choice" ? "" : model.Transcript.Trim(), model.Explanation.Trim(), audio,
+                    kind == "choice" ? correct.Select(i => i - 1).Order().ToArray() : null), JsonOptions);
             }
         }
         else if (kind == "book")

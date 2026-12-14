@@ -45,7 +45,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
     internal static Task LockAccess(AdamDbContext db, string kind, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
 
-    public static bool Supports(string kind) => kind is "word" or "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
+    public static bool Supports(string kind) => kind is "word" or "audio" or "translation" or "listening" or "choice" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     public Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct) =>
         db.CourseMaterialAccesses.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
@@ -114,7 +114,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         return new(items.ToArray(), false);
     }
 
-    private sealed record ExercisePreview(string? Answer, string? Values, int Correct);
+    private sealed record ExercisePreview(string? Answer, string? Values, int Correct, string? CorrectChoices);
 
     private static (string? Fragment, string? Image, string[] Answers)? ReadPreview(string kind, string? payload)
     {
@@ -139,10 +139,14 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                     return (null, null, grouping.Words.Select(word => $"{word.Text} — {grouping.Groups[word.Group]}").ToArray());
                 case "grammar" when JsonSerializer.Deserialize<GrammarMaterial>(payload, Json) is { Correct.Length: > 0, Prompt.Length: > 0 } grammar:
                     return (grammar.Prompt, null, [grammar.Correct]);
-                case "audio" or "translation" or "listening":
+                case "audio" or "translation" or "listening" or "choice":
                     if (JsonSerializer.Deserialize<ExercisePreview>(payload, Json) is not { Values: { } values } exercise ||
                         JsonSerializer.Deserialize<string[]>(values) is not { } options) return null;
-                    if (kind == "listening")
+                    if (kind == "choice" && exercise.CorrectChoices is { } stored &&
+                        JsonSerializer.Deserialize<int[]>(stored) is { Length: > 0 } correct)
+                        return correct.All(i => i >= 0 && i < options.Length)
+                            ? (null, null, correct.Select(i => options[i]).ToArray()) : null;
+                    if (kind is ("listening" or "choice"))
                         return exercise.Correct >= 0 && exercise.Correct < options.Length && !string.IsNullOrWhiteSpace(options[exercise.Correct])
                             ? (null, null, [options[exercise.Correct]]) : null;
                     return !string.IsNullOrWhiteSpace(exercise.Answer)
@@ -167,8 +171,8 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
     private IQueryable<CourseMaterialItem> Inventory() => db.Database.SqlQueryRaw<CourseMaterialItem>("""
         SELECT "Id", "Kind", "RussianPrompt" AS "Title",
             json_build_object('answer', "OssetianAnswer", 'values',
-                CASE WHEN "Kind" = 'listening' THEN "OptionsJson" ELSE "AlternativesJson" END,
-                'correct', "CorrectOption")::text AS "ScriptJson",
+                CASE WHEN "Kind" IN ('listening','choice') THEN "OptionsJson" ELSE "AlternativesJson" END,
+                'correct', "CorrectOption", 'correctChoices', CASE WHEN "Kind" = 'choice' THEN "AlternativesJson" END)::text AS "ScriptJson",
             "AudioPath", "RussianPrompt" AS "Fragment"
         FROM "Exercises" WHERE "Published" AND NOT "Archived"
         UNION ALL
