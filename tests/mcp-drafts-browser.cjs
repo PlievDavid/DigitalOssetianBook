@@ -92,6 +92,37 @@ async function save(page, text) {
     await page.waitForLoadState('networkidle');
 }
 
+async function verifyChoiceFields(page, expectedPrompt, expectedOptions) {
+    assert.equal(await page.inputValue('#RussianPrompt'), expectedPrompt);
+    const rows = page.locator('#listening-option-rows');
+    assert.deepEqual(await rows.locator('[name^="ListeningOptions["]').evaluateAll(fields => fields.map(f => f.value)), expectedOptions);
+    assert.deepEqual(await rows.locator('input:checked').evaluateAll(fields => fields.map(f => Number(f.value))), choice.correctOptions);
+    assert.equal(await page.inputValue('#Explanation'), 'Первая строка\nВторая строка');
+}
+
+// Simulate the values of an older draft without maintaining a second server or modifying the database.
+async function rejectMultilineEdit(page) {
+    await page.evaluate(() => {
+        for (const id of ['RussianPrompt', 'listening-option-1']) {
+            const field = document.getElementById(id);
+            const replacement = document.createElement('textarea');
+            replacement.name = field.name;
+            replacement.value = 'Ӕз\nдзурын';
+            field.replaceWith(replacement);
+        }
+    });
+    await submit(page, '.editor-form-actions button[type=submit]');
+    assert.match(await page.locator('.validation-summary-errors').innerText(), /одну строку/);
+    for (const selector of ['textarea#RussianPrompt', 'textarea#listening-option-1'])
+        assert.equal(await page.inputValue(selector), 'Ӕз\nдзурын');
+    await sizes(page);
+    await page.setViewportSize({ width: 320, height: 900 });
+    assert.ok((await page.locator('#listening-option-1').boundingBox()).width >= 100);
+    // A second submit with the unmodified form must still reject rather than join the lines.
+    await submit(page, '.editor-form-actions button[type=submit]');
+    assert.equal(await page.inputValue('textarea#listening-option-1'), 'Ӕз\nдзурын');
+}
+
 async function approve(page) {
     await page.locator('#editor-review-confirmation').press('Space');
     await submit(page, '.mcp-confirmation button[type=submit]');
@@ -144,9 +175,27 @@ async function run(browser) {
         assert.equal((await call('create_choice_draft', { ...choice, ...bad })).result?.isError, true);
     }
     assert.equal((await call('create_translation_draft', { ...phrase, ossetianAnswer: 'Ӕз' })).result?.isError, true);
+    for (const separator of ['\n', '\r', '\r\n', '\u0085', '\u2028', '\u2029', '\v', '\f']) {
+        const broken = 'Ӕз' + separator + 'дзурын';
+        const result = (await call('create_choice_draft', { ...choice, options: ['Ӕз', broken] })).result;
+        assert.equal(result.isError, true);
+        assert.match(result.content[0].text, /Вариант 2.*одну строку/);
+    }
+    for (const [tool, args] of [
+        ['create_choice_draft', { ...choice, question: 'Вопрос\nв две строки' }],
+        ['create_translation_draft', { ...phrase, russianPrompt: 'Я говорю\rпо-осетински' }],
+        ['create_translation_draft', { ...phrase, ossetianAnswer: 'Ӕз\nдзурын иронау' }],
+        ['create_translation_draft', { ...phrase, distractors: ['\nАдӕм'] }]
+    ]) {
+        const result = (await call(tool, args, modern)).result;
+        assert.equal(result.isError, true);
+        assert.match(result.content[0].text, /одну строку/);
+    }
     const unknown = await call('publish', {});
     assert.ok(unknown.error || unknown.result.isError);
-    const draft = (await call('create_choice_draft', choice)).result.structuredContent;
+    const draft = (await call('create_choice_draft', {
+        ...choice, options: [' Æз ', 'дзурын', 'Адæм'], explanation: 'Первая строка\nВторая строка'
+    })).result.structuredContent;
     const translation = (await call('create_translation_draft', phrase, modern)).result.structuredContent;
     for (const [result, kind] of [[draft, 'choice'], [translation, 'translation']]) {
         assert.equal(result.kind, kind);
@@ -185,9 +234,24 @@ async function run(browser) {
     // Re-saving in another tab must invalidate an already checked form.
     await p.locator('#editor-review-confirmation').check();
     const edit = await p.context().newPage();
-    await edit.goto(origin + '/editor/draft/choice/' + draft.draftId);
-    await save(edit, 'Какие слова есть во фразе «Ӕз дзурын иронау»?');
+    const editUrl = origin + '/editor/draft/choice/' + draft.draftId;
+    await edit.goto(editUrl);
+    await verifyChoiceFields(edit, choice.question, choice.options);
+    await rejectMultilineEdit(edit);
+    await edit.goto(draft.previewUrl);
+    assert.equal(await review(edit), nonce, 'Неудачная правка не должна менять черновик.');
+    await edit.goto(editUrl);
+    await verifyChoiceFields(edit, choice.question, choice.options);
+    const changed = 'Какие слова есть во фразе «Ӕз дзурын иронау»?';
+    await save(edit, changed);
     assert.notEqual(await review(edit), nonce);
+    await edit.goto(editUrl);
+    await verifyChoiceFields(edit, changed, choice.options);
+    await edit.locator('#listening-option-3').fill('АДӔМ');
+    await save(edit, changed);
+    await edit.goto(editUrl);
+    await verifyChoiceFields(edit, changed, ['Ӕз', 'дзурын', 'АДӔМ']);
+    console.log('Переносы отклонены до записи; Ӕ/ӕ, пояснение и варианты проверены после повторного редактирования.');
     assert.equal(await post(p, action, confirmed), 409);
     await p.goto(draft.previewUrl, { waitUntil: 'networkidle' });
     const updated = await review(p);

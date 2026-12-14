@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using IronLanguage.Db;
+using IronLanguage.Web.Models;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -26,16 +27,16 @@ public sealed class ExerciseDraftTools(IEditorRepository editor, IHttpContextAcc
         ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Создаёт личный черновик «Собери фразу» из проверенной пары фраз. Не придумывайте переводы. Не публикует задание.")]
     public Task<DraftResult> CreateTranslationDraft(
-        [Description("Подсказка на русском, до 500 символов.")] string russianPrompt,
-        [Description("Подтверждённая осетинская фраза. Вместе с лишними словами нужно 2–30 вариантов.")] string ossetianAnswer,
+        [Description("Подсказка на русском в одну строку, до 500 символов.")] string russianPrompt,
+        [Description("Подтверждённая осетинская фраза в одну строку. Вместе с лишними словами нужно 2–30 вариантов.")] string ossetianAnswer,
         CancellationToken ct,
         [Description("Необязательные лишние слова, каждое до 80 символов.")] string[]? distractors = null,
         string? explanation = null)
     {
-        var prompt = Required(russianPrompt, 500);
-        var answer = Required(ossetianAnswer, 2500);
+        var prompt = SingleLine(russianPrompt, 500, "Фраза на русском");
+        var answer = SingleLine(ossetianAnswer, 2500, "Фраза на осетинском");
         var phrase = answer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var extra = (distractors ?? []).Select(x => Required(x, 80)).ToArray();
+        var extra = (distractors ?? []).Select((x, i) => SingleLine(x, 80, $"Лишнее слово {i + 1}")).ToArray();
         if (phrase.Length + extra.Length is < 2 or > 30 || phrase.Any(x => x.Length > 80) ||
             extra.Any(x => x.Any(char.IsWhiteSpace) || x.Contains(',')))
             throw new McpException("Проверьте фразу: нужно от 2 до 30 слов длиной до 80 символов. Лишние слова передайте по одному.");
@@ -47,19 +48,26 @@ public sealed class ExerciseDraftTools(IEditorRepository editor, IHttpContextAcc
         ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Создаёт личный черновик вопроса с одним или несколькими правильными ответами. Используйте подтверждённые материалы. Публикация недоступна.")]
     public Task<DraftResult> CreateChoiceDraft(
-        [Description("Вопрос до 500 символов.")] string question,
-        [Description("От 2 до 8 разных вариантов, каждый до 300 символов.")] string[] options,
+        [Description("Вопрос в одну строку, до 500 символов.")] string question,
+        [Description("От 2 до 8 разных вариантов, каждый в одну строку до 300 символов.")] string[] options,
         [Description("Номера правильных вариантов, начиная с 1.")] int[] correctOptions,
         CancellationToken ct, string? explanation = null)
     {
-        var prompt = Required(question, 500);
-        var answers = (options ?? []).Select(x => Required(x, 300)).ToArray();
+        var prompt = SingleLine(question, 500, "Вопрос");
+        var answers = (options ?? []).Select((x, i) => SingleLine(x, 300, $"Вариант {i + 1}")).ToArray();
         if (correctOptions is not { Length: > 0 } ||
             correctOptions.Any(n => n < 1 || n > answers.Length) || correctOptions.Distinct().Count() != correctOptions.Length ||
             !ListeningService.IsValidOptions(answers, correctOptions[0] - 1))
             throw new McpException("Нужны 2–8 разных ответов и хотя бы один правильный номер без повторов. Нумерация с 1.");
         var indices = correctOptions.Order().Select(n => n - 1).ToArray();
         return Save("choice", new ListeningMaterial(prompt, answers, indices[0], "", Explanation(explanation), null, indices), ct);
+    }
+
+    private static string SingleLine(string? value, int limit, string field)
+    {
+        if (EditorFormModel.HasLineBreak(value))
+            throw new McpException($"«{field}»: введите текст в одну строку без переносов. Черновик не создан.");
+        return Required(value, limit);
     }
 
     private static string Required(string? value, int limit)

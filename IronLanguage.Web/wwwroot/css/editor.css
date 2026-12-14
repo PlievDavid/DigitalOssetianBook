@@ -134,6 +134,8 @@
 @media (max-width: 640px) {
     .editor-listening-option { grid-template-columns: minmax(0, 1fr) auto auto; }
     .editor-listening-option > label:first-child { grid-column: 1 / -1; }
+    #editor-form-app[data-kind="choice"] .editor-listening-option { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+    #editor-form-app[data-kind="choice"] .editor-listening-option > :is(.letter-field, [data-ossetian]) { grid-column: 1 / -1; }
 }
 .editor-step-word { font-weight: 600; overflow-wrap: anywhere; }
 .editor-word-picker > label, .editor-field-label { font-size: 15px; font-weight: 600; }

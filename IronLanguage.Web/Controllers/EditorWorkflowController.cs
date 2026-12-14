@@ -372,6 +372,9 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         model.GroupingTitle ??= ""; model.GroupingGroupsText ??= ""; model.GroupingWordsText ??= "";
         var kind = model.Kind;
         CleanOssetianText(kind, model);
+        if (kind is "choice" or "translation" && EditorFormModel.HasLineBreak(model.RussianPrompt))
+            ModelState.AddModelError(nameof(model.RussianPrompt), kind == "choice"
+                ? "Запишите вопрос в одну строку." : "Запишите фразу на русском в одну строку.");
         var selectedIds = model.WordIdsCsv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToArray();
         var publishedWords = (await catalog.WordsByIds(selectedIds, ct)).Select(word => word.Id).ToHashSet();
@@ -467,6 +470,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         else if (kind is ("listening" or "choice"))
         {
+            if (kind == "choice" && model.ListeningOptions.Any(EditorFormModel.HasLineBreak))
+                ModelState.AddModelError(nameof(model.ListeningOptionsText), "Запишите каждый вариант в одну строку.");
             var options = model.ListeningOptions.Length > 0
                 ? model.ListeningOptions.Select(x => x?.Trim() ?? "").ToArray()
                 : model.ListeningOptionsText.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
