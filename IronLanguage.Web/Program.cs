@@ -13,8 +13,10 @@ builder.Logging.AddConsole();
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-var connection = builder.Configuration.GetConnectionString("Adam")
-    ?? throw new InvalidOperationException("Set ConnectionStrings:Adam to a PostgreSQL connection string.");
+var connection = builder.Configuration.GetConnectionString("Adam");
+if (string.IsNullOrWhiteSpace(connection) && !args.Contains("migration-check", StringComparer.OrdinalIgnoreCase)
+    && !args.Contains("dictionary-check", StringComparer.OrdinalIgnoreCase))
+    throw new InvalidOperationException("Задайте ConnectionStrings__Adam или ConnectionStrings:Adam в User Secrets.");
 builder.Services.AddDbContext<AdamDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IAdminRepository, EfAdminRepository>();
 builder.Services.AddScoped<AdminService>();
@@ -105,6 +107,13 @@ Directory.CreateDirectory(keysPath);
 builder.Services.AddDataProtection().SetApplicationName("Adam").PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 var app = builder.Build();
+
+if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
+{
+    if (args.Length != 1) throw new ArgumentException("Использование: --migrate-only без других аргументов.");
+    await StartupMigrations.ApplyAsync(app, connection, migrateOnly: true);
+    return;
+}
 
 if (args.FirstOrDefault() == "course-media-cleanup")
 {
@@ -233,6 +242,9 @@ if (args.Contains("exercise-check", StringComparer.OrdinalIgnoreCase)
     }
     return;
 }
+
+// Only the web host reaches this point. Keep checks, imports and admin commands independent.
+await StartupMigrations.ApplyAsync(app, connection, migrateOnly: false);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
