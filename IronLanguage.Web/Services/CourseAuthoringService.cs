@@ -36,7 +36,8 @@ public sealed record CourseDraftBlock(Guid Id, string Kind, string Title, string
     public IReadOnlyList<CourseTheoryMedia> Attachments() =>
         TheoryImages ?? (TheoryMedia is { } single ? [single] : []);
 }
-public sealed record CoursePublicationIssue(string Message, Guid? LessonId = null, Guid? BlockId = null);
+public sealed record CoursePublicationIssue(string Message, Guid? LessonId = null, Guid? BlockId = null,
+    Guid? ModuleId = null, string? Target = null);
 
 public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMaterialRepository? materials = null, ICourseLearningRepository? publications = null,
     IEditorRepository? editor = null, ILessonLibraryRepository? library = null, IWebHostEnvironment? environment = null,
@@ -143,16 +144,22 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
 
     private async Task CheckLinks(CourseDraft draft, Guid owner, CancellationToken ct)
     {
+        if (await LinkIssue(draft, owner, ct) is { } issue) throw new ArgumentException(issue.Message);
+    }
+
+    private async Task<CoursePublicationIssue?> LinkIssue(CourseDraft draft, Guid owner, CancellationToken ct)
+    {
         var links = draft.Modules.SelectMany(m => m.Lessons).Where(l => l.LibraryVersionId.HasValue).ToArray();
-        if (links.Length == 0) return;
-        if (library is null) throw new ArgumentException("Библиотека уроков недоступна.");
+        if (links.Length == 0) return null;
+        if (library is null) return new("Библиотека уроков недоступна.", links[0].Id);
         var sources = (await library.Owned(owner, ct)).ToDictionary(x => x.Id);
         foreach (var lesson in links)
         {
             if (!sources.TryGetValue(lesson.LibraryVersionId!.Value, out var source) ||
                 JsonSerializer.Serialize(Include(source, lesson.Id), JsonOptions) != JsonSerializer.Serialize(lesson, JsonOptions))
-                throw new ArgumentException($"Связанный урок «{lesson.Title}» изменён. Отделите копию или обновите его из библиотеки.");
+                return new($"Связанный урок «{lesson.Title}» изменён. Отделите копию или обновите его из библиотеки.", lesson.Id);
         }
+        return null;
     }
 
     private async Task<Dictionary<Guid, CourseDraftBlock>> PublishedBlocks(Course course, CancellationToken ct) =>
@@ -194,12 +201,14 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
         var issues = new List<CoursePublicationIssue>();
         var published = await PublishedBlocks(course, ct);
         var placeholder = new CourseDraftModule(Guid.NewGuid(), "Проверка", [new(Guid.NewGuid(), "Проверка", [new(Guid.NewGuid(), "theory", "Проверка", "Проверка")])]);
-        try { Validate(draft with { Modules = [placeholder] }, true); CheckFile(draft.CoverPath, "Главное фото курса", required: false); }
-        catch (ArgumentException error) { issues.Add(new(error.Message)); }
-        if (draft.Modules.Length == 0) issues.Add(new("Добавьте хотя бы один модуль."));
+        try { Validate(draft with { Modules = [placeholder] }, true); }
+        catch (ArgumentException error) { issues.Add(new(error.Message, Target: "settings")); }
+        try { CheckFile(draft.CoverPath, "Главное фото курса", required: false); }
+        catch (ArgumentException error) { issues.Add(new(error.Message, Target: "cover")); }
+        if (draft.Modules.Length == 0) issues.Add(new("Добавьте хотя бы один модуль.", Target: "program"));
         foreach (var module in draft.Modules)
         {
-            if (module.Lessons.Length == 0) issues.Add(new($"Добавьте урок в модуль «{module.Title}»."));
+            if (module.Lessons.Length == 0) issues.Add(new($"Добавьте урок в модуль «{module.Title}».", ModuleId: module.Id));
             foreach (var lesson in module.Lessons)
             {
                 if (lesson.Blocks.Length == 0) issues.Add(new($"Добавьте блоки в урок «{lesson.Title}».", lesson.Id));
@@ -216,8 +225,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                 }
             }
         }
-        try { await CheckLinks(draft, course.OwnerId, ct); }
-        catch (ArgumentException error) { issues.Add(new(error.Message)); }
+        if (await LinkIssue(draft, course.OwnerId, ct) is { } issue) issues.Add(issue);
         return issues.Distinct().ToArray();
     }
 
