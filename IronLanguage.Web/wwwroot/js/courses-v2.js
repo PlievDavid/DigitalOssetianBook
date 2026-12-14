@@ -644,6 +644,7 @@
       program.append(section);
     });
     root.append(program);
+    window.AdamCourseReviews?.({ root, id, api, node, append, button, link });
   }
   async function studio() {
     await import('/js/course-studio.js');

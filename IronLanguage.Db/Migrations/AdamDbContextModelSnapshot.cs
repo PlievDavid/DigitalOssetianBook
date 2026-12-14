@@ -441,12 +441,36 @@ namespace IronLanguage.Db.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ReviewId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<int>("Score")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Withdrawn")
+                        .HasColumnType("boolean");
+
                     b.HasKey("CourseId", "UserId");
 
+                    b.HasIndex("ReviewId")
+                        .IsUnique();
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("CourseId", "Hidden", "UpdatedAt", "ReviewId")
+                        .IsDescending(false, false, true, false);
 
                     b.ToTable("CourseRatings", t =>
                         {
