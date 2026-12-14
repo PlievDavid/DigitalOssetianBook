@@ -16,6 +16,12 @@ internal sealed class ReviewMemoryRepository : IWordReviewRepository
     public Task<WordReviewSettings> Settings(Guid userId, CancellationToken ct) => Task.FromResult(Preferences.GetValueOrDefault(userId) ?? new() { UserId = userId });
     public Task SaveSettings(WordReviewSettings settings, CancellationToken ct) { Preferences[settings.UserId] = settings; return Task.CompletedTask; }
     public Task<WordReviewSession?> Session(Guid userId, CancellationToken ct) => Task.FromResult(Sessions.TryGetValue(userId, out var s) ? System.Text.Json.JsonSerializer.Deserialize<WordReviewSession>(System.Text.Json.JsonSerializer.Serialize(s)) : null);
+    public async Task<WordReviewSession> Start(Guid userId, Func<WordReviewSession?, Task<WordReviewSession>> prepare, CancellationToken ct)
+    {
+        var session = await prepare(await Session(userId, ct));
+        Sessions[userId] = session;
+        return session;
+    }
     public Task Start(WordReviewSession session, CancellationToken ct) { Sessions[session.UserId] = session; return Task.CompletedTask; }
     public Task<WordReviewSession?> Mutate(Guid userId, Guid id, Guid? wordId, bool reverse, DateTimeOffset now, Func<WordReviewSession, WordReviewState?, SavedWord?, ReviewWrite> action, CancellationToken ct)
     {

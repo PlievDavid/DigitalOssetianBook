@@ -18,7 +18,7 @@ public sealed class VocabularyItem
     [JsonIgnore] public bool Fresh { get; init; }
 }
 public sealed record VocabularyPage(VocabularyItem[] Items, int Total, int Page, int Pages);
-public sealed record ReviewCounts(int Total, int New, int Learning, int Mastered, int Due, int PointsToday, DateTimeOffset? NextDue);
+public sealed record ReviewCounts(int Total, int New, int Learning, int Mastered, int Due, int PointsToday, DateTimeOffset? NextDue, DateTimeOffset ServerNow);
 public sealed record MasteryDay(DateOnly Day, int Count);
 public sealed record ReviewSource(SavedWord Saved, WordReviewState? Forward, WordReviewState? Backward);
 public sealed record ReviewWrite(bool Award, bool MarkKnown = false, bool Introduce = false)
@@ -38,7 +38,7 @@ public interface IWordReviewRepository
     Task<WordReviewSettings> Settings(Guid userId, CancellationToken ct);
     Task SaveSettings(WordReviewSettings settings, CancellationToken ct);
     Task<WordReviewSession?> Session(Guid userId, CancellationToken ct);
-    Task Start(WordReviewSession session, CancellationToken ct);
+    Task<WordReviewSession> Start(Guid userId, Func<WordReviewSession?, Task<WordReviewSession>> prepare, CancellationToken ct);
     Task<WordReviewSession?> Mutate(Guid userId, Guid id, Guid? wordId, bool reverse, DateTimeOffset now,
         Func<WordReviewSession, WordReviewState?, SavedWord?, ReviewWrite> action, CancellationToken ct);
     Task<WordReviewSession?> MutateBatch(Guid userId, Guid id, (Guid WordId, bool Reverse)[] words, DateTimeOffset now,
@@ -59,6 +59,10 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
         from f in fs.DefaultIfEmpty()
         join backward in db.WordReviewStates.Where(x => x.Reverse) on new { saved.UserId, saved.WordId } equals new { backward.UserId, backward.WordId } into bs
         from b in bs.DefaultIfEmpty()
+        let fresh = (f == null || f.Stage < 0 && f.DueAt == null) && (b == null || b.Stage < 0 && b.DueAt == null)
+        // A missing direction on an introduced word is due immediately, even in older records.
+        let forwardDue = f == null ? saved.AddedAt : f.DueAt ?? saved.AddedAt
+        let backwardDue = b == null ? saved.AddedAt : b.DueAt ?? saved.AddedAt
         select new VocabularyItem
         {
             WordId = saved.WordId, Ossetian = saved.Word.Ossetian, Russian = saved.Word.Russian, Example = saved.Word.Example,
@@ -66,11 +70,8 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
             Errors = saved.Errors + (f == null ? 0 : f.Errors) + (b == null ? 0 : b.Errors),
             Status = f != null && b != null && f.Mastered && b.Mastered ? "mastered" :
                 "learning",
-            Fresh = (f == null || f.Stage < 0 && f.DueAt == null) && (b == null || b.Stage < 0 && b.DueAt == null),
-            // An unintroduced opposite direction is ready for the next session, even while the first direction waits.
-            DueAt = f != null && f.Stage >= 0 && (b == null || b.Stage < 0) || b != null && b.Stage >= 0 && (f == null || f.Stage < 0)
-                ? saved.AddedAt : f == null || f.DueAt == null ? (b == null ? null : b.DueAt) :
-                b == null || b.DueAt == null || f.DueAt < b.DueAt ? f.DueAt : b.DueAt
+            Fresh = fresh,
+            DueAt = fresh ? null : forwardDue < backwardDue ? forwardDue : backwardDue
         };
 
     public async Task<ReviewCounts> Counts(Guid userId, DateTimeOffset now, CancellationToken ct)
@@ -83,7 +84,7 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
         var next = await items.Where(x => x.DueAt > now).MinAsync(x => x.DueAt, ct);
         var day = DateOnly.FromDateTime(now.UtcDateTime);
         var points = await db.WordReviewRewards.CountAsync(x => x.UserId == userId && x.Day == day, ct);
-        return new(total, fresh, total - mastered, mastered, due, points, next);
+        return new(total, fresh, total - mastered, mastered, due, points, next, now);
     }
 
     public async Task<MasteryDay[]> MasteryWeek(Guid userId, DateOnly today, CancellationToken ct)
@@ -211,16 +212,21 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
     public Task<WordReviewSession?> Session(Guid userId, CancellationToken ct) =>
         db.WordReviewSessions.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct);
 
-    public async Task Start(WordReviewSession session, CancellationToken ct)
+    public async Task<WordReviewSession> Start(Guid userId,
+        Func<WordReviewSession?, Task<WordReviewSession>> prepare, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await Lock(session.UserId, ct);
+        await Lock(userId, ct);
+        // Compare the current session and read the schedule under the same lock as answers.
+        // A stale tab or empty mode must not replace the resumable snapshot.
+        var session = await prepare(await Session(userId, ct));
         await db.WordReviewSessions.Where(x => x.UserId == session.UserId).ExecuteDeleteAsync(ct);
         foreach (var tracked in db.ChangeTracker.Entries<WordReviewSession>().Where(x => x.Entity.UserId == session.UserId).ToArray())
             tracked.State = EntityState.Detached;
         db.WordReviewSessions.Add(session);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        return session;
     }
 
     public async Task<WordReviewSession?> Mutate(Guid userId, Guid id, Guid? wordId, bool reverse, DateTimeOffset now,
