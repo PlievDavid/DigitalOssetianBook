@@ -35,6 +35,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     }, { url, method, body });
   }
   try {
+    await require('./exercise-feedback-language.cjs')({ browser, base, check, out });
     const guestPage = await guest.newPage(); await guestPage.goto(base + '/courses');
     await guestPage.getByLabel('Поиск по названию', { exact: true }).waitFor(); check(true, 'Гостевой каталог');
     await login(page, fixture.owner);

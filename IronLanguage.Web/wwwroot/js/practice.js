@@ -88,11 +88,11 @@
       $("exercise-words").replaceChildren();
       actionsBar.hidden = false;
       play.removeAttribute("aria-busy");
-      eyebrow.hidden = !audioFlow; if (audioFlow) eyebrow.textContent = ui('ПЕРЕВОД');
+      eyebrow.hidden = !audioFlow; if (audioFlow) ux.label('ПЕРЕВОД', eyebrow);
       $("exercise-prompt").textContent = card.russianPrompt;
       tilesBlock.hidden = audioFlow; stepsBlock.hidden = !audioFlow;
       hint.hidden = true;
-      submit.hidden = audioFlow; submit.textContent = ui('Проверить ответ');
+      submit.hidden = audioFlow; ux.label('Проверить ответ', submit);
       audio.hidden = !audioFlow; $("exercise-audio-error").hidden = true;
       if (audioFlow && card.audioPath) { audio.src = card.audioPath; audio.load(); if (!embedded) audio.play().catch(() => {}); }
       else if (audioFlow) { audio.hidden = true; $("exercise-audio-error").hidden = false; }
@@ -145,7 +145,8 @@
     });
     const step = indices.length;
     progress.hidden = submitted;
-    progress.textContent = step < card.tokens.length ? `${ui('Слово')} ${step + 1}${ui(' из ')}${card.tokens.length}` : ui('Фраза собрана.');
+    if (step < card.tokens.length) progress.replaceChildren(ux.label('Слово'), ` ${step + 1}`, ux.label(' из '), String(card.tokens.length));
+    else progress.replaceChildren(ux.label('Фраза собрана.'));
     $("exercise-options-label").hidden = step >= card.tokens.length;
     options.replaceChildren();
     const ready = !audio.error && audio.readyState >= 2;
@@ -209,7 +210,7 @@
     const request = generation, id = attemptId, selection = [...indices];
     const current = () => request === generation && root.isConnected;
     checking = true;
-    result.textContent = ui('Проверяем…');
+    result.replaceChildren(ux.label('Проверяем…'));
     play.setAttribute("aria-busy", "true");
     render();
     try {
@@ -224,9 +225,9 @@
     } catch (error) {
       if (!current()) return;
       result.classList.remove("exercise-feedback", "is-correct", "is-incorrect");
-      result.textContent = "Не удалось проверить ответ. Попробуйте ещё раз.";
+      result.replaceChildren(ux.label('Не удалось проверить ответ. Попробуйте ещё раз.'));
       if (audioFlow && indices.length === card.tokens.length) {
-        submit.hidden = false; submit.disabled = false; submit.textContent = ui('Отправить ответ');
+        submit.hidden = false; submit.disabled = false; ux.label('Отправить ответ', submit);
       }
     } finally {
       if (current()) {
@@ -251,10 +252,13 @@
       hint.hidden = true; clear.hidden = true;
       render();
       result.classList.add("exercise-feedback", answer.correct ? "is-correct" : "is-incorrect");
-      result.textContent = answer.correct
-        ? `${audioFlow ? ui('Верно!') : ui('Отлично! Фраза собрана верно.')} ${answer.explanation || ""}`.trim()
-        : `${ui('Пока неверно.')} ${ui('Правильный ответ')}: ${audioFlow ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}. ${answer.explanation || ""}`.trim();
-      if (!inLesson) result.append(button(audioFlow ? ui('К аудиопазлам') : ui('К заданиям «Собери фразу»'), back));
+      const line = answer.correct
+        ? ux.message(ux.label(audioFlow ? 'Верно!' : 'Отлично! Фраза собрана верно.'))
+        : ux.message(ux.label('Пока неверно.'), ' ', ux.label('Правильный ответ'),
+          `: ${audioFlow ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}.`);
+      if (answer.explanation?.trim()) line.append(' ', answer.explanation);
+      result.replaceChildren(line);
+      if (!inLesson) result.append(ux.label(audioFlow ? 'К аудиопазлам' : 'К заданиям «Собери фразу»', button('', back)));
       const words = $("exercise-words"); words.replaceChildren();
       for (const word of card.words) {
         const el = document.createElement("div"); el.className = "feature-card";
@@ -262,7 +266,7 @@
         el.append(title);
         if (AdamAuthenticated) {
           const save = button(ui('В мой словарь'), async () => {
-          try { await AdamApi(`/vocabulary/${word.id}`, { method: "POST" }); status.textContent = ui('Слово сохранено.'); }
+          try { await AdamApi(`/vocabulary/${word.id}`, { method: "POST" }); status.replaceChildren(ux.label('Слово сохранено.')); }
           catch (error) { status.textContent = error.message; }
           });
           AdamSavedWordButton(save, `/vocabulary/${word.id}`);

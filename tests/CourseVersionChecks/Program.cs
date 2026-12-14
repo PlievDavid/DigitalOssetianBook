@@ -133,6 +133,7 @@ await control.OpenAsync();
 await using (var command = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"", control)) await command.ExecuteNonQueryAsync();
 Process? site = null;
 string? browserAudioFile = null;
+string? feedbackAudioFile = null;
 DirectoryInfo? browserTheoryMedia = null;
 try
 {
@@ -728,6 +729,15 @@ try
             writer.Write((short)2); writer.Write((short)16); writer.Write("data"u8); writer.Write(1600);
             writer.Write(new byte[1600]);
         }
+        // The course recording is private. Publish a separate synthetic copy for the standalone player.
+        // Its author text deliberately matches translated interface keys.
+        var publicRecording = Path.Combine(mediaFolder, $"{Guid.NewGuid():N}.wav");
+        File.Copy(browserAudioFile, publicRecording);
+        feedbackAudioFile = publicRecording;
+        var feedback = new ListeningMaterial("Проверка подписи", ["Чтение", "Книга", "Игры"], 2,
+            "Слово", "ПЕРЕВОД", "/media/" + Path.GetFileName(publicRecording));
+        var feedbackId = await materialEditor.Create("listening", JsonSerializer.Serialize(feedback, CourseAuthoringService.JsonOptions), ct, owner.Id);
+        Check(await materialEditor.PublishDraft("listening", feedbackId, owner.Id, ct), "Не опубликовано задание для проверки языка");
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); listener.Start();
         var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
         var url = $"http://127.0.0.1:{port}";
@@ -772,6 +782,7 @@ finally
 {
     if (site is { HasExited: false }) { site.Kill(entireProcessTree: true); await site.WaitForExitAsync(); }
     if (browserAudioFile is not null) File.Delete(browserAudioFile);
+    if (feedbackAudioFile is not null) File.Delete(feedbackAudioFile);
     if (browserTheoryMedia is not null)
     {
         foreach (var folder in browserTheoryMedia.EnumerateDirectories())

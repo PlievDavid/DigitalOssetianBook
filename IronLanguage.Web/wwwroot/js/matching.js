@@ -1,5 +1,6 @@
 (window.AdamExercisePlayers ??= {}).matching = function (root, embedded) {
   const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("matching-status");
   const list = $("matching-list");
@@ -75,7 +76,7 @@
   }
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || busy || !session) return;
-    cancelDrag(); selectedLeft = null; renderBoard(); result.textContent = ui('Выбор отменён.');
+    cancelDrag(); selectedLeft = null; renderBoard(); result.replaceChildren(ux.label('Выбор отменён.'));
   });
   const resize = new ResizeObserver(drawThreads);
   resize.observe(board);
@@ -169,7 +170,7 @@
   async function check(leftIndex, rightIndex) {
     if (busy || !session || session.finished) return;
     busy = true; renderBoard();
-    result.textContent = ui('Проверяем…');
+    result.replaceChildren(ux.label('Проверяем…'));
     let outcome;
     const gen = generation;
     const sid = session.sessionId;
@@ -188,7 +189,7 @@
         connections.set(leftIndex, rightIndex);
         session.matched = response.matched;
         session.finished = response.finished;
-        result.textContent = ui('Верно!');
+        result.replaceChildren(ux.label('Верно!'));
         selectedLeft = null;
         leftColumn.querySelectorAll(".is-selected").forEach(node => node.classList.remove("is-selected"));
       } else {

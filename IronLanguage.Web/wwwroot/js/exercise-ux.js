@@ -1,5 +1,19 @@
 (() => {
   const ui = window.AdamText ?? String;
+  // Only interface keys go through AdamText. Set the language before changing live text.
+  function label(key, element = document.createElement("span")) {
+    element.lang = ui.lang?.(key) ?? "ru";
+    element.textContent = ui(key);
+    return element;
+  }
+
+  // Keep a mixed sentence in one flex item. Plain strings (answers, hints) stay unmarked.
+  function message(...parts) {
+    const line = document.createElement("span");
+    line.append(...parts);
+    return line;
+  }
+
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   function reveal(element, duration = 160, distance = 4) {
     if (!element?.animate || !motion.matches) return;
@@ -23,10 +37,10 @@
     if (retry) {
       action.type = "button";
       action.addEventListener("click", retry);
-      action.textContent = ui('Повторить загрузку');
+      label('Повторить загрузку', action);
     } else {
       action.href = "/exercises";
-      action.textContent = ui('Все задания');
+      label('Все задания', action);
     }
     const actions = document.createElement("div");
     actions.className = "exercise-catalog-actions";
@@ -98,9 +112,9 @@
       feedback.textContent = "";
       try {
         await navigator.clipboard.writeText(item.id);
-        feedback.textContent = ui('Скопировано');
+        label('Скопировано', feedback);
       } catch {
-        feedback.textContent = "Не удалось скопировать";
+        label('Не удалось скопировать', feedback);
       }
       dismissFeedback = setTimeout(() => { feedback.textContent = ""; }, 2000);
     });
@@ -110,5 +124,5 @@
     return entry;
   }
 
-  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card };
+  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, label, message };
 })();

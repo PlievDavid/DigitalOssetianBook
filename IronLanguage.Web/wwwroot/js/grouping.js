@@ -1,5 +1,6 @@
 (window.AdamExercisePlayers ??= {}).grouping = function (root, embedded) {
   const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("grouping-status");
   const list = $("grouping-list");
@@ -152,7 +153,7 @@
   function placeSelected(groupIndex) {
     if (busy || !session || session.finished) return;
     if (selectedWord === null) {
-      result.textContent = ui('Сначала выберите слово.');
+      result.replaceChildren(ux.label('Сначала выберите слово.'));
       return;
     }
     check(selectedWord, groupIndex);
@@ -211,7 +212,7 @@
     if (event.key !== "Escape" || busy || !session) return;
     cancelDrag();
     selectedWord = null;
-    result.textContent = ui('Выбор отменён.');
+    result.replaceChildren(ux.label('Выбор отменён.'));
     updateSelection();
   });
 
@@ -220,7 +221,7 @@
     busy = true;
     selectedWord = null;
     render();
-    result.textContent = ui('Проверяем…');
+    result.replaceChildren(ux.label('Проверяем…'));
     const gen = generation;
     const sid = session.sessionId;
     let flashKind = null;
@@ -238,7 +239,7 @@
       const word = session.tiles.find(tile => tile.index === wordIndex);
       const groupTitle = session.groups[groupIndex];
       if (response.correct) {
-        result.textContent = `${ui('Верно!')} «${word?.text ?? ""}» — ${groupTitle}.`;
+        result.replaceChildren(ux.label('Верно!'), ` «${word?.text ?? ""}» — ${groupTitle}.`);
         flashKind = "correct";
       } else {
         result.textContent = "Не подходит. Попробуйте другую группу.";

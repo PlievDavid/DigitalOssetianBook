@@ -1,5 +1,6 @@
 (window.AdamExercisePlayers ??= {}).picture = function (root, embedded) {
   const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("picture-status");
   const list = $("picture-list");
@@ -194,8 +195,8 @@
 
     result.hidden = false;
     result.className = correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
-    const message = document.createElement("span");
-    message.textContent = correct ? ui('Верно!') : `${ui('Пока неверно.')} ${ui('Правильное слово')}: «${correctWord}».`;
+    const message = correct ? ux.label('Верно!')
+      : ux.message(ux.label('Пока неверно.'), ' ', ux.label('Правильное слово'), `: «${correctWord}».`);
     const actions = document.createElement("div");
     actions.className = "picture-result-actions";
     if (!embedded) actions.append(

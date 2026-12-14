@@ -48,7 +48,7 @@
       chosenIndex = null; answer = null; submitted = false; audioReady = !audio;
       question.textContent = card.question;
       list.hidden = true; play.hidden = false;
-      status.textContent = ""; result.textContent = ""; result.className = "";
+      status.textContent = ""; result.removeAttribute("lang"); result.textContent = ""; result.className = "";
       transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";
       if (audio) {
         audioError.hidden = true;
@@ -124,7 +124,7 @@
     const request = generation;
     const current = () => request === generation && root.isConnected;
     checking = true; chosenIndex = index;
-    result.textContent = ui('Проверяем…');
+    ux.label('Проверяем…', result);
     renderOptions();
     try {
       const saved = embedded ? await embedded.answer(indices) : await AdamApi(`${apiPath}/attempts/${attemptId}/answer`, { method: "POST", body: JSON.stringify(audio ? { optionIndex: index } : { optionIndices: indices }) });
@@ -138,7 +138,7 @@
       if (!current()) return;
       chosenIndex = null;
       result.className = "";
-      result.textContent = "Не удалось проверить ответ. Выберите вариант ещё раз.";
+      ux.label('Не удалось проверить ответ. Выберите вариант ещё раз.', result);
     } finally {
       if (current()) {
         checking = false;
@@ -154,7 +154,13 @@
     answer = saved;
     submitted = true;
     result.className = answer.correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
-    result.textContent = answer.correct ? ui('Верно!') : `${ui('Неверно.')} ${card.multiple ? ui('Правильные ответы') : ui('Правильный ответ')}: ${answer.correctAnswer}.`;
+    if (answer.correct) {
+      ux.label('Верно!', result);
+    } else {
+      result.removeAttribute("lang");
+      result.replaceChildren(ux.message(ux.label('Неверно.'), ' ',
+        ux.label(card.multiple ? 'Правильные ответы' : 'Правильный ответ'), `: ${answer.correctAnswer}.`));
+    }
     if (answer.transcript && answer.transcript.trim()) {
       transcript.textContent = answer.transcript;
       transcriptBlock.hidden = false;
@@ -171,7 +177,7 @@
     audioReady = !audio;
     play.hidden = true; list.hidden = false; card = null; attemptId = null;
     chosenIndex = null; answer = null; submitted = false; checking = false;
-    result.textContent = ""; result.className = "";
+    result.removeAttribute("lang"); result.textContent = ""; result.className = "";
     transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";
     options.replaceChildren();
     load();

@@ -1,5 +1,6 @@
 (window.AdamExercisePlayers ??= {}).grammar = function (root, embedded) {
   const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("grammar-status");
   const list = $("grammar-list");
@@ -258,7 +259,7 @@
         nodes.forEach((node, index) => { node.disabled = index === selectedIndex; });
         result.hidden = false;
         result.className = "exercise-feedback is-incorrect";
-        result.textContent = ui('Пока неверно.');
+        result.replaceChildren(ux.label('Пока неверно.'));
         if (response.showRule && response.rule) {
           ruleBox.hidden = false;
           ruleBox.textContent = `Подсказка: ${response.rule}`;
@@ -313,8 +314,8 @@
 
     result.hidden = false;
     result.className = correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
-    const message = document.createElement("span");
-    message.textContent = correct ? ui('Верно!') : `${ui('Пока неверно.')} ${ui('Правильная форма')}: «${correctForm}».`;
+    const message = correct ? ux.label('Верно!')
+      : ux.message(ux.label('Пока неверно.'), ' ', ux.label('Правильная форма'), `: «${correctForm}».`);
     const actions = document.createElement("div");
     actions.className = "grammar-result-actions";
     if (!embedded) actions.append(
