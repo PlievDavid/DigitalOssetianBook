@@ -59,8 +59,15 @@
       const property = img.dataset.avatarThumbnail;
       const sample = { ...state, [property]: img.dataset.avatarChoice };
       sample.Top = wardrobeTop(sample.Gender, sample.Top);
+      if (property === "Top") {
+        const { Gender, Top, TopColor, Skin } = sample;
+        setSource(img, "/avatars/render?" + new URLSearchParams({
+          v: root.dataset.avatarRendererVersion, outfitOnly: true, Gender, Top, TopColor, Skin
+        }));
+        return;
+      }
       if (property === "Gender" || property === "Age") sample.Background = "plain";
-      setSource(img, url(sample, "Neutral", property !== "Top" && property !== "Age"));
+      setSource(img, url(sample, "Neutral", property !== "Age"));
     });
   }
   function update() {
@@ -153,6 +160,14 @@
   // Native radio validation also applies without JS. Reveal the required group before
   // focusing it when Save is pressed from another category.
   const genderHint = document.getElementById("avatar-gender-hint");
+  const wardrobeGo = form.querySelector(".avatar-wardrobe-go");
+  if (wardrobeGo) {
+    wardrobeGo.hidden = false;
+    wardrobeGo.addEventListener("click", () => {
+      showSection("look");
+      document.getElementById("avatar-Gender-male").focus();
+    });
+  }
   form.addEventListener("invalid", event => {
     if (event.target.dataset.avatarProperty !== "Gender") return;
     event.preventDefault();
@@ -182,6 +197,7 @@
     properties.delete("Gender");
     properties.delete("Age");
     properties.forEach(property => {
+      if (property === "Bottom" && pairedTops.has(form.querySelector('[data-avatar-property="Top"]:checked')?.value)) return;
       const options = fields.filter(x => x.dataset.avatarProperty === property && !x.disabled);
       options[Math.floor(Math.random() * options.length)].checked = true;
     });

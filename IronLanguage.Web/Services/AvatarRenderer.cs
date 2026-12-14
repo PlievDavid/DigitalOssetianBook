@@ -6,7 +6,7 @@ namespace IronLanguage.Web.Services;
 /// <summary>Shared, versioned SVG renderer. Expressions and poses do not modify saved appearance.</summary>
 public static class AvatarRenderer
 {
-    public const string Version = "12";
+    public const string Version = "13";
     public static string SceneUrl(string background) =>
         $"/avatars/render?v={Version}&Background={Uri.EscapeDataString(background)}&sceneOnly=true";
 
@@ -18,6 +18,34 @@ public static class AvatarRenderer
         var display = options.ForDisplay();
         return "/avatars/render?v=" + Version + "&" + string.Join("&", AvatarCatalog.Groups.Select(g => $"{g.Property}={Uri.EscapeDataString(display.Get(g.Property))}"))
             + $"&emotion={emotion}&portrait={portrait.ToString().ToLowerInvariant()}";
+    }
+
+    public static string OutfitUrl(AvatarOptions o)
+    {
+        o = o.ForDisplay();
+        return $"/avatars/render?v={Version}&outfitOnly=true&Gender={Uri.EscapeDataString(o.Gender)}"
+            + $"&Top={Uri.EscapeDataString(o.Top)}"
+            + $"&TopColor={Uri.EscapeDataString(o.TopColor)}&Skin={Uri.EscapeDataString(o.Skin)}";
+    }
+
+    public static string OutfitSvg(AvatarOptions o)
+    {
+        o = o.ForDisplay();
+        string box = o.Top is "cherkeska" or "dress" ? "74 200 172 288" : "75 200 170 166";
+        string skin = AvatarCatalog.Color(nameof(o.Skin), o.Skin);
+        string bareArms = o.Top == "tee"
+            ? $"[data-bone=shoulder] > path[fill='{skin}'], [data-bone=elbow] > path[fill='{skin}'] {{ display: none; }}"
+            : "";
+        var outfit = $$"""
+            viewBox="{{box}}" fill="none">
+            <style>
+              {{bareArms}}
+              [data-avatar-background], [data-avatar-layer=head], [data-avatar-layer=head-back],
+              [data-avatar-layer=neck], [data-avatar-layer=pelvis], [data-bone=hand] { display: none; }
+            </style>
+            """;
+        return Svg(new() { Gender = o.Gender, Top = o.Top, TopColor = o.TopColor, Skin = o.Skin, Background = "plain" })
+            .Replace("viewBox=\"0 0 320 520\" fill=\"none\">", outfit, StringComparison.Ordinal);
     }
 
     public static string Svg(AvatarOptions o, AvatarEmotion emotion = AvatarEmotion.Neutral, bool portrait = false, bool animate = false, bool idle = false)
@@ -38,7 +66,7 @@ public static class AvatarRenderer
           <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{{skin}}"/><stop offset=".6" stop-color="{{skin}}"/><stop offset="1" stop-color="{{skinShadow}}"/></linearGradient>
           <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{{hair}}"/><stop offset=".6" stop-color="{{hair}}"/><stop offset="1" stop-color="#171c1c"/></linearGradient>
           <linearGradient id="top" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="{{top}}"/><stop offset=".65" stop-color="{{top}}"/><stop offset="1" stop-color="{{topShadow}}"/></linearGradient>
-          <linearGradient id="pants" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eadbc1"/><stop offset="1" stop-color="#c3ad8e"/></linearGradient>
+          {{AvatarTrousers.ChinoGradient}}
           <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#50342a"/><stop offset="1" stop-color="#9d704b"/></linearGradient>
           <radialGradient id="blush"><stop stop-color="#c47562" stop-opacity=".28"/><stop offset="1" stop-color="#c47562" stop-opacity="0"/></radialGradient>
           <pattern id="knit" width="6" height="6" patternUnits="userSpaceOnUse"><path d="m0 0 3 3 3-3" stroke="#fff" opacity=".055"/></pattern>
@@ -58,7 +86,7 @@ public static class AvatarRenderer
         Add("<ellipse cx=\"160\" cy=\"495\" rx=\"76\" ry=\"9\" fill=\"#536347\" opacity=\".14\"/>");
         Add($"<g data-avatar-layer=\"body\" transform=\"{geometry.Body}\"><g data-avatar-layer=\"pelvis\">");
         var outfit = AvatarWardrobe.Outfit(o.Top);
-        Add(AvatarFootwork.Legs(outfit is not null));
+        Add(AvatarFootwork.Legs(outfit is not null, o.Bottom));
         Add("</g><g class=\"weight-shift\" transform=\"translate(160 337)\"><g data-bone=\"spine\" class=\"spine\"><g transform=\"translate(-160 -337)\">");
         const string HeadPivot = "<g transform=\"translate(160 206)\"><g class=\"nod\"><g transform=\"translate(-160 -206)\">";
         Add(HeadPivot);

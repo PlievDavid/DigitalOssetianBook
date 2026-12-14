@@ -16,6 +16,7 @@ public record AvatarOptions : IValidatableObject
     public string HairColor { get; set; } = "chestnut";
     public string Top { get; set; } = "sweatshirt";
     public string TopColor { get; set; } = "forest";
+    public string Bottom { get; set; } = "chinos";
     public string Accessory { get; set; } = "none";
     public string Background { get; set; } = "mountains";
 
@@ -24,7 +25,8 @@ public record AvatarOptions : IValidatableObject
         nameof(Gender) => Gender, nameof(Age) => Age,
         nameof(Face) => Face, nameof(Skin) => Skin, nameof(Eyes) => Eyes, nameof(Brows) => Brows,
         nameof(Hair) => Hair, nameof(HairColor) => HairColor, nameof(Top) => Top,
-        nameof(TopColor) => TopColor, nameof(Accessory) => Accessory, nameof(Background) => Background,
+        nameof(TopColor) => TopColor, nameof(Bottom) => Bottom,
+        nameof(Accessory) => Accessory, nameof(Background) => Background,
         _ => throw new ArgumentOutOfRangeException(nameof(property))
     };
 
@@ -35,6 +37,7 @@ public record AvatarOptions : IValidatableObject
         nameof(Eyes) => this with { Eyes = value }, nameof(Brows) => this with { Brows = value },
         nameof(Hair) => this with { Hair = value }, nameof(HairColor) => this with { HairColor = value },
         nameof(Top) => this with { Top = value }, nameof(TopColor) => this with { TopColor = value },
+        nameof(Bottom) => this with { Bottom = value },
         nameof(Accessory) => this with { Accessory = value }, nameof(Background) => this with { Background = value },
         _ => throw new ArgumentOutOfRangeException(nameof(property))
     };
@@ -144,7 +147,9 @@ public static class AvatarCatalog
                 new("dress", "Осетинское платье", FirstFor: "female", OnlyFor: "female"),
                 new("sweatshirt", "Свитшот", FirstFor: "female"), new("hoodie", "Худи"), new("tee", "Футболка"),
                 new("shirt", "Рубашка", FirstFor: "male"), new("jacket", "Куртка", FirstFor: "male"), new("knit", "Джемпер", FirstFor: "female")]),
-            new(nameof(AvatarOptions.TopColor), "Цвет одежды", [new("forest", "Зелёный", "#315744"), new("blue", "Синий", "#496e91"), new("cream", "Кремовый", "#d6c49e"), new("berry", "Бордовый", "#92545b"), new("ochre", "Охра", "#c69a4d"), new("slate", "Серый", "#647078")])
+            new(nameof(AvatarOptions.TopColor), "Цвет одежды", [new("forest", "Зелёный", "#315744"), new("blue", "Синий", "#496e91"), new("cream", "Кремовый", "#d6c49e"), new("berry", "Бордовый", "#92545b"), new("ochre", "Охра", "#c69a4d"), new("slate", "Серый", "#647078")]),
+            new(nameof(AvatarOptions.Bottom), "Брюки", [
+                new("chinos", "Чиносы"), new("jeans", "Джинсы"), new("joggers", "Джоггеры"), new("cargo", "Карго")])
         ]),
         new("accessories", "Аксессуары",
         [

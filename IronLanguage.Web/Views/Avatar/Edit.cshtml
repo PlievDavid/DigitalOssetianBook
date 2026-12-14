@@ -54,6 +54,7 @@
                         @foreach (var group in category.Groups)
                         {
                             var gender = group.Property == nameof(AvatarOptions.Gender);
+                            var outfit = group.Property == nameof(AvatarOptions.Top);
                             <fieldset class="avatar-group" data-group="@group.Property" role="@(gender ? "radiogroup" : null)" aria-required="@(gender ? "true" : null)" aria-describedby="@(gender ? "avatar-gender-hint" : null)">
                                 <legend>
                                     @group.Label
@@ -62,6 +63,10 @@
                                 @if (gender)
                                 {
                                     <p class="avatar-gender-hint" id="avatar-gender-hint" role="alert" hidden>Выберите пол аватара: «Он» или «Она».</p>
+                                }
+                                @if (outfit)
+                                {
+                                    <p class="avatar-wardrobe-hint">Чтобы увидеть черкеску или осетинское платье, выберите «Он» или «Она» в разделе «Образ». <button type="button" class="avatar-wardrobe-go" hidden>Выбрать пол</button></p>
                                 }
                                 <div class="@(group.IsColor ? "avatar-swatches" : "avatar-choices")"
                                      data-male-order="@group.MaleOrder" data-female-order="@group.FemaleOrder">
@@ -75,6 +80,11 @@
                                                 <img class="avatar-scene-thumbnail @(choice.Id == "plain" ? "avatar-scene-transparent" : "")" src="@AvatarRenderer.SceneUrl(choice.Id)" alt="" width="160" height="100" loading="lazy" />
                                                 <span>@choice.Label</span>
                                             }
+                                            else if (group.Property == nameof(AvatarOptions.Bottom))
+                                            {
+                                                <img class="avatar-bottom-thumbnail" src="@AvatarTrousers.Swatch(choice.Id)" alt="" width="128" height="161" loading="lazy" />
+                                                <span>@choice.Label</span>
+                                            }
                                             else if (group.IsColor)
                                             {
                                                 <span class="avatar-color" style="--swatch:@choice.Color" aria-hidden="true"></span>
@@ -85,12 +95,16 @@
                                                 var sample = (category.Id == "look" ? figure : Model.Options).With(group.Property, choice.Id);
                                                 if (choice.OnlyFor is not null) sample = sample with { Gender = choice.OnlyFor };
                                                 var portrait = group.Property is not (nameof(AvatarOptions.Top) or nameof(AvatarOptions.Age));
-                                                <img src="@AvatarRenderer.Url(sample, portrait: portrait)" alt="" width="120" height="120" loading="lazy" data-avatar-thumbnail="@group.Property" data-avatar-choice="@choice.Id" />
+                                                <img src="@(outfit ? AvatarRenderer.OutfitUrl(sample) : AvatarRenderer.Url(sample, portrait: portrait))" alt="" width="120" height="120" loading="lazy" data-avatar-thumbnail="@group.Property" data-avatar-choice="@choice.Id" />
                                                 <span>@choice.Label</span>
                                             }
                                         </label>
                                     }
                                 </div>
+                                @if (group.Property == nameof(AvatarOptions.Bottom))
+                                {
+                                    <p class="avatar-note avatar-bottom-note">Чтобы сменить брюки, выберите повседневный верх. В национальном костюме низ уже подобран.</p>
+                                }
                             </fieldset>
                         }
                     </section>
@@ -112,10 +126,8 @@
         <div class="avatar-emotion-grid">
             @foreach (var (emotion, label) in new[]
             {
-                (AvatarEmotion.Neutral, "Спокойствие"), (AvatarEmotion.Happy, "Радость"),
-                (AvatarEmotion.Talking, "Разговор"), (AvatarEmotion.Thinking, "Задумчивость"),
-                (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть"),
-                (AvatarEmotion.Supportive, "Поддержка")
+                (AvatarEmotion.Happy, "Радость"), (AvatarEmotion.Talking, "Разговор"),
+                (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть")
             })
             {
                 var reactionUrl = AvatarRenderer.Url(figure, emotion);

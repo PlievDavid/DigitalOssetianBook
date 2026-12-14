@@ -50,22 +50,31 @@ function checkLayers({ Top, Hair }) {
   for (let x = 119; x <= 201; x += 2)
     for (let y = 113; y <= 149; y += 2)
       if (hair.isPointInFill(new DOMPoint(x, y))) return false;
-  const outer = [...layer("arms-back").querySelectorAll("[data-over-sleeve]")];
-  if (outer.length !== (Top === "dress" ? 2 : 0)) return false;
+  if (layer("arms-back").querySelector("[data-over-sleeve]")) return false;
+  if (Top === "dress") {
+    const skirt = outfit.querySelector('[data-dress="skirt"]')?.getBBox();
+    const belt = outfit.querySelector('[data-dress="belt"]')?.getBBox();
+    const bib = outfit.querySelector('[data-dress="bib"]')?.getBBox();
+    // The front panels start under the belt, fall to the ankles and do not flare into a ball gown.
+    if (!skirt || !belt || !bib || skirt.y > belt.y + belt.height || bib.y + bib.height < belt.y ||
+        skirt.y + skirt.height < 480 || skirt.width > 1.65 * belt.width) return false;
+  }
+  const fabric = document.querySelector("#top stop").getAttribute("stop-color");
   const animations = document.getAnimations();
   if (!animations.length) return false;
   for (const time of [0, 360, 800, 1200, 1700]) {
     animations.forEach(a => { a.pause(); a.currentTime = time; });
-    for (const drape of outer) {
-      const shoulder = drape.parentElement.querySelector('[data-bone="shoulder"]');
-      const relative = shoulder.getCTM().inverse().multiply(drape.getCTM());
-      if (Math.hypot(relative.e, relative.f) > .01) return false;
-      const point = new DOMPoint(37, 121).matrixTransform(document.documentElement.getCTM().inverse().multiply(drape.getCTM()));
-      if (point.x < 0 || point.x > 320 || point.y > 520) return false;
-    }
     for (const cuff of cuffs) {
+      // Both fitted sleeves use the selected fabric and stay joined while the elbow bends.
+      const elbow = cuff.parentElement;
+      const shoulder = elbow.closest('[data-bone="shoulder"]');
+      const upper = shoulder.querySelector(":scope > path");
+      const lower = elbow.querySelector(":scope > path");
+      const joint = new DOMPoint().matrixTransform(upper.getCTM().inverse().multiply(elbow.getCTM()));
+      if (upper.getAttribute("fill") !== fabric || lower.getAttribute("fill") !== fabric ||
+          !upper.isPointInFill(joint) || !lower.isPointInFill(new DOMPoint())) return false;
       // The wrist rotates, but its pivot must stay under its cuff.
-      const wrist = cuff.parentElement.querySelector('[data-bone="wrist"]');
+      const wrist = elbow.querySelector('[data-bone="wrist"]');
       const pivot = new DOMPoint().matrixTransform(cuff.getCTM().inverse().multiply(wrist.getCTM()));
       if (![...cuff.querySelectorAll("path")].some(path => path.isPointInFill(pivot))) return false;
     }

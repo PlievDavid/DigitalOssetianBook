@@ -69,58 +69,40 @@ internal static class AvatarWardrobe
         </g>
         """;
 
-    // A fitted open outer dress, with the lighter full-length underdress showing
-    // through the opening, repeated clasps on the bib and a braided belt.
+    // One close-sleeved Ossetian silhouette. Keep the two front edges almost
+    // together below the waist; folds widen gradually towards the ankles.
     private const string Dress = """
         <g data-outfit="dress" stroke-linejoin="round" stroke-linecap="round">
-          <path d="M117 294Q160 300 203 294C217 333 236 401 247 474Q160 493 73 474C84 401 103 333 117 294Z" fill="url(#top)" stroke="#31212b" stroke-opacity=".48" stroke-width="1.5"/>
-          <path d="M121 304Q94 390 74 473L91 476L130 305ZM199 304Q226 390 246 473L229 476L190 305Z" fill="#221b2c" opacity=".22"/>
-          <path d="M121 317Q106 384 90 466M199 317Q214 384 230 466M132 334L117 459M188 334L203 459" stroke="#ffeecb" stroke-opacity=".16" stroke-width="3"/>
-          <path d="M141 318Q132 427 108 476L123 477ZM179 318Q188 427 212 476L197 477Z" fill="#251722" opacity=".2"/>
-          <path d="M157 300C139 317 142 359 132 482Q160 485 188 482C178 359 181 317 163 300Z" fill="#fff1d9"/>
-          <path d="M152 331Q144 378 144 481L152 482ZM168 331Q176 378 176 481L168 482Z" fill="#e0bd88" opacity=".42"/>
-          <path d="M156 301C137 319 140 371 130 481M164 301C183 319 180 371 190 481" stroke="#674128" stroke-width="6.5"/>
-          <path d="M156 301C137 319 140 371 130 481M164 301C183 319 180 371 190 481" stroke="#efd28c" stroke-width="3.3"/>
-          <path d="M143 367Q153 376 160 374Q167 376 177 367M139 427Q154 435 160 433Q166 435 181 427" stroke="#b78c48" stroke-width="1.6"/>
-          <path d="M160 373L163 378L160 384L157 378ZM160 432L163 437L160 443L157 437Z" fill="#c59447"/>
-          <path d="M77 468Q101 474 130 475M190 475Q219 474 243 468" stroke="#efd599" stroke-width="2.5"/>
-          <path d="M82 463Q107 468 126 468M194 468Q213 468 238 463" stroke="#e7c68d" stroke-width="1.3"/>
-          <g stroke="#f2d394" stroke-width="2.3">
-            <path d="M117 466Q113 453 102 454Q93 454 97 448Q101 445 104 451M116 460Q108 446 119 434Q128 446 116 460ZM203 466Q207 453 218 454Q227 454 223 448Q219 445 216 451M204 460Q212 446 201 434Q192 446 204 460Z"/>
+          <path data-dress="skirt" d="M118 291Q160 296 202 291C212 315 219 334 222 365L234 475Q225 479 214 478Q202 482 185 480Q160 484 134 480Q120 482 105 478Q94 479 86 475L98 365C101 334 108 315 118 291Z" fill="url(#top)" stroke="#241924" stroke-width="1.5" stroke-opacity=".48"/>
+          <g data-dress="folds">
+            <path d="M117 301Q103 337 99 371L87 475Q95 478 105 477L111 371Q112 334 121 304ZM204 301Q216 334 221 370L233 475Q226 478 214 477L209 375Q208 334 200 303Z" fill="#211924" opacity=".23"/>
+            <path d="M130 302Q120 348 116 396L106 477Q112 480 121 480Q123 390 130 302ZM144 307Q133 404 134 479L143 480ZM190 302Q201 358 203 393L213 477Q206 480 200 480Q197 397 190 302ZM176 307Q187 404 186 479L177 480Z" fill="#211522" opacity=".2"/>
+            <path d="M125 308Q112 363 107 452M137 319L126 468M195 308Q208 363 213 452M183 319L194 468" stroke="#ffe8da" stroke-width="3" opacity=".13"/>
+            <path d="M158 299Q151 328 151 373L146 481Q160 483 174 481L169 373Q169 328 162 299Z" fill="#f3e8d6"/>
+            <path d="M159 303Q156 345 155 372L153 480L147 481L152 369Q152 328 159 303Z" fill="#bba890" opacity=".54"/>
+            <path d="M157 299Q150 323 149 373L144 480M163 299Q170 323 171 373L176 480" stroke="#49352d" stroke-width="5"/>
+            <path d="M157 299Q150 323 149 373L144 480M163 299Q170 323 171 373L176 480" stroke="#d7bb8d" stroke-width="2.3"/>
+            <path d="M89 471Q98 474 106 473Q117 477 133 475L144 476M176 476L186 475Q203 477 214 473Q222 474 231 471" stroke="#dabe95" stroke-width="1.8"/>
           </g>
-          <path d="M144 209Q160 214 176 209L178 219L183 222Q179 252 160 287Q141 252 137 222L142 219Z" fill="#fff1d9" stroke="#906b46" stroke-width="1.6"/>
-          <path d="M141 218Q160 227 179 218M160 222V282" stroke="#c1985a" stroke-width="1.5"/>
-          <path d="M136 222Q140 255 160 289Q180 255 184 222M160 287V299" stroke="#653e2b" stroke-width="6"/>
-          <path d="M136 222Q140 255 160 289Q180 255 184 222M160 287V299" stroke="#eacb87" stroke-width="3.2"/>
-          <g stroke="#82512c" stroke-width="1.8">
-            <path d="M142 230Q151 235 160 231Q169 235 178 230M145 240Q153 245 160 241Q167 245 175 240M149 250Q155 255 160 251Q165 255 171 250M152 260Q157 264 160 261Q163 264 168 260M156 270H164"/>
+          <g data-dress="bib">
+            <path d="M144 209Q160 214 176 209L178 219L184 222Q179 252 160 287Q141 252 136 222L142 219Z" fill="#eee2cf" stroke="#836954" stroke-width="1.4"/>
+            <path d="M142 218Q160 224 178 218M160 223V282" stroke="#b09a7d" stroke-width="1.5"/>
+            <path d="M136 222Q141 254 160 288Q179 254 184 222M160 288V295" stroke="#47342b" stroke-width="5.6"/>
+            <path d="M136 222Q141 254 160 288Q179 254 184 222M160 288V295" stroke="#d7bb8d" stroke-width="2.5"/>
+            <path d="M142 227L155 232L160 230L165 232L178 227M145 236L156 241L160 239L164 241L175 236M148 245L157 250L160 248L163 250L172 245M151 254L157 258L160 257L163 258L169 254M155 264L160 267L165 264" stroke="#53483e" stroke-width="3.3"/>
+            <path d="M142 226L155 231L160 229L165 231L178 226M145 235L156 240L160 238L164 240L175 235M148 244L157 249L160 247L163 249L172 244M151 253L157 257L160 256L163 257L169 253M155 263L160 266L165 263" stroke="#fcf5e3" stroke-width="1.4"/>
           </g>
-          <g fill="#f2d38a" stroke="#7b4928">
-            <circle cx="160" cy="231" r="3.2"/><circle cx="160" cy="241" r="3.2"/><circle cx="160" cy="251" r="3"/>
-            <circle cx="160" cy="261" r="2.7"/><circle cx="160" cy="270" r="2.2"/>
+          <g data-dress="belt">
+            <path d="M114 289Q160 294 206 289L207 300Q160 306 113 300Z" fill="#362d2b" stroke="#251e22" stroke-width="1.4"/>
+            <path d="M116 291Q160 296 204 291M115 298Q160 304 205 298" stroke="#aa9680" stroke-width="1.4"/>
+            <g fill="#e0dbca" stroke="#574b40" stroke-width="1.3">
+              <path d="M158 291Q154 285 148 289Q142 289 140 297Q142 304 148 304Q154 308 158 302ZM162 291Q166 285 172 289Q178 289 180 297Q178 304 172 304Q166 308 162 302Z"/>
+              <path d="M146 297Q150 292 155 293Q152 295 155 300Q150 301 146 297ZM174 297Q170 292 165 293Q168 295 165 300Q170 301 174 297Z" fill="#685a51"/>
+              <path d="M156 291L160 288L164 291V302L160 305L156 302Z"/>
+              <path d="M125 295L129 292L133 296L129 299ZM195 295L191 292L187 296L191 299Z"/>
+            </g>
           </g>
-          <path d="M114 290Q160 297 206 290L208 303Q160 311 112 303Z" fill="#50392d" stroke="#452922"/>
-          <path d="M116 292Q159 299 204 292M115 301Q160 309 205 301" stroke="#ecc682" stroke-width="1.7"/>
-          <path d="M118 296L123 300L128 295L133 301L139 296L145 302L151 297M202 296L197 300L192 295L187 301L181 296L175 302L169 297" stroke="#f5d992" stroke-width="3.5"/>
-          <path d="M147 299Q141 292 147 290Q154 290 160 295Q166 290 173 290Q179 292 173 299Q179 305 173 308Q167 308 160 304Q153 308 147 308Q141 305 147 299Z" fill="#ebc06c" stroke="#7d562f" stroke-width="1.6"/>
-          <ellipse cx="160" cy="299" rx="8" ry="10" fill="#ffdf92" stroke="#7a5528" stroke-width="1.5"/>
-          <ellipse cx="160" cy="299" rx="5" ry="7" fill="#225c51" stroke="#143f39" stroke-width="1.4"/>
-          <ellipse cx="158" cy="296" rx="1.6" ry="2.3" fill="#fff4d8" opacity=".73"/>
         </g>
-        """;
-
-    internal const string ShoulderTrim = """
-        <path d="M-12 8Q0 3 12 8L12 24Q0 23-11 13Z" fill="url(#top)" stroke="#452622" stroke-opacity=".25"/>
-        <path d="M-10 13Q-1 20 11 22" stroke="#f1d390" stroke-width="2.4"/>
-        """;
-
-    // Wide open sleeve over a separate fitted inner sleeve. Its tip drapes down
-    // from the shoulder even when the narrow sleeve follows a raised forearm.
-    internal const string OverSleeve = """
-        <path d="M-9 4C-8-12 8-16 13 0C20 28 35 86 37 121Q10 118-7 89C-12 65-9 24-9 4Z" fill="url(#top)" stroke="#351c25" stroke-opacity=".44" stroke-width="1.5"/>
-        <path d="M-4 12Q2 91 33 118Q-6 106-7 70Z" fill="#2b1420" opacity=".3"/>
-        <path d="M12 5Q33 85 34 117Q9 111-5 88M14 44Q23 80 24 98Q13 90 8 76" stroke="#f3d48f" stroke-width="2.5"/>
-        <path d="M8 32Q14 59 15 75M15 98Q21 108 30 110" stroke="#fff0d6" stroke-width="1.6" opacity=".46"/>
         """;
 
     // Draw the cuff over the wrist in the forearm's coordinate space, never on the hand.
@@ -132,8 +114,9 @@ internal static class AvatarWardrobe
             <path d="M-10 36Q0 39 10 36" stroke="#ba9968" stroke-width="1.6"/></g>
             """,
         "dress" => """
-            <g data-cuff="dress"><path d="M-8 32Q0 35 8 32L9 47Q0 50-9 47Z" fill="#fff1d9" stroke="#97603d" stroke-opacity=".56"/>
-            <path d="M-8 36Q0 39 8 36M-8 44Q0 47 8 44" stroke="#c39349" stroke-width="2.3"/></g>
+            <g data-cuff="dress"><path d="M-9 35Q0 38 9 35L8 47Q0 49-8 47Z" fill="url(#top)" stroke="#332729" stroke-opacity=".5"/>
+            <path d="M-8 38Q0 41 8 38M-8 45Q0 47 8 45" stroke="#d7bb8d" stroke-width="2"/>
+            <path d="M-8 42Q0 44 8 42" stroke="#5b4130" stroke-width="1.6"/></g>
             """,
         _ => null
     };

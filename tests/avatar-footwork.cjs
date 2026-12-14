@@ -67,11 +67,12 @@ function measure({ emotion, Top, idle }) {
     const page = await browser.newPage({ reducedMotion: "no-preference" });
     const render = async params => assert((await page.goto(base + "/avatars/render?" + new URLSearchParams(params))).ok());
     let count = 0;
-    for (const [Gender, Age, Top] of [["neutral", "classic", "hoodie"], ["male", "adult", "tee"],
-      ["female", "child", "dress"], ["male", "senior", "cherkeska"]]) {
+    for (const [Gender, Age, Top, Bottom] of [["neutral", "classic", "hoodie", "chinos"], ["male", "adult", "tee", "jeans"],
+      ["female", "child", "tee", "joggers"], ["female", "senior", "shirt", "cargo"],
+      ["female", "child", "dress", "jeans"], ["male", "senior", "cherkeska", "cargo"]]) {
       for (const emotion of ["Wave", "Happy", "Neutral"]) {
         const idle = emotion === "Neutral";
-        const params = { Gender, Age, Top, emotion, animate: !idle, idle };
+        const params = { Gender, Age, Top, Bottom, emotion, animate: !idle, idle };
         await render(params);
         const r = await page.evaluate(measure, params);
         const clue = JSON.stringify({ params, r });

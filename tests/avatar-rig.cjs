@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const base = process.env.AVATAR_TEST_URL;
 assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Use a local AVATAR_TEST_URL.");
 
-function measure() {
+function measure(emotion) {
   const svg = document.querySelector("svg");
   const body = svg.querySelector('[data-avatar-layer="body"]');
   const pelvis = svg.querySelector('[data-avatar-layer="pelvis"]');
@@ -32,7 +32,8 @@ function measure() {
       return { root, tip, end, length: distance(pt(root), pt(tip)) };
     });
     if (digits.length !== 5) throw new Error("Missing finger");
-    return { side, digits, back: layer("back").querySelector('[data-bone="shoulder"]'), shoulder: joint("shoulder"),
+    const opens = ["Happy", "Surprised"].includes(emotion) || (emotion === "Wave" && side === "right");
+    return { side, digits, opens, back: layer("back").querySelector('[data-bone="shoulder"]'), shoulder: joint("shoulder"),
       elbow: joint("elbow"), wrist: joint("wrist"), hand: joint("hand"), fingerPaths };
   });
   const result = { duration, mismatch: 0, bend: 0, clearance: 320, maxStep: 0, elbowTravel: 0, handTravel: 0, returnError: 0, faceOverlap: 0, spread: 0 };
@@ -41,7 +42,7 @@ function measure() {
   for (let frame = 0; frame <= steps; frame++) {
     motions.forEach(m => { m.currentTime = duration * frame / steps; });
     for (const arm of arms) {
-      // Both bones are rigid; only the thumb root rolls to the reverse side of the palm.
+      // The knuckles roll with the palm, but both phalanges stay rigid.
       for (const digit of arm.digits) {
         const joint = pt(digit.tip), end = pt(digit.tip, 0, digit.end);
         if (!frame) { digit.rest = end; digit.previous = end; }
@@ -51,7 +52,19 @@ function measure() {
         if (frame === steps) result.returnError = Math.max(result.returnError, distance(end, digit.rest));
         digit.previous = end;
       }
-      const [, little, , , index] = arm.digits;
+      const [thumb, little, , , index] = arm.digits;
+      // Measure against the wrist, not the screen: each arm has its own mirror
+      // and the thumb changes sides only when the palm turns towards us.
+      const progress = frame / steps;
+      const thumbX = new DOMPoint(0, thumb.end).matrixTransform(transform(thumb.tip, arm.hand)).x;
+      if (frame && Math.abs(thumbX - arm.thumbX) > 4) throw new Error(arm.side + " thumb jumped");
+      arm.thumbX = thumbX;
+      if (!arm.opens || progress < .1 || progress > .94 || (progress > .34 && progress < .7)) {
+        const facing = arm.opens && progress > .34 && progress < .7 ? 1 : -1;
+        const root = digit => transform(digit.root, arm.hand).e;
+        if (thumbX * facing < 8 || root(thumb) * facing < 4 || (root(index) - root(little)) * facing < 10)
+          throw new Error(arm.side + " reversed fingers in " + emotion + " at " + frame);
+      }
       const span = distance(little.previous, index.previous);
       if (!frame) arm.span = span;
       result.spread = Math.max(result.spread, span - arm.span);
@@ -113,9 +126,26 @@ function measure() {
       ["female", "adult", "dress", "braid", "earrings"], ["male", "classic", "cherkeska", "crop", "glasses"],
       ["neutral", "senior", "jacket", "bob", "earrings"]]) {
       for (const emotion of ["Wave", "Happy", "Supportive", "Surprised", "Thinking", "Sad", "Neutral", "Talking"]) {
+        if (emotion === "Neutral") {
+          for (const idle of [false, true]) {
+            const params = new URLSearchParams({ Gender, Age, Top, Hair, Accessory, idle });
+            await page.goto(base + "/avatars/render?" + params);
+            const inward = await page.evaluate(() => {
+              const body = document.querySelector('[data-avatar-layer="body"]');
+              const hands = document.querySelectorAll('[data-bone="hand"]');
+              const x = el => body.getCTM().inverse().multiply(el.getCTM()).e;
+              const fromCenter = el => Math.abs(x(el) - 160);
+              return hands.length === 2 && [...hands].every(hand => {
+                const thumb = hand.querySelector('[data-finger="thumb"] [data-joint="tip"]');
+                return fromCenter(thumb) < fromCenter(hand) - 5;
+              });
+            });
+            assert(inward, "Thumbs face the torso: " + params);
+          }
+        }
         const params = new URLSearchParams({ Gender, Age, Top, Hair, Accessory, emotion, animate: "true" });
         await page.goto(base + "/avatars/render?" + params);
-        const r = await page.evaluate(measure);
+        const r = await page.evaluate(measure, emotion);
         const name = [Gender, Age, Top, emotion].join("/");
         assert(r.duration >= 1000 && r.duration < 3000, name + " finite duration");
         assert(r.mismatch < .01 && r.returnError < .01, name + " disconnected joint or incomplete return");

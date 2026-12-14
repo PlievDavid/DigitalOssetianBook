@@ -56,6 +56,13 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       "Unconfigured avatars keep the original drawing until a choice, not a preselected gender.");
     check(await gender.getByRole("radio", { name: "Он", exact: true }).count() === 1 &&
       await gender.getByRole("radio", { name: "Она", exact: true }).count() === 1, "Only the two character choices are editable.");
+    await p.getByRole("button", { name: "Одежда", exact: true }).click();
+    check(await p.locator(".avatar-wardrobe-hint").isVisible() &&
+      !(await p.locator('label[for="avatar-Top-cherkeska"]').isVisible()),
+      "An unconfigured avatar explains how to unlock traditional outfits.");
+    await p.getByRole("button", { name: "Выбрать пол", exact: true }).click();
+    check(await p.evaluate(() => document.activeElement?.id === "avatar-Gender-male"),
+      "The wardrobe link opens the required choice with keyboard focus.");
     await p.getByRole("button", { name: "Волосы", exact: true }).click();
     await p.getByRole("button", { name: "Сохранить и продолжить", exact: true }).click();
     check(await gender.getAttribute("aria-invalid") === "true" && await p.locator("#avatar-gender-hint").isVisible() && await p.evaluate(() => document.activeElement?.id === "avatar-Gender-male"),
@@ -79,6 +86,19 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     await p.locator('label[for="avatar-Hair-bob"]').click();
     await p.locator('label[for="avatar-HairColor-copper"]').click();
     await p.getByRole("button", { name: "Одежда", exact: true }).click();
+    const dressCard = p.locator('label[for="avatar-Top-dress"]');
+    check(!await p.locator(".avatar-wardrobe-hint").isVisible() &&
+      await dressCard.evaluate(card => card === card.parentElement.querySelector("label:not([hidden])") &&
+        Math.abs(card.offsetWidth - card.nextElementSibling.offsetWidth) <= 1),
+      "The traditional garment comes first without stretching across the grid.");
+    const hoodieSwatch = p.locator('[data-avatar-thumbnail="Top"][data-avatar-choice="hoodie"]');
+    const outfitUrl = new URL(await hoodieSwatch.getAttribute("src"), base);
+    check(outfitUrl.searchParams.get("outfitOnly") === "true" &&
+      !["Background", "Hair", "Accessory"].some(key => outfitUrl.searchParams.has(key)),
+      "Garment previews are independent of scenery and accessories.");
+    const outfitSvg = await (await p.request.get(outfitUrl.href)).text();
+    check(outfitSvg.includes('viewBox="75 200 170 166"') && outfitSvg.includes("[data-avatar-background]"),
+      "The image endpoint renders a garment crop.");
     await p.locator('label[for="avatar-Top-hoodie"]').click();
     check((await p.locator("#avatar-preview-image").getAttribute("src")).includes("Hair=bob"), "Live preview uses chosen details.");
     await p.getByRole("button", { name: "Фон", exact: true }).click();
@@ -92,7 +112,8 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       check((await scene.getAttribute("src")).replace("&idle=true", "") === await p.locator(`label[for="avatar-Background-${background}"] img`).getAttribute("src"), "Scene and tile share the same illustration.");
     }
     check((await figure.getAttribute("src")).replace("&idle=true", "") === figureUrl, "Changing a background doesn't reload the character.");
-    check(await p.locator('input[name*="Pants"],input[name*="Shoes"]').count() === 0, "Lower clothes remain fixed.");
+    check(await p.locator('[data-avatar-property="Bottom"]').count() === 4 &&
+      await p.locator('input[name*="Shoes"]').count() === 0, "Four trouser cuts; footwear follows the outfit.");
     await Promise.all([p.waitForURL(base + "/"), p.getByRole("button", { name: "Сохранить и продолжить", exact: true }).click()]);
     await p.goto(base + "/profile");
     check((await p.locator(".profile-portrait img").getAttribute("src")).includes("Hair=bob"), "Avatar persists in profile.");
@@ -244,13 +265,16 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     await p.waitForTimeout(4400);
     check(await p.locator("img[src*='idle=true']").count() === 0, "Reduced motion cancels current and future idle.");
     await p.emulateMedia({ reducedMotion: "no-preference" });
-    const supportive = p.locator('[data-avatar-preview-emotion="Supportive"]');
-    const play = p.getByRole("button", { name: "Оживить: Поддержка" });
+    check(await p.locator(".avatar-emotion-grid").evaluate(grid =>
+      grid.children.length === 4 && getComputedStyle(grid).gridTemplateColumns.split(" ").length === 2),
+      "Four reaction cards make a two-column grid.");
+    const happy = p.locator('[data-avatar-preview-emotion="Happy"]');
+    const play = p.getByRole("button", { name: "Оживить: Радость" });
     await play.focus();
     await p.keyboard.press("Enter");
     const reactionUrl = await preview.getAttribute("src");
-    check(!(await supportive.getAttribute("src")).includes("animate=true"), "The emotion catalog remains static.");
-    check(["Hair=bob", "Top=hoodie", "Gender=female", "Age=senior", "emotion=Supportive", "animate=true"].every(key => reactionUrl.includes(key)), "A reaction uses the saved appearance and chosen emotion.");
+    check(!(await happy.getAttribute("src")).includes("animate=true"), "The emotion catalog remains static.");
+    check(["Hair=bob", "Top=hoodie", "Gender=female", "Age=senior", "emotion=Happy", "animate=true"].every(key => reactionUrl.includes(key)), "A reaction uses the saved appearance and chosen emotion.");
     check(await p.locator('img[src*="animate=true"]').count() === 1, "Only the activated reaction animates.");
     const wave = p.getByRole("button", { name: "Помахать" });
     await wave.focus();
@@ -276,7 +300,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.locator("#avatar-wink").waitFor({ state: "hidden" });
     await p.waitForFunction(() => !document.querySelector('img[src*="animate=true"]'));
-    check(await play.isHidden() && await supportive.isVisible(), "Reduced motion removes playback controls but keeps the static reactions.");
+    check(await play.isHidden() && await happy.isVisible(), "Reduced motion removes playback controls but keeps the static reactions.");
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await play.waitFor({ state: "visible" });
     for (const emotion of ["Neutral", "Happy", "Thinking", "Surprised", "Sad", "Supportive", "Wave", "Talking"]) {

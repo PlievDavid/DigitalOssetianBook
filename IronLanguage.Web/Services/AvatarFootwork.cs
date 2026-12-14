@@ -16,12 +16,10 @@ internal static class AvatarFootwork
 
     // One fabric panel keeps its continuous gradient and creases. The cuts overlap slightly so
     // antialiasing cannot open seams on a small preview. Both shoes pivot at the tip of the sole.
-    internal static string Legs(bool formal) => $$"""
+    internal static string Legs(bool formal, string bottom) => $$"""
         <defs>
           <g id="trousers">
-            <path d="M116 331h89l-7 72-10 72h-31l-2-104-10 103h-33l-5-65Z" fill="{{(formal ? "#433c39" : "url(#pants)")}}" stroke="{{(formal ? "#292325" : "#bda98d")}}" stroke-width="1.2"/>
-            <path d="m155 348 1 24m-37-29-7 20m84-20 4 19m-67 33-10 69m57-71-6 70" stroke="{{(formal ? "#635651" : "#b5a086")}}" stroke-width="2" opacity=".65"/>
-            {{(formal ? BootTops : "")}}
+            {{(formal ? AvatarTrousers.Straight(true) + BootTops : AvatarTrousers.Panel(bottom))}}
           </g>
           <clipPath id="belt"><rect x="95" y="325" width="125" height="48"/></clipPath>
           <clipPath id="upper-l"><path d="M95 369H155L153 412H95Z"/></clipPath>
