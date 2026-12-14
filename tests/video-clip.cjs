@@ -1,2 +1,2 @@
-// A synthetic two-frame, 80×48 VP8 clip with a duration of half a second.
-module.exports = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZ0DKFUmpZqAq17GDD0JARImIQH9AAAAAAABNgIRBZGFtV0GEQWRhbRZUrmubrpnXgQFzxYEBg4EBhoVWX1ZQOOCGsIFQuoEwH0O2dUB/54EAo7yBAACAkAMAnQEqUAAwAD6RSKFMpaQjIiIoALASCWkAABBoVZyELjfEAAD+8LAX/4i0tzdUrkOpRQAAAACjvIEA+oCwAwCdASpQADAAPpFIoEylpCMiIigAsBIJaQDT2AY7jfU1AFdQAAD+9DUSGZNZcwvAohWEqIAAAA==', 'base64');
+// Theory blocks still allow a silent, synthetic two-frame 80×48 VP8 clip.
+module.exports = Buffer.from(require('./video-clips.json').videoOnlyWebm, 'base64');

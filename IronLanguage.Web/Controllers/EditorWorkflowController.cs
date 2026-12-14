@@ -221,6 +221,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         var exercise = JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions);
         if (exercise is null) return UnprocessableEntity(new { error = "Не удалось открыть материал." });
+        if (kind == "video" && await media.PuzzleVideoError(owner, exercise.AudioPath, ct) is { } problem)
+            return UnprocessableEntity(new { error = problem });
         var attempt = LearningService.CreateSnapshot(new Exercise
         {
             Id = id,
@@ -304,8 +306,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         if (!confirmReviewed) { model.Error = "Подтвердите проверку текста, перевода и прав на материал."; return View("Preview", model); }
         if (model.Book is not null && BookTranslationReview.HasWarnings(model.Book))
         { model.Error = "Сначала исправьте отмеченные строки перевода."; return View("Preview", model); }
-        if (revision.Kind == "video" && !media.HasPuzzleVideo(User.UserId()!.Value, model.Exercise?.AudioPath))
-        { model.Error = "Видео недоступно. Загрузите файл заново."; return View("Preview", model); }
+        if (revision.Kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, model.Exercise?.AudioPath, ct) is { } problem)
+        { model.Error = problem; return View("Preview", model); }
         if (!PublishedLinksValid(revision.Kind, revision.PayloadJson, model.Words.Keys.ToHashSet()))
         { model.Error = "Сначала опубликуйте связанные слова."; return View("Preview", model); }
         if (!await editor.PublishRevision(id))
@@ -430,11 +432,11 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             }
             if (kind == "audio" && model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))
                 ModelState.AddModelError(nameof(model.Audio), "Для аудиопазла нужна запись.");
-            if (kind == "video" && !media.HasPuzzleVideo(User.UserId()!.Value, model.VideoFile))
+            if (kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, model.VideoFile, ct) is { } problem)
             {
-                model.VideoFile = null;
-                ModelState.Remove(nameof(model.VideoFile));
-                ModelState.AddModelError(nameof(model.VideoFile), "Загрузите видео в формате MP4 или WebM.");
+                if (!CourseTheoryMediaStore.IsPuzzleVideo(model.VideoFile) || !media.Exists(User.UserId()!.Value, model.VideoFile!))
+                    model.VideoFile = null;
+                ModelState.AddModelError(nameof(model.VideoFile), problem);
             }
             if (ModelState.IsValid)
             {

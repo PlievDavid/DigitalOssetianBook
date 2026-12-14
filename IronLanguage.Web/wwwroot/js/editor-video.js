@@ -10,9 +10,10 @@
   function message(text, error = false) {
     status.textContent = text;
     status.classList.toggle('form-error', error);
+    if (error) status.scrollIntoView({ block: 'nearest' });
   }
   function failed(text) {
-    message(text + (field.value ? ' Прежнее видео осталось на месте.' : ''), true);
+    message(text + (field.value ? ' Прежний ролик остался на месте.' : ''), true);
   }
   cancel.addEventListener('click', () => request?.abort());
   input.form.addEventListener('submit', event => {

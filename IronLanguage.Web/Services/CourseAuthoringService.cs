@@ -274,9 +274,11 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
         if (exercise is null || exercise.Kind != block.Kind) throw new ArgumentException(unavailable);
         if (exercise.Kind == "video")
         {
-            if (materials is null || await materials.Access("video", exercise.Id, ct) is not { OwnerId: Guid author, Blocked: false } ||
-                theoryMedia?.HasPuzzleVideo(author, exercise.AudioPath) != true)
+            if (theoryMedia is null || materials is null ||
+                await materials.Access("video", exercise.Id, ct) is not { OwnerId: Guid author, Blocked: false })
                 throw new ArgumentException($"Видео блока «{block.Title}» недоступно. Проверьте вложение видеопазла.");
+            if (await theoryMedia.PuzzleVideoError(author, exercise.AudioPath, ct) is { } problem)
+                throw new ArgumentException($"Видеопазл «{block.Title}»: {problem}");
         }
         else CheckFile(exercise.AudioPath, $"Запись блока «{block.Title}»", required: exercise.Kind is "audio" or "listening");
         return block with { PublishedExercise = exercise };

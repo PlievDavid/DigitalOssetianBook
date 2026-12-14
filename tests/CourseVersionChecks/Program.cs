@@ -752,6 +752,15 @@ try
         start.Environment["DataProtection__KeysDirectory"] = Path.GetFullPath(".run-local/course-v2-checks/keys");
         browserTheoryMedia = Directory.CreateTempSubdirectory("adam-course-theory-");
         start.Environment["CourseTheoryMedia__Root"] = browserTheoryMedia.FullName;
+        // A pre-validation draft and revision can both still reference an old, video-only clip.
+        using var clips = JsonDocument.Parse(await File.ReadAllTextAsync("tests/video-clips.json", ct));
+        var ownerMedia = browserTheoryMedia.CreateSubdirectory(owner.Id.ToString("N"));
+        await File.WriteAllBytesAsync(Path.Combine(ownerMedia.FullName, clipFile), clips.RootElement.GetProperty("videoOnlyWebm").GetBytesFromBase64(), ct);
+        var silentJson = JsonSerializer.Serialize(puzzle with { RussianPrompt = "Запись без звука" }, CourseAuthoringService.JsonOptions);
+        var silentDraft = await materialEditor.Create("video", silentJson, ct, owner.Id);
+        var silentPublished = await materialEditor.Create("video", silentJson, ct, owner.Id);
+        Check(await materialEditor.PublishDraft("video", silentPublished, owner.Id, ct), "Не создана старая версия видеопазла");
+        var silentRevision = await materialEditor.StartRevision("video", silentPublished, owner.Id, ct);
         site = Process.Start(start)!; site.OutputDataReceived += (_, _) => { }; site.ErrorDataReceived += (_, _) => { }; site.BeginOutputReadLine(); site.BeginErrorReadLine();
         using var http = new HttpClient(); var ready = false;
         for (var i = 0; i < 80; i++) { if (site.HasExited) throw new Exception("Тестовый сайт остановился"); try { ready = (await http.GetAsync(url + "/account/login")).IsSuccessStatusCode; if (ready) break; } catch (HttpRequestException) { } await Task.Delay(250); }
@@ -771,10 +780,15 @@ try
         browser.ArgumentList.Add("tests/courses-v2-browser.cjs"); browser.Environment["ADAM_TEST_URL"] = url;
         browser.Environment["ADAM_COURSE_FIXTURE"] = JsonSerializer.Serialize(new { owner = owner.Email, learner = learner.Email, other = other.Email, password, phraseId = phrase.Id, tokens = LearningService.ParseTokens(phrase.TokensJson), expected = phrase.OssetianAnswer,
             practiceCourseId = browserPracticeCourse.Id, practiceLessonId = practiceLesson.Id, choiceBlockId = practiceBlocks.Single(x => x.Kind == "choice").Id, previewMatchingId = previewMatching, previewDialogueId = previewDialogue, previewGroupingId = previewGrouping, archiveBookId = archiveBrowserBook.Id,
+            silentDraft, silentPublished, silentRevision, clipFile,
             admin = browserAdmin.Email, phraseTitle = phrase.RussianPrompt, missingAudioId = audioExercise.Id, playableAudioId = playable.Id, audioPath = playable.AudioPath });
         using var process = Process.Start(browser)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync(); Console.Write(await output); Console.Error.Write(await error); Check(process.ExitCode == 0, "Браузерная проверка не прошла");
+        Check((await materialEditor.Material("video", silentDraft, ct)) is { Published: false } &&
+            (await materialEditor.Material("video", silentPublished, ct)) is { Published: true, Version: 1 } &&
+            (await materialEditor.Revision(silentRevision!.Value, ct)) is { Published: false },
+            "Заблокированная публикация изменила черновик или старую версию видеопазла");
         Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
             "Новое слово должно храниться в авторском регистре");
     }

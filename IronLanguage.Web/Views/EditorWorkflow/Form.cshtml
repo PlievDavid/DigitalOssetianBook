@@ -40,11 +40,11 @@
                 var clip = CourseTheoryMediaStore.IsPuzzleVideo(Model.VideoFile) ? $"/api/v1/author/theory-media/{Model.VideoFile}" : null;
                 <div class="editor-audio-field" id="editor-video-field">
                     <span class="editor-field-label">Видео на осетинском <span class="editor-required" aria-label="Обязательно">*</span></span>
-                    <span class="field-help" id="editor-video-help">Выберите короткий отрывок с одной фразой. MP4 или WebM до 80 МБ.</span>
+                    <span class="field-help" id="editor-video-help">Выберите видео, где слышна одна фраза. MP4 или WebM до 80 МБ.</span>
                     <input type="hidden" asp-for="VideoFile" />
                     <div class="editor-audio-actions">
                         <label class="editor-file-button" for="editor-video">Выбрать видео</label>
-                        <input type="file" id="editor-video" class="editor-file-input" accept=".mp4,.webm,video/mp4,video/webm" aria-describedby="editor-video-help" />
+                        <input type="file" id="editor-video" class="editor-file-input" accept=".mp4,.webm,video/mp4,video/webm" aria-describedby="editor-video-help editor-video-status" />
                         <button class="button secondary" type="button" id="editor-video-cancel" hidden>Отменить загрузку</button>
                     </div>
                     <progress id="editor-video-progress" max="100" aria-label="Загрузка видео" hidden></progress>

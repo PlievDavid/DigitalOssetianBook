@@ -19,8 +19,10 @@ public sealed class VideoPuzzlesController(CourseTheoryMediaStore media, ICourse
     {
         if (file is null || !CourseTheoryMediaStore.IsVideo(file.FileName.ToLowerInvariant()))
             return BadRequest(new { error = "Выберите видео в формате MP4 или WebM." });
-        try { return Json(new { file = await media.Upload(User.UserId()!.Value, file, ct) }); }
+        try { return Json(new { file = await media.Upload(User.UserId()!.Value, file, ct, forPuzzle: true) }); }
         catch (EndOfStreamException) { return BadRequest(new { error = "Файл загружен не полностью. Выберите его ещё раз." }); }
+        catch (ArgumentException error) when (error.Message == CourseTheoryMediaStore.ProbeUnavailable)
+        { return StatusCode(503, new { error = error.Message }); }
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
