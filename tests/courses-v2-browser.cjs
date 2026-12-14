@@ -6,7 +6,8 @@ const base = process.env.ADAM_TEST_URL;
 assert(base && new URL(base).hostname === '127.0.0.1');
 const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
   const draftMediaFiles = new Set();
   async function trackDraftAudio(page) {
@@ -1129,7 +1130,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('link', { name: 'Материалы упражнений', exact: true }).click();
     await page.waitForURL(url => url.pathname === '/editor');
     await page.getByRole('heading', { name: 'Что вы хотите добавить?' }).waitFor();
-    check(await page.locator('.editor-choices > a').count() === 11 &&
+    check(await page.locator('.editor-choices > a').count() === 12 &&
+      await page.locator('.editor-choices a[href="/editor/new/video"]').isVisible() &&
       await page.locator('.editor-choices a[href="/editor/new/grouping"]').isVisible(), 'При объединении потерялись типы материалов');
     await page.screenshot({ path: path.join(out, 'materials-wide.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1274,7 +1276,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(libraryAfterDeletion?.sourceAvailable === false && libraryAfterDeletion.lesson.title === mediaLesson.title, 'Удаление затронуло сохранённый урок библиотеки');
     await page.setViewportSize({ width: 1440, height: 1000 });
 
+    await require('./course-publication-issues.cjs')({ api, base, page, check, out, legacySettingsId: fixture.legacySettingsId });
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
+    await require('./video-puzzle-browser.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
     await require('./exercise-dialects-browser.cjs')({ api, base, page, student, check, out });
     const shared = await guest.newPage();
     shared.on('pageerror', error => errors.push(error.message));
@@ -1370,6 +1374,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await shared.getByRole('heading', { name: 'Урок пройден', exact: true }).waitFor();
     check(await shared.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Общий проигрыватель выходит за экран телефона');
     await shared.close();
+    await require('./dialogue-comic-browser.cjs')({ api, base, page, student, guestPage, check, out });
     check(errors.length === 0, 'Ошибки JavaScript: ' + errors.join('; '));
     console.log(`Course browser checks: ${checks} passed.`);
   } catch (e) {

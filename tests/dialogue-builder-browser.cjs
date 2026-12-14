@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const root = require('node:path').resolve(__dirname, '..');
 const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge', headless: true });
   try {
     const page = await browser.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -125,7 +126,7 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
           form.addEventListener('submit', event => { event.preventDefault(); window.submittedDialogue = Object.fromEntries(new FormData(form)); });
         });
         await page.getByRole('button', { name: 'Сохранить черновик', exact: true }).click();
-        assert.deepEqual(await page.evaluate(() => window.submittedDialogue), values);
+        assert.deepEqual(await page.evaluate(() => window.submittedDialogue), { ...values, DialogueFormat: 'chat', ComicPlayerText: '' });
         await page.locator('#LinesText').fill('Алан: Дӕ бон хорз!\nУченик:');
         await page.locator('#TurnsText').fill(validTurn);
         await page.getByRole('button', { name: 'Сохранить черновик', exact: true }).click();

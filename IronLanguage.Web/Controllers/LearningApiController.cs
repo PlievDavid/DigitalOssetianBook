@@ -26,7 +26,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
             exercises = exercises.Select(x =>
             {
                 var credit = credits.GetValueOrDefault((x.Kind, x.Id));
-                return new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, credit.Author, credit.Dialect };
+                return new { x.Id, x.Kind, x.RussianPrompt, AudioPath = x.Kind == "video" ? null : x.AudioPath, credit.Author, credit.Dialect };
             }),
             books = books.Select(x => new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath })
         });
@@ -38,7 +38,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         var x = await catalog.Exercise(id, ct: ct);
         if (x is null) return NotFound();
         var credit = (await catalog.ExerciseAttributions([id], ct)).GetValueOrDefault((x.Kind, id));
-        return Ok(new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, credit.Dialect, tokens = LearningService.ParseTokens(x.TokensJson) });
+        return Ok(new { x.Id, x.Kind, x.RussianPrompt, AudioPath = x.Kind == "video" ? null : x.AudioPath, credit.Dialect, tokens = LearningService.ParseTokens(x.TokensJson) });
     }
 
     [HttpPost("exercises/{id:guid}/attempts")]

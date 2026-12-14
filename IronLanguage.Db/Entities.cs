@@ -49,18 +49,18 @@ public sealed class DictionaryForm
 public sealed class Exercise
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public string Kind { get; set; } = ""; // audio, translation or listening
+    public string Kind { get; set; } = ""; // audio, video, translation, listening, choice
     public string RussianPrompt { get; set; } = "";
     public string OssetianAnswer { get; set; } = "";
     public string AlternativesJson { get; set; } = "[]";
     public string TokensJson { get; set; } = "[]";
-    public string DistractorsJson { get; set; } = "[]"; // по два отвлекающих слова на каждый шаг (звуковой пазл)
+    public string DistractorsJson { get; set; } = "[]"; // по два отвлекающих слова на каждый шаг аудио- или видеопазла
     public string OptionsJson { get; set; } = "[]"; // варианты ответа для аудирования
     public int CorrectOption { get; set; } // индекс верного варианта (с нуля)
     public string Transcript { get; set; } = "";
     public string WordIdsJson { get; set; } = "[]";
     public string Explanation { get; set; } = "";
-    public string? AudioPath { get; set; }
+    public string? AudioPath { get; set; } // Для video — только имя файла в закрытом каталоге автора.
     public bool Published { get; set; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
