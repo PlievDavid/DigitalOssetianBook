@@ -17,7 +17,8 @@ public sealed class MatchingApiController(ICatalogRepository catalog, MatchingSe
         return Ok(items.Select(x =>
         {
             var credit = credits.GetValueOrDefault(("matching", x.Id));
-            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect };
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect,
+                ExerciseHeading.Read("matching", x.ScriptJson).Detail };
         }));
     }
 

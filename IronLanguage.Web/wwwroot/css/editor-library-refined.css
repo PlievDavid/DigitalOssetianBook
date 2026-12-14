@@ -12,5 +12,6 @@
 .editor-home .editor-item[hidden],.editor-home .editor-items[hidden],.editor-home .editor-empty[hidden] { display:none; }
 .editor-page .editor-home .editor-filter select { min-width:0; }
 .editor-item .exercise-dialect { margin-inline-start:6px; }
+.editor-task-details { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; margin-top:5px; font-size:.95rem; color:var(--theme-green); overflow-wrap:anywhere; }
 @media(max-width:910px) { .editor-page .editor-home .editor-library-controls { grid-template-columns:1fr 1fr; } }
 @media(max-width:480px) { .editor-page .editor-home .editor-library-controls { grid-template-columns:1fr; } }

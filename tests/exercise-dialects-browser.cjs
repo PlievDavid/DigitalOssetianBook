@@ -24,7 +24,7 @@ module.exports = async function checkExerciseDialects({ api, base, page, student
     await page.waitForURL('**/editor/choice/*/preview');
     return new URL(page.url()).pathname.split('/')[3];
   };
-  for (const kind of ['word', 'audio', 'translation', 'listening', 'choice', 'dialogue', 'matching', 'picture', 'grammar', 'grouping']) {
+  for (const kind of ['word', 'audio', 'video', 'translation', 'listening', 'choice', 'dialogue', 'matching', 'picture', 'grammar', 'grouping']) {
     await page.goto(base + '/editor/new/' + kind);
     check(await selector.count() === 1 && await selector.inputValue() === '' &&
       (await selector.locator('option').allTextContents()).join('|') === 'Не указан|Иронский|Дигорский|Кударский',
@@ -109,7 +109,14 @@ module.exports = async function checkExerciseDialects({ api, base, page, student
     await response;
     await student.locator('.exercise-list:not([inert]) .exercise-card-open:visible').first().waitFor();
   };
-  await back('#listening-back', 'choice');
+  // Do not leave an old, now inaccurate list actionable while the retry message is visible.
+  await student.route('**/api/v1/choice', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await student.locator('#listening-back').press('Enter');
+  const retry = student.getByRole('button', { name: 'Повторить загрузку' });
+  await retry.waitFor();
+  check(await student.locator('#listening-list').isHidden(), 'Устаревшие карточки активны после ошибки обновления');
+  await retry.click();
+  await filter.waitFor();
   check(await filter.inputValue() === '' && await rows.count() === 3 &&
     await filter.locator('option[value="Kudar"]').count() === 0, 'Устаревший вариант оставил список пустым');
 

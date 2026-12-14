@@ -1,5 +1,23 @@
 @model IronLanguage.Web.Models.EditorIndexModel
 @{ ViewData["Title"] = "Редактор материалов"; ViewData["PageClass"] = "editor-page"; }
+@{
+    void Heading(IronLanguage.Db.EditorItem item, bool pending = false)
+    {
+        var title = pending ? item.PendingHeading?.Title ?? item.Title : item.Title;
+        var detail = pending ? item.PendingHeading?.Detail : item.Detail;
+        <h3 data-material-id="@item.Id">@title</h3>
+        @if (item.Kind != "book")
+        {
+            <div class="editor-task-details">
+                @if (!string.IsNullOrEmpty(detail) && detail != title)
+                {
+                    <span>@detail</span>
+                }
+                <span class="exercise-number">№ @item.Id.ToString("N")[..8].ToUpperInvariant()</span>
+            </div>
+        }
+    }
+}
 <section class="feature-shell editor-home">
     <a class="back-link" href="/courses/teaching">← Преподавание</a>
     <header class="editor-page-heading">
@@ -25,7 +43,7 @@
     <div class="editor-library-header"><h2>Библиотека материалов</h2>
         <div class="editor-tabs" role="tablist" aria-label="Состояние материала"><button type="button" class="is-active" data-editor-tab="drafts" role="tab" aria-selected="true">Черновики</button><button type="button" data-editor-tab="published" role="tab" aria-selected="false">Опубликовано</button><button type="button" data-editor-tab="archived" role="tab" aria-selected="false">Архив</button></div>
         <div class="editor-library-controls">
-            <label class="editor-filter"><span>Поиск</span><input id="editor-search" type="search" placeholder="Название материала" /></label>
+            <label class="editor-filter"><span>Поиск</span><input id="editor-search" type="search" placeholder="Название, тема или номер" /></label>
             <label class="editor-filter"><span>Тип</span><select id="editor-kind-filter" aria-label="Тип материала"><option value="all">Все материалы</option><option value="word">Слова</option><option value="audio">Аудиопазлы</option><option value="video">Видеопазлы</option><option value="translation">Собери фразу</option><option value="choice">Выбор варианта ответа</option><option value="listening">Аудирование</option><option value="book">Произведения</option><option value="dialogue">Диалоги</option><option value="matching">Соотнесения</option><option value="picture">Картинки и слова</option><option value="grammar">Формы слова</option><option value="grouping">Группировка слов</option></select></label>
             <label class="editor-filter">
                 <span>Вариант осетинского</span>
@@ -48,7 +66,7 @@
                     {
                         <span class="exercise-dialect">@dialect</span>
                     }
-                    <h3>@item.Title</h3>
+                    @{ Heading(item); }
                 </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
@@ -69,12 +87,12 @@
                     {
                         <span class="exercise-dialect">@dialect</span>
                     }
-                    <h3>@item.Title</h3>
+                    @{ Heading(item, pending: true); }
                 </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/preview" aria-label="Предпросмотр" data-tooltip="Предпросмотр">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
                     <a class="editor-icon-button" href="/editor/revisions/@item.PendingRevisionId/edit" aria-label="Изменить" data-tooltip="Изменить">@await Html.PartialAsync("_MaterialNavigationIcon", "edit")</a>
-                    <form method="post" action="/editor/revisions/@item.PendingRevisionId/delete" data-confirm="Удалить черновик новой версии «@item.Title»?">
+                    <form method="post" action="/editor/revisions/@item.PendingRevisionId/delete" data-confirm="Удалить черновик новой версии «@(item.PendingHeading?.Title ?? item.Title)»?">
                         @Html.AntiForgeryToken()
                         <button class="editor-icon-button editor-danger" type="submit" aria-label="Удалить" data-tooltip="Удалить">@await Html.PartialAsync("_MaterialNavigationIcon", "delete")</button>
                     </form>
@@ -98,7 +116,7 @@
                     {
                         <span class="exercise-dialect">@dialect</span>
                     }
-                    <h3>@item.Title</h3>
+                    @{ Heading(item); }
                 </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Просмотреть" data-tooltip="Просмотреть">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>
@@ -126,7 +144,7 @@
                     {
                         <span class="exercise-dialect">@dialect</span>
                     }
-                    <h3>@item.Title</h3>
+                    @{ Heading(item); }
                 </div>
                 <div class="editor-item-actions editor-item-icon-actions">
                     <a class="editor-icon-button" href="/editor/@item.Kind/@item.Id/preview" aria-label="Просмотреть" data-tooltip="Просмотреть">@await Html.PartialAsync("_MaterialNavigationIcon", "visibility")</a>

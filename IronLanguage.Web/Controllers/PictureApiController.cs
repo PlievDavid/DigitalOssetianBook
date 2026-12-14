@@ -17,7 +17,8 @@ public sealed class PictureApiController(ICatalogRepository catalog, PictureServ
         return Ok(items.Select(x =>
         {
             var credit = credits.GetValueOrDefault(("picture", x.Id));
-            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect };
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect,
+                ExerciseHeading.Read("picture", x.ScriptJson).Detail };
         }));
     }
 

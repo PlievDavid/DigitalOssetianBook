@@ -248,7 +248,7 @@ window.AdamCourseStudio = async function (ui) {
   function chooseMaterial(kind, select, canChangeType = false) {
     modal('Библиотека упражнений', (dialog, close) => {
       let own = true, query = '', dialect = '', page = 1, request = 0, timer;
-      const { dialects, dialectOptions } = window.AdamExerciseUx;
+      const { dialects, dialectOptions, shortNumber } = window.AdamExerciseUx;
       const variety = field('Вариант осетинского', '', value => {
         dialect = value; page = 1; clearTimeout(timer); load();
       }, { values: dialectOptions });
@@ -262,7 +262,8 @@ window.AdamCourseStudio = async function (ui) {
         clearTimeout(timer); timer = setTimeout(load, 300);
       });
       const input = search.querySelector('input');
-      input.placeholder = 'Название или номер задания';
+      input.placeholder = 'Название, автор или номер';
+      input.maxLength = 150;
       function changeScope(value) { own = value; page = 1; clearTimeout(timer); load(); }
       const clear = action('Очистить поиск', () => { input.value = ''; query = ''; page = 1; clearTimeout(timer); load(); input.focus(); });
       const create = action('Создать упражнение', e => run(e.currentTarget, async () => {
@@ -288,14 +289,17 @@ window.AdamCourseStudio = async function (ui) {
         try {
           const result = await api('/author/course-materials?' + new URLSearchParams({ kind, own, q: query, page, dialect }));
           if (!dialog.open || request !== currentRequest) return;
-          const byNumber = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(query.trim());
+          const byNumber = /^[№#]?\s*[\da-f]{8}(?:(?:-[\da-f]{4}){3}-[\da-f]{12})?$/i.test(query.trim());
           feedback.textContent = result.items.length
             ? (byNumber ? 'Найдено по номеру в ваших и доступных материалах.' : `Страница ${page}`)
             : 'Нет подходящих опубликованных упражнений.';
           result.items.forEach(item => {
-            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', [exerciseTypes[item.kind], dialects[item.dialect], item.author].filter(Boolean).join(' · '), 'cs-help'));
+            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', [exerciseTypes[item.kind], dialects[item.dialect], item.author, shortNumber(item.id)].filter(Boolean).join(' · '), 'cs-help'));
+            const hasDetail = item.kind !== 'word' && item.fragment && item.fragment !== item.title;
+            if (hasDetail) entry.append(node('p', item.fragment, 'cs-material-detail'));
             const preview = node('details');
-            preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${exerciseTypes[item.kind]}`), node('p', item.fragment));
+            preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${exerciseTypes[item.kind]}`));
+            if (!hasDetail) preview.append(node('p', item.fragment));
             if (item.answers.length) preview.append(node('strong', 'Правильные ответы'), append(node('ul'), ...item.answers.map(answer => node('li', answer))));
             if (item.audioPath) {
               const media = node(item.kind === 'video' ? 'video' : 'audio');
@@ -522,7 +526,7 @@ window.AdamCourseStudio = async function (ui) {
           card.append(field('Описание задания (необязательно)', b.text, value => { b.text = value; dirty(); }, { multiline: true, max: 20000 }));
           const material = materials.get(b.materialId);
           card.append(node('p', material?.title ?? (b.materialId ? 'Сведения об упражнении недоступны' : 'Выберите упражнение'), 'cs-block-body'),
-            material ? node('p', [window.AdamExerciseUx.dialects[material.dialect], material.author].filter(Boolean).join(' · '), 'cs-help') : null,
+            material ? node('p', [window.AdamExerciseUx.dialects[material.dialect], material.author, window.AdamExerciseUx.shortNumber(b.materialId)].filter(Boolean).join(' · '), 'cs-help') : null,
             actions(correctionTarget(b.id, action(b.materialId ? 'Заменить' : 'Выбрать упражнение',
               () => chooseMaterial(b.kind, item => mutate(() => { b.materialId = item.id; })))),
               material?.own ? action('Открыть оригинал', e => run(e.currentTarget, async () => {

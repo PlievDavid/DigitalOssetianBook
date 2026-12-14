@@ -7,9 +7,14 @@
     const sort = document.getElementById('editor-sort');
     const dialect = document.getElementById('editor-dialect-filter');
     const panels = ['drafts', 'published', 'archived'].map(group => document.getElementById(`editor-${group}`));
-    panels.forEach(panel => panel.querySelectorAll('.editor-item').forEach((item, index) => { item.dataset.originalOrder = index; }));
+    panels.forEach(panel => panel.querySelectorAll('.editor-item').forEach((item, index) => {
+      item.dataset.originalOrder = index;
+      const title = item.querySelector('h3');
+      item.dataset.search = window.AdamExerciseUx.normalize([title.textContent, title.dataset.materialId,
+        item.querySelector('.editor-task-details')?.textContent].join(' '));
+    }));
     const refresh = () => {
-      const query = search.value.trim().toLocaleLowerCase('ru');
+      const query = window.AdamExerciseUx.normalize(search.value).replace(/^[№#]\s*/, '');
       tabs.forEach(tab => { const selected = tab.dataset.editorTab === active; tab.classList.toggle('is-active', selected); tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; });
       panels.forEach(panel => {
         panel.hidden = panel.id !== `editor-${active}`;
@@ -25,7 +30,7 @@
         items.forEach(item => {
           item.hidden = (filter.value !== 'all' && item.dataset.kind !== filter.value)
             || (dialect?.value && item.dataset.dialect !== dialect.value)
-            || !item.querySelector('h3').textContent.toLocaleLowerCase('ru').includes(query);
+            || !item.dataset.search.includes(query);
           if (!item.hidden) visible++;
           panel.insertBefore(item, panel.querySelector('.editor-empty'));
         });
@@ -56,6 +61,39 @@
   const byId = new Map(words.map(word => [word.id, word]));
   const fixAe = text => text.replaceAll('æ', 'ӕ').replaceAll('Æ', 'Ӕ');
   const wordKey = text => fixAe(text.trim()).toLocaleLowerCase('ru').replace(/\u0301/g, '').normalize('NFC');
+
+  // Preview only. Never write to the author's input, even when changing the cast
+  // or reordering rows. The server computes the title again at save time.
+  const titleHint = document.getElementById('exercise-title-hint');
+  if (titleHint) {
+    const value = id => document.getElementById(id)?.value?.trim() ?? '';
+    const names = (id, firstColumn) => value(id).split(/\r?\n/).map(row =>
+      (firstColumn ? row.split('|', 1)[0] : row).trim()).filter(Boolean);
+    const list = (prefix, values) => values.length ? prefix + ': ' + values.slice(0, 3).join(', ') +
+      (values.length > 3 ? '…' : '') : '';
+    function suggestion() {
+      if (kind === 'grouping') return list('Группы', names('GroupingGroupsText'));
+      if (kind === 'matching') return list('Найдите пары', names('PairsText', true));
+      if (kind === 'picture') return value('picture-mode') === 'free'
+        ? 'Напишите слово по картинке' : 'Выберите слово по картинке';
+      if (kind === 'dialogue') {
+        const comic = value('DialogueFormat') === 'comic';
+        const cast = names('CharactersText', true);
+        if (comic) cast.push(...names('ComicPlayerText', true));
+        return list(comic ? 'Комикс' : 'Диалог', cast);
+      }
+      const marker = value('GrammarBlank'), parts = value('GrammarPrompt').split(marker);
+      return marker && parts.length === 2 && parts.some(Boolean) ? parts.join('…') : '';
+    }
+    function previewTitle() {
+      let text = fixAe(suggestion()).replace(/\s+/g, ' ').trim();
+      if (text.length > 80) text = text.slice(0, 79).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '…';
+      titleHint.textContent = text ? 'Если оставить пустым: «' + text + '»' : 'Можно оставить пустым. Подберём название по заданию.';
+    }
+    // Builders synchronously update the hidden question fields on these events.
+    for (const event of ['input', 'change', 'click']) formRoot.addEventListener(event, previewTitle);
+    document.addEventListener('DOMContentLoaded', previewTitle);
+  }
 
   const markRequired = () => {
     formRoot.querySelectorAll('label').forEach(label => {

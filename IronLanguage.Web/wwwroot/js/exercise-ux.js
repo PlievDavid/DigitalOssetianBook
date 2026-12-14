@@ -6,61 +6,96 @@
 
   const lastOpened = new WeakMap();
 
-  // The list element survives a refresh even though its cards and controls are rebuilt.
-  // Keep the choice per list and tab. A blocked storage API must not break “К списку”.
-  function filterDialects(list) {
+  // Dialect survives a new page in this tab. Search stays only on the current list,
+  // including a return from a player that re-fetches the cards.
+  const normalize = text => text.toLocaleLowerCase("ru").replaceAll("æ", "ӕ")
+    .replaceAll("\u0301", "").replace(/\s+/g, " ").trim();
+  function filterCatalog(list) {
     if (!list || list.querySelector(".exercise-dialect-filter")) return;
     const cards = [...list.querySelectorAll(".exercise-entry")];
+    if (!cards.length) return;
+    const index = cards.map(card => {
+      const id = card.querySelector(".exercise-card-open").dataset.exerciseId;
+      const fields = [...card.querySelectorAll(".exercise-entry-copy .eyebrow, .exercise-entry-copy h2, .exercise-card-detail, .exercise-card-meta, .exercise-dialect")];
+      return { card, id, text: normalize([...fields.map(x => x.textContent), id].join(" ")) };
+    });
     const present = new Set(cards.map(card => card.dataset.dialect));
     const key = "adam.exerciseDialect:" + location.pathname + ":" + list.id;
     let previous = list.dataset.selectedDialect;
     if (previous === undefined) {
       try { previous = sessionStorage.getItem(key); } catch { /* use only this page */ }
     }
-    if (present.size < 2 && !previous && list.dataset.selectedDialect === undefined) return;
+
+    // A public result selects a card, not a new attempt. An unrelated stored dialect
+    // should neither hide this exact card nor be overwritten by following its link.
+    const linked = list.dataset.search === undefined &&
+      /^#exercise-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(location.hash);
+    if (linked) list.dataset.linkedId = location.hash.slice("#exercise-".length).toLowerCase();
     const controls = document.createElement("div");
     controls.className = "exercise-dialect-filter";
-    const label = document.createElement("label");
-    label.append("Вариант осетинского");
+    const search = document.createElement("input");
+    search.type = "search";
+    search.value = linked ? shortNumber(list.dataset.linkedId) : list.dataset.search ?? "";
+    search.placeholder = "Название, автор или номер";
+    search.setAttribute("aria-label", "Поиск заданий");
     const select = document.createElement("select");
+    select.setAttribute("aria-label", "Вариант осетинского");
     for (const option of dialectOptions) {
       if (!option.value || present.has(option.value)) select.add(new Option(option.label, option.value));
     }
-    select.value = present.has(previous) ? previous : "";
+    select.hidden = present.size < 2;
+    select.value = !linked && !select.hidden && present.has(previous) ? previous : "";
+    if (linked) list.dataset.selectedDialect = "";
     const count = document.createElement("span");
     count.setAttribute("role", "status");
     const reset = document.createElement("button");
     reset.type = "button";
     reset.className = "exercise-dialect-reset";
     reset.textContent = "Сбросить";
-    reset.setAttribute("aria-label", "Сбросить фильтр варианта");
     reset.addEventListener("click", () => {
-      select.value = "";
+      const focus = search.value || select.hidden ? search : select;
+      delete list.dataset.linkedId;
+      delete list.dataset.selectedDialect;
+      search.value = select.value = "";
       refresh();
-      select.focus({ preventScroll: true });
+      focus.focus({ preventScroll: true });
     });
     function refresh() {
-      list.dataset.selectedDialect = select.value;
-      try {
-        if (select.value) sessionStorage.setItem(key, select.value);
-        else sessionStorage.removeItem(key);
-      } catch { /* the list itself also keeps the selection */ }
-      reset.hidden = !select.value;
+      list.dataset.search = search.value;
+      if (list.dataset.selectedDialect !== select.value) {
+        list.dataset.selectedDialect = select.value;
+        try {
+          if (select.value) sessionStorage.setItem(key, select.value);
+          else sessionStorage.removeItem(key);
+        } catch { /* the list itself also keeps the selection */ }
+      }
+      const query = normalize(search.value).replace(/^[№#]\s*/, "");
+      reset.hidden = !select.value && !search.value;
+      reset.setAttribute("aria-label", search.value ? "Сбросить поиск и фильтр" : "Сбросить фильтр варианта");
       let visible = 0;
-      for (const card of cards) {
-        card.hidden = Boolean(select.value && card.dataset.dialect !== select.value);
+      for (const { card, id, text } of index) {
+        const match = list.dataset.linkedId ? id === list.dataset.linkedId : text.includes(query);
+        card.hidden = Boolean(select.value && card.dataset.dialect !== select.value) || !match;
         if (!card.hidden) visible++;
       }
-      count.textContent = `Показано: ${visible} из ${cards.length}`;
+      count.textContent = visible ? `Найдено: ${visible} из ${cards.length}` : "Нет совпадений";
     }
+    search.addEventListener("input", () => {
+      delete list.dataset.linkedId;
+      refresh();
+    });
     select.addEventListener("change", refresh);
-    label.append(select);
     const results = document.createElement("div");
     results.className = "exercise-dialect-results";
     results.append(count, reset);
-    controls.append(label, results);
+    controls.append(search, select, results);
     list.prepend(controls);
     refresh();
+    if (linked) {
+      const target = list.querySelector(".exercise-entry:not([hidden]) .exercise-card-open") ?? search;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+    }
   }
 
   async function returnToList(list, load) {
@@ -75,7 +110,7 @@
     if (!previous || !list.isConnected || list.hidden || document.activeElement !== document.body) return;
     const visible = list.querySelectorAll(".exercise-entry:not([hidden]) .exercise-card-open");
     const target = [...visible].find(button => button.dataset.exerciseId === previous.id)
-      ?? list.querySelector(".exercise-dialect-filter select") ?? visible[0];
+      ?? list.querySelector(".exercise-dialect-filter input") ?? visible[0];
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
@@ -97,8 +132,10 @@
   function catalog(status, message, retry) {
     status.removeAttribute("aria-busy");
     status.replaceChildren();
+    const list = status.parentElement?.querySelector(":scope > .exercise-list");
     if (!message) {
-      filterDialects(status.parentElement?.querySelector(":scope > .exercise-list"));
+      if (list) list.hidden = false;
+      filterCatalog(list);
       return;
     }
     const action = document.createElement(retry ? "button" : "a");
@@ -115,6 +152,8 @@
     actions.className = "exercise-catalog-actions";
     actions.append(action);
     if (retry) {
+      // A failed refresh must not make stale assignments actionable again.
+      if (list?.querySelector(".exercise-entry")) list.hidden = true;
       status.append(message, actions);
       return;
     }
@@ -143,13 +182,17 @@
   function card(item, title, start, subtitle) {
     const entry = document.createElement("article");
     entry.className = "exercise-entry exercise-choice";
+    entry.id = "exercise-" + item.id;
     const copy = document.createElement("div");
     copy.className = "exercise-entry-copy";
+    const tags = document.createElement("div");
+    tags.className = "exercise-card-tags";
+    const describedBy = [];
     if (subtitle) {
       const eyebrow = document.createElement("span");
       eyebrow.className = "eyebrow";
       eyebrow.textContent = subtitle;
-      copy.append(eyebrow);
+      tags.append(eyebrow);
     }
     const heading = document.createElement("h2");
     const open = document.createElement("button");
@@ -199,14 +242,32 @@
       badge.className = "exercise-dialect";
       badge.id = "exercise-dialect-" + item.id;
       badge.textContent = dialects[item.dialect];
-      open.setAttribute("aria-describedby", badge.id);
-      copy.append(badge);
+      describedBy.push(badge.id);
+      tags.append(badge);
     }
-    copy.append(heading, meta);
+    const number = document.createElement("span");
+    number.className = "exercise-number";
+    number.id = "exercise-number-" + item.id;
+    number.textContent = shortNumber(item.id);
+    tags.append(number);
+    copy.append(tags, heading);
+    if (item.detail && item.detail !== title) {
+      const detail = document.createElement("p");
+      detail.id = "exercise-detail-" + item.id;
+      detail.className = "exercise-card-detail";
+      detail.textContent = item.detail;
+      copy.append(detail);
+      describedBy.push(detail.id);
+    }
+    copy.append(meta);
+    describedBy.push(number.id);
+    open.setAttribute("aria-describedby", describedBy.join(" "));
+    copyNumber.setAttribute("aria-describedby", number.id);
     copyControl.append(copyNumber, feedback);
     entry.append(copy, copyControl);
     return entry;
   }
 
-  window.AdamExerciseUx = { reveal, catalogLoading, catalog, card, returnToList, dialects, dialectOptions };
+  const shortNumber = id => "№ " + String(id).slice(0, 8).toUpperCase();
+  window.AdamExerciseUx = { normalize, shortNumber, reveal, catalogLoading, catalog, card, returnToList, dialects, dialectOptions };
 })();

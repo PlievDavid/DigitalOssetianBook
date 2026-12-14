@@ -17,7 +17,8 @@ public sealed class GrammarApiController(ICatalogRepository catalog, GrammarServ
         return Ok(items.Select(x =>
         {
             var credit = credits.GetValueOrDefault(("grammar", x.Id));
-            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect };
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect,
+                ExerciseHeading.Read("grammar", x.ScriptJson).Detail };
         }));
     }
 

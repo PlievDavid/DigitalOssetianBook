@@ -5,6 +5,7 @@ using Microsoft.Extensions.FileProviders;
 
 sealed class MemoryCatalog : ICatalogRepository
 {
+    public Task<CatalogResults> FindExercises(string query, string? dialect, int page, CancellationToken ct) => throw new NotSupportedException();
     public Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default) => throw new NotSupportedException();
     public Task<Dictionary<(string Kind, Guid Id), ExerciseAttribution>> ExerciseAttributions(Guid[] ids, CancellationToken ct = default) =>
         Task.FromResult(new Dictionary<(string Kind, Guid Id), ExerciseAttribution>());

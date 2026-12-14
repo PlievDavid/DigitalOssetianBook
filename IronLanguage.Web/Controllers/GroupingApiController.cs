@@ -17,7 +17,8 @@ public sealed class GroupingApiController(ICatalogRepository catalog, GroupingSe
         return Ok(items.Select(x =>
         {
             var credit = credits.GetValueOrDefault(("grouping", x.Id));
-            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect };
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect,
+                ExerciseHeading.Read("grouping", x.ScriptJson).Detail };
         }));
     }
 

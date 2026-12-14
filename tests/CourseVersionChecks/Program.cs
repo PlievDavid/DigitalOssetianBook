@@ -18,6 +18,20 @@ foreach (var code in new[] { "", "Iron", "Dval", "Kudar" })
     Check(dialogue.Material?.Dialect == code, "Диалог потерял вариант осетинского: " + code);
 }
 Check(!ExerciseDialects.Valid("unknown"), "Неизвестный вариант разрешён");
+Check(ExerciseHeading.Read("matching", """{"pairs":[{"left":"Семья","right":"Ключ"}],"distractors":["Подсказка"]}""")
+    .Detail == "Найдите пары: Семья", "Парное задание раскрыло соответствие");
+Check(ExerciseHeading.Read("grouping", """{"groups":["Семья","Школа"],"words":[{"text":"Ответ","group":0}]}""")
+    .Detail == "Группы: Семья, Школа", "Карточка группы включает слова с ответами");
+Check(ExerciseHeading.Read("picture", """{"mode":"free","word":"Секрет","caption":"Ответ"}""").Detail ==
+    "Напишите слово по картинке", "Карточка раскрыла подпись к картинке");
+Check(ExerciseHeading.Read("dialogue", """{"characters":[{"name":"Алан"}],"player":{"name":"Мадина"},"turns":[{"answer":"Ответ"}]}""") is
+    { Detail: "Комикс: Алан, Мадина", Comic: true }, "Карточка диалога раскрыла ответ или потеряла вид");
+Check(ExerciseHeading.Read("grammar", """{"prompt":"Ӕз ___ иронау.","blank":"___","correct":"дзурын"}""").Detail ==
+    "Ӕз … иронау.", "В задании на форму нет пропуска");
+Check(ExerciseHeading.Grammar("Не выдавать полное предложение", "___") == "Вставьте пропущенную форму" &&
+    ExerciseHeading.Read("matching", "{").Detail == null, "Повреждённая карточка раскрыла условие");
+Check(ExerciseHeading.Grouping([new string('ӕ', 100), "Школа"]) is { Length: 80 } compactTitle && compactTitle.EndsWith('…'),
+    "Автоматическое название выходит за границу");
 var draft = new CourseDraft("Проверка Ӕ/ӕ", "Описание", [new(Guid.NewGuid(), "Модуль", [new(Guid.NewGuid(), "Урок", [new(Guid.NewGuid(), "theory", "Теория", "Текст")])])]);
 CourseAuthoringService.Validate(draft, true);
 var describedExercise = new CourseDraftBlock(Guid.NewGuid(), "audio", "Авторское название", "Описание Ӕ")
@@ -287,25 +301,36 @@ try
     Check((await Task.WhenAll(PublishAgain(), PublishAgain())).All(id => id == second.Id), "Гонка создала лишнюю публикацию");
     var catalog = new EfCatalogRepository(db);
     var startingCount = (await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio");
-    var publicExercise = new Exercise { Kind = "audio", RussianPrompt = "Проверка счётчика" };
+    var publicExercise = new Exercise { Kind = "audio", RussianPrompt = "Проверка счётчика",
+        Transcript = "скрытая расшифровка", OssetianAnswer = "тайный ответ" };
+    async Task<bool> ListedAudio() => (await catalog.FindExercises(publicExercise.Id.ToString(), "", 1, ct)).Items.Any();
     db.Exercises.Add(publicExercise);
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Черновик попал в счётчик");
+    Check(!await ListedAudio(), "Черновик попал в поиск");
     publicExercise.Published = true;
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount + 1, "Публикация не попала в счётчик");
+    Check(await ListedAudio(), "Публикация не попала в поиск");
+    Check((await catalog.FindExercises("скрытая расшифровка", null, 1, ct)).Items.Length == 0 &&
+        (await catalog.FindExercises("тайный ответ", null, 1, ct)).Items.Length == 0, "Поиск раскрыл расшифровку или ответ");
+    Check((await catalog.FindExercises("ПРОВЕРКА СЧЁТЧИКА", "none", 1, ct)).Items is [{ Dialect: null }] &&
+        (await catalog.FindExercises("Проверка счётчика", "Iron", 1, ct)).Items.Length == 0, "Изначально неизвестный диалект присвоен старой записи");
     var exerciseAccess = new CourseMaterialAccess { Kind = "audio", MaterialId = publicExercise.Id, OwnerId = owner.Id, InCatalog = false };
     db.CourseMaterialAccesses.Add(exerciseAccess);
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Скрытый материал попал в счётчик");
+    Check(!await ListedAudio(), "Скрытый материал попал в поиск");
     exerciseAccess.InCatalog = true;
     exerciseAccess.Blocked = true;
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Заблокированный материал попал в счётчик");
+    Check(!await ListedAudio(), "Заблокированный материал попал в поиск");
     exerciseAccess.Blocked = false;
     publicExercise.Archived = true;
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Архивный материал попал в счётчик");
+    Check(!await ListedAudio(), "Архивный материал попал в поиск");
     var progress = new EfProgressRepository(db);
     using var guests = new GuestLearningStore();
     var learning = new LearningService(catalog, progress, guests);
@@ -794,7 +819,7 @@ try
         })
         {
             object material = kind == "listening"
-                ? new ListeningMaterial(title, ["А", "Ӕ"], 1, "", "", "/media/" + Path.GetFileName(publicRecording))
+                ? new ListeningMaterial(title, ["А", "Ӕ"], 1, "Скрытая расшифровка", "", "/media/" + Path.GetFileName(publicRecording))
                 : dialogueTemplate with { Title = title, Dialect = code };
             var id = await materialEditor.Create(kind, JsonSerializer.Serialize(material, CourseAuthoringService.JsonOptions), ct, owner.Id, code);
             Check(await materialEditor.PublishDraft(kind, id, owner.Id, ct), "Не опубликовано задание для проверки фильтра: " + kind);

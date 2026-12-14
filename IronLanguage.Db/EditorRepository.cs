@@ -29,7 +29,8 @@ public sealed record DialogueMaterial(string Title, string Dialect, int Level, D
     public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds);
 public sealed record GroupingWord(string Text, int Group);
 public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds);
-public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived, DateTimeOffset? PublishedAt = null, string? Dialect = null, string? PendingDialect = null);
+public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived, DateTimeOffset? PublishedAt = null, string? Dialect = null, string? PendingDialect = null,
+    string? Detail = null, ExerciseHeading? PendingHeading = null);
 public sealed record EditorMaterial(string Kind, Guid Id, bool Published, int Version, string PayloadJson);
 public enum ArchiveDeletionResult { Deleted, Unavailable, InUse, Forbidden }
 
@@ -71,22 +72,29 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         var dialects = (await db.CourseMaterialAccesses.AsNoTracking().Where(x => x.Dialect != null)
             .Select(x => new { x.Kind, x.MaterialId, x.Dialect }).ToListAsync(ct))
             .ToDictionary(x => (x.Kind, x.MaterialId), x => x.Dialect);
-        var draftDialects = pending.ToDictionary(x => x.Id, ExerciseDialects.ForRevision);
+        var drafts = pending.ToDictionary(x => x.Id);
+        var pendingByItem = pending.ToLookup(x => (x.Kind, x.ContentId));
         var publishedByVersion = publicationDates.ToLookup(x => (x.Kind, x.ContentId, x.Version));
-        Guid? Pending(string kind, Guid id) => pending.FirstOrDefault(x => x.Kind == kind && x.ContentId == id)?.Id;
+        Guid? Pending(string kind, Guid id) => pendingByItem[(kind, id)].FirstOrDefault()?.Id;
         return words.Select(x => new EditorItem("word", x.Id, x.Ossetian, x.Published, x.Version, Pending("word", x.Id), x.Archived))
             .Concat(exercises.Select(x => new EditorItem(x.Kind, x.Id, x.RussianPrompt, x.Published, x.Version, Pending(x.Kind, x.Id), x.Archived)))
             .Concat(books.Select(x => new EditorItem("book", x.Id, x.Title, x.Published, x.Version, Pending("book", x.Id), x.Archived)))
-            .Concat(dialogues.Select(x => new EditorItem("dialogue", x.Id, x.Title, x.Published, x.Version, Pending("dialogue", x.Id), x.Archived, Dialect: x.Dialect)))
-            .Concat(matchings.Select(x => new EditorItem("matching", x.Id, x.Title, x.Published, x.Version, Pending("matching", x.Id), x.Archived)))
-            .Concat(pictures.Select(x => new EditorItem("picture", x.Id, x.Title, x.Published, x.Version, Pending("picture", x.Id), x.Archived)))
-            .Concat(grammars.Select(x => new EditorItem("grammar", x.Id, x.Title, x.Published, x.Version, Pending("grammar", x.Id), x.Archived)))
-            .Concat(groupings.Select(x => new EditorItem("grouping", x.Id, x.Title, x.Published, x.Version, Pending("grouping", x.Id), x.Archived)))
+            .Concat(dialogues.Select(x => new EditorItem("dialogue", x.Id, x.Title, x.Published, x.Version, Pending("dialogue", x.Id), x.Archived, Dialect: x.Dialect,
+                Detail: ExerciseHeading.Read("dialogue", x.ScriptJson).Detail)))
+            .Concat(matchings.Select(x => new EditorItem("matching", x.Id, x.Title, x.Published, x.Version, Pending("matching", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("matching", x.ScriptJson).Detail)))
+            .Concat(pictures.Select(x => new EditorItem("picture", x.Id, x.Title, x.Published, x.Version, Pending("picture", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("picture", x.ScriptJson).Detail)))
+            .Concat(grammars.Select(x => new EditorItem("grammar", x.Id, x.Title, x.Published, x.Version, Pending("grammar", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("grammar", x.ScriptJson).Detail)))
+            .Concat(groupings.Select(x => new EditorItem("grouping", x.Id, x.Title, x.Published, x.Version, Pending("grouping", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("grouping", x.ScriptJson).Detail)))
             .Select(item => item with
             {
                 PublishedAt = publishedByVersion[(item.Kind, item.Id, item.Version)].Max(x => x.PublishedAt),
                 Dialect = item.Dialect ?? dialects.GetValueOrDefault((item.Kind, item.Id)),
-                PendingDialect = item.PendingRevisionId is Guid revision ? draftDialects[revision] : null
+                PendingDialect = item.PendingRevisionId is Guid revision ? ExerciseDialects.ForRevision(drafts[revision]) : null,
+                PendingHeading = item.PendingRevisionId is Guid draft ? ExerciseHeading.Read(item.Kind, drafts[draft].PayloadJson) : null
             })
             .OrderBy(x => x.Title).ToList();
     }
