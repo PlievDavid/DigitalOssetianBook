@@ -43,6 +43,8 @@ public interface ICourseRepository
     Task<Guid?> Owner(Guid id, CancellationToken ct);
     Task<Guid[]> OwnedIds(Guid owner, Guid[] ids, CancellationToken ct);
     Task<Course?> Save(Guid id, Guid owner, long stamp, string draft, CancellationToken ct);
+    Task<bool> SavePhraseBatch(Guid id, Guid owner, long stamp, string draft,
+        IReadOnlyList<(Guid Id, ExerciseMaterial Phrase)> materials, CancellationToken ct);
     Task<bool?> Delete(Guid id, Guid owner, long stamp, CancellationToken ct);
     Task<CourseVersion?> Publish(Guid id, Guid owner, long stamp, string snapshot, CancellationToken ct);
     Task<CourseEnrollment?> Enroll(Guid id, Guid user, CancellationToken ct);
@@ -93,12 +95,29 @@ public sealed class EfCourseRepository(AdamDbContext db) : ICourseRepository
         db.CourseVersions.AsNoTracking().Where(v => v.CourseId == id && db.Courses.Any(c => c.Id == id && c.OwnerId == owner))
             .OrderByDescending(v => v.Number).ToArrayAsync(ct);
 
+    private static Task<int> UpdateDraft(IQueryable<Course> current, string draft, CancellationToken ct) =>
+        current.ExecuteUpdateAsync(s => s.SetProperty(x => x.DraftJson, draft)
+            .SetProperty(x => x.DraftStamp, x => x.DraftStamp + 1), ct);
+
     public async Task<Course?> Save(Guid id, Guid owner, long stamp, string draft, CancellationToken ct)
     {
-        var changed = await db.Courses.Where(x => x.Id == id && x.OwnerId == owner && x.DraftStamp == stamp)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.DraftJson, draft)
-                .SetProperty(x => x.DraftStamp, x => x.DraftStamp + 1), ct);
-        return changed == 1 ? await Owned(id, owner, ct) : null;
+        var current = db.Courses.Where(x => x.Id == id && x.OwnerId == owner && x.DraftStamp == stamp);
+        return await UpdateDraft(current, draft, ct) == 1 ? await Owned(id, owner, ct) : null;
+    }
+
+    public async Task<bool> SavePhraseBatch(Guid id, Guid owner, long stamp, string draft,
+        IReadOnlyList<(Guid Id, ExerciseMaterial Phrase)> materials, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Сначала проверяем версию и блокируем строку курса. Повторный запрос не создаст лишних материалов.
+        var current = db.Courses.Where(x => x.Id == id && x.OwnerId == owner && x.DraftStamp == stamp
+            && !x.Archived && x.BlockReason == null);
+        if (await UpdateDraft(current, draft, ct) != 1) return false;
+        foreach (var material in materials)
+            EfEditorRepository.AddCoursePhrase(db, owner, material.Id, material.Phrase);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     public async Task<CourseVersion?> Publish(Guid id, Guid owner, long stamp, string snapshot, CancellationToken ct)

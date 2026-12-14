@@ -64,6 +64,30 @@ public sealed class CoursesAuthoringApiController(ICourseRepository courses, Cou
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    public sealed record PhraseBatchInput(long? Stamp, string? Text, bool Confirm = false);
+
+    [HttpPost("{id:guid}/lessons/{lesson:guid}/phrase-batch")]
+    public async Task<IActionResult> PhraseBatch(Guid id, Guid lesson, PhraseBatchInput input, CancellationToken ct)
+    {
+        var owner = User.UserId()!.Value;
+        if (await courses.Owned(id, owner, ct) is not { Archived: false, BlockReason: null } course)
+            return NotFound(new { error = "Курс недоступен для редактирования." });
+        var conflict = new { error = "Черновик изменился. Скопируйте список фраз и обновите страницу." };
+        if (course.DraftStamp != input.Stamp) return Conflict(conflict);
+        try
+        {
+            var batch = CoursePhraseBatch.Prepare(course, lesson, input.Text);
+            if (!input.Confirm)
+                return Ok(batch.Materials.Select(m => new { m.Phrase.OssetianAnswer, m.Phrase.RussianPrompt }));
+
+            var draft = System.Text.Json.JsonSerializer.Serialize(batch.Draft, CourseAuthoringService.JsonOptions);
+            if (!await courses.SavePhraseBatch(id, owner, course.DraftStamp, draft, batch.Materials, ct))
+                return Conflict(conflict);
+            return Ok(new { draftStamp = course.DraftStamp + 1, batch.Blocks });
+        }
+        catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
+    }
+
     public sealed record PublishInput(long Stamp, bool Reviewed);
     [HttpGet("{id:guid}/publication-issues")]
     public async Task<IActionResult> PublicationIssues(Guid id, CancellationToken ct)

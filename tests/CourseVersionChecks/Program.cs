@@ -115,6 +115,31 @@ foreach (var invalidBlock in new[] { block with { Kind = "unknown" }, block with
     Check(rejected, "Неполный или неподдерживаемый блок опубликован");
 }
 CourseAuthoringService.Validate(draft with { Modules = [] }, false);
+const string phraseLines = "  Æз\u00a0дзурын   иронау | Я говорю по-осетински \r\n\r\nӔз цæуын\tЯ иду";
+var parsedPhrases = CoursePhraseBatch.Parse(phraseLines);
+Check(parsedPhrases.Length == 2 && parsedPhrases[0].Tokens.SequenceEqual(["Ӕз", "дзурын", "иронау"]) &&
+    parsedPhrases[0].OssetianAnswer == "Ӕз дзурын иронау" && parsedPhrases[1].OssetianAnswer == "Ӕз цӕуын" &&
+    parsedPhrases[1].RussianPrompt == "Я иду", "Пакет изменил порядок, регистр, Ӕ/ӕ или состав ответа");
+foreach (var invalid in new[] { "", "Ӕз | Я", "Ӕз цӕуын | ", "Ӕз цӕуын | Я иду | лишнее",
+    "Ӕз цӕуын\tЯ иду\tлишнее", "Ӕз цӕуын | Я\0иду", $"Ӕз цӕуын | {new string('я', 151)}",
+    $"Ӕз {new string('а', 81)} | Я иду", string.Join(' ', Enumerable.Repeat("Ӕз", 31)) + " | Я",
+    string.Join('\n', Enumerable.Repeat("Ӕз цӕуын | Я иду", 31)) })
+{
+    var rejected = false;
+    try { CoursePhraseBatch.Parse(invalid); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Некорректный список принят");
+}
+try { CoursePhraseBatch.Parse(phraseLines + "\nошибка\nвторая"); Check(false, "Список принят частично"); }
+catch (ArgumentException e) { Check(e.Message.Contains("Строка 4") && e.Message.Contains("Строка 5"), "Нет номеров ошибочных строк"); }
+foreach (var target in new[] { lesson with { Id = Guid.NewGuid() }, lesson with { LibraryVersionId = Guid.NewGuid() },
+    lesson with { Blocks = Enumerable.Range(0, 99).Select(_ => block with { Id = Guid.NewGuid() }).ToArray() } })
+{
+    var data = draft with { Modules = [module with { Lessons = [target] }] };
+    var rejected = false;
+    try { CoursePhraseBatch.Prepare(new Course { DraftJson = JsonSerializer.Serialize(data) }, lesson.Id, phraseLines); }
+    catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Список можно отправить в отсутствующий, связанный или переполненный урок");
+}
 var modelOptions = new DbContextOptionsBuilder<AdamDbContext>().UseNpgsql("Host=localhost;Database=model_check").Options;
 using (var modelDb = new AdamDbContext(modelOptions))
 {
@@ -766,6 +791,52 @@ try
         Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
             "Новое слово должно храниться в авторском регистре");
     }
+    var batchCourse = await practiceAuthor.Create(owner.Id, draft, ct);
+    var initialVersion = await practiceAuthor.Publish(batchCourse.Id, owner.Id, 0, true, ct);
+    var batch = CoursePhraseBatch.Prepare(batchCourse, lesson.Id, phraseLines);
+    var exerciseCount = await db.Exercises.CountAsync(ct);
+    async Task<bool> WriteBatch(Guid user, CoursePhraseBatch plan)
+    {
+        await using var separate = new AdamDbContext(options);
+        return await new EfCourseRepository(separate).SavePhraseBatch(batchCourse.Id, user, 0,
+            JsonSerializer.Serialize(plan.Draft, CourseAuthoringService.JsonOptions), plan.Materials, ct);
+    }
+    Check(!await WriteBatch(other.Id, batch), "Другой автор добавил задания в чужой курс");
+    // Принудительный сбой вставки после изменения черновика должен откатить всю транзакцию.
+    var broken = CoursePhraseBatch.Prepare(batchCourse, lesson.Id, phraseLines);
+    broken.Materials[1].Id = audioExercise.Id;
+    try { await WriteBatch(owner.Id, broken); Check(false, "Дубликат ID не вызвал ошибку при записи"); }
+    catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { }
+    var unchanged = await repo.Owned(batchCourse.Id, owner.Id, ct);
+    Check(unchanged?.DraftStamp == 0 && unchanged.DraftJson == batchCourse.DraftJson &&
+        await db.Exercises.CountAsync(ct) == exerciseCount, "После сбоя остался частично сохранённый пакет");
+
+    var concurrentBatch = CoursePhraseBatch.Prepare(batchCourse, lesson.Id, phraseLines);
+    var writes = await Task.WhenAll(WriteBatch(owner.Id, batch), WriteBatch(owner.Id, concurrentBatch));
+    Check(writes.Count(success => success) == 1 && await db.Exercises.CountAsync(ct) == exerciseCount + 2,
+        "Два одновременных подтверждения создали дубликаты");
+    var savedBatch = (await repo.Owned(batchCourse.Id, owner.Id, ct))!;
+    var batchBlocks = JsonSerializer.Deserialize<CourseDraft>(savedBatch.DraftJson, CourseAuthoringService.JsonOptions)!
+        .Modules[0].Lessons[0].Blocks;
+    Check(savedBatch.DraftStamp == 1 && savedBatch.PublishedVersionId == initialVersion!.Id &&
+        batchBlocks.Length == 3 && batchBlocks[0].Id == block.Id && batchBlocks[1].MaterialId != batchBlocks[2].MaterialId,
+        "Массовое добавление изменило опубликованную версию, заменило исходный блок или объединило фразы");
+    foreach (var added in batchBlocks.Skip(1))
+    {
+        var materialId = added.MaterialId!.Value;
+        Check(added.Kind == "translation" && await materialAccess.Access(added.Kind, materialId, ct)
+            is { InCatalog: false, Shared: false } access && access.OwnerId == owner.Id &&
+            await materialAccess.Exercise(other.Id, added.Kind, materialId, ct) is null &&
+            await new EfCatalogRepository(db).Exercise(materialId, ct: ct) is null,
+            "Упражнение из списка доступно посторонним");
+        Check((await materialEditor.History(added.Kind, materialId, ct)) is [{ Version: 1, Published: true }],
+            "Упражнение из списка не получило первую редакцию");
+    }
+    var batchVersion = (await practiceAuthor.Publish(batchCourse.Id, owner.Id, savedBatch.DraftStamp, true, ct))!;
+    Check(CourseLearningService.Read(batchVersion).Modules[0].Lessons[0].Blocks.Skip(1)
+        .Select(b => b.PublishedExercise?.OssetianAnswer).SequenceEqual(parsedPhrases.Select(p => p.OssetianAnswer)),
+        "В опубликованном уроке изменились задания или их порядок");
+
     Console.WriteLine($"Проверок пройдено: {count}. Изолированная схема будет удалена.");
 }
 finally
