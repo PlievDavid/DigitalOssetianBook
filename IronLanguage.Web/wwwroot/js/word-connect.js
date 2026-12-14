@@ -190,6 +190,7 @@
       if (word.answer) return paint('Слово уже найдено');
       word.answer = match.answer;
       word.translation = match.translation;
+      level.hint = null;
       renderBoard(word);
       if (complete(level)) {
         paint('Нажмите на слово для перевода');

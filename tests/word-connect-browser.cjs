@@ -29,11 +29,13 @@ fs.mkdirSync(output, { recursive: true });
       await page.setViewportSize({ width, height });
       const layout = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
+        guest: document.querySelector('.wc-guest').getBoundingClientRect().bottom,
         controls: document.querySelector('#wc-controls').getBoundingClientRect().bottom,
         nav: document.querySelector('.mobile-bottom-nav').getBoundingClientRect().top
       }));
       assert(layout.width <= width, 'Horizontal overflow at ' + width);
       assert(layout.controls <= (layout.nav || height) + 1, 'Wheel covered at ' + width);
+      assert(layout.guest <= (layout.nav || height) + 1, 'Guest note covered at ' + width);
     };
     const points = async word => {
       const remaining = await page.locator('.wc-letter').evaluateAll(nodes => nodes.map(n => {
@@ -101,6 +103,18 @@ fs.mkdirSync(output, { recursive: true });
     await el('meaning').tap();
     assert.equal(await page.locator('.wc-definitions dd').textContent(), 'лист');
     await el('close').tap();
+
+    // Подсказка должна следовать за разгадкой, даже если страницу не обновляли.
+    const expectSheepHint = async () => {
+      await el('hint').tap();
+      await page.locator('#wc-hint:enabled').waitFor();
+      assert.equal(await el('note').textContent(), 'Ф · овца');
+      assert.deepEqual(await page.locator('.wc-hinted').allTextContents(), ['Ф']);
+    };
+    await expectSheepHint();
+    await capture('next-hint-390');
+    const login = page.getByRole('link', { name: 'Войдите до начала игры, чтобы прогресс сохранялся в аккаунте.' });
+    assert.equal(await login.getAttribute('href'), '/account/login?ReturnUrl=%2Fgames%2Fword-connect');
     await page.reload();
     await page.locator('button.wc-cell').first().waitFor();
     assert.equal(await el('progress').textContent(), 'Слова 1/2');
@@ -110,8 +124,12 @@ fs.mkdirSync(output, { recursive: true });
     await el('shuffle').tap();
     await page.getByText('Буквы перемешаны', { exact: true }).waitFor();
     assert.notEqual(await el('letters').textContent(), before);
+    await expectSheepHint();
     await tap('ФЫС');
     await el('finish').waitFor();
+    assert(await el('hint').isHidden());
+    assert.equal(await page.locator('.wc-hinted').count(), 0);
+    assert.equal(await el('result').textContent(), 'Уровень пройден!');
     assert.equal(await page.locator('button.wc-cell').count(), 5);
     await page.locator('button.wc-cell').filter({ hasText: 'Ы' }).tap();
     assert.deepEqual(await page.locator('.wc-definitions dd').allTextContents(), ['лист', 'овца']);
