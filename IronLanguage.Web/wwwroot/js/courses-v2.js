@@ -210,6 +210,7 @@
     }
     const create = button('Создать курс', e => run(e.currentTarget, async () => {
       const trigger = e.currentTarget;
+      const { withHelp } = await import('/js/course-field-help.js');
       await import('/js/course-rich-text.js');
       await window.AdamCourseRichText.load();
       const dialog = node('dialog', null, 'cv-dialog cv-create-dialog');
@@ -250,7 +251,7 @@
       });
       dialog.addEventListener('cancel', event => { if (submit.disabled) event.preventDefault(); });
       dialog.addEventListener('close', () => { dialog.remove(); trigger.focus(); });
-      form.append(titleField, outcomesEditor, error, actions(cancel, submit));
+      form.append(withHelp(titleField, 'course'), withHelp(outcomesEditor, 'outcomes'), error, actions(cancel, submit));
       dialog.append(title, form);
       document.body.append(dialog);
       dialog.showModal();

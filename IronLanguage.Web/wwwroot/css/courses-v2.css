@@ -15,6 +15,27 @@
 .cv-field { display:grid; gap:7px; font-size:14px; font-weight:600; min-width:0; margin:0 0 18px; }
 .cv-field input,.cv-field textarea,.cv-field select { font:400 16px/1.5 var(--theme-font); color:var(--theme-ink); border:1px solid var(--cv-line,var(--theme-border)); border-radius:10px; background:var(--theme-surface); width:100%; min-width:0; padding:11px 13px; box-sizing:border-box; }
 .cv-field textarea { resize:none; min-height:140px; }
+.cv-help-caption { display:flex; align-items:center; min-width:0; }
+.cv-help-group { display:inline-flex; flex:none; margin-block:-6px; }
+.cv-help-group .cv-help-button {
+    position:relative; display:grid; place-items:center;
+    width:34px; min-height:34px; padding:0; border:0; border-radius:50%;
+    font:600 13px/1 var(--theme-font); color:var(--theme-muted);
+    background:transparent; cursor:help;
+}
+.cv-help-button::before { content:""; position:absolute; width:18px; height:18px; border:1.5px solid currentColor; border-radius:50%; box-sizing:border-box; }
+.cv-help-button:is(:hover, :focus-visible), .cv-help-group:has(:popover-open) .cv-help-button { color:var(--theme-green); background:var(--theme-sage); }
+.cv-help-button:focus-visible { outline:2px solid var(--theme-focus); outline-offset:1px; }
+.cv-help-tip {
+    position:fixed; inset:auto; margin:0; padding:10px 13px;
+    box-sizing:border-box; width:max-content; max-width:min(20rem, calc(100vw - 24px));
+    max-height:calc(100dvh - 16px); overflow:auto;
+    color:white; background:var(--theme-green); border:0; border-radius:10px;
+    box-shadow:0 6px 20px #101b3420; font:400 14px/1.5 var(--theme-font); text-align:left;
+}
+@media (pointer:coarse) {
+    .cv-help-group .cv-help-button { width:44px; min-height:44px; }
+}
 .cv-tools .cv-field { margin:0; flex:1 1 230px; }
 .cv-tools .cv-field:has(select) { flex:0 1 210px; }
 .cv-blocked-status { color:var(--theme-error); overflow-wrap:anywhere; }
