@@ -15,6 +15,7 @@
   const composer = $("dialog-composer");
   const optionsBox = $("dialog-options");
   const input = $("dialog-input");
+  const defaultPlaceholder = input.placeholder;
   const sendButton = $("dialog-send");
   const skipButton = $("dialog-skip");
   const wordPopup = $("dialog-word-popup");
@@ -220,6 +221,7 @@
     actors.clear();
     play.classList.toggle("is-comic", Boolean(session.comicCast));
     cast.hidden = !session.comicCast;
+    input.placeholder = session.comicCast ? "Ваш ответ" : defaultPlaceholder;
     cast.replaceChildren();
     for (const actor of session.comicCast || []) {
       actors.set(actor.id, actor);
@@ -284,11 +286,12 @@
       const row = lineElement(line, isAnswer ? correct : null);
       if (!all) row.classList.add("dialog-line--new");
       feed.append(row);
+      // When restoring the full log, only replies after the last student line belong to this turn.
+      if (all && line.side === "student") firstReply = null;
       if (line.side === "npc") firstReply ??= row;
     });
     if (answerIndex < 0) pendingRow?.remove();
-    // A student line also records a skipped turn or a failed attempt.
-    if (!actors.size || (all && (answerIndex >= 0 || session.finished))) {
+    if (!actors.size || (all && session.finished)) {
       if (follow) feed.scrollTop = feed.scrollHeight;
       return;
     }
