@@ -16,6 +16,8 @@ public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environme
 
     public static bool ValidName(string? file) => file is not null && FileName().IsMatch(file);
     public static bool IsVideo(string file) => Path.GetExtension(file) is ".mp4" or ".webm";
+    public static bool IsPuzzleVideo(string? file) => file is not null && ValidName(file) && IsVideo(file);
+    public bool HasPuzzleVideo(Guid owner, string? file) => IsPuzzleVideo(file) && Exists(owner, file!);
     public static string ContentType(string file) => Path.GetExtension(file) switch
     {
         ".png" => "image/png", ".jpg" => "image/jpeg", ".webp" => "image/webp",

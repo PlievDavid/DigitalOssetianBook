@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace IronLanguage.Web.Controllers;
 
 [Authorize(Roles = "Editor"), Route("editor")]
-public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment, ICourseMaterialRepository materials) : Controller
+public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment, ICourseMaterialRepository materials, CourseTheoryMediaStore media) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -82,17 +82,19 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
             var access = await materials.Access(kind, id, ct);
             if (access?.OwnerId != User.UserId() && !(access?.OwnerId is null && User.IsInRole("Admin"))) return NotFound();
         }
-        if (kind is "audio" or "translation" or "listening" or "choice")
+        if (kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await catalog.Exercise(id, true, ct);
-            if (exercise is null || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
+            if (exercise is null || exercise.Kind != kind || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
+            if (kind == "video" && !media.HasPuzzleVideo(User.UserId()!.Value, exercise.AudioPath))
+                return BadRequest("Видео недоступно. Загрузите файл заново.");
             if (kind is "listening" or "choice")
             {
                 var options = JsonSerializer.Deserialize<string[]>(exercise.OptionsJson) ?? [];
                 if (!ListeningService.IsValidOptions(options, exercise.CorrectOption))
                     return BadRequest("Проверьте вопрос, варианты ответа и выбранный правильный ответ.");
             }
-            if (kind is "audio" or "translation")
+            if (kind is "audio" or "video" or "translation")
             {
                 var linkedIds = (JsonSerializer.Deserialize<Guid[]>(exercise.WordIdsJson) ?? []).Distinct().ToArray();
                 if ((await catalog.WordsByIds(linkedIds, ct)).Count != linkedIds.Length)

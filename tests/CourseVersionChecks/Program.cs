@@ -65,6 +65,10 @@ Check(Fingerprint(block) != Fingerprint(block with { RichText = formatting }),
 var photo = new CourseTheoryMedia(new string('a', 32) + ".png", "Подпись", "Описание");
 var otherPhoto = new CourseTheoryMedia(new string('b', 32) + ".jpg", Alt: "Второе изображение");
 var video = new CourseTheoryMedia(new string('c', 32) + ".mp4");
+Check(CourseTheoryMediaStore.IsPuzzleVideo(video.File) && CourseTheoryMediaStore.IsPuzzleVideo(new string('d', 32) + ".webm"),
+    "Видеопазл не принимает допустимое имя MP4 или WebM");
+Check(!CourseTheoryMediaStore.IsPuzzleVideo(photo.File) && !CourseTheoryMediaStore.IsPuzzleVideo("../" + video.File) &&
+    !CourseTheoryMediaStore.IsPuzzleVideo(null), "Видеопазл принимает картинку, внешний путь или пустое имя");
 CourseDraft WithTheory(CourseDraftBlock theory) => draft with { Modules = [module with {
     Lessons = [lesson with { Blocks = [theory] }]
 }] };
@@ -368,6 +372,14 @@ try
     Check(await runner.Retry(guestAudio.Id, audioBlock.Id, guestAttempt, null, guestOwner, ct), "Гостевая повторная попытка недоступна");
     Check((await runner.Answer(guestAudio.Id, audioBlock.Id, [2], null, guestOwner, ct))!.Correct && await runner.Advance(guestAudio.Id, audioBlock.Id, null, guestOwner, ct), "Гость не завершил повторную попытку");
     var materialEditor = new EfEditorRepository(db);
+    var clipFile = Guid.NewGuid().ToString("N") + ".webm";
+    var puzzle = new ExerciseMaterial("video", "Проверка", "Ӕ Б", ["Ӕ", "Б"], [], "", [], clipFile, [["В", "Г"], ["Д", "Е"]]);
+    var puzzleId = await materialEditor.Create("video", JsonSerializer.Serialize(puzzle, CourseAuthoringService.JsonOptions), ct, owner.Id);
+    var clipReferenced = false;
+    await foreach (var document in repo.MediaReferenceDocuments().WithCancellation(ct))
+        if (document.Contains(clipFile)) clipReferenced = true;
+    Check(clipReferenced, "Очистка хранилища не учитывает видео из черновика");
+    Check(await materialEditor.DeleteDraft("video", puzzleId, ct), "Черновик видеопазла не удаляется");
     var archivedBook = new Book { Title = "Проверка удаления из архива", Published = true, Archived = true,
         Chapters = [new BookChapter { Number = 1 }] };
     var protectedBook = new Book { Title = "Произведение с позицией чтения", Published = true, Archived = true };
@@ -748,7 +760,7 @@ try
         try
         {
             var fallback = System.Net.WebUtility.HtmlDecode(await http.GetStringAsync(url + "/exercises", ct));
-            Check(fallback.Split("Количество заданий недоступно").Length == 10 && fallback.Contains("href=\"/grouping\""),
+            Check(fallback.Split("Количество заданий недоступно").Length == 11 && fallback.Contains("href=\"/grouping\"") && fallback.Contains("href=\"/video-puzzles\""),
                 "Сбой подсчёта скрыл ссылки или показал ложные нули");
         }
         finally

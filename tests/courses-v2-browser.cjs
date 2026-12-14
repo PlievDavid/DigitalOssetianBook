@@ -1129,7 +1129,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('link', { name: 'Материалы упражнений', exact: true }).click();
     await page.waitForURL(url => url.pathname === '/editor');
     await page.getByRole('heading', { name: 'Что вы хотите добавить?' }).waitFor();
-    check(await page.locator('.editor-choices > a').count() === 11 &&
+    check(await page.locator('.editor-choices > a').count() === 12 &&
+      await page.locator('.editor-choices a[href="/editor/new/video"]').isVisible() &&
       await page.locator('.editor-choices a[href="/editor/new/grouping"]').isVisible(), 'При объединении потерялись типы материалов');
     await page.screenshot({ path: path.join(out, 'materials-wide.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1275,6 +1276,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.setViewportSize({ width: 1440, height: 1000 });
 
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
+    await require('./video-puzzle-browser.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
     const shared = await guest.newPage();
     shared.on('pageerror', error => errors.push(error.message));
     await shared.goto(base + '/courses/' + fixture.practiceCourseId);

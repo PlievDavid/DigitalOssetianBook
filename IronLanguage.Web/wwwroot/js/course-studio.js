@@ -9,7 +9,7 @@ window.AdamCourseStudio = async function (ui) {
   const id = location.pathname.split('/').pop();
   const course = await api(`/author/courses/${id}`);
   const materials = new Map((course.materials ?? []).map(material => [material.id, material]));
-  const exerciseTypes = { word: 'Слово', translation: 'Собери фразу', listening: 'Аудирование', choice: 'Выбор варианта ответа', audio: 'Аудиопазл',
+  const exerciseTypes = { word: 'Слово', translation: 'Собери фразу', listening: 'Аудирование', choice: 'Выбор варианта ответа', audio: 'Аудиопазл', video: 'Видеопазл',
     matching: 'Соотнесение', picture: 'Картинка и слово', grammar: 'Форма слова', grouping: 'Группировка слов', dialogue: 'Диалог' };
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   let tab = 'program', selectedLesson = new URLSearchParams(location.search).get('lesson') ?? draft.modules[0]?.lessons[0]?.id, selectedBlock = null, showProgram = false;
@@ -289,7 +289,18 @@ window.AdamCourseStudio = async function (ui) {
             const preview = node('details');
             preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${exerciseTypes[item.kind]}`), node('p', item.fragment));
             if (item.answers.length) preview.append(node('strong', 'Правильные ответы'), append(node('ul'), ...item.answers.map(answer => node('li', answer))));
-            if (item.audioPath) { const audio = node('audio'); audio.controls = true; audio.preload = 'none'; audio.src = item.audioPath; preview.append(audio); }
+            if (item.audioPath) {
+              const media = node(item.kind === 'video' ? 'video' : 'audio');
+              media.controls = true;
+              media.preload = 'none';
+              if (item.kind === 'video') {
+                media.playsInline = true;
+                media.className = 'puzzle-video';
+                media.setAttribute('aria-label', 'Видео к заданию');
+              }
+              media.src = item.audioPath;
+              preview.append(media);
+            }
             if (item.imagePath) { const img = node('img'); img.src = item.imagePath; img.alt = 'Изображение из упражнения'; preview.append(img); }
             entry.append(preview, action('Добавить', () => { materials.set(item.id, item); close(); select(item); }));
             list.append(entry);
