@@ -128,6 +128,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.locator('#progress-awards').waitFor();
     check(await page.locator('#progress-status').textContent() === '', 'Ошибка загрузки осталась после успешного повтора');
     console.log('Archive deletion, native chart tooltip and delayed results passed.');
+    await require('./editor-option-touch.cjs')({ browser, author, base, check });
     {
       await page.goto(base + '/editor/new/translation');
       for (const width of [320, 1264]) {
