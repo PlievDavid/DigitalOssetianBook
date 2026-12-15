@@ -58,6 +58,8 @@ builder.Services.AddScoped<GrammarService>();
 builder.Services.AddScoped<GroupingService>();
 builder.Services.AddScoped<DictionaryService>();
 builder.Services.AddScoped<IDictionarySourceRepository, EfDictionarySourceRepository>();
+builder.Services.AddSingleton<WordConnectCatalog>();
+builder.Services.AddScoped<WordConnectService>();
 builder.Services.AddSingleton<CrosswordCatalog>();
 builder.Services.AddScoped<CrosswordService>();
 builder.Services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();
