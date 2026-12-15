@@ -497,6 +497,29 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         finally { entry.Gate.Release(); }
     }
 
+    public async Task<CourseDiscussion?> Discussion(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct)
+    {
+        if (await Find(id, user, owner, ct) is not { } found) return null;
+        // Previews (including historical publications) also use the guest store but never take part.
+        if (found.Temporary && guests.Find<GuestCourseSession>(owner, id)?.Value.Preview != false) return null;
+        var viewer = found.Temporary ? null : user;
+        var session = found.Session;
+        if ((await repository.Version(session.CourseId, viewer, ct))?.Id != session.VersionId) return null;
+        var block = Lesson(found.Version, session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
+        if (block is null || await Blocked(block, ct)) return null;
+        return new(session.CourseId, session.VersionId, blockId, block.MaterialId, viewer);
+    }
+
+    public async Task<Guid?> ResumeDiscussion(Guid guestId, Guid blockId, Guid user, Guid owner, CancellationToken ct)
+    {
+        if (guests.Find<GuestCourseSession>(owner, guestId)?.Value is not { Preview: false } guest ||
+            await Discussion(guestId, blockId, null, owner, ct) is not { } target) return null;
+        // A guest session identifies only the destination. Start checks this account's prerequisites
+        // and reuses its own attempts, never the guest's answers or completed steps.
+        var session = await Start(target.CourseId, guest.Session.LessonId, user, owner, ct);
+        return session?.VersionId == target.VersionId ? session.Id : null;
+    }
+
     public async Task<bool> ViewBlock(Guid id, Guid blockId, Guid user, Guid owner, CancellationToken ct)
     {
         if (await Find(id, user, owner, ct) is not { Temporary: false } found) return false;

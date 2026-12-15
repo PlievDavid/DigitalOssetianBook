@@ -294,13 +294,10 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
                 access.Shared = true;
             }
         }
-        db.ContentRevisions.Add(FirstRevision(kind, id, editorId, material.PayloadJson));
+        db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = 1, BaseVersion = 0,
+            PayloadJson = material.PayloadJson, Published = true, EditorId = editorId, PublishedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct); return true;
     }
-
-    private static ContentRevision FirstRevision(string kind, Guid id, Guid editorId, string payload) =>
-        new() { Kind = kind, ContentId = id, Version = 1, BaseVersion = 0, PayloadJson = payload,
-            Published = true, EditorId = editorId, PublishedAt = DateTimeOffset.UtcNow };
 
     internal static void AddCoursePhrase(AdamDbContext db, Guid owner, Guid id, ExerciseMaterial phrase)
     {
@@ -309,7 +306,8 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         db.Exercises.Add(exercise);
         db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = exercise.Kind, MaterialId = id,
             OwnerId = owner, InCatalog = false, Shared = false });
-        db.ContentRevisions.Add(FirstRevision(exercise.Kind, id, owner, Capture(exercise)));
+        db.ContentRevisions.Add(new ContentRevision { Kind = exercise.Kind, ContentId = id, Version = 1, BaseVersion = 0,
+            PayloadJson = Capture(exercise), Published = true, EditorId = owner, PublishedAt = DateTimeOffset.UtcNow });
     }
 
     public Task<ContentRevision?> Revision(Guid id, CancellationToken ct = default) =>
