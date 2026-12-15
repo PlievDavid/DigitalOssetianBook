@@ -265,7 +265,7 @@
     const selectedEl = document.getElementById('selected-words'), hidden = document.getElementById('WordIdsCsv');
     const selected = new Set((hidden.value || '').split(',').filter(Boolean));
     const autoLink = document.getElementById('AutoLinkWords');
-    const phrase = autoLink && document.getElementById(kind === 'audio' ? 'TokensText' : 'OssetianAnswer');
+    const phrase = autoLink && document.getElementById(kind === 'audio' || kind === 'video' ? 'TokensText' : 'OssetianAnswer');
     const render = () => {
       const effective = new Set(selected);
       if (autoLink?.checked) {
@@ -305,7 +305,7 @@
     render();
   }
 
-  if (kind === 'audio') {
+  if (kind === 'audio' || kind === 'video') {
     const tokensArea = document.getElementById('TokensText');
     const hidden = document.getElementById('DistractorsText');
     const container = document.getElementById('editor-steps');

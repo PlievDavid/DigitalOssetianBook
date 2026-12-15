@@ -1,0 +1,57 @@
+@{
+    ViewData["Title"] = "Оформление";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var palettes = new[] { ("green", "Зелёная"), ("blue", "Синяя"), ("terracotta", "Терракотовая") };
+}
+<section class="appearance-page" aria-labelledby="appearance-title">
+    <a class="back-link" href="@(signedIn ? "/profile" : "/account/login")">← @(signedIn ? "К профилю" : "К входу")</a>
+    <h1 id="appearance-title">Оформление</h1>
+    <form id="appearance-settings" autocomplete="off">
+        <fieldset>
+            <legend>Режим</legend>
+            <div class="appearance-modes">
+                @foreach (var (value, label) in new[] { ("light", "Светлый"), ("dark", "Тёмный") })
+                {
+                    <label>
+                        <input type="radio" name="mode" value="@value" />
+                        <span class="appearance-option">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                @if (value == "light")
+                                {
+                                    <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
+                                }
+                                else
+                                {
+                                    <path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z" />
+                                }
+                            </svg>
+                            @label
+                        </span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>Палитра</legend>
+            <div class="appearance-palettes">
+                @foreach (var (value, label) in palettes)
+                {
+                    <label>
+                        <input type="radio" name="palette" value="@value" />
+                        <span class="appearance-option">
+                            <svg data-swatch="@value" width="72" height="40" viewBox="0 0 72 40" aria-hidden="true">
+                                <rect width="72" height="40" fill="var(--md-sys-color-primary-container)" />
+                                <circle cx="52" cy="12" r="6" fill="var(--md-sys-color-tertiary)" />
+                                <path d="M0 34 26 12 43 26 61 17 72 25V40H0Z" fill="var(--md-sys-color-secondary)" />
+                                <path d="M0 25 12 20 33 28 52 24 72 32V40H0Z" fill="var(--md-sys-color-primary)" />
+                            </svg>
+                            @label
+                        </span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <p id="appearance-status" role="status">Настройки сохраняются в этом браузере.</p>
+    </form>
+    <noscript>Чтобы выбрать оформление, включите JavaScript.</noscript>
+</section>

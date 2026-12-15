@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace IronLanguage.Web.Controllers;
 
-public sealed record ReviewStartInput(string Mode);
+public sealed record ReviewStartInput(string Mode, bool ProtectCurrent = false, Guid? ExpectedSessionId = null);
 public sealed record ReviewSettingsInput(bool DirectInput);
 public sealed record TopicSaveInput(Guid[] SenseIds);
 public sealed record TopicRatingInput(bool? Known);
@@ -92,7 +92,8 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
     [HttpPost("sessions")]
     public async Task<IActionResult> Start(ReviewStartInput input, CancellationToken ct)
     {
-        try { return Ok(await service.Start(Owner, input.Mode, ct)); }
+        try { return Ok(await service.Start(Owner, input.Mode, ct, input.ProtectCurrent, input.ExpectedSessionId)); }
+        catch (ReviewSessionChangedException error) { return Conflict(new { error = error.Message }); }
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 

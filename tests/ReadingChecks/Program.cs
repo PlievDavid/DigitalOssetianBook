@@ -189,6 +189,9 @@ if (args.Contains("--database"))
     Check(restored.Chapters[0].Translation == sample.Chapters[0].Translation && restored.Chapters[1].Translation == "",
         "Сохранение изменило необязательные переводы глав.");
     var temporaryBook = await db.Books.Include(book => book.Chapters).SingleAsync(book => book.Id == temporaryId);
+    var shelf = new EfReadingLibraryRepository(db);
+    Check(!await shelf.Opened(editorId, temporaryId, temporaryChapterId, default)
+        && !(await shelf.Shelf(editorId, default)).Any(b => b.Id == temporaryId), "Черновик попал в историю чтения.");
     temporaryBook.Published = true;
     await db.SaveChangesAsync();
     var api = new LearningApiController(new EfCatalogRepository(db), null!, null!, new DictionaryService(db), null!)
@@ -199,6 +202,21 @@ if (args.Contains("--database"))
         return JsonSerializer.SerializeToElement(response!.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
     var guestResponse = await BookResponse();
+    var guestShelf = (await shelf.Shelf(null, default)).Single(b => b.Id == temporaryId);
+    Check(guestShelf.ChapterIds.SequenceEqual(new[] { temporaryChapterId, untranslatedChapter.Id })
+        && guestShelf.TranslationCount == 0 && guestShelf.Recent is null, "Гость получил черновой перевод или чужую историю.");
+    Check(!await shelf.Opened(editorId, temporaryId, sample.Chapters[0].Id, default), "Сохранена глава от другой книги.");
+    Check(await shelf.Opened(editorId, temporaryId, temporaryChapterId, default)
+        && (await shelf.Shelf(editorId, default)).Single(b => b.Id == temporaryId).Recent?.ChapterId == temporaryChapterId,
+        "Первое открытие без словарной подсказки не попало в недавние.");
+    var readingProgress = new EfProgressRepository(db);
+    await readingProgress.SaveReadingPosition(editorId, temporaryId, untranslatedChapter.Id, 1);
+    Check(await shelf.Opened(editorId, temporaryId, temporaryChapterId, default)
+        && (await readingProgress.ReadingPosition(editorId, temporaryId)) is { TokenIndex: 1 } bookmark
+        && bookmark.ChapterId == untranslatedChapter.Id, "Запоздалое открытие сбросило главу или закладку.");
+    foreach (var reader in new Guid?[] { null, Guid.NewGuid() })
+        Check((await shelf.Shelf(reader, default)).Single(b => b.Id == temporaryId).Recent is null,
+            "Открытия другого читателя попали в каталог.");
     Check(guestResponse.GetProperty("chapters").EnumerateArray().All(chapter => chapter.GetProperty("translation").GetString() == ""),
         "Гость получил непроверенный перевод главы.");
     api.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Editor")], "test"));
@@ -218,6 +236,14 @@ if (args.Contains("--database"))
     await db.SaveChangesAsync();
     api.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
     var reviewedResponse = await BookResponse();
+    Check((await shelf.Shelf(editorId, default)).Single(b => b.Id == temporaryId).TranslationCount == 1,
+        "Перевод части книги ошибочно распространён на все главы.");
+    temporaryBook.Archived = true;
+    await db.SaveChangesAsync();
+    Check(!await shelf.Opened(editorId, temporaryId, temporaryChapterId, default)
+        && !(await shelf.Shelf(editorId, default)).Any(b => b.Id == temporaryId), "Архивная книга осталась в недавних.");
+    temporaryBook.Archived = false;
+    await db.SaveChangesAsync();
     Check(reviewedResponse.GetProperty("chapters")[0].GetProperty("translation").GetString() == sample.Chapters[0].Translation
         && reviewedResponse.GetProperty("chapters")[1].GetProperty("translation").GetString() == "",
         "После проверки переводы глав должны оставаться независимыми.");

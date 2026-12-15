@@ -1,0 +1,14 @@
+@model IronLanguage.Web.Models.SupportDetails
+@{ ViewData["Title"] = "Обращение"; var back = IronLanguage.Web.Models.SupportReturn.From(Context.Request.Query); }
+@section Styles { <link rel="stylesheet" href="~/css/support.css" asp-append-version="true" /> }
+@section AdminHeading {
+    <header class="support-admin support-detail">
+        <a class="support-back" asp-action="Index" asp-route-page="@back.Page"
+           asp-route-pending="@back.Pending">← Обращения</a>
+        <h1>@Model.Thread.Subject</h1>
+    </header>
+}
+<div class="support-admin support-detail">
+    <partial name="~/Views/Shared/_SupportThread.cshtml" model="Model.Thread" />
+    <partial name="_ReplyForm" model="Model.Input" />
+</div>
