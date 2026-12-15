@@ -188,29 +188,6 @@
     if (i === 2) { addAction('⌫', backspace); container.lastChild.setAttribute('aria-label', 'Удалить букву'); }
     $('keyboard').append(container);
   });
-  // Move the three rightmost letters to the action row on narrow phones. Reuse the
-  // buttons so a resize keeps the guess, known letters, handlers and focus in DOM order.
-  const compact = matchMedia('(max-width: 399px)');
-  const [firstRow, secondRow, thirdRow] = $('keyboard').children;
-  const actionRow = document.createElement('div'); actionRow.className = 'wl-key-row';
-  const enter = thirdRow.firstElementChild, erase = thirdRow.lastElementChild;
-  const firstExtra = [...firstRow.children].slice(10), secondExtra = [...secondRow.children].slice(10);
-  function fitKeyboard() {
-    const focused = document.activeElement;
-    if (compact.matches) {
-      actionRow.append(enter, ...firstExtra, ...secondExtra, erase);
-      $('keyboard').append(actionRow);
-    } else {
-      firstRow.append(...firstExtra);
-      secondRow.append(...secondExtra);
-      thirdRow.prepend(enter); thirdRow.append(erase);
-      actionRow.remove();
-    }
-    if ($('keyboard').contains(focused) && focused !== document.activeElement) focused.focus({ preventScroll: true });
-  }
-  compact.addEventListener('change', fitKeyboard);
-  if (compact.matches) fitKeyboard();
-
   input.addEventListener('input', event => { if (!event.isComposing) updateTyped(input.value); });
   input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
   document.addEventListener('keydown', event => {

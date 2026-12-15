@@ -114,20 +114,10 @@
     .green-theme.wordle-page .wl-heading { flex: none; align-items: center; gap: 12px; margin: 0 0 8px; }
     .wordle-page .wl-heading h1 { margin: 0; font-size: 26px; }
     .wordle-page #wordle-app > .back-link { flex: none; align-self: flex-start; }
-    .green-theme.wordle-page .wl-game { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: min-content; padding: var(--space-2); }
+    .green-theme.wordle-page .wl-game { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; min-height: min-content; padding: 8px; }
     .wordle-page .wl-board { flex: none; width: min(100%, calc((5 * var(--wl-cell) + 20px) * var(--wl-board-scale)), var(--wl-board-limit, 100vw)); max-width: none; gap: 4px; }
     .wordle-page .wl-cell { font-size: clamp(18px, 11cqw, 39px); }
     .wordle-page .wl-keyboard { flex: none; width: 100%; gap: 4px; margin: 0; padding-top: 8px; }
-    .wordle-page .wl-key { min-height: var(--theme-touch-size); }
+    .wordle-page .wl-key { min-height: 42px; }
     .wordle-page .wl-result { padding: 24px; }
-}
-/* Four rows at narrow widths keep every letter at least 24px wide on a 320px phone. */
-@media (max-width: 399px) {
-    .green-theme.wordle-page .wl-game { padding-inline: var(--space-1); }
-    .wordle-page .wl-key-row { gap: var(--space-1); }
-    .wordle-page .wl-key.is-wide { min-width: var(--theme-touch-size); font-size: 13px; }
-}
-@media (max-width: 399px) and (max-height: 619px) {
-    /* Leave room for all six guesses above the keyboard even at 320 × 568. */
-    .wordle-page .wl-key { min-height: var(--space-8); }
 }

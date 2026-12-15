@@ -179,7 +179,12 @@
 }
 
 /* Reader: a compact row for navigation and type, with chapter names only when requested. */
-#reading-app .reading-story { max-width:980px; }
+/* The controls align with the library; only prose needs a line-length limit. */
+#reading-app:not([data-language="both"]) .reading-flow {
+    max-width:min(65ch, var(--lesson-width));
+    margin-inline:auto;
+}
+#reading-app[data-language="both"] .reading-line-pair > div { max-width:65ch; }
 #reading-app .reading-controls { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 #reading-app .reading-back { color:var(--theme-green); font-weight:550; }
 #reading-next {
