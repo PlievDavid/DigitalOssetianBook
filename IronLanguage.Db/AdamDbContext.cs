@@ -44,6 +44,8 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     public DbSet<CoursePracticeRun> CoursePracticeRuns => Set<CoursePracticeRun>();
     public DbSet<CourseBlockActivity> CourseBlockActivities => Set<CourseBlockActivity>();
 
+    public DbSet<SupportReport> SupportReports => Set<SupportReport>();
+    public DbSet<SupportReply> SupportReplies => Set<SupportReply>();
     public DbSet<AdminAudit> AdminAudits => Set<AdminAudit>();
     public DbSet<DailyMetric> DailyMetrics => Set<DailyMetric>();
     public DbSet<AnalyticsState> AnalyticsStates => Set<AnalyticsState>();
@@ -51,6 +53,14 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<SupportReport>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportReport>().HasIndex(x => new { x.UserId, x.RequestId }).IsUnique();
+        model.Entity<SupportReport>().HasIndex(x => new { x.UserId, x.CreatedAt, x.Id });
+        model.Entity<SupportReport>().HasIndex(x => new { x.CreatedAt, x.Id });
+        model.Entity<SupportReply>().HasOne<SupportReport>().WithMany(x => x.Replies).HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportReply>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.AdminId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<SupportReply>().HasIndex(x => new { x.ReportId, x.AdminId, x.RequestId }).IsUnique();
+
         model.Entity<WordReviewState>().HasKey(x => new { x.UserId, x.WordId, x.Reverse });
         model.Entity<WordReviewState>().HasOne<SavedWord>().WithMany().HasForeignKey(x => new { x.UserId, x.WordId }).OnDelete(DeleteBehavior.Cascade);
         model.Entity<WordReviewState>().HasIndex(x => new { x.UserId, x.DueAt });

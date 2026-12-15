@@ -1,0 +1,11 @@
+@model IronLanguage.Web.Models.SupportList
+@{ ViewData["Title"] = "Обращения"; }
+@section Styles { <link rel="stylesheet" href="~/css/support.css" asp-append-version="true" /> }
+
+<section class="support-admin panel" aria-label="Входящие">
+    <nav class="periods" aria-label="Отбор обращений">
+        <a asp-action="Index" aria-current="@(!Model.Pending ? "true" : null)">Все</a>
+        <a asp-action="Index" asp-route-pending="true" aria-current="@(Model.Pending ? "true" : null)">Без ответа</a>
+    </nav>
+    <partial name="~/Views/Shared/_SupportList.cshtml" model="Model" />
+</section>

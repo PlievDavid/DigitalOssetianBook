@@ -1100,6 +1100,76 @@ namespace IronLanguage.Db.Migrations
                     b.ToTable("SavedWords");
                 });
 
+            modelBuilder.Entity("IronLanguage.Db.SupportReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("ReportId", "AdminId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("SupportReplies");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.SupportReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt", "Id");
+
+                    b.HasIndex("UserId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAt", "Id");
+
+                    b.ToTable("SupportReports");
+                });
+
             modelBuilder.Entity("IronLanguage.Db.UserAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1682,6 +1752,29 @@ namespace IronLanguage.Db.Migrations
                     b.Navigation("Word");
                 });
 
+            modelBuilder.Entity("IronLanguage.Db.SupportReply", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("IronLanguage.Db.SupportReport", null)
+                        .WithMany("Replies")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.SupportReport", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("IronLanguage.Db.WordEntry", b =>
                 {
                     b.HasOne("IronLanguage.Db.UserAccount", null)
@@ -1798,6 +1891,11 @@ namespace IronLanguage.Db.Migrations
             modelBuilder.Entity("IronLanguage.Db.Book", b =>
                 {
                     b.Navigation("Chapters");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.SupportReport", b =>
+                {
+                    b.Navigation("Replies");
                 });
 #pragma warning restore 612, 618
         }
