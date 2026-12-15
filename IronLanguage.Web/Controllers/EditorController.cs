@@ -73,7 +73,7 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
     }
 
     [HttpPost("publish/{kind}/{id:guid}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (!confirmReviewed) return BadRequest("Подтвердите проверку материала и прав на публикацию.");
         if (kind == "exercise") kind = (await catalog.Exercise(id, true, ct))?.Kind ?? kind;
@@ -115,11 +115,14 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         }
         else if (kind is "word" or "dialogue" or "matching" or "picture" or "grammar" or "grouping")
         {
-            if (!(await editor.Material(kind, id, ct) is { Published: false })) return NotFound();
+            if (await editor.Material(kind, id, ct) is not { Published: false } draft) return NotFound();
+            if (kind == "dialogue" && DialogueScript.NeedsChoices(
+                JsonSerializer.Deserialize<DialogueMaterial>(draft.PayloadJson, CourseAuthoringService.JsonOptions)))
+                return BadRequest(DialogueScript.UpgradeMessage);
         }
         else return NotFound();
         if (!await editor.PublishDraft(kind, id, User.UserId()!.Value, ct)) return Conflict();
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     private static bool CanAssemble(string answer, string[] pieces)

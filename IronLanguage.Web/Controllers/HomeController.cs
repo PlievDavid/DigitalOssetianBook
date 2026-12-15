@@ -10,6 +10,9 @@ public class HomeController(ICatalogRepository catalog, ILogger<HomeController> 
 {
     public IActionResult Index() => View();
 
+    [HttpGet("/settings/appearance")]
+    public IActionResult Appearance() => View();
+
     [HttpGet("/exercises")]
     public async Task<IActionResult> Exercises(CancellationToken ct, string? q = null, string? dialect = null, int page = 1)
     {

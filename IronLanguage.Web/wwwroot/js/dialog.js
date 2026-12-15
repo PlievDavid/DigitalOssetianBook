@@ -15,7 +15,7 @@
   const composer = $("dialog-composer");
   const optionsBox = $("dialog-options");
   const input = $("dialog-input");
-  const defaultPlaceholder = input.placeholder;
+  const guidance = $("comic-guidance");
   const sendButton = $("dialog-send");
   const skipButton = $("dialog-skip");
   const wordPopup = $("dialog-word-popup");
@@ -220,7 +220,6 @@
     actors.clear();
     play.classList.toggle("is-comic", Boolean(session.comicCast));
     cast.hidden = !session.comicCast;
-    input.placeholder = session.comicCast ? "Ваш ответ" : defaultPlaceholder;
     cast.replaceChildren();
     for (const actor of session.comicCast || []) {
       actors.set(actor.id, actor);
@@ -295,13 +294,12 @@
       return;
     }
     const frame = firstReply ?? feed.lastElementChild;
-    // Use layout offsets: new frames animate in with a vertical transform.
-    feed.scrollTop = frame ? frame.offsetTop - feed.firstElementChild.offsetTop : 0;
     const turn = session.turn;
-    // Wait for the ӕ/Ӕ controls to settle, then keep the strip above the mobile navigation.
+    // Wait for the choices to set the strip height, then keep it above the mobile navigation.
     requestAnimationFrame(() => {
       if (session?.turn !== turn || (busy && !session.finished) || !play.isConnected || events.signal.aborted) return;
-      if (turn?.kind === "free") input.focus({ preventScroll: true });
+      // Layout offsets ignore the entrance animation and work after reload with four choices.
+      feed.scrollTop = frame && feed.contains(frame) ? frame.offsetTop - feed.firstElementChild.offsetTop : 0;
       const controls = session.finished ? summaryBox : composer;
       controls.scrollIntoView({ block: "nearest", behavior: "instant" });
       // If the whole turn cannot fit, keep the first new panel rather than the last option.
@@ -321,7 +319,10 @@
     if (!turn) { composer.hidden = true; return; }
     composer.hidden = false;
     summaryBox.hidden = true;
-    const isChoice = turn.kind === "choice";
+    const isChoice = actors.size > 0 || turn.kind === "choice";
+    guidance.hidden = !turn.guided;
+    if (turn.guided) guidance.textContent = turn.options.length === 1
+      ? "Нажмите на реплику, чтобы продолжить." : "Выберите любую реплику героя.";
     optionsBox.hidden = !isChoice;
     input.hidden = isChoice;
     sendButton.hidden = isChoice;
@@ -330,10 +331,11 @@
       const shuffled = turn.options.map((text, index) => ({ text, index }))
         .sort(() => Math.random() - 0.5);
       optionsBox.replaceChildren(...shuffled.map(entry => {
-        const b = button(entry.text, () => send(entry.text), "dialog-option");
+        const b = button(entry.text, event => send(entry.text, false, event.detail === 0), "dialog-option");
         b.dataset.index = String(entry.index);
         return b;
       }));
+      optionsBox.scrollTop = 0;
     } else if (!isChoice) {
       input.value = ""; input.focus();
     }
@@ -410,9 +412,9 @@
     }
   }
 
-  async function send(value, skip = false) {
+  async function send(value, skip = false, keyboard = false) {
     if (busy || !session || session.finished || !session.turn) return;
-    const captured = { sessionId: session.sessionId, turnId: session.turn.line };
+    const captured = { sessionId: session.sessionId, turnId: session.turn.line, guided: session.turn.guided };
     const token = generation;
     const current = new AbortController();
     controller = current;
@@ -446,9 +448,11 @@
       session.counters = response.counters;
       closeWord();
       rememberDictionary(response);
-      renderLines(response.lines, response.correct, false, pendingRow);
+      renderLines(response.lines, captured.guided ? null : response.correct, false, pendingRow);
       updateCounters();
       if (response.finished) renderSummary(); else renderTurn(captured.turnId);
+      if (keyboard && actors.size && !response.finished && response.correct)
+        optionsBox.querySelector('button')?.focus({ preventScroll: true });
       if (!response.correct && !response.finished && actors.size)
         result.textContent = "Пока неверно. Попробуйте ещё раз.";
       if (response.correct) hintBox.hidden = true;
@@ -465,7 +469,7 @@
       }
       result.textContent = error.message;
       setBusy(false);
-      if (!isChoice()) input.focus();
+      if (!actors.size && !isChoice()) input.focus();
     } finally {
       if (!isStale(token) && controller === current) controller = null;
     }

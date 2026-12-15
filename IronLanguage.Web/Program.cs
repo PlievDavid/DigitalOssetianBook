@@ -17,6 +17,7 @@ var connection = builder.Configuration.GetConnectionString("Adam")
     ?? throw new InvalidOperationException("Set ConnectionStrings:Adam to a PostgreSQL connection string.");
 builder.Services.AddDbContext<AdamDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IAdminRepository, EfAdminRepository>();
+builder.Services.AddScoped<ISupportRepository, EfSupportRepository>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<IAnalyticsRepository, EfAnalyticsRepository>();
 builder.Services.AddSingleton<AnalyticsRecorder>();
@@ -29,6 +30,8 @@ builder.Services.AddScoped<IReadingLibraryRepository, EfReadingLibraryRepository
 builder.Services.AddScoped<ReadingSeedService>();
 builder.Services.AddScoped<ICurriculumRepository, EfCurriculumRepository>();
 builder.Services.AddScoped<ICourseRepository, EfCourseRepository>();
+builder.Services.AddScoped<ICourseRatingRepository, EfCourseRatingRepository>();
+builder.Services.AddScoped<CourseReviewService>();
 builder.Services.AddScoped<ICourseMaterialRepository, EfCourseMaterialRepository>();
 builder.Services.AddScoped<ICourseAdministrationRepository, EfCourseAdministrationRepository>();
 builder.Services.AddScoped<ILessonLibraryRepository, EfLessonLibraryRepository>();
@@ -55,6 +58,8 @@ builder.Services.AddScoped<GrammarService>();
 builder.Services.AddScoped<GroupingService>();
 builder.Services.AddScoped<DictionaryService>();
 builder.Services.AddScoped<IDictionarySourceRepository, EfDictionarySourceRepository>();
+builder.Services.AddSingleton<WordConnectCatalog>();
+builder.Services.AddScoped<WordConnectService>();
 builder.Services.AddSingleton<CrosswordCatalog>();
 builder.Services.AddScoped<CrosswordService>();
 builder.Services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();

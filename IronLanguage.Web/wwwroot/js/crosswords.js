@@ -13,7 +13,15 @@
   const keys = w => Array.from({ length: w.length }, (_, i) => key(w, i));
   const normalize = text => text.toLowerCase().replace(/æ/g, 'ӕ').replace(/\u0301/g, '').normalize('NFC');
   const stars = count => count === 0 ? 0 : count === level.words.length ? 3 : count * 2 >= level.words.length ? 2 : 1;
+  const complete = () => solved.size === level.words.length;
+  const victory = 'Решено! Все 3 звезды.';
   function message(text) { $('status').textContent = text; }
+  function checkResult() {
+    if (complete()) return victory;
+    const count = `Верно ${solved.size} из ${level.words.length}.`;
+    if (!Object.keys(cells).length) return `${count} Впишите слово.`;
+    return solved.size ? count : `${count} Попробуйте ещё.`;
+  }
   function animate(element, frames, options) {
     if (!reducedMotion.matches && element?.animate) element.animate(frames, options);
   }
@@ -89,9 +97,10 @@
   function lock(value) {
     busy = value;
     $('play').setAttribute('aria-busy', String(value));
-    $('check').disabled = value || solved.size === level?.words.length;
+    // Нативный disabled сбрасывает фокус в момент отправки.
+    $('check').setAttribute('aria-disabled', String(value || complete()));
     $('back').disabled = value;
-    $('letter').disabled = value || solved.size === level?.words.length;
+    $('letter').disabled = value || complete();
     $('grid').querySelectorAll('input').forEach(el => el.disabled = value);
     $('play').querySelectorAll('.cw-clue').forEach(el => el.disabled = value);
   }
@@ -142,7 +151,7 @@
       target = wordKeys.slice(0, wordKeys.indexOf(k)).reverse().find(candidate => !fixed.has(candidate)) || k;
     }
     const erasedLetter = cells[target];
-    delete cells[target]; remember(); paint(); focusCell(target);
+    delete cells[target]; remember(); paint(); message(''); focusCell(target);
     animateErasedLetter(inputAt(target)?.closest('.cw-cell'), erasedLetter);
   }
   function paint() {
@@ -162,7 +171,6 @@
       el.setAttribute('aria-pressed', String(Number(el.dataset.id) === selected?.id));
     });
     $('progress').replaceChildren(rating(stars(solved.size)), document.createTextNode(`· ${solved.size} из ${level.words.length} слов`));
-    $('check').disabled = busy || solved.size === level.words.length;
   }
   function render() {
     $('title').textContent = `${level.id}. ${level.title}`;
@@ -234,8 +242,11 @@
       const draft = drafts.get(`${level.id}/${level.version}`);
       cells = { ...draft?.cells }; solved = new Set(draft?.solved || []);
       for (const word of level.words) if (word.solved) { solved.add(word.id); keys(word).forEach((k, i) => cells[k] = word.answer[i]); }
-      busy = false; render(); $('levels').hidden = true; $('play').hidden = false;
-      message('Впишите осетинские слова по русским подсказкам. Нажмите «Проверить», когда будете готовы.'); $('title').focus();
+      busy = false; render(); $('levels').hidden = true;
+      // Одна область для озвучивания: у заголовка каталога или у действия на поле.
+      $('check-row').append($('status'));
+      message(complete() ? victory : '');
+      $('play').hidden = false; $('title').focus();
     } catch (error) { message(error.message); }
     finally { busy = false; $('levels').setAttribute('aria-busy', 'false'); }
   }
@@ -246,9 +257,9 @@
     if (k) writeText('ӕ', k);
   });
   $('check').addEventListener('click', async () => {
-    if (busy) return;
+    if (!level || busy || complete()) return;
     const previousFixed = fixedCells();
-    lock(true); message('Проверяем ответы…');
+    lock(true); message('');
     try {
       const result = await api(`/crosswords/${level.id}/${level.version}/check`, { method: 'POST', body: JSON.stringify({ cells }) });
       const newWords = level.words.filter(word => !solved.has(word.id) && result.solved.some(answer => answer.id === word.id));
@@ -257,13 +268,19 @@
       }
       remember(); paint();
       celebrate(newWords, previousFixed);
-      message(solved.size === level.words.length ? 'Кроссворд решён! Все три звезды ваши.' : `Верно ${solved.size} из ${level.words.length}. Остальные слова можно исправить и проверить ещё раз.`);
-    } catch (error) { message(`${error.message} Ответы остались на поле, проверку можно повторить.`); }
-    finally { lock(false); if (selected) select(selected); }
+      message(checkResult());
+    } catch (error) {
+      if (error.status === 400) message('Не принято. Проверьте ввод.');
+      else if (error.status === 401) message('Войдите снова.');
+      else if (error.status === 404) message('Кроссворд недоступен.');
+      else if (error.status) message('Сбой проверки. Можно повторить.');
+      else message('Нет связи. Можно повторить.');
+    } finally { lock(false); if (selected) select(selected); }
   });
   $('back').addEventListener('click', () => {
     if (busy) return; remember(); $('play').hidden = true; $('levels').hidden = false; cards();
     message('');
+    $('retry').before($('status'));
     [...$('levels').children].find((_, i) => levels[i].id === level.id)?.focus();
   });
   async function load() {

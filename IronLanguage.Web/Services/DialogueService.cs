@@ -82,12 +82,19 @@ public static class DialogueScript
             errors.Add("Комикс: добавьте реплику собеседника.");
         var turns = ParseTurns(turnsText, lines, errors);
         ValidateScript(lines, turns, errors);
+        if (comic)
+            foreach (var turn in turns.Where(t => t.Kind != "choice"))
+                errors.Add($"Комикс, реплика {turn.LineNumber}: добавьте 2–4 варианта и отметьте один верный.");
 
         var material = errors.Count == 0
             ? new DialogueMaterial(title, dialect ?? "", level, characters.ToArray(), lines.ToArray(), turns.ToArray(), player)
             : null;
         return (material, errors.ToArray());
     }
+
+    public const string UpgradeMessage = "В комиксе остались реплики без вариантов. Откройте «Изменить» и добавьте варианты к каждому ответу ученика.";
+    public static bool NeedsChoices(DialogueMaterial? material) =>
+        material is { Player: not null } && material.Turns.Any(t => t.Kind != "choice");
 
     private static List<DialogueCharacter> ParseCharacters(string? text, bool comic, List<string> errors)
     {
@@ -263,7 +270,7 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
         return new DialogueConditionsView(dialogue.Id, material.Title, material.Dialect, material.Level,
             ComicCast(material) ?? material.Characters.Select(CharacterView).ToArray(),
             material.Lines.Select(line => LineView(line, material, line.CharacterId == DialogueScript.StudentId ? "" : line.Text)).ToArray(),
-            material.Turns.Select(turn => TurnView(turn, 0)).ToArray());
+            material.Turns.Select(turn => TurnView(material, turn, 0)).ToArray());
     }
 
     public async Task<DialogueSessionView?> Start(Guid userId, Guid dialogueId, CancellationToken ct)
@@ -413,11 +420,22 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
         else
         {
             var value = (input.Value ?? "").Trim();
-            if (value.Length == 0) throw new ArgumentException("Введите ответ.");
+            if (value.Length == 0) throw new ArgumentException(material.Player is null ? "Введите ответ." : "Выберите реплику.");
             if (value.Length > 300) throw new ArgumentException("Ответ должен быть не длиннее 300 символов.");
             if (DialogueScript.HasLatin(value)) throw new ArgumentException("Переключите раскладку — в ответе есть латинские буквы.");
-            totalAttempts++;
-            attempts++;
+            var current = TurnView(material, turn, attempts);
+            if (material.Player is not null)
+            {
+                var key = DialogueScript.Normalize(value);
+                // Only an actual offered line can be recorded in the comic transcript.
+                value = current.Options.FirstOrDefault(option => DialogueScript.Normalize(option) == key)
+                    ?? throw new ArgumentException("Выберите одну из предложенных реплик.");
+            }
+            if (!current.Guided)
+            {
+                totalAttempts++;
+                attempts++;
+            }
             correct = turn.Kind == "choice"
                 ? DialogueScript.Normalize(value) == DialogueScript.Normalize(turn.References[0])
                 : turn.References.Any(x => DialogueScript.Normalize(x) == DialogueScript.Normalize(value));
@@ -454,7 +472,7 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
         else
         {
             var nextLine = material.Lines.Single(x => x.Number == nextIndex);
-            nextTurn = TurnView(material.Turns.Single(x => x.LineNumber == nextLine.Number), attempts);
+            nextTurn = TurnView(material, material.Turns.Single(x => x.LineNumber == nextLine.Number), attempts);
         }
         return new DialogueAnswerView(correct, hint, added.ToArray(), nextTurn,
             new DialogueCounters(totalAttempts, errors, hints, turns), finished, summary, []);
@@ -469,7 +487,7 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
         var currentLine = finished ? null : material.Lines.SingleOrDefault(x => x.Number == state.Index);
         var turn = currentLine is null ? null : material.Turns.SingleOrDefault(x => x.LineNumber == currentLine.Number);
         return new DialogueSessionView(session.Id, session.DialogueId, session.DialogueVersion, session.DialogueTitle,
-            finished, lines, turn is null ? null : TurnView(turn, state.TurnAttempts), Counters(session),
+            finished, lines, turn is null ? null : TurnView(material, turn, state.TurnAttempts), Counters(session),
             finished ? Summary(session) : null, [], ComicCast(material));
     }
 
@@ -498,8 +516,12 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
             text, "npc", words);
     }
 
-    private static DialogueTurnView TurnView(DialogueTurn turn, int attempts) =>
-        new(turn.LineNumber, turn.Kind, turn.Options, turn.Skippable, attempts);
+    // Previously published scripts and active snapshots stay immutable. A legacy free
+    // turn is a guided line, not a quiz: all the author's phrasings are equally valid.
+    private static DialogueTurnView TurnView(DialogueMaterial material, DialogueTurn turn, int attempts) =>
+        material.Player is not null && turn.Kind == "free"
+            ? new(turn.LineNumber, "choice", turn.References, turn.Skippable, attempts, Guided: true)
+            : new(turn.LineNumber, turn.Kind, turn.Options, turn.Skippable, attempts);
 
     private static DialogueHint BuildHint(DialogueTurn turn, int stage)
     {

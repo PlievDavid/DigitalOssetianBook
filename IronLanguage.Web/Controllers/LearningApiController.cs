@@ -8,6 +8,7 @@ namespace IronLanguage.Web.Controllers;
 
 public sealed record AnswerInput(int[] TokenIndices);
 public sealed record ReadingInput(Guid ChapterId, int TokenIndex);
+public sealed record OpenedBookInput(Guid ChapterId);
 public sealed record ReviewInput(string Translation);
 public sealed record BookToken(string Text, Guid? WordId, DictionaryMatch[]? Matches = null);
 
@@ -133,10 +134,38 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return Ok(new { correct = LearningService.IsWordAnswerCorrect(word, input.Translation), expected = word.Russian });
     }
 
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("books")]
-    public async Task<IActionResult> Books(CancellationToken ct) => Ok((await catalog.Books(ct)).Select(x =>
-        new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath,
-            coverDesign = BookCoverDesign.Read(x.CoverDesignJson, x.Title) }));
+    public async Task<IActionResult> Books([FromServices] IReadingLibraryRepository library, CancellationToken ct)
+    {
+        var books = await library.Shelf(User.UserId(), ct);
+        return Ok(books.Select(x =>
+        {
+            var design = BookCoverDesign.Read(x.CoverDesignJson, x.Title);
+            return new
+            {
+                x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath,
+                coverDesign = design, x.ChapterIds, x.TranslationCount, x.Recent,
+                artwork = design == BookCoverDesign.ForTitle(x.Title) ? ShelfArtwork(x) : null
+            };
+        }));
+    }
+
+    private static string? ShelfArtwork(ReadingShelfBook book)
+    {
+        try
+        {
+            var artwork = JsonSerializer.Deserialize<ReadingIllustration[]>(book.IllustrationsJson, BookJsonOptions);
+            return artwork?.FirstOrDefault(i => i is not null && book.ChapterIds.Contains(i.ChapterId)
+                && ReadingContent.ValidImagePath(i.ImagePath))?.ImagePath;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    [Authorize, HttpPost("books/{id:guid}/opened")]
+    public async Task<IActionResult> Opened(Guid id, OpenedBookInput input,
+        [FromServices] IReadingLibraryRepository library, CancellationToken ct) =>
+        await library.Opened(User.UserId()!.Value, id, input.ChapterId, ct) ? NoContent() : NotFound();
 
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("books/{id:guid}")]
@@ -158,6 +187,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
             chapters, dictionary = meanings });
     }
 
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Authorize, HttpGet("books/{id:guid}/position")]
     public async Task<IActionResult> Position(Guid id, CancellationToken ct)
     {
