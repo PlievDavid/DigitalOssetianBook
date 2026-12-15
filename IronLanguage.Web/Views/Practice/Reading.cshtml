@@ -2,28 +2,39 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/reading-preview.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reading-library.css" asp-append-version="true" />
 }
 <section class="feature-shell reading-preview" id="reading-app">
     <div id="reading-library">
         <header class="reading-library-heading">
-            <h1>Чтение на осетинском</h1>
+            <h1>Чтение</h1>
         </header>
-        <div class="reading-library-meta"><span id="reading-count"></span></div>
+        <section id="reading-recent" aria-labelledby="reading-recent-title" hidden>
+            <h2 id="reading-recent-title">Недавно открытые</h2>
+            <div id="reading-recent-list"></div>
+        </section>
+        <div class="reading-library-meta">
+            <h2>Все книги</h2>
+            <span id="reading-count"></span>
+        </div>
         <div class="reading-library-grid" id="reading-library-grid"></div>
     </div>
     <article class="reading-story" id="reading-story" hidden aria-labelledby="reading-title">
-        <button class="reading-back" id="reading-back" type="button">← К чтению</button>
-        <header class="reading-story-heading">
-            <div>
-                <h1 id="reading-title" tabindex="-1"></h1>
-                <p id="reading-authors"></p>
-            </div>
+        <div class="reading-controls">
+            <button class="reading-back" id="reading-back" type="button">← К книгам</button>
             <div class="reading-text-size" role="group" aria-label="Размер текста">
                 <button type="button" id="reading-smaller" aria-label="Уменьшить текст">А−</button>
                 <button type="button" id="reading-larger" aria-label="Увеличить текст">А+</button>
             </div>
+        </div>
+        <header class="reading-story-heading">
+            <h1 id="reading-title" tabindex="-1"></h1>
+            <p id="reading-authors"></p>
         </header>
-        <nav id="reading-chapters" class="reading-chapters" aria-label="Части произведения" hidden></nav>
+        <details id="reading-index" hidden>
+            <summary id="reading-current"></summary>
+            <nav id="reading-chapters" class="reading-chapters" aria-label="Главы" hidden></nav>
+        </details>
         <div class="reading-toolbar">
             <div class="reading-language" role="group" aria-label="Язык чтения">
                 <button type="button" data-reading-language="both">Оригинал и перевод</button>
@@ -34,6 +45,7 @@
         <p class="reading-draft-notice" id="reading-draft-notice" hidden>Черновой перевод · виден только редактору до проверки.</p>
         <div class="reading-column-headings" aria-hidden="true"><span>Осетинский оригинал</span><span>Перевод</span></div>
         <div class="reading-flow" id="reading-flow"></div>
+        <button type="button" id="reading-next" hidden>Следующая глава <span aria-hidden="true">→</span></button>
     </article>
     <aside class="reading-word-panel" id="reading-word-panel" hidden aria-label="Словарная подсказка">
         <div><strong id="reading-word-title"></strong><button type="button" id="reading-word-close" aria-label="Закрыть подсказку">×</button></div>
@@ -41,4 +53,8 @@
     </aside>
     <p class="reading-status" id="reading-status" role="status" aria-live="polite"></p>
 </section>
-@section Scripts { <script src="~/js/book-cover.js" asp-append-version="true" defer></script><script src="~/js/reading.js" asp-append-version="true" defer></script> }
+@section Scripts {
+    <script src="~/js/book-cover.js" asp-append-version="true" defer></script>
+    <script src="~/js/reading-library.js" asp-append-version="true" defer></script>
+    <script src="~/js/reading.js" asp-append-version="true" defer></script>
+}
