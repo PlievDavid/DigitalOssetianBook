@@ -1381,6 +1381,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(await shared.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Общий проигрыватель выходит за экран телефона');
     await shared.close();
     await require('./dialogue-comic-browser.cjs')({ api, base, page, student, guestPage, check, out });
+    await require('./course-preview-finish.cjs')({ api, base, page, student, check });
     check(errors.length === 0, 'Ошибки JavaScript: ' + errors.join('; '));
     console.log(`Course browser checks: ${checks} passed.`);
   } catch (e) {
