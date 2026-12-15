@@ -22,6 +22,8 @@ async function checkWordleLanguage(browser) {
     await page.goto(base + '/games/wordle');
     await page.waitForFunction(() => document.getElementById('wl-date').dateTime === '2026-12-14');
     const iron = variant === 'iron';
+    assert.equal(await page.locator('html').getAttribute('lang'), iron ? 'os' : 'ru', 'Document language: ' + variant);
+    assert.equal(await page.locator('html').getAttribute('data-format-locale'), iron ? 'os' : 'ru-RU');
     const supportsOs = await page.evaluate(() => Intl.DateTimeFormat.supportedLocalesOf('os').length > 0);
     const date = page.locator('#wl-date');
     assert.equal(await date.getAttribute('lang'), iron && supportsOs ? 'os' : 'ru');
@@ -81,9 +83,10 @@ async function checkWordleLanguage(browser) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'os', reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const language = () => page.locator('html').getAttribute('lang');
     const toggle = page.locator('.ui-language summary:visible');
     const variant = () => page.locator('html').getAttribute('data-os-variant');
+    // A partially translated page is mostly Russian even when the switch is set to Ossetian.
+    const language = async () => (await variant()) ? 'os' : 'ru';
     const settings = () => page.locator('.ui-language[open] .language-options a:visible');
     const openMenu = async (keyboard = false) => {
       if (keyboard) { await toggle.focus(); await page.keyboard.press('Enter'); }
@@ -108,6 +111,7 @@ async function checkWordleLanguage(browser) {
 
     await page.goto(base + '/?from=a%26b#practice-formats');
     assert.equal(await language(), 'ru');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ru');
     assert.equal(await page.locator('#formats-title').innerText(), 'Как будем учиться');
     await switchTo('os', true);
     assert.equal(await variant(), 'iron', 'Default for existing Ossetian language preference');
@@ -125,7 +129,8 @@ async function checkWordleLanguage(browser) {
 
     await page.locator('.format-audio').click();
     assert.equal(await language(), 'os');
-    assert.equal(await page.locator('.exercise-catalog-link').count(), 9);
+    assert.equal(await page.locator('.exercise-catalog-link').count(), 10);
+    assert.equal(await page.locator('[href="/video-puzzles"] .exercise-catalog-title').getAttribute('lang'), 'ru');
     assert.equal(await page.locator('[href="/choice"] .exercise-catalog-title').textContent(), 'Бакӕс ӕмӕ дзуапп равзар');
     await page.reload();
     assert.equal(await language(), 'os');
@@ -182,6 +187,7 @@ async function checkWordleLanguage(browser) {
     await page.evaluate(() => { location.hash = 'selected'; });
     await choose('os', 'digor');
     assert.equal(await variant(), 'digor');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ru');
     assert.equal(await page.locator('.cm-catalog-level').getAttribute('lang'), 'os');
     assert.equal(await page.locator('.cm-catalog-card h3').getAttribute('lang'), null, 'Never infer language from a course title');
     assert.equal(await page.locator('.cv-level-options').evaluate(e => e.closest('[lang]').lang), 'ru');
@@ -205,6 +211,7 @@ async function checkWordleLanguage(browser) {
     await choose('os', 'kudar');
     await page.reload();
     assert.equal(await variant(), 'kudar');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ru');
     assert.equal(await page.locator('.format-translate h3').textContent(), 'Чтение');
     assert.equal(await page.locator('.format-translate h3').getAttribute('lang'), 'ru');
     await page.goto(base + '/language/settings');
@@ -227,7 +234,7 @@ async function checkWordleLanguage(browser) {
     await page.goto(base + '/games');
     assert.equal(await page.locator('#games-catalog h1').innerText(), 'Хъӕзтытӕ');
     await page.goto(base + '/reading');
-    assert.equal(await page.locator('#reading-library h1').innerText(), 'Иронау кӕсын');
+    assert.equal(await page.locator('#reading-library h1').innerText(), 'Кӕсын');
 
     const token = await page.locator('#ui-language-form input[name="__RequestVerificationToken"]').first().inputValue();
     const post = form => page.request.post(base + '/language', { form, maxRedirects: 0 });
@@ -265,6 +272,8 @@ async function checkWordleLanguage(browser) {
     await noJs.locator('.language-settings input[value=digor]').check();
     await noJs.locator('.language-settings button[type=submit]').click();
     assert.equal(await noJs.locator('html').getAttribute('data-os-variant'), 'digor');
+    assert.equal(await noJs.locator('html').getAttribute('lang'), 'ru');
+    assert.equal(await noJs.locator('title').getAttribute('lang'), 'os');
     assert.equal(noJs.url(), base + '/exercises?mode=all');
     assert.equal(await noJs.locator('#category-words').getAttribute('lang'), 'os');
     assert.equal(await noJs.locator('.exercise-catalog-title').first().getAttribute('lang'), 'ru');

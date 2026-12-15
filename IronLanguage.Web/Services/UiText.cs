@@ -28,7 +28,6 @@ public sealed class UiText
     }
 
     public bool IsOssetian { get; }
-    public string Language => IsOssetian ? "os" : "ru";
     public string Variant { get; }
 
     // Most text in the partial catalogs is Russian. Mark exceptions at the label,
