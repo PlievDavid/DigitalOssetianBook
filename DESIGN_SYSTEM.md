@@ -42,7 +42,7 @@
 
 ## Иллюстрации и компоненты
 
-В `wwwroot/images/green` главная использует одну из двух версий `kurt-tag-watercolor-440.webp` / `kurt-tag-watercolor-880.webp` и декоративную книгу `book.png`. Горы `mountains.png` видны в шапке редактора материалов. Цветовые роли подложек и значков вынесены в `theme-art.css`; [инвентарь и проверка контраста](docs/design/green-integration/ARTWORK.md#цветовые-схемы-и-иллюстрации-интерфейса).
+На главной для каждой пары «палитра + режим» предусмотрена своя акварель башни из `wwwroot/images/home-hero` в двух размерах (440 и 880 px). В `wwwroot/images/green` остаются декоративная книга `book.png` и горы `mountains.png` для шапки редактора материалов. Цветовые роли подложек и значков вынесены в `theme-art.css`; [инвентарь и проверка контраста](docs/design/green-integration/ARTWORK.md#цветовые-схемы-и-иллюстрации-интерфейса).
 
 Основные кнопки: `.theme-button.theme-button-primary`; вторичные: `.theme-button.theme-button-secondary`. Карточки направлений: `.format-card`; чтение: `.home-reading-card`; слова: `.home-words-card`. Иконки нижней панели берутся из `_NavIcon`.
 
