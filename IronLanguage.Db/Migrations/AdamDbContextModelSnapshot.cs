@@ -22,6 +22,8 @@ namespace IronLanguage.Db.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("AchievementNoticeIds");
+
             modelBuilder.Entity("IronLanguage.Db.Achievement", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -33,9 +35,36 @@ namespace IronLanguage.Db.Migrations
                     b.Property<DateTimeOffset>("AwardedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("NoticeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("UserId", "Code");
 
+                    b.HasIndex("NoticeId")
+                        .IsUnique()
+                        .HasFilter("\"NoticeId\" IS NOT NULL");
+
                     b.ToTable("Achievements");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.AchievementState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CountersJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Pending")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AchievementStates");
                 });
 
             modelBuilder.Entity("IronLanguage.Db.AdminAudit", b =>
@@ -1578,6 +1607,15 @@ namespace IronLanguage.Db.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.AchievementState", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithOne()
+                        .HasForeignKey("IronLanguage.Db.AchievementState", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("IronLanguage.Db.BookChapter", b =>

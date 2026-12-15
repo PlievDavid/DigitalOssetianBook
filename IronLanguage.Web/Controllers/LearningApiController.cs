@@ -56,6 +56,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return attempt is null || attempt.LessonRunId is not null ? NotFound() : Ok(new { attempt.Id, attempt.ExerciseId, attempt.StartedAt, attempt.CompletedAt, attempt.Correct, attempt.SubmittedAnswer });
     }
 
+    [TrackAchievements(AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("attempts/{id:guid}/answer")]
     public async Task<IActionResult> Answer(Guid id, AnswerInput input, CancellationToken ct)
     {
@@ -94,9 +95,11 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     public async Task<IActionResult> Vocabulary(CancellationToken ct) => Ok((await progress.SavedWords(User.UserId()!.Value, ct)).Select(x =>
         new { x.WordId, x.Word.Ossetian, x.Word.Russian, x.Word.Example, x.Word.AudioPath, x.Word.DictionaryNote, x.Errors, x.ReviewedAt }));
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpPost("vocabulary/{id:guid}")]
     public async Task<IActionResult> SaveWord(Guid id, CancellationToken ct) => await progress.AddWord(User.UserId()!.Value, id, ct) ? Ok() : NotFound();
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpPost("vocabulary/dictionary/{id:guid}")]
     public async Task<IActionResult> SaveDictionaryWord(Guid id, CancellationToken ct)
     {
@@ -104,6 +107,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return wordId is Guid value && await progress.AddWord(User.UserId()!.Value, value, ct) ? Ok() : NotFound();
     }
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpDelete("vocabulary/{id:guid}")]
     public async Task<IActionResult> RemoveWord(Guid id, CancellationToken ct) => await progress.RemoveWord(User.UserId()!.Value, id, ct) ? NoContent() : NotFound();
 
@@ -157,6 +161,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return Ok(await progress.ReadingPosition(User.UserId()!.Value, id, ct));
     }
 
+    [TrackAchievements(AchievementSource.Reading)]
     [Authorize, HttpPut("books/{id:guid}/position")]
     public async Task<IActionResult> SavePosition(Guid id, ReadingInput input, CancellationToken ct)
     {

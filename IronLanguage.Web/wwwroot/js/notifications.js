@@ -10,20 +10,21 @@
     }
   }
 
-  let pending = false;
+  let pending = false, changed = false;
   function show(count) {
     const label = count > 99 ? '99+' : String(count);
     for (const link of links) {
       const badge = link.querySelector('b');
       badge.hidden = count < 1;
       badge.textContent = count ? label : '';
-      const name = link.querySelector('span') ? 'Ответы. Уведомления' : 'Уведомления';
+      const name = 'Уведомления';
       link.setAttribute('aria-label', count ? name + ', непрочитанных: ' + label : name);
     }
   }
 
   async function refresh() {
     if (pending || document.hidden) return;
+    changed = false;
     pending = true;
     try {
       const response = await fetch('/api/v1/notifications/unread', { cache: 'no-store' });
@@ -32,7 +33,10 @@
       const { count } = await response.json();
       if (Number.isSafeInteger(count) && count >= 0) show(count);
     } catch { /* Keep the last known count when offline. */ }
-    finally { pending = false; }
+    finally {
+      pending = false;
+      if (changed) refresh();
+    }
   }
 
   if (!document.querySelector('.notifications-heading')) refresh();
@@ -40,6 +44,10 @@
     if (!event.persisted) return;
     if (document.querySelector('.notifications-shell')) location.reload();
     else refresh();
+  });
+  document.addEventListener('adam-inbox-changed', () => {
+    changed = true;
+    refresh();
   });
   document.addEventListener('visibilitychange', refresh);
   window.setInterval(refresh, 60000);
