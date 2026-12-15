@@ -1,0 +1,45 @@
+/* The switches belong to Help only. They never change the game board's geometry. */
+.wc-audio {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+    gap: 8px;
+    margin: 12px 0 16px;
+}
+.wc-shell .wc-audio button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 48px;
+    padding: 9px clamp(8px, 2.5vw, 14px);
+    border-radius: 14px;
+    font-size: 15px;
+    background: var(--theme-sage);
+}
+.wc-audio button::after {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    width: 36px;
+    height: 22px;
+    border-radius: 12px;
+    border: 2px solid #677771;
+    background: radial-gradient(circle at 9px 50%, #fff 0 7.5px, transparent 8.25px) #677771;
+}
+.wc-audio [aria-checked="true"]::after {
+    border-color: var(--ink);
+    background: radial-gradient(circle at calc(100% - 9px) 50%, #fff 0 7.5px, transparent 8.25px) var(--ink);
+}
+.wc-audio button:focus-visible { outline-offset: 1px; }
+.wc-audio button:disabled { opacity: .65; }
+.wc-audio-info { color: var(--theme-muted); font-size: 14px; }
+.wc-audio-info:empty { display: none; }
+@media (forced-colors: active) {
+    .wc-audio button::after { content: '–'; background: none; }
+    .wc-audio [aria-checked="true"]::after { content: '✓'; }
+}
+@media (max-width: 420px) and (max-height: 640px) {
+    #wc-body .wc-audio { margin: 10px 0; }
+    #wc-body .wc-audio ~ ol { margin-top: 10px; padding-left: 20px; font-size: 14px; line-height: 1.36; }
+    #wc-body .wc-audio ~ ol li + li { margin-top: 8px; }
+}

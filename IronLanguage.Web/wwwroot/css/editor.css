@@ -132,8 +132,14 @@
 .audio-trim-toggle[aria-expanded="true"] .audio-trim-chevron { transform: rotate(225deg); }
 .picture-caption { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
-    .editor-listening-option { grid-template-columns: minmax(0, 1fr) auto auto; }
-    .editor-listening-option > label:first-child { grid-column: 1 / -1; }
+    .editor-listening-option { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    .editor-listening-option + .editor-listening-option { border-top: 1px solid var(--theme-border); padding-top: 8px; }
+    .editor-listening-option > label:first-child { order: -1; flex: 1; font-weight: 600; }
+    .editor-listening-option > .listening-remove { order: -1; }
+    .editor-listening-option > .letter-field:not([hidden]) { display: contents; }
+    .editor-listening-option > input, .editor-listening-option > .letter-field > input { flex: 0 0 100%; }
+    .editor-listening-option .letter-key { min-width: 44px; min-height: 44px; }
+    .editor-listening-option .editor-correct-option { margin-inline-start: auto; }
 }
 .editor-step-word { font-weight: 600; overflow-wrap: anywhere; }
 .editor-word-picker > label, .editor-field-label { font-size: 15px; font-weight: 600; }
@@ -334,6 +340,9 @@
 .builder-answer-preview { margin: 12px 0 0; padding-left: 24px; line-height: 1.7; }
 .builder-empty { padding: 24px; margin: 0; border: 1px dashed var(--theme-border, #dfe5ee); border-radius: 12px; color: var(--theme-muted, #526273); }
 .builder-dialog { box-sizing: border-box; width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--theme-border, #dfe5ee); border-radius: 16px; color: var(--theme-text, #101b34); background: white; overflow-y: auto; overscroll-behavior: contain; }
+#choice-exit { width: min(440px, calc(100% - 32px)); }
+#choice-exit p { margin: 8px 0 0; color: var(--theme-muted); line-height: 1.5; }
+#choice-exit .builder-actions button { flex: 1 1 auto; }
 .builder-dialog::backdrop { background: rgb(16 27 52 / 45%); backdrop-filter: blur(3px); }
 .builder-dialog > label, .builder-dialog #student-settings > label, .builder-answer-row label { display: grid; gap: 8px; margin: 18px 0; font-size: 15px; font-weight: 600; }
 .builder-dialog .builder-heading > button { border: 0; background: transparent; font-size: 28px; color: inherit; cursor: pointer; min-width: 40px; min-height: 40px; }

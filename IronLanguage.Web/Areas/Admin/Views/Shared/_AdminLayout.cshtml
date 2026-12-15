@@ -7,6 +7,7 @@
     <partial name="~/Views/Shared/_Typography.cshtml" />
     <link rel="stylesheet" href="~/css/theme-green.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
 <a class="skip-link" href="#admin-main">К содержимому</a>
@@ -21,11 +22,13 @@
     @{ var path = Context.Request.Path.Value ?? ""; }
     @foreach (var (url, label, icon) in new[] {
         ("/admin", "Обзор", "dashboard"), ("/admin/users", "Пользователи", "people"), ("/admin/courses", "Курсы", "courses"),
-        ("/admin/materials", "Материалы", "materials"), ("/admin/audit", "Журнал действий", "audit") })
+        ("/admin/materials", "Материалы", "materials"), ("/admin/support", "Обращения", "chat"),
+        ("/admin/audit", "Журнал действий", "audit") })
     {
+        var sprite = icon == "chat" ? "navigation" : "admin";
         var active = url == "/admin" ? path.TrimEnd('/') == url :
             path == url || path.StartsWith(url + "/") || url == "/admin/materials" && path.StartsWith("/admin/course-materials");
-        <a href="@url" aria-current="@(active ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/images/material-icons/admin-rounded.svg#@icon"></use></svg>@label</a>
+        <a href="@url" aria-current="@(active ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/images/material-icons/@(sprite)-rounded.svg#@icon"></use></svg>@label</a>
     }
     <div class="return-profile"><a href="/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/images/material-icons/navigation-rounded.svg#account_circle"></use></svg>Вернуться в профиль</a></div>
     </nav>
