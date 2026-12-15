@@ -821,6 +821,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(await student.locator('.cv-summary, progress').count() === 0, 'На странице курса осталась боковая карточка прогресса');
     check((await api(student, '/author/courses/' + id)).status === 403, 'Ученик получил авторский доступ');
     check((await api(student, '/author/lesson-library')).status === 403, 'Ученик получил библиотеку автора');
+    check((await api(student, `/courses/${id}/reviews/mine`, 'PUT', { score: 5 })).status === 403, 'Оценка до прохождения урока');
     const noCsrf = await student.request.post(base + `/api/v1/courses/${id}/enroll`, { data: {} }); check(noCsrf.status() === 400, 'Нет CSRF-защиты');
     await student.getByRole('button', { name: 'Начать курс', exact: true }).click(); await student.waitForURL(/courses\/sessions\//);
     const sessionId = new URL(student.url()).pathname.split('/').pop();
@@ -939,6 +940,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await student.keyboard.press('Escape');
     await contents.waitFor({ state: 'hidden' });
     await student.goto(base + '/courses/' + id); await student.getByText('Курс пройден', { exact: true }).waitFor();
+    await require('./course-reviews-browser.cjs')({ student, guestPage, page, id, base, api, check, out });
     const heroPhoto = student.locator('.cv-hero-image');
     for (const width of [320, 390, 531]) {
       await student.setViewportSize({ width, height: 844 });

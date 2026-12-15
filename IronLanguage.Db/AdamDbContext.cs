@@ -102,6 +102,10 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<DailyMetric>().HasKey(x => new { x.Day, x.Section, x.Event });
         model.Entity<AnalyticsState>().HasKey(x => x.Id);
         model.Entity<CourseRating>().HasKey(x => new { x.CourseId, x.UserId });
+        model.Entity<CourseRating>().Property(x => x.Text).HasMaxLength(CourseRating.TextLimit);
+        model.Entity<CourseRating>().Property(x => x.ReviewId).HasDefaultValueSql("gen_random_uuid()");
+        model.Entity<CourseRating>().HasIndex(x => x.ReviewId).IsUnique();
+        model.Entity<CourseRating>().HasIndex(x => new { x.CourseId, x.Hidden, x.UpdatedAt, x.ReviewId }).IsDescending(false, false, true, false);
         model.Entity<CourseRating>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseRating>().ToTable(t => t.HasCheckConstraint("CK_CourseRatings_Score", "\"Score\" >= 1 AND \"Score\" <= 5"));
         model.Entity<WordleGame>().HasKey(x => new { x.UserId, x.Day });

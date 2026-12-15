@@ -30,6 +30,8 @@ builder.Services.AddScoped<IReadingLibraryRepository, EfReadingLibraryRepository
 builder.Services.AddScoped<ReadingSeedService>();
 builder.Services.AddScoped<ICurriculumRepository, EfCurriculumRepository>();
 builder.Services.AddScoped<ICourseRepository, EfCourseRepository>();
+builder.Services.AddScoped<ICourseRatingRepository, EfCourseRatingRepository>();
+builder.Services.AddScoped<CourseReviewService>();
 builder.Services.AddScoped<ICourseMaterialRepository, EfCourseMaterialRepository>();
 builder.Services.AddScoped<ICourseAdministrationRepository, EfCourseAdministrationRepository>();
 builder.Services.AddScoped<ILessonLibraryRepository, EfLessonLibraryRepository>();
