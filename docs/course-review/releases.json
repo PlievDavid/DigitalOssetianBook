@@ -1,0 +1,44 @@
+{
+  "adam.iron.conversations": {
+    "release": "v2.1",
+    "manifest": "server-seed/manifest.json",
+    "dev": "4b4f52d02d1a0f731683f6419c7b21312a0f5831",
+    "manifestSha256": "60e204d55352011d32d19089731b2656c969a190937d11e71086049cd816b506",
+    "contentSha256": "25b228327bfb8e728b4980939e493e72fb3fe5f44af5c5df528f601d7bf9d5bc",
+    "counts": {"modules": 17, "lessons": 53, "blocks": 715, "tasks": 418, "images": 106},
+    "seed": {
+      "file": "Adam-server-seed-v2.1.zip",
+      "bytes": 17927794,
+      "sha256": "9e38b7340cf1d96a4aa3a28f4c31f2724ad768d8b365bae5581b85994c2e80f8"
+    },
+    "pdf": {
+      "file": "Adem-Course-v2.1-Review.pdf",
+      "bytes": 9376201,
+      "sha256": "23c885142b0124f4a6aaa4bb710ce5bb7d7d749ceb655427ad328501439b27c0"
+    }
+  },
+  "adam.iron.takazov": {
+    "release": "v1.0",
+    "manifest": "manifest.json",
+    "dev": "3a0a6be52cfa85cf67a4c8ca392e26d37347aed8",
+    "manifestSha256": "da0599db718329007fc8fd3b5afc405587776515b084af631594a494ad2c2e01",
+    "contentSha256": "fbbf89f03d5f61d409cf0e6c232da6e177efde3739e126a986772d61d91411e9",
+    "counts": {"modules": 5, "lessons": 20, "blocks": 160, "tasks": 120, "images": 40},
+    "seed": {
+      "file": "Takazov-iron-seed-v1.0.zip",
+      "bytes": 1210801,
+      "sha256": "c27b88b50f46f15753cfb031f66efa04a856fff11616fdcb420a4d03baa78f0a"
+    },
+    "pdf": {
+      "file": "Takazov-iron-v1.0.pdf",
+      "bytes": 275985,
+      "sha256": "1d8b50c56c21b9298b449e8778be684d71f461ab3ed8a9da8304baff0f3d8f02",
+      "variants": [
+        {
+          "bytes": 300985,
+          "sha256": "855fd1f71bda7779a67cac708b3a29ac10614360ae13244164839c7966d47b2f"
+        }
+      ]
+    }
+  }
+}
