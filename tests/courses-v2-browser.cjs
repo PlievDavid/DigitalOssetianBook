@@ -6,7 +6,8 @@ const base = process.env.ADAM_TEST_URL;
 assert(base && new URL(base).hostname === '127.0.0.1');
 const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
   const draftMediaFiles = new Set();
   async function trackDraftAudio(page) {
@@ -59,6 +60,27 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
         && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
     }
+    const choiceContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const choicePage = await choiceContext.newPage();
+    try {
+      await login(choicePage, fixture.learner);
+      await choicePage.goto(base + '/courses/' + fixture.practiceCourseId);
+      const start = await api(choicePage, `/courses/${fixture.practiceCourseId}/lessons/${fixture.practiceLessonId}/sessions`, 'POST', {});
+      check(start.status === 200, 'Не удалось открыть курс с выбором вариантов');
+      await choicePage.goto(base + `/courses/sessions/${start.data.id}?block=${fixture.choiceBlockId}`);
+      const checkboxes = choicePage.locator('#listening-options input[type=checkbox]');
+      await checkboxes.nth(0).check();
+      await checkboxes.nth(1).check();
+      await choicePage.getByRole('button', { name: 'Проверить ответ' }).click();
+      await choicePage.locator('#listening-result.is-incorrect').waitFor();
+      await choicePage.reload();
+      await choicePage.locator('#listening-result.is-incorrect').waitFor();
+      check(await checkboxes.nth(0).isChecked() && await checkboxes.nth(1).isChecked() && !await checkboxes.nth(2).isChecked(),
+        'После перезагрузки урока не восстановились галочки ответа');
+      check(await choicePage.locator('#listening-options .is-wrong').getByText('Первый', { exact: true }).isVisible(),
+        'После перезагрузки урока не восстановилась подсветка неверного варианта');
+    } finally { await choiceContext.close(); }
+    await require('./editor-choice-exit-browser.cjs')({ browser, author, base, check, out });
     const archivedBook = page.locator('#editor-archived .editor-item').filter({ hasText: 'Книга для проверки кнопки удаления' });
     const deleteBook = archivedBook.getByRole('button', { name: 'Удалить' });
     await deleteBook.waitFor();
@@ -106,6 +128,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.locator('#progress-awards').waitFor();
     check(await page.locator('#progress-status').textContent() === '', 'Ошибка загрузки осталась после успешного повтора');
     console.log('Archive deletion, native chart tooltip and delayed results passed.');
+    await require('./editor-option-touch.cjs')({ browser, author, base, check });
     {
       await page.goto(base + '/editor/new/translation');
       for (const width of [320, 1264]) {
@@ -433,6 +456,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.locator('#InteriorImage').setInputFiles({ name: 'illustration.png', mimeType: 'image/png', buffer: Buffer.from(pictureBytes, 'base64') });
       await cropOpen.click();
       const bookCrop = crop.locator('#picture-crop-frame');
+      await crop.getByText('400 × 200 пикселей', { exact: true }).waitFor();
       await bookCrop.focus();
       await bookCrop.press('Shift+ArrowLeft');
       await crop.getByRole('button', { name: 'Применить обрезку' }).click();
@@ -557,8 +581,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await frame.press('ArrowRight');
     const adjustedFrame = await frame.boundingBox();
     check(adjustedFrame.width < originalFrame.width && adjustedFrame.x > originalFrame.x, 'Клавиатура не перемещает и не изменяет квадрат');
-    await frame.scrollIntoViewIfNeeded();
-    const handle = await frame.locator('.cs-crop-handle').boundingBox();
+    const resizeHandle = frame.locator('.cs-crop-handle');
+    await resizeHandle.hover();
+    const handle = await resizeHandle.boundingBox();
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
     await page.mouse.move(handle.x + handle.width / 2 - 24, handle.y + handle.height / 2 - 24);
@@ -797,6 +822,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(await student.locator('.cv-summary, progress').count() === 0, 'На странице курса осталась боковая карточка прогресса');
     check((await api(student, '/author/courses/' + id)).status === 403, 'Ученик получил авторский доступ');
     check((await api(student, '/author/lesson-library')).status === 403, 'Ученик получил библиотеку автора');
+    check((await api(student, `/courses/${id}/reviews/mine`, 'PUT', { score: 5 })).status === 403, 'Оценка до прохождения урока');
     const noCsrf = await student.request.post(base + `/api/v1/courses/${id}/enroll`, { data: {} }); check(noCsrf.status() === 400, 'Нет CSRF-защиты');
     await student.getByRole('button', { name: 'Начать курс', exact: true }).click(); await student.waitForURL(/courses\/sessions\//);
     const sessionId = new URL(student.url()).pathname.split('/').pop();
@@ -828,6 +854,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       'Выравнивание блока не дошло до проигрывателя');
     await student.getByRole('button', { name: 'Продолжить', exact: true }).click();
     await student.getByRole('button', { name: 'Проверить ответ', exact: true }).waitFor();
+    check(await student.locator('.course-exercise-heading h2').evaluate(el => el === document.activeElement),
+      'После объяснения фокус не перешёл к заголовку упражнения');
     await student.locator('.cv-step').first().click();
     await student.locator('.cr-text').waitFor();
     check(await student.locator('.cv-step').first().evaluate(el => el.classList.contains('is-complete')), 'Пройденный квадрат не зелёный');
@@ -843,7 +871,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const courseMeter = contents.getByRole('progressbar', { name: 'Прогресс по курсу' });
     await drawerToggle.click();
     check(await courseMeter.evaluate(el => el.value === 1 && el.max === 2), 'Общий прогресс не учитывает частично пройденный урок');
-    const lessonMeter = contents.getByRole('button', { name: /Первый урок\. Пройдено 1 из 2 блоков/ }).locator('.cv-drawer-lesson-meter');
+    const lessonMeter = contents.getByRole('button', { name: /Первый урок\. Пройдено 1 из 2 блоков/ });
     check(await lessonMeter.evaluate(el => el.style.getPropertyValue('--cv-lesson-fill') === '50%'), 'Шкала урока не заполнена наполовину');
     await contents.screenshot({ path: path.join(out, 'drawer-progress-phone.png'), animations: 'disabled' });
     await student.keyboard.press('Escape');
@@ -915,6 +943,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await student.keyboard.press('Escape');
     await contents.waitFor({ state: 'hidden' });
     await student.goto(base + '/courses/' + id); await student.getByText('Курс пройден', { exact: true }).waitFor();
+    await require('./course-reviews-browser.cjs')({ student, guestPage, page, id, base, api, check, out });
     const heroPhoto = student.locator('.cv-hero-image');
     for (const width of [320, 390, 531]) {
       await student.setViewportSize({ width, height: 844 });
@@ -1066,7 +1095,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     const nextLesson = {
       id: require('node:crypto').randomUUID(), title: 'Следующее занятие',
       blocks: ['Объяснение', 'Закрепление'].map(title => ({
-        id: require('node:crypto').randomUUID(), kind: 'theory', title, text: 'Текст проверки'
+        id: require('node:crypto').randomUUID(), kind: 'theory', title, text: 'Прочитайте пример и повторите его вслух.\n\n'.repeat(30)
       }))
     };
     nextDraft.description = 'Проверка переходов'; nextDraft.modules[0].lessons.push(nextLesson);
@@ -1077,8 +1106,19 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await contentsToggle.waitFor(); const firstSessionUrl = student.url();
     await contentsToggle.click(); await student.locator('.cv-drawer-lesson').filter({ hasText: nextLesson.title }).click();
     await student.getByRole('heading', { name: 'Следующее занятие', exact: true }).waitFor();
-    await student.getByRole('button', { name: 'Продолжить', exact: true }).click();
-    await student.getByRole('button', { name: 'Шаг 2: Закрепление, пройден', exact: true }).waitFor();
+    const continueTheory = student.getByRole('button', { name: 'Продолжить', exact: true });
+    for (const [width, height] of [[320, 568], [1440, 900], [390, 844]]) {
+      await student.setViewportSize({ width, height });
+      if (await student.locator('.cv-step[aria-current="step"]').textContent() === '2') await student.locator('.cv-step').first().click();
+      await student.getByRole('heading', { name: 'Объяснение', exact: true }).waitFor();
+      await continueTheory.scrollIntoViewIfNeeded();
+      if (width === 1440) await continueTheory.press('Enter'); else await continueTheory.click();
+      await student.getByRole('button', { name: 'Шаг 2: Закрепление, пройден', exact: true }).waitFor();
+      check(await student.getByRole('heading', { name: 'Закрепление', exact: true }).evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return document.activeElement === el && rect.top >= 0 && rect.bottom < innerHeight / 2;
+      }), 'После «Продолжить» начало следующего объяснения не в фокусе или вне экрана: ' + width);
+    }
     const completedSession = new URL(student.url()).pathname;
     await contentsToggle.click(); await student.waitForTimeout(350); check(await student.locator('.cv-course-drawer').evaluate(e => e.open), 'Панель свернулась сразу после открытия'); await student.locator('.cv-course-drawer').hover(); await student.mouse.move(student.viewportSize().width - 20, 300); await student.locator('.cv-course-drawer').waitFor({ state: 'hidden' }); check(true, 'Панель закрылась при уходе мыши'); await contentsToggle.click(); await student.keyboard.press('Escape'); await student.locator('.cv-course-drawer').waitFor({ state: 'hidden' }); check(await student.locator('.cv-course-drawer').evaluate(e => !e.open), 'Панель не закрывается Escape'); await contentsToggle.click(); await student.locator('.cv-drawer-lesson').first().click();
     await student.waitForURL(url => url.pathname === new URL(firstSessionUrl).pathname); check(true, 'Переход вернул сохранённую сессию');
@@ -1099,6 +1139,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await student.getByRole('heading', { name: 'Изменённая копия', exact: true }).waitFor();
     check(await student.locator('.cv-player').evaluate(el => el.getBoundingClientRect().width > 1000), 'Контейнер остался узким');
     await student.screenshot({ path: path.join(out, 'lesson-wide.png'), fullPage: true });
+    await require('./material-themes-browser.cjs')({
+      browser, author, learner, base, session: student.url(), editor: base + '/author/courses/' + second.id, check, out
+    });
     await page.keyboard.press('Tab'); check(await page.evaluate(() => document.activeElement !== document.body), 'Нет клавиатурного фокуса');
     await page.goto(base + '/courses');
     await page.locator('.cm-catalog-card').first().waitFor();
@@ -1107,7 +1150,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('link', { name: 'Материалы упражнений', exact: true }).click();
     await page.waitForURL(url => url.pathname === '/editor');
     await page.getByRole('heading', { name: 'Что вы хотите добавить?' }).waitFor();
-    check(await page.locator('.editor-choices > a').count() === 10 &&
+    check(await page.locator('.editor-choices > a').count() === 13 &&
+      await page.locator('.editor-choices a[href="/editor/new/dialogue?format=comic"]').isVisible() &&
+      await page.locator('.editor-choices a[href="/editor/new/video"]').isVisible() &&
       await page.locator('.editor-choices a[href="/editor/new/grouping"]').isVisible(), 'При объединении потерялись типы материалов');
     await page.screenshot({ path: path.join(out, 'materials-wide.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1252,7 +1297,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(libraryAfterDeletion?.sourceAvailable === false && libraryAfterDeletion.lesson.title === mediaLesson.title, 'Удаление затронуло сохранённый урок библиотеки');
     await page.setViewportSize({ width: 1440, height: 1000 });
 
+    await require('./course-publication-issues.cjs')({ api, base, page, check, out, legacySettingsId: fixture.legacySettingsId });
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
+    await require('./video-puzzle-browser.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
     const shared = await guest.newPage();
     shared.on('pageerror', error => errors.push(error.message));
     await shared.goto(base + '/courses/' + fixture.practiceCourseId);
@@ -1277,6 +1324,23 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await shared.locator('#exercise-result.is-correct').waitFor();
     const nextShared = shared.getByRole('button', { name: 'Продолжить', exact: true });
     await nextShared.click();
+
+    const sharedTiles = shared.locator('#exercise-tiles');
+    for (const word of ['Ӕ', 'Б', 'Ӕ'])
+      await sharedTiles.getByRole('button', { name: word, exact: true }).first().click();
+    await shared.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+    await shared.locator('#exercise-result.is-correct').waitFor();
+    await nextShared.click();
+
+    const choiceOptions = shared.locator('#listening-options input[type=checkbox]');
+    await choiceOptions.nth(1).check();
+    await choiceOptions.nth(2).check();
+    await shared.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+    await shared.locator('#listening-result.is-correct').waitFor();
+    await nextShared.click();
+
+    await shared.locator('.cv-word-flip').click();
+    await shared.locator('.cv-word-continue').click();
 
     const match = (side, name) => shared.locator('#matching-' + side).getByRole('button', { name, exact: true });
     await match('left', 'А').click();
@@ -1330,6 +1394,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await shared.getByRole('heading', { name: 'Урок пройден', exact: true }).waitFor();
     check(await shared.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Общий проигрыватель выходит за экран телефона');
     await shared.close();
+    await require('./dialogue-comic-browser.cjs')({ api, base, page, student, guestPage, check, out });
+    await require('./course-preview-finish.cjs')({ api, base, page, student, check });
     check(errors.length === 0, 'Ошибки JavaScript: ' + errors.join('; '));
     console.log(`Course browser checks: ${checks} passed.`);
   } catch (e) {

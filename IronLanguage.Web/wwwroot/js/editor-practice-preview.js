@@ -19,7 +19,7 @@
       },
       answer: input => AdamApi(sessionPath() + '/check', {
         method: 'POST',
-        body: JSON.stringify(kind === 'listening' ? { optionIndex: input[0] } : input)
+        body: JSON.stringify(kind === 'choice' ? { optionIndices: input } : kind === 'listening' ? { optionIndex: input[0] } : input)
       }),
       resync: () => AdamApi(sessionPath())
     });

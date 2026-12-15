@@ -4,7 +4,7 @@
         <h2 id="word-picker-title">Связанные слова из словаря</h2>
         <p class="field-help" id="word-picker-help">Ученик сможет сохранить эти слова после упражнения.</p>
     </header>
-    @if (Model.Kind is "audio" or "translation")
+    @if (Model.Kind is "audio" or "video" or "translation")
     {
         <label class="editor-auto-link"><input asp-for="AutoLinkWords" /> Подбирать слова из фразы автоматически</label>
         <p class="field-help">При сохранении также добавятся однозначные совпадения из словаря чтения.</p>

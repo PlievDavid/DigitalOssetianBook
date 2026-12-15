@@ -2,7 +2,9 @@
 @using IronLanguage.Web.Services
 @model IronLanguage.Web.Models.EditorPreviewModel
 @{
-    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "video" => "Видеопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    var comic = Model.Dialogue?.Player is not null;
+    if (comic) title = "Комикс";
     ViewData["Title"] = $"Предпросмотр: {title}";
     ViewData["PageClass"] = "editor-page";
     var courseReturn = ViewData["CourseReturnUrl"] as string;
@@ -13,6 +15,7 @@
         "picture" when Model.Picture is not null => ("_PicturePlayer", "picture", "picture"),
         "grouping" when Model.Grouping is not null => ("_GroupingPlayer", "grouping", "grouping"),
         "dialogue" when Model.Dialogue is not null => ("_DialoguePlayer", "dialog", null),
+        "choice" when Model.Listening is not null => ("_ListeningPlayer", "listening", null),
         "listening" when Model.Listening is not null => ("_ListeningPlayer", "listening", null),
         _ => ((string?)null, (string?)null, (string?)null)
     };
@@ -40,7 +43,7 @@
         else if (practicePartial is not null)
         {
             <div data-practice-preview="@practiceStart" data-kind="@Model.Kind">
-                @await Html.PartialAsync(practicePartial, null, new ViewDataDictionary(ViewData) { ["EmbeddedExercise"] = true })
+                @await Html.PartialAsync(practicePartial, null, new ViewDataDictionary(ViewData) { ["EmbeddedExercise"] = true, ["ChoicePlayer"] = Model.Kind == "choice" })
                 <button class="button secondary editor-practice-retry" type="button" data-preview-retry>Попробовать заново</button>
             </div>
         }
@@ -96,16 +99,31 @@
             {
                 <form method="post" action="@(publishAction + returnQuery)" class="editor-publish-form" autocomplete="off">
                     @Html.AntiForgeryToken()
+                    @if (Model.Kind == "video" && Model.RevisionId is null)
+                    {
+                        <p>После публикации видео будет доступно в общем каталоге и другим преподавателям для их курсов. Доступ можно изменить после публикации.</p>
+                    }
                     <label><input type="checkbox" id="editor-review-confirmation" name="confirmReviewed" value="true" checked required autocomplete="off" /> Я проверил текст, перевод и права на публикацию</label>
+                    @if (DialogueScript.NeedsChoices(Model.Dialogue))
+                    {
+                        <p class="field-help">@DialogueScript.UpgradeMessage</p>
+                    }
                     <div class="editor-publish-buttons">
                         <a class="button secondary" href="@((Model.RevisionId is Guid draftRevision ? $"/editor/revisions/{draftRevision}/edit" : $"/editor/draft/{Model.Kind}/{Model.ContentId}") + returnQuery)">Изменить</a>
-                        <button class="button primary" type="submit">Опубликовать</button>
+                        <button class="button primary" type="submit" disabled="@DialogueScript.NeedsChoices(Model.Dialogue)">Опубликовать</button>
                     </div>
                 </form>
             }
             else
             {
-                @if (courseReturn is not null) { <a class="button primary" href="@(courseReturn + "&materialKind=" + Model.Kind)">Вернуться к выбору задания</a> }
+                @if (courseReturn is not null && comic)
+                {
+                    <a class="button primary" href="@(courseReturn + "&comicId=" + Model.ContentId)">@(ViewData["CourseBlockId"] is Guid ? "Вернуться к блоку" : "Вернуться в урок с комиксом")</a>
+                }
+                else if (courseReturn is not null)
+                {
+                    <a class="button primary" href="@(courseReturn + "&materialKind=" + Model.Kind)">Вернуться к выбору задания</a>
+                }
                 <form method="post" action="@($"/editor/published/{Model.Kind}/{Model.ContentId}/revise" + returnQuery)">@Html.AntiForgeryToken()<button class="button primary" type="submit">Создать новую версию</button></form>
             }
         </div>

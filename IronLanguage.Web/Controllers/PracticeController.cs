@@ -54,6 +54,9 @@ public sealed class PracticeController : Controller
     [HttpGet("listening")]
     public IActionResult Listening() => View();
 
+    [HttpGet("choice")]
+    public IActionResult Choice() => View();
+
     [HttpGet("game")]
     public IActionResult Game() => View();
 

@@ -53,6 +53,8 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await media.getByText('Кадр применён.').waitFor();
   check(await media.getByLabel('Положение изображения').inputValue() === 'right', 'Обрезка сбросила положение изображения');
   saved = await save();
+  const croppedFile = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryMedia.file;
+  check(croppedFile !== storedImage.file, 'Кадрирование не сохранило новый файл');
   check((await publish(saved)).status === 200, 'Фото с описанием не публикуется');
   await student.goto(base + '/courses/sessions/' + await start());
   const image = student.locator('.cv-theory-media img');
@@ -72,7 +74,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await second.getByRole('button', { name: 'Выше', exact: true }).click();
   saved = await save();
   const gallery = JSON.parse(saved.draftJson).modules[0].lessons[0].blocks[0].theoryImages;
-  check(gallery[0].caption === 'Вторая подпись' && gallery[1].file === storedImage.file, 'Порядок и описания карусели не сохранились');
+  check(gallery[0].caption === 'Вторая подпись' && gallery[1].file === croppedFile, 'Порядок и описания карусели не сохранились');
   check((await publish(saved)).status === 200, 'Карусель не публикуется');
   const gallerySession = await start();
   await student.goto(base + '/courses/sessions/' + gallerySession);
@@ -88,8 +90,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await open();
   await media.getByRole('group', { name: 'Изображение 1' }).getByRole('button', { name: 'Убрать вложение' }).click();
   await media.getByRole('button', { name: 'Убрать вложение' }).click();
-  // A synthetic two-frame, 80×48 VP8 clip with a duration of half a second.
-  const clip = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZ0DKFUmpZqAq17GDD0JARImIQH9AAAAAAABNgIRBZGFtV0GEQWRhbRZUrmubrpnXgQFzxYEBg4EBhoVWX1ZQOOCGsIFQuoEwH0O2dUB/54EAo7yBAACAkAMAnQEqUAAwAD6RSKFMpaQjIiIoALASCWkAABBoVZyELjfEAAD+8LAX/4i0tzdUrkOpRQAAAACjvIEA+oCwAwCdASpQADAAPpFIoEylpCMiIigAsBIJaQDT2AY7jfU1AFdQAAD+9DUSGZNZcwvAohWEqIAAAA==', 'base64');
+  const clip = require('./video-clip.cjs');
   await file.setInputFiles({ name: 'theory.webm', mimeType: 'video/webm', buffer: clip });
   await media.getByRole('status').filter({ hasText: 'Видео добавлено.' }).waitFor();
   await media.getByLabel('Подпись (необязательно)').fill('Подпись к видео');

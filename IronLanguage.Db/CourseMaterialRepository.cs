@@ -22,9 +22,9 @@ internal sealed class CourseMaterialItem
     public string? AudioPath { get; init; }
     public string? Fragment { get; init; }
 }
-public sealed record CourseMaterialChoice(Guid Id, string Kind, string Title, string Fragment, string? AudioPath, string? ImagePath, string Author, bool Own, string[] Answers);
+public sealed record CourseMaterialChoice(Guid Id, string Kind, string Title, string Fragment, string? AudioPath, string? ImagePath, string Author, bool Own, string[] Answers, bool Comic = false);
 public sealed record CourseMaterialPage(CourseMaterialChoice[] Items, bool HasMore);
-public sealed record CourseMaterialSummary(Guid Id, string Kind, string Title, string Author, bool Own);
+public sealed record CourseMaterialSummary(Guid Id, string Kind, string Title, string Author, bool Own, bool Comic = false);
 
 public interface ICourseMaterialRepository
 {
@@ -45,7 +45,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
     internal static Task LockAccess(AdamDbContext db, string kind, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
 
-    public static bool Supports(string kind) => kind is "word" or "audio" or "translation" or "listening" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
+    public static bool Supports(string kind) => kind is "word" or "audio" or "video" or "translation" or "listening" or "choice" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     public Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct) =>
         db.CourseMaterialAccesses.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
@@ -75,6 +75,9 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
 
     public async Task<CourseMaterialPage> Search(Guid owner, string? kind, string? query, bool own, int page, CancellationToken ct)
     {
+        // A comic is a presentation of the existing dialogue material, not a new block kind.
+        var comicsOnly = kind == "comic";
+        if (comicsOnly) kind = "dialogue";
         const int size = 15;
         var term = query?.Trim();
         var byNumber = Guid.TryParseExact(term, "D", out var materialId);
@@ -101,23 +104,24 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         var skip = (page - 1) * size;
         await foreach (var row in choices.OrderBy(x => x.Title).ThenBy(x => x.Id).AsAsyncEnumerable().WithCancellation(ct))
         {
-            var preview = ReadPreview(row.Kind, row.ScriptJson);
-            if (preview is null) continue;
+            var preview = ReadPreview(row.Kind, row.ScriptJson, out var comic);
+            if (preview is null || comicsOnly && !comic) continue;
             var (fragment, image, answers) = preview.Value;
             if (!byNumber && row.Kind == "grammar" && !string.IsNullOrEmpty(term) &&
                 !row.Title.Contains(term, StringComparison.OrdinalIgnoreCase) &&
                 fragment?.Contains(term, StringComparison.OrdinalIgnoreCase) != true) continue;
             if (skip > 0) { skip--; continue; }
             if (items.Count == size) return new(items.ToArray(), true);
-            items.Add(new(row.Id, row.Kind, row.Title, fragment ?? row.Fragment ?? row.Title, row.AudioPath, image, row.Author, row.Own, answers));
+            items.Add(new(row.Id, row.Kind, row.Title, fragment ?? row.Fragment ?? row.Title, row.AudioPath, image, row.Author, row.Own, answers, comic));
         }
         return new(items.ToArray(), false);
     }
 
-    private sealed record ExercisePreview(string? Answer, string? Values, int Correct);
+    private sealed record ExercisePreview(string? Answer, string? Values, int Correct, string? CorrectChoices);
 
-    private static (string? Fragment, string? Image, string[] Answers)? ReadPreview(string kind, string? payload)
+    private static (string? Fragment, string? Image, string[] Answers)? ReadPreview(string kind, string? payload, out bool comic)
     {
+        comic = false;
         if (payload is null) return null;
         try
         {
@@ -128,9 +132,10 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                 case "matching" when JsonSerializer.Deserialize<MatchingMaterial>(payload, Json)?.Pairs is { Length: > 0 } pairs &&
                     pairs.All(pair => pair is not null && !string.IsNullOrWhiteSpace(pair.Left) && !string.IsNullOrWhiteSpace(pair.Right)):
                     return (null, null, pairs.Select(pair => $"{pair.Left} — {pair.Right}").ToArray());
-                case "dialogue" when JsonSerializer.Deserialize<DialogueMaterial>(payload, Json)?.Turns is { } turns &&
+                case "dialogue" when JsonSerializer.Deserialize<DialogueMaterial>(payload, Json) is { Turns: { } turns } dialogue &&
                     turns.All(turn => turn?.References is not null):
-                    return (null, null, turns.Where(turn => turn.References.Length > 0)
+                    comic = dialogue.Player is not null;
+                    return (comic ? dialogue.Lines?.FirstOrDefault(l => l?.CharacterId != "student")?.Text : null, null, turns.Where(turn => turn.References.Length > 0)
                         .Select(turn => $"{turn.LineNumber}: {string.Join(" / ", turn.References)}").ToArray());
                 case "picture" when JsonSerializer.Deserialize<PictureMaterial>(payload, Json) is { Word.Length: > 0, PicturePath.Length: > 0 } picture:
                     return (null, picture.PicturePath, [picture.Word]);
@@ -139,10 +144,14 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                     return (null, null, grouping.Words.Select(word => $"{word.Text} — {grouping.Groups[word.Group]}").ToArray());
                 case "grammar" when JsonSerializer.Deserialize<GrammarMaterial>(payload, Json) is { Correct.Length: > 0, Prompt.Length: > 0 } grammar:
                     return (grammar.Prompt, null, [grammar.Correct]);
-                case "audio" or "translation" or "listening":
+                case "audio" or "video" or "translation" or "listening" or "choice":
                     if (JsonSerializer.Deserialize<ExercisePreview>(payload, Json) is not { Values: { } values } exercise ||
                         JsonSerializer.Deserialize<string[]>(values) is not { } options) return null;
-                    if (kind == "listening")
+                    if (kind == "choice" && exercise.CorrectChoices is { } stored &&
+                        JsonSerializer.Deserialize<int[]>(stored) is { Length: > 0 } correct)
+                        return correct.All(i => i >= 0 && i < options.Length)
+                            ? (null, null, correct.Select(i => options[i]).ToArray()) : null;
+                    if (kind is ("listening" or "choice"))
                         return exercise.Correct >= 0 && exercise.Correct < options.Length && !string.IsNullOrWhiteSpace(options[exercise.Correct])
                             ? (null, null, [options[exercise.Correct]]) : null;
                     return !string.IsNullOrWhiteSpace(exercise.Answer)
@@ -153,22 +162,28 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
         catch (JsonException) { return null; }
     }
 
-    public Task<CourseMaterialSummary[]> Selected(Guid owner, Guid[] ids, CancellationToken ct)
+    public async Task<CourseMaterialSummary[]> Selected(Guid owner, Guid[] ids, CancellationToken ct)
     {
-        if (ids.Length == 0) return Task.FromResult(Array.Empty<CourseMaterialSummary>());
-        return (from material in Inventory()
+        if (ids.Length == 0) return [];
+        var selected = await (from material in Inventory()
                 join access in db.CourseMaterialAccesses on new { material.Kind, MaterialId = material.Id } equals new { access.Kind, access.MaterialId }
                 join author in db.Users on access.OwnerId equals (Guid?)author.Id
                 where ids.Contains(material.Id) && !access.Blocked && (access.OwnerId == owner || access.Shared)
-                select new CourseMaterialSummary(material.Id, material.Kind, material.Title, author.PublicName ?? "Преподаватель", access.OwnerId == owner))
+                select new { material.Id, material.Kind, material.Title, Author = author.PublicName ?? "Преподаватель",
+                    Own = access.OwnerId == owner, Script = material.Kind == "dialogue" ? material.ScriptJson : null })
             .ToArrayAsync(ct);
+        return selected.Select(row =>
+        {
+            ReadPreview(row.Kind, row.Script, out var comic);
+            return new CourseMaterialSummary(row.Id, row.Kind, row.Title, row.Author, row.Own, comic);
+        }).ToArray();
     }
 
     private IQueryable<CourseMaterialItem> Inventory() => db.Database.SqlQueryRaw<CourseMaterialItem>("""
         SELECT "Id", "Kind", "RussianPrompt" AS "Title",
             json_build_object('answer', "OssetianAnswer", 'values',
-                CASE WHEN "Kind" = 'listening' THEN "OptionsJson" ELSE "AlternativesJson" END,
-                'correct', "CorrectOption")::text AS "ScriptJson",
+                CASE WHEN "Kind" IN ('listening','choice') THEN "OptionsJson" ELSE "AlternativesJson" END,
+                'correct', "CorrectOption", 'correctChoices', CASE WHEN "Kind" = 'choice' THEN "AlternativesJson" END)::text AS "ScriptJson",
             "AudioPath", "RussianPrompt" AS "Fragment"
         FROM "Exercises" WHERE "Published" AND NOT "Archived"
         UNION ALL
