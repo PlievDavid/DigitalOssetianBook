@@ -38,7 +38,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         ] } });
       }
       if (path === '/api/v1/exercises/audio-7/attempts') {
-        return route.fulfill({ json: { attemptId: 'audio-7', card: { russianPrompt: 'Аудиопазл 7', tokens: ['ӕз'], words: [] } } });
+        return route.fulfill({ json: { attemptId: 'audio-7', card: { russianPrompt: 'Аудиопазл 7', tokens: ['ӕз'], steps: [['ӕз', 'ды', 'уыд']], words: [] } } });
       }
       if (path === '/api/v1/exercises/fixture/attempts') {
         return route.fulfill({ json: { attemptId: 'fixture', card: { russianPrompt: 'Я говорю', tokens: ['ӕз', 'дзурын'], words: [] } } });
@@ -139,7 +139,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       finishListening();
     }
     const empty = page.locator('#listening-status .exercise-empty');
-    await empty.getByText('Пока нет опубликованных заданий на аудирование.').waitFor();
+    await empty.getByText('Пока нет опубликованных заданий.').waitFor();
     assert.equal(await page.locator('#listening-status').getAttribute('aria-busy'), null);
     assert.match(await empty.locator('.exercise-empty-icon use').getAttribute('href'), /#assignment$/);
     await page.waitForFunction(() => [...document.querySelectorAll('.section-symbol use, .exercise-empty-icon use')]

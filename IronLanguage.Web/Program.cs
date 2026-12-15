@@ -17,6 +17,7 @@ var connection = builder.Configuration.GetConnectionString("Adam")
     ?? throw new InvalidOperationException("Set ConnectionStrings:Adam to a PostgreSQL connection string.");
 builder.Services.AddDbContext<AdamDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IAdminRepository, EfAdminRepository>();
+builder.Services.AddScoped<ISupportRepository, EfSupportRepository>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<IAnalyticsRepository, EfAnalyticsRepository>();
 builder.Services.AddSingleton<AnalyticsRecorder>();
@@ -29,13 +30,20 @@ builder.Services.AddScoped<IReadingLibraryRepository, EfReadingLibraryRepository
 builder.Services.AddScoped<ReadingSeedService>();
 builder.Services.AddScoped<ICurriculumRepository, EfCurriculumRepository>();
 builder.Services.AddScoped<ICourseRepository, EfCourseRepository>();
+builder.Services.AddScoped<ICourseRatingRepository, EfCourseRatingRepository>();
+builder.Services.AddScoped<CourseReviewService>();
 builder.Services.AddScoped<ICourseMaterialRepository, EfCourseMaterialRepository>();
 builder.Services.AddScoped<ICourseAdministrationRepository, EfCourseAdministrationRepository>();
 builder.Services.AddScoped<ILessonLibraryRepository, EfLessonLibraryRepository>();
 builder.Services.AddScoped<CourseAuthoringService>();
 builder.Services.AddSingleton<CourseTheoryMediaStore>();
 builder.Services.AddScoped<ICourseLearningRepository, EfCourseLearningRepository>();
+builder.Services.AddScoped<ICourseDiscussionRepository, EfCourseDiscussionRepository>();
 builder.Services.AddScoped<CourseLearningService>();
+builder.Services.AddScoped<INotificationRepository, EfNotificationRepository>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<IAchievementRepository, EfAchievementRepository>();
+builder.Services.AddScoped<AchievementService>();
 builder.Services.AddScoped<CourseAnalytics>();
 builder.Services.AddScoped<CurriculumService>();
 builder.Services.AddScoped<IProgressRepository, EfProgressRepository>();
@@ -55,6 +63,8 @@ builder.Services.AddScoped<GrammarService>();
 builder.Services.AddScoped<GroupingService>();
 builder.Services.AddScoped<DictionaryService>();
 builder.Services.AddScoped<IDictionarySourceRepository, EfDictionarySourceRepository>();
+builder.Services.AddSingleton<WordConnectCatalog>();
+builder.Services.AddScoped<WordConnectService>();
 builder.Services.AddSingleton<CrosswordCatalog>();
 builder.Services.AddScoped<CrosswordService>();
 builder.Services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();
@@ -259,6 +269,12 @@ app.Use(async (context, next) =>
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value;
+    // Never serve uploads left behind by a pre-release build of the exercise editor.
+    if (context.Request.Path.StartsWithSegments("/media/illustrations"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
     var extension = Path.GetExtension(path)?.ToLowerInvariant();
     if (path is not null && (path.StartsWith("/media/pictures/", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWith("/media/", StringComparison.OrdinalIgnoreCase) && extension is ".mp3" or ".ogg" or ".wav"))

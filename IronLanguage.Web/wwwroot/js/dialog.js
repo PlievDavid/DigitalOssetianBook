@@ -7,12 +7,15 @@
   const list = $("dialog-list");
   const play = $("dialog-play");
   const feed = $("dialog-feed");
+  const cast = $("dialog-cast");
+  const actors = new Map();
   const hintBox = $("dialog-hint");
   const result = $("dialog-result");
   const summaryBox = $("dialog-summary");
   const composer = $("dialog-composer");
   const optionsBox = $("dialog-options");
   const input = $("dialog-input");
+  const guidance = $("comic-guidance");
   const sendButton = $("dialog-send");
   const skipButton = $("dialog-skip");
   const wordPopup = $("dialog-word-popup");
@@ -61,6 +64,7 @@
       session = fresh;
       closeWord();
       rememberDictionary(fresh);
+      renderCast();
       feed.replaceChildren();
       renderLines(fresh.lines, null, true);
       updateCounters();
@@ -74,7 +78,6 @@
     }
   }
 
-  const dialectLabel = dialect => dialect === "Dval" ? "Дигорский" : "Иронский";
   const button = (label, action, className = "button secondary") => {
     const b = document.createElement("button"); b.type = "button"; b.className = className;
     b.textContent = label; b.addEventListener("click", action); return b;
@@ -86,7 +89,7 @@
       const [dialogs, history] = await Promise.all([AdamApi("/dialogs"), (AdamAuthenticated ? AdamApi("/dialogs/sessions/history") : Promise.resolve([]))]);
       list.replaceChildren();
       for (const item of dialogs) {
-        const subtitle = `ДИАЛОГ · ${dialectLabel(item.dialect).toUpperCase()} · УРОВЕНЬ ${item.level}`;
+        const subtitle = `${item.comic ? "КОМИКС" : "ДИАЛОГ"} · УРОВЕНЬ ${item.level}`;
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id), subtitle));
       }
       renderHistory(history);
@@ -124,11 +127,12 @@
       hideSyncActions();
       list.hidden = true; if ($("dialog-history-block")) $("dialog-history-block").hidden = true; play.hidden = false;
       $("dialog-title").textContent = session.title;
-      window.AdamExerciseUx.illustration("dialog-illustration", session.illustrations, session.title);
+      window.AdamExerciseUx.illustration($("dialog-illustration"), session.illustrations, session.title, embedded, "dialogue", session.sessionId);
       feed.replaceChildren(); result.textContent = ""; summaryBox.hidden = true;
       closeWord();
       meanings.clear();
       rememberDictionary(session);
+      renderCast();
       renderLines(session.lines, null, true);
       renderTurn();
       updateCounters();
@@ -206,11 +210,46 @@
     bubble.append(document.createTextNode(line.text.slice(cursor)));
   }
 
+  function illustration(actor) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = actor.image;
+    return image;
+  }
+
+  function renderCast() {
+    actors.clear();
+    play.classList.toggle("is-comic", Boolean(session.comicCast));
+    cast.hidden = !session.comicCast;
+    cast.replaceChildren();
+    for (const actor of session.comicCast || []) {
+      actors.set(actor.id, actor);
+      const role = document.createElement("span");
+      role.setAttribute("role", "listitem");
+      const player = actor.id === "student";
+      role.className = player ? "comic-player" : "comic-actor";
+      role.append(illustration(actor), player ? `Ваша роль: ${actor.name}` : actor.name);
+      cast.append(role);
+    }
+    cast.scrollTop = 0;
+  }
+
   function lineElement(line, correct) {
     const row = document.createElement("div");
     row.className = `dialog-line dialog-line--${line.side}` + (correct === true ? " is-right" : correct === false ? " is-wrong" : "");
     const bubble = document.createElement("div"); bubble.className = "dialog-bubble";
-    if (line.side === "npc") {
+    const actor = actors.get(line.side === "student" ? "student" : line.characterId);
+    if (actor) {
+      const name = document.createElement("strong");
+      name.className = "dialog-name";
+      name.style.setProperty("--speaker-color", actor.color);
+      name.textContent = line.side === "student" ? `${actor.name} (вы)` : actor.name;
+      const text = document.createElement("span");
+      text.className = "comic-speech";
+      appendWords(text, line);
+      bubble.append(name, text);
+      row.append(illustration(actor), bubble);
+    } else if (line.side === "npc") {
       const avatar = document.createElement("span"); avatar.className = "dialog-avatar";
       avatar.style.background = line.color;
       avatar.textContent = (line.name || "?").trim().charAt(0).toUpperCase();
@@ -231,10 +270,11 @@
     const items = lines || [];
     const answerIndex = items.findIndex(line => line.side === "student");
     const follow = all || atLatest();
+    let firstReply;
     items.forEach((line, index) => {
       const isAnswer = !all && index === answerIndex;
       if (isAnswer && pendingRow) {
-        const bubble = pendingRow.querySelector(".dialog-bubble");
+        const bubble = pendingRow.querySelector(".comic-speech") || pendingRow.querySelector(".dialog-bubble");
         bubble.replaceChildren();
         appendWords(bubble, line);
         pendingRow.classList.remove("is-pending");
@@ -245,9 +285,27 @@
       const row = lineElement(line, isAnswer ? correct : null);
       if (!all) row.classList.add("dialog-line--new");
       feed.append(row);
+      // When restoring the full log, only replies after the last student line belong to this turn.
+      if (all && line.side === "student") firstReply = null;
+      if (line.side === "npc") firstReply ??= row;
     });
     if (answerIndex < 0) pendingRow?.remove();
-    if (follow) feed.scrollTop = feed.scrollHeight;
+    if (!actors.size || (all && session.finished)) {
+      if (follow) feed.scrollTop = feed.scrollHeight;
+      return;
+    }
+    const frame = firstReply ?? feed.lastElementChild;
+    const turn = session.turn;
+    // Wait for the choices to set the strip height, then keep it above the mobile navigation.
+    requestAnimationFrame(() => {
+      if (session?.turn !== turn || (busy && !session.finished) || !play.isConnected || events.signal.aborted) return;
+      // Layout offsets ignore the entrance animation and work after reload with four choices.
+      feed.scrollTop = frame && feed.contains(frame) ? frame.offsetTop - feed.firstElementChild.offsetTop : 0;
+      const controls = session.finished ? summaryBox : composer;
+      controls.scrollIntoView({ block: "nearest", behavior: "instant" });
+      // If the whole turn cannot fit, keep the first new panel rather than the last option.
+      if (firstReply) feed.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
   }
 
   function updateCounters() {
@@ -262,7 +320,10 @@
     if (!turn) { composer.hidden = true; return; }
     composer.hidden = false;
     summaryBox.hidden = true;
-    const isChoice = turn.kind === "choice";
+    const isChoice = actors.size > 0 || turn.kind === "choice";
+    guidance.hidden = !turn.guided;
+    if (turn.guided) guidance.textContent = turn.options.length === 1
+      ? "Нажмите на реплику, чтобы продолжить." : "Выберите любую реплику героя.";
     optionsBox.hidden = !isChoice;
     input.hidden = isChoice;
     sendButton.hidden = isChoice;
@@ -271,10 +332,11 @@
       const shuffled = turn.options.map((text, index) => ({ text, index }))
         .sort(() => Math.random() - 0.5);
       optionsBox.replaceChildren(...shuffled.map(entry => {
-        const b = button(entry.text, () => send(entry.text), "dialog-option");
+        const b = button(entry.text, event => send(entry.text, false, event.detail === 0), "dialog-option");
         b.dataset.index = String(entry.index);
         return b;
       }));
+      optionsBox.scrollTop = 0;
     } else if (!isChoice) {
       input.value = ""; input.focus();
     }
@@ -351,9 +413,9 @@
     }
   }
 
-  async function send(value, skip = false) {
+  async function send(value, skip = false, keyboard = false) {
     if (busy || !session || session.finished || !session.turn) return;
-    const captured = { sessionId: session.sessionId, turnId: session.turn.line };
+    const captured = { sessionId: session.sessionId, turnId: session.turn.line, guided: session.turn.guided };
     const token = generation;
     const current = new AbortController();
     controller = current;
@@ -387,9 +449,13 @@
       session.counters = response.counters;
       closeWord();
       rememberDictionary(response);
-      renderLines(response.lines, response.correct, false, pendingRow);
+      renderLines(response.lines, captured.guided ? null : response.correct, false, pendingRow);
       updateCounters();
       if (response.finished) renderSummary(); else renderTurn(captured.turnId);
+      if (keyboard && actors.size && !response.finished && response.correct)
+        optionsBox.querySelector('button')?.focus({ preventScroll: true });
+      if (!response.correct && !response.finished && actors.size)
+        result.textContent = "Пока неверно. Попробуйте ещё раз.";
       if (response.correct) hintBox.hidden = true;
       else if (response.hint) showHint(response.hint);
     } catch (error) {
@@ -404,7 +470,7 @@
       }
       result.textContent = error.message;
       setBusy(false);
-      if (!isChoice()) input.focus();
+      if (!actors.size && !isChoice()) input.focus();
     } finally {
       if (!isStale(token) && controller === current) controller = null;
     }
@@ -417,8 +483,8 @@
     hideSyncActions();
     setBusy(false);
     closeWord();
-    play.hidden = true; list.hidden = false; if ($("dialog-history-block")) $("dialog-history-block").hidden = false;
-    session = null; load();
+    play.hidden = true; if ($("dialog-history-block")) $("dialog-history-block").hidden = false;
+    session = null; window.AdamExerciseUx.returnToList(list, load);
   }
 
   sendButton.addEventListener("click", () => send(input.value));

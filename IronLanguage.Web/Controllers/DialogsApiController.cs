@@ -13,8 +13,13 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
     public async Task<IActionResult> Dialogs(CancellationToken ct)
     {
         var items = await catalog.Dialogues(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Dialect, x.Level, x.Version, Author = authors.GetValueOrDefault(("dialogue", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var heading = ExerciseHeading.Read("dialogue", x.ScriptJson);
+            return new { x.Id, x.Title, x.Dialect, x.Level, x.Version, heading.Comic, heading.Detail,
+                Author = credits.GetValueOrDefault(("dialogue", x.Id)).Author };
+        }));
     }
 
     [HttpGet("dialogs/{id:guid}")]
@@ -33,6 +38,7 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Dialogues | AchievementSource.Activity)]
     [HttpPost("dialogs/sessions/{sid:guid}/answer")]
     public async Task<IActionResult> Answer(Guid sid, DialogueAnswerInput input, CancellationToken ct)
     {

@@ -1,0 +1,612 @@
+/* Material 3 roles. Author content, uploaded images and avatar drawings retain their own colours.
+   Each swatch resolves the same roles in its own palette, using the active display mode. */
+:root,
+:root [data-swatch="green"] {
+  --md-sys-color-primary: #173f31;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #eff2e8;
+  --md-sys-color-on-primary-container: #153e2c;
+  --md-sys-color-secondary: #375d76;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #ecf4fc;
+  --md-sys-color-on-secondary-container: #183d58;
+  --md-sys-color-tertiary: #745019;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #fcf5e9;
+  --md-sys-color-on-tertiary-container: #523507;
+  --md-sys-color-background: #f1f0ec;
+  --md-sys-color-surface: #ffffff;
+  --md-sys-color-surface-container-low: #fafbf7;
+  --md-sys-color-surface-container: #f5f7f3;
+  --md-sys-color-surface-container-high: #ecf2e9;
+  --md-sys-color-surface-container-highest: #e2eae2;
+  --md-sys-color-on-surface: #101b34;
+  --md-sys-color-on-surface-variant: #526273;
+  --md-sys-color-outline: #68766e;
+  --md-sys-color-outline-variant: #dfe5e9;
+  --md-sys-color-focus: #286aab;
+  --md-sys-color-primary-hover: #245641;
+  --md-sys-color-primary-pressed: #0d2d22;
+}
+
+:root[data-palette="blue"],
+:root [data-swatch="blue"] {
+  --md-sys-color-primary: #174884;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #e1edff;
+  --md-sys-color-on-primary-container: #0d3366;
+  --md-sys-color-secondary: #326077;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #dff2fc;
+  --md-sys-color-on-secondary-container: #153d53;
+  --md-sys-color-tertiary: #6e4b89;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #f1e5ff;
+  --md-sys-color-on-tertiary-container: #472760;
+  --md-sys-color-background: #e9edf5;
+  --md-sys-color-surface: #ffffff;
+  --md-sys-color-surface-container-low: #f6f8ff;
+  --md-sys-color-surface-container: #eff3fb;
+  --md-sys-color-surface-container-high: #e7ecf7;
+  --md-sys-color-surface-container-highest: #dfe7f4;
+  --md-sys-color-on-surface: #131f34;
+  --md-sys-color-on-surface-variant: #465971;
+  --md-sys-color-outline: #65768e;
+  --md-sys-color-outline-variant: #d4deed;
+  --md-sys-color-focus: #7842ad;
+  --md-sys-color-primary-hover: #275f9e;
+  --md-sys-color-primary-pressed: #113869;
+}
+
+:root[data-palette="terracotta"],
+:root [data-swatch="terracotta"] {
+  --md-sys-color-primary: #8a3b25;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #ffe5d9;
+  --md-sys-color-on-primary-container: #612411;
+  --md-sys-color-secondary: #376253;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #dfefe8;
+  --md-sys-color-on-secondary-container: #1b4036;
+  --md-sys-color-tertiary: #755018;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #ffedc8;
+  --md-sys-color-on-tertiary-container: #543808;
+  --md-sys-color-background: #f4eae3;
+  --md-sys-color-surface: #fffdfb;
+  --md-sys-color-surface-container-low: #fff8f3;
+  --md-sys-color-surface-container: #f9efe9;
+  --md-sys-color-surface-container-high: #f4e7dd;
+  --md-sys-color-surface-container-highest: #eeddd2;
+  --md-sys-color-on-surface: #30201b;
+  --md-sys-color-on-surface-variant: #6c5045;
+  --md-sys-color-outline: #897064;
+  --md-sys-color-outline-variant: #e7d7cd;
+  --md-sys-color-focus: #216484;
+  --md-sys-color-primary-hover: #a34c32;
+  --md-sys-color-primary-pressed: #702c1d;
+}
+
+:root[data-mode="dark"][data-palette="green"],
+:root[data-mode="dark"] [data-swatch="green"] {
+  --md-sys-color-primary: #9ad9b3;
+  --md-sys-color-on-primary: #082e20;
+  --md-sys-color-primary-container: #224a38;
+  --md-sys-color-on-primary-container: #d6f7df;
+  --md-sys-color-secondary: #9dcbe6;
+  --md-sys-color-on-secondary: #082f45;
+  --md-sys-color-secondary-container: #203d50;
+  --md-sys-color-on-secondary-container: #d1edff;
+  --md-sys-color-tertiary: #e6c28e;
+  --md-sys-color-on-tertiary: #412a05;
+  --md-sys-color-tertiary-container: #513a1d;
+  --md-sys-color-on-tertiary-container: #fce4bd;
+  --md-sys-color-background: #0b1411;
+  --md-sys-color-surface: #111e19;
+  --md-sys-color-surface-container-low: #16241e;
+  --md-sys-color-surface-container: #1b2b24;
+  --md-sys-color-surface-container-high: #23362d;
+  --md-sys-color-surface-container-highest: #2d4238;
+  --md-sys-color-on-surface: #e6f0e9;
+  --md-sys-color-on-surface-variant: #b9cbbf;
+  --md-sys-color-outline: #82978a;
+  --md-sys-color-outline-variant: #3a5145;
+  --md-sys-color-focus: #a6d6ff;
+  --md-sys-color-primary-hover: #afe8c3;
+  --md-sys-color-primary-pressed: #86c9a0;
+}
+
+:root[data-mode="dark"][data-palette="blue"],
+:root[data-mode="dark"] [data-swatch="blue"] {
+  --md-sys-color-primary: #a6caff;
+  --md-sys-color-on-primary: #082e5a;
+  --md-sys-color-primary-container: #1c416e;
+  --md-sys-color-on-primary-container: #dbeaff;
+  --md-sys-color-secondary: #95d1e9;
+  --md-sys-color-on-secondary: #072f41;
+  --md-sys-color-secondary-container: #1c4253;
+  --md-sys-color-on-secondary-container: #cdeefe;
+  --md-sys-color-tertiary: #d6b9ee;
+  --md-sys-color-on-tertiary: #402251;
+  --md-sys-color-tertiary-container: #4b345d;
+  --md-sys-color-on-tertiary-container: #f5deff;
+  --md-sys-color-background: #0c1220;
+  --md-sys-color-surface: #121d30;
+  --md-sys-color-surface-container-low: #172339;
+  --md-sys-color-surface-container: #1c2a42;
+  --md-sys-color-surface-container-high: #24344d;
+  --md-sys-color-surface-container-highest: #2d405b;
+  --md-sys-color-on-surface: #e5eeff;
+  --md-sys-color-on-surface-variant: #b8c9e2;
+  --md-sys-color-outline: #8196b4;
+  --md-sys-color-outline-variant: #384b65;
+  --md-sys-color-focus: #d7bcff;
+  --md-sys-color-primary-hover: #bdd9ff;
+  --md-sys-color-primary-pressed: #89b5f0;
+}
+
+:root[data-mode="dark"][data-palette="terracotta"],
+:root[data-mode="dark"] [data-swatch="terracotta"] {
+  --md-sys-color-primary: #ffb49a;
+  --md-sys-color-on-primary: #51200f;
+  --md-sys-color-primary-container: #633422;
+  --md-sys-color-on-primary-container: #ffe3d8;
+  --md-sys-color-secondary: #a6d4c0;
+  --md-sys-color-on-secondary: #0c3529;
+  --md-sys-color-secondary-container: #244839;
+  --md-sys-color-on-secondary-container: #d5f7e9;
+  --md-sys-color-tertiary: #ebc381;
+  --md-sys-color-on-tertiary: #412a05;
+  --md-sys-color-tertiary-container: #523c15;
+  --md-sys-color-on-tertiary-container: #ffe4b0;
+  --md-sys-color-background: #190f0c;
+  --md-sys-color-surface: #251814;
+  --md-sys-color-surface-container-low: #2b1e19;
+  --md-sys-color-surface-container: #35251f;
+  --md-sys-color-surface-container-high: #402d25;
+  --md-sys-color-surface-container-highest: #4b362e;
+  --md-sys-color-on-surface: #fdebe3;
+  --md-sys-color-on-surface-variant: #d9bfb3;
+  --md-sys-color-outline: #b4978a;
+  --md-sys-color-outline-variant: #5a4136;
+  --md-sys-color-focus: #98d5f2;
+  --md-sys-color-primary-hover: #ffc7b5;
+  --md-sys-color-primary-pressed: #f09f82;
+}
+
+:root {
+  color-scheme: light;
+  --md-sys-color-on-background: var(--md-sys-color-on-surface);
+  --md-sys-color-error: #a33535;
+  --md-sys-color-on-error: #fff;
+  --md-sys-color-error-container: #ffe7e4;
+  --md-sys-color-on-error-container: #761f23;
+  --md-sys-color-success: #216344;
+  --md-sys-color-success-container: #dff4e5;
+  --md-sys-color-on-success-container: #104127;
+  --md-sys-color-inverse-surface: #24312d;
+  --md-sys-color-inverse-on-surface: #f2f8f5;
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --md-sys-color-error: #ffb4ac;
+  --md-sys-color-on-error: #531715;
+  --md-sys-color-error-container: #5e2828;
+  --md-sys-color-on-error-container: #ffddd8;
+  --md-sys-color-success: #99ddb0;
+  --md-sys-color-success-container: #194633;
+  --md-sys-color-on-success-container: #c8f6d8;
+  --md-sys-color-inverse-surface: #e9f1ec;
+  --md-sys-color-inverse-on-surface: #1c2b24;
+}
+
+/* Existing components and stylesheets loaded on demand use these aliases. */
+:root {
+  --theme-bg: var(--md-sys-color-background);
+  --theme-surface: var(--md-sys-color-surface);
+  --theme-ink: var(--md-sys-color-on-surface);
+  --theme-muted: var(--md-sys-color-on-surface-variant);
+  --theme-border: var(--md-sys-color-outline-variant);
+  --theme-green: var(--md-sys-color-primary);
+  --theme-green-hover: var(--md-sys-color-primary-hover);
+  --theme-green-active: var(--md-sys-color-primary-pressed);
+  --theme-sage: var(--md-sys-color-primary-container);
+  --theme-focus: var(--md-sys-color-focus);
+  --theme-error: var(--md-sys-color-error);
+  --theme-success: var(--md-sys-color-success);
+  --theme-on-accent: var(--md-sys-color-on-primary);
+  --theme-selected: var(--md-sys-color-primary-container);
+  --theme-on-selected: var(--md-sys-color-on-primary-container);
+  --theme-low: var(--md-sys-color-surface-container-low);
+  --theme-panel: var(--md-sys-color-surface-container);
+  --theme-high: var(--md-sys-color-surface-container-high);
+  --theme-outline: var(--md-sys-color-outline);
+  --theme-blue: var(--md-sys-color-secondary-container);
+  --theme-sand: var(--md-sys-color-tertiary-container);
+}
+
+/* Appearance settings. Native radio groups retain arrow-key navigation and a visible check. */
+.appearance-page {
+  width: min(100%, 520px);
+  margin-inline: auto;
+  padding: 28px 0 56px;
+  color: var(--theme-ink);
+}
+.appearance-page .back-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--theme-green); }
+.appearance-page h1 { margin: 16px 0 24px; font: 700 36px/1.15 var(--theme-heading-font); letter-spacing: -.025em; }
+.appearance-page fieldset { min-width: 0; margin: 0 0 24px; padding: 0; border: 0; }
+.appearance-page legend { padding: 0; margin: 0 0 10px; font: 650 20px/1.3 var(--theme-heading-font); }
+.appearance-modes, .appearance-palettes { display: grid; gap: 10px; }
+.appearance-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.appearance-page label { position: relative; cursor: pointer; }
+.appearance-page input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.appearance-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 10px 18px 10px 12px;
+  border: 1px solid var(--theme-outline);
+  border-radius: 15px;
+  background: var(--theme-surface);
+  color: var(--theme-ink);
+  font-size: 16px;
+  font-weight: 550;
+}
+.appearance-modes .appearance-option { justify-content: center; gap: 8px; padding-inline: 10px; }
+.appearance-option [data-swatch] { border-radius: 8px; }
+.appearance-page input:checked + .appearance-option {
+  background: var(--theme-selected);
+  border-color: var(--theme-green);
+  box-shadow: inset 0 0 0 1px var(--theme-green);
+  color: var(--theme-on-selected);
+  font-weight: 700;
+}
+.appearance-page input:checked + .appearance-option::after {
+  content: "";
+  width: 6px;
+  height: 12px;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  margin-bottom: 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.appearance-modes input:checked + .appearance-option::after { margin-inline-start: 4px; }
+.appearance-page input:focus-visible + .appearance-option { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+#appearance-status { min-height: 3em; font-size: 14px; line-height: 1.5; color: var(--theme-muted); margin: 0; }
+@media (hover: hover) {
+  .appearance-page input:not(:checked):hover + .appearance-option { background: var(--theme-panel); }
+}
+@media (max-width: 599px) {
+  .appearance-page { padding: 6px 0 24px; }
+  .appearance-page h1 { margin: 6px 0 18px; font-size: 28px; }
+  .appearance-page fieldset { margin-bottom: 18px; }
+  .appearance-page legend { margin-bottom: 8px; font-size: 18px; }
+  .appearance-modes, .appearance-palettes { gap: 8px; }
+  .appearance-option { padding-block: 8px; min-height: 48px; font-size: 15px; }
+  .appearance-modes .appearance-option { gap: 5px; padding-inline: 6px; }
+}
+@media (forced-colors: active) {
+  .appearance-option { border-color: ButtonText; }
+  .appearance-page input:focus-visible + .appearance-option { outline-color: Highlight; }
+}
+
+/* The original daylight palette keeps its paper, illustrations and accents.
+   The other five combinations share component roles, including late-loaded editor CSS. */
+:root:is([data-mode="dark"], [data-palette="blue"], [data-palette="terracotta"]) {
+  --theme-subtle: var(--theme-muted);
+  --theme-amber: var(--md-sys-color-tertiary);
+  --theme-card-shadow: 0 1px 3px #0001, 0 3px 9px #0001;
+  --theme-menu-shadow: 0 12px 28px #0002;
+  accent-color: var(--theme-green);
+  background: var(--theme-bg);
+  & body.green-theme { background: var(--theme-bg); }
+
+  /* Chrome and navigation. */
+  & .green-theme .site-frame,
+  & .site-header.mobile-is-open,
+  & .nav-menu-panel,
+  & .mobile-is-open .main-nav { background: var(--theme-surface); }
+  & .green-theme .mobile-bottom-nav { background: var(--theme-low); border-color: var(--theme-border); }
+  & :is(.brand, .tablet-nav-links a, .mobile-menu-toggle, .nav-inner > a, .nav-menu-trigger) { color: var(--theme-ink); }
+  & :is(.tablet-nav-title, .tablet-nav-account, .tablet-account-actions > a, .tablet-account-actions button) {
+    color: var(--theme-green);
+    border-color: var(--theme-border);
+  }
+  & :is(.tablet-account-identity small, .nav-menu-item-placeholder, .nav-menu-item-placeholder small, .footer-links a) {
+    color: var(--theme-muted);
+  }
+  & :is(.nav-inner a.is-current, .nav-inner a:hover, .nav-menu-panel .nav-menu-item:is(:hover, :focus-visible),
+      .tablet-nav-links a:is(:hover, [aria-current="page"]), .tablet-account-avatar, .tablet-account-actions button:hover) {
+    background: var(--theme-selected);
+    border-color: var(--theme-green);
+    color: var(--theme-on-selected);
+  }
+  & .header-streak { background: var(--theme-sand); color: var(--md-sys-color-on-tertiary-container); }
+  & .footer-links a:hover { color: var(--theme-green); }
+
+  /* Paired fill and label colours. A light accent needs dark ink in night mode. */
+  & :is(.skip-link, .account-action, .theme-button-primary, .button.primary, .editor-page .primary,
+      .book-card-open, .exercise-copy-feedback, .profile-dialog-actions .profile-name-save, .cs-primary,
+      .cs-save-bar .cs-save-bar-button, .cv-button[aria-current="true"], .tablet-account-actions .button.primary) {
+    background: var(--theme-green);
+    color: var(--theme-on-accent);
+  }
+  & :is(.account-action, .theme-button-primary, .button.primary, .cs-primary, .cs-save-bar-button):hover {
+    background: var(--theme-green-hover);
+    color: var(--theme-on-accent);
+  }
+  & :is(.account-action, .theme-button-primary, .button.primary, .cs-primary):active { background: var(--theme-green-active); }
+  & :is(.theme-button-secondary, .button.secondary, .editor-page .secondary, .tablet-account-actions .button.secondary, .letter-key) {
+    background: var(--theme-surface);
+    color: var(--theme-green);
+    border-color: var(--theme-outline);
+  }
+  & :is(.theme-button-secondary, .button.secondary, .editor-page .secondary, .letter-key):hover {
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
+    border-color: var(--theme-green);
+  }
+
+  /* Home, including the compact mobile entry points. */
+  & .home-hero :is(.hero-copy h1, .hero-copy > p, .home-hero-signature) { color: var(--theme-ink); }
+  & :is(.home-shell, .games-catalog) .format-card,
+  & :is(.cw-card, .words-topic-card) { background: var(--theme-panel); border-color: var(--theme-border); color: var(--theme-ink); }
+  & :is(.home-shell, .games-catalog) :is(.format-dialogs, .format-crosswords) { background: var(--theme-selected); }
+  & :is(.home-shell, .games-catalog) :is(.format-audio, .format-matching) { background: var(--theme-blue); }
+  & :is(.home-shell, .games-catalog) :is(.format-translate, .format-wordle) { background: var(--theme-sand); }
+  & :is(.home-shell, .games-catalog) .format-card p { color: var(--theme-muted); }
+  & :is(.home-shell, .games-catalog) .format-card .round-arrow { color: var(--theme-green); background: var(--theme-surface); }
+  & .reading-flow .home-learning-grid {
+    border-color: var(--theme-border);
+    background: linear-gradient(110deg, var(--theme-selected), var(--theme-low) 70%);
+  }
+  & .reading-flow .home-learning-grid :is(.home-reading-card, .home-words-card) .theme-button {
+    color: var(--theme-on-accent);
+  }
+
+  /* Account, sign-in and forms. */
+  & .green-theme .profile-page {
+    --profile-soft: var(--theme-selected);
+    --profile-line: var(--theme-border);
+    --profile-muted: var(--theme-muted);
+    --profile-ink: var(--theme-ink);
+  }
+  & .profile-public-name { --profile-dialog-surface: var(--theme-low); }
+  & .profile-name-dialog { background: var(--theme-low); }
+  & :is(.profile-row:hover, .progress-feedback button:hover) { background: var(--theme-panel); }
+  & .profile-sign-out button:is(:hover, :active) {
+    color: var(--md-sys-color-on-error-container);
+    background: var(--md-sys-color-error-container);
+  }
+  & :is(.green-theme .auth-shell, .green-theme .editor-form, .words-tools, .cv-field, .review-page, .profile-name-field)
+    :is(input:not([type="radio"], [type="checkbox"], [type="file"], [type="hidden"]), select, textarea):not([aria-invalid="true"]) {
+    color: var(--theme-ink);
+    background-color: var(--theme-surface);
+    border-color: var(--theme-outline);
+  }
+  & :is(.avatar-categories, .avatar-choice:not(.avatar-swatch):not(:has(input:checked)), .review-modes label:not(:has(input:checked))) {
+    background: var(--theme-low);
+    border-color: var(--theme-border);
+  }
+  & .avatar-choice:has(input:checked)::after, & .avatar-categories button[aria-expanded="true"] {
+    color: var(--theme-on-accent);
+  }
+  & :is(input, textarea)::placeholder { color: var(--theme-muted); opacity: 1; }
+  & :is(.feature-card, .editor-page .editor-form, .editor-page .editor-item, .editor-page .editor-publish-form,
+      .editor-page .editor-tabs button.is-active, .editor-page .editor-file-button, .editor-page .editor-filter select) {
+    background-color: var(--theme-surface);
+    border-color: var(--theme-border);
+    color: var(--theme-ink);
+  }
+  & :is(.editor-page .editor-library-controls, .editor-page .editor-tabs button:hover, .editor-page .editor-status,
+      .editor-page .editor-chapter, .editor-page .editor-learner-preview, .guest-notice) {
+    background: var(--theme-panel);
+    border-color: var(--theme-border);
+  }
+  & .editor-page .editor-choices a[href] {
+    --choice-bg: var(--theme-low);
+    --choice-border: var(--theme-border);
+    --choice-icon-bg: var(--theme-selected);
+    --choice-ink: var(--theme-on-selected);
+  }
+
+  /* Course pages and dynamically mounted authoring tools. Keep course cover art untouched.
+     Local sky/sand accents still distinguish author-selected course variants. */
+  & [data-theme="sky"]:not(.cm-art), & [data-theme="sand"]:not(.cm-art) {
+    --theme-green-hover: var(--theme-green);
+    --theme-green-active: var(--theme-green);
+    --theme-border: var(--md-sys-color-outline-variant);
+  }
+  & [data-theme="sky"]:not(.cm-art) {
+    --theme-green: var(--md-sys-color-secondary);
+    --theme-on-accent: var(--md-sys-color-on-secondary);
+    --theme-sage: var(--theme-blue);
+  }
+  & [data-theme="sand"]:not(.cm-art) {
+    --theme-green: var(--md-sys-color-tertiary);
+    --theme-on-accent: var(--md-sys-color-on-tertiary);
+    --theme-sage: var(--theme-sand);
+  }
+  & :is(.cm-home, .cm-catalog) {
+    --cm-forest: var(--theme-green);
+    --cm-paper: var(--theme-low);
+  }
+  & :is(.cm-library, .cm-stat + .cm-stat, .cm-row + .cm-row, .cv-course-chips > span,
+      .cv-material-catalog .cm-library .cv-tools input[type="search"]) { border-color: var(--theme-border); }
+  & :is(.cm-library-heading, .cv-report-metric, .cv-report-table tbody tr:hover, .cv-teaching-panel .cv-author-row,
+      .cv-create-dialog, .cs-block-choice) {
+    background: var(--theme-low);
+    border-color: var(--theme-border);
+    color: var(--theme-ink);
+  }
+  & :is(.cm-stat dt, .cm-home .cm-filter) { color: var(--theme-muted); }
+  & :is(.cm-home .cm-row-action, .cm-home .cm-filter):hover, & .cm-row:is(:hover, :focus-within) {
+    background: var(--theme-panel);
+  }
+  & .cv-material-catalog .cv-search-control input[type="search"] { background-image: none; }
+  & .cv-material-catalog .cv-search-control::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 18px;
+    translate: 0 -50%;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+    background: var(--theme-green);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  & .cm-track { background: var(--theme-high); }
+  & .cm-track > span, & .cm-filter::after { background: var(--theme-green); }
+  & .cv-level-chip { border-color: var(--theme-outline); }
+  & :is(.cv-level-option input:checked + .cv-level-chip, .cv-level-option:active input + .cv-level-chip,
+      .cm-stat-icon, .cm-home .cm-filter[aria-pressed="true"], .cm-home .cm-cta:hover, .cm-empty-reset,
+      .cm-catalog-level, .cm-status, .cv-content-tab:hover, .cv-create-dialog .cv-create-cancel:hover) {
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
+  }
+  & :is(.cm-row, .cm-catalog-card)[data-state="active"] .cm-status, & .cv-report-badge {
+    background: var(--theme-blue);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+  & :is(.cm-catalog-card[data-state="done"] .cm-status, .cv-report-badge.is-done,
+      .cv-teaching-panel .cv-author-row .cv-teaching-primary) {
+    background: var(--md-sys-color-success-container);
+    color: var(--md-sys-color-on-success-container);
+  }
+  & .cv-player-header .cv-step.is-complete, & .cv-steps .is-complete {
+    background: var(--md-sys-color-success-container);
+    color: var(--md-sys-color-on-success-container);
+  }
+  & .cv-step:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4px; }
+  & :is(.cs-required, .editor-required) { color: var(--theme-error); }
+  & .cs-add-block { border-color: var(--theme-outline); }
+  & .cs-dialog .cs-block-choice:is(:hover, :focus-visible) {
+    background: var(--theme-selected);
+    border-color: var(--theme-green);
+  }
+  & .cs-delete-dialog .cs-primary.cs-delete-course {
+    background: var(--md-sys-color-error);
+    color: var(--md-sys-color-on-error);
+  }
+  & .cs-delete-dialog .cs-primary.cs-delete-course:hover {
+    background: color-mix(in srgb, var(--md-sys-color-error) 88%, var(--theme-ink));
+  }
+
+  /* Exercise, word-review and reading surfaces. */
+  & :is(.words-page, .review-page) {
+    --words-line: var(--theme-border);
+    --words-soft: var(--theme-low);
+    --words-muted: var(--theme-muted);
+  }
+  & :is(.exercise-category-heading, .exercise-catalog-link:active, .vocabulary-row-action,
+      .review-modes label:has(input:checked), .review-options label:has(input:checked), .review-question) {
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
+  }
+  & :is(.exercise-catalog-description, .exercise-catalog-count, .book-card .book-difficulty, .word-mode-description,
+      .review-front .review-flip-hint, .review-direction, .review-finish dt) { color: var(--theme-muted); }
+  & :is(.words-menu-panel, .words-dialog, .review-settings, .review-finish dl div, .review-face,
+      .vocabulary-row, .exercise-entry, .dialog-bubble, .book-card) {
+    background-color: var(--theme-surface);
+    color: var(--theme-ink);
+    border-color: var(--theme-border);
+  }
+  & .green-theme #exercise-play { background: var(--theme-surface); }
+  & .green-theme :is(#exercise-picked, #exercise-step-slots) {
+    background: var(--theme-low);
+    border-color: var(--theme-outline);
+  }
+  & .dialog-feed { background: var(--theme-low); }
+  & :is(.dialog-line--student .dialog-bubble, .word-tile.selected, .game-shell .word-tile:disabled,
+      .word-tile:hover:not(:disabled), .dialog-option:hover:not(:disabled)) {
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
+    border-color: var(--theme-green);
+  }
+  & :is(.exercise-feedback.is-correct, .dialog-line.is-right .dialog-bubble, .review-options label[data-outcome="correct"],
+      .topic-complete, .review-finish, .review-finish-mark),
+  & .translate-page #exercise-picked.is-correct, & .translate-page #exercise-picked.is-correct .word-tile.selected {
+    background: var(--md-sys-color-success-container);
+    color: var(--md-sys-color-on-success-container);
+    border-color: var(--theme-success);
+  }
+  & :is(.exercise-feedback.is-incorrect, .word-tile.is-wrong, .dialog-line.is-wrong .dialog-bubble,
+      .review-options label[data-outcome="incorrect"], .cv-notice.error) {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    border-color: var(--theme-error);
+  }
+
+  /* Reading chrome only: no changes to covers, book artwork or author markup. */
+  & .reading-preview { color: var(--theme-ink); }
+  & :is(.reading-library-heading p, .reading-story-heading p, .reading-library-meta, .reading-column-headings,
+      .reading-card > span:not(.book-cover), .reading-cover-pending, .reading-review p, .reading-word-panel p) {
+    color: var(--theme-muted);
+  }
+  & :is(.reading-back, .reading-language button, .reading-text-size button, .reading-story > a,
+      .reading-word-panel button, .reading-chapters button) { color: var(--theme-green); }
+  & :is(.reading-review, .reading-illustration.is-pending, .reading-word-panel, .reading-word-panel > div:first-child,
+      .reading-language, .reading-text-size, .reading-chapters button) {
+    background: var(--theme-low);
+    border-color: var(--theme-border);
+  }
+  & :is(.reading-language button[aria-pressed="true"], .reading-chapters button[aria-current="true"]) {
+    background: var(--theme-green);
+    color: var(--theme-on-accent);
+  }
+  & .reading-flow .reading-word:is(:hover, .is-current) { color: var(--theme-on-selected); background: var(--theme-selected); }
+  & .reading-preview :is(button, a, summary, .reading-word):focus-visible { outline-color: var(--theme-focus); }
+
+  /* Game controls. Keep result colours distinct from selection and cursor. */
+  & :is(.cw-note, .cw-card-count, #cw-status, #wl-date) { color: var(--theme-muted); }
+  & :is(.cw-card-top, #cw-progress, .cw-stars) { color: var(--theme-green); }
+  & :is(.cw-card:hover, .cw-cell, .cw-clue, .wl-cell, .wl-dialog, .wl-key, .game-shell .game-play-area) {
+    background: var(--theme-low);
+    border-color: var(--theme-outline);
+    color: var(--theme-ink);
+  }
+  & :is(.cw-cell.is-selected, .cw-clue.is-selected, .wl-cell.is-current, .wl-key) {
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
+    border-color: var(--theme-green);
+  }
+  & :is(.cw-cell.is-solved, .cw-clue.is-solved) {
+    background: var(--md-sys-color-success-container);
+    color: var(--md-sys-color-on-success-container);
+    border-color: var(--theme-success);
+  }
+  & #crosswords-app .cw-cell:focus-within, & .wl-cell.is-cursor { box-shadow: inset 0 0 0 2px var(--theme-focus); }
+  & :is(#game-app, #matching-app, #review-pairs) {
+    & :is(#game-status, .game-kicker, .game-language-labels span:first-child, .game-language-labels span:last-child) {
+      color: var(--theme-muted);
+    }
+    & #game-restart { color: var(--theme-green); background: var(--theme-surface); }
+    & .game-column .word-tile {
+      background: var(--theme-blue);
+      color: var(--md-sys-color-on-secondary-container);
+      border-color: var(--theme-outline);
+    }
+    & .game-column-right .word-tile { background: var(--theme-sand); color: var(--md-sys-color-on-tertiary-container); }
+    & .game-column .word-tile:is(.selected, :hover:not(:disabled)) {
+      background: var(--theme-selected);
+      color: var(--theme-on-selected);
+      border-color: var(--theme-green);
+    }
+    & .game-column .word-tile.selected { box-shadow: inset 0 0 0 1px var(--theme-green); }
+    & .game-column .word-tile.matched {
+      background: var(--md-sys-color-success-container);
+      color: var(--md-sys-color-on-success-container);
+      border-color: var(--theme-success);
+    }
+  }
+}
+
+/* Small supporting text and pending saves also need readable ink on the original paper. */
+:root .green-theme :is(.brand-copy small, .footer-inner p) { color: var(--theme-muted); }
+:root .cs-save-state[data-state="pending"] {
+  color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-tertiary-container);
+}

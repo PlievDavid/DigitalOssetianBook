@@ -62,6 +62,7 @@ const proof = process.env.LEARNING_LAYOUT_SCREENSHOTS;
         window.AdamAuthenticated = true;
         window.AdamApi = async route => route === '/vocabulary' ? [{ wordId: 'saved', ossetian: 'Гогыз', russian: 'Индюк' }] : [];
       });
+      await page.addScriptTag({ path: `${root}/IronLanguage.Web/wwwroot/js/word-display.js` });
       await page.addScriptTag({ path: `${root}/IronLanguage.Web/wwwroot/js/vocabulary.js` });
       const card = page.locator('#saved-words .vocabulary-row'); await card.waitFor();
       const geometry = await card.evaluate(card => {

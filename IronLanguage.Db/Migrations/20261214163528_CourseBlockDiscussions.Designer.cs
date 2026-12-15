@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace IronLanguage.Db.Migrations
 {
     [DbContext(typeof(AdamDbContext))]
-    [Migration("20261208103004_MaterialIllustrations")]
-    partial class MaterialIllustrations
+    [Migration("20261214163528_CourseBlockDiscussions")]
+    partial class CourseBlockDiscussions
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -302,6 +302,40 @@ namespace IronLanguage.Db.Migrations
                     b.HasIndex("CourseId", "At");
 
                     b.ToTable("CourseBlockActivities");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.CourseBlockComment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CourseId", "BlockId", "Id");
+
+                    b.ToTable("CourseBlockComments");
                 });
 
             modelBuilder.Entity("IronLanguage.Db.CourseEnrollment", b =>
@@ -735,9 +769,6 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("IllustrationPath")
-                        .HasColumnType("text");
-
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
@@ -819,9 +850,6 @@ namespace IronLanguage.Db.Migrations
 
                     b.Property<string>("Explanation")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("IllustrationPath")
                         .HasColumnType("text");
 
                     b.Property<Guid?>("LessonRunId")
@@ -1572,6 +1600,21 @@ namespace IronLanguage.Db.Migrations
 
             modelBuilder.Entity("IronLanguage.Db.CourseBlockActivity", b =>
                 {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.CourseBlockComment", b =>
+                {
+                    b.HasOne("IronLanguage.Db.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("IronLanguage.Db.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("UserId")

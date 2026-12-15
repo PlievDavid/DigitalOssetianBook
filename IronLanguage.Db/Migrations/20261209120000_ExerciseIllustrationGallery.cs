@@ -3,47 +3,38 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace IronLanguage.Db.Migrations;
 
-// Одиночная иллюстрация задания заменена галереей: файл, подпись, альтернативный текст и выравнивание.
 [DbContext(typeof(AdamDbContext))]
 [Migration("20261209120000_ExerciseIllustrationGallery")]
 public sealed class ExerciseIllustrationGallery : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.AddColumn<string>(
-            name: "IllustrationsJson",
-            table: "Exercises",
-            type: "text",
-            nullable: false,
-            defaultValue: "[]");
+        foreach (var table in new[] { "Exercises", "Attempts" })
+        {
+            migrationBuilder.AddColumn<string>(
+                name: "IllustrationsJson", table: table, type: "text", nullable: false, defaultValue: "[]");
 
-        migrationBuilder.AddColumn<string>(
-            name: "IllustrationsJson",
-            table: "Attempts",
-            type: "text",
-            nullable: false,
-            defaultValue: "[]");
-
-        // Иллюстрации ещё не публиковались, поэтому старый одиночный путь не переносим.
-        migrationBuilder.DropColumn(name: "IllustrationPath", table: "Exercises");
-        migrationBuilder.DropColumn(name: "IllustrationPath", table: "Attempts");
+            // Only early PR checkouts had this column. Keep their references, never delete files here.
+            // Operators move the old files out of wwwroot before serving requests (see README).
+            migrationBuilder.Sql($$"""
+                DO $migration$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+                        AND table_name = '{{table}}' AND column_name = 'IllustrationPath') THEN
+                        UPDATE "{{table}}"
+                        SET "IllustrationsJson" = jsonb_build_array(jsonb_build_object(
+                            'file', regexp_replace(regexp_replace("IllustrationPath", '^.*/', ''), '[.]jpeg$', '.jpg')))::text
+                        WHERE "IllustrationPath" IS NOT NULL AND "IllustrationPath" <> '';
+                        ALTER TABLE "{{table}}" DROP COLUMN "IllustrationPath";
+                    END IF;
+                END $migration$;
+                """);
+        }
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(name: "IllustrationsJson", table: "Exercises");
         migrationBuilder.DropColumn(name: "IllustrationsJson", table: "Attempts");
-
-        migrationBuilder.AddColumn<string>(
-            name: "IllustrationPath",
-            table: "Exercises",
-            type: "text",
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "IllustrationPath",
-            table: "Attempts",
-            type: "text",
-            nullable: true);
     }
 }

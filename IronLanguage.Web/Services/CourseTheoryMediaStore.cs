@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
+using IronLanguage.Db;
 
 namespace IronLanguage.Web.Services;
 
 public sealed record CourseTheoryMedia(string File, string Caption = "", string Alt = "", string? Alignment = null);
 
-public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environment, IConfiguration configuration)
+public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environment, IConfiguration configuration, ILogger<CourseTheoryMediaStore>? logger = null)
 {
     public const long ImageLimit = 5 * 1024 * 1024;
     public const long VideoLimit = 80 * 1024 * 1024;
@@ -16,6 +17,7 @@ public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environme
 
     public static bool ValidName(string? file) => file is not null && FileName().IsMatch(file);
     public static bool IsVideo(string file) => Path.GetExtension(file) is ".mp4" or ".webm";
+    public static bool IsPuzzleVideo(string? file) => file is not null && ValidName(file) && IsVideo(file);
     public static string ContentType(string file) => Path.GetExtension(file) switch
     {
         ".png" => "image/png", ".jpg" => "image/jpeg", ".webp" => "image/webp",
@@ -42,6 +44,10 @@ public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environme
 
     public bool Exists(Guid owner, string file) => ValidName(file) && File.Exists(Path.Combine(Folder(owner), file));
 
+    public bool ImagesAvailable(Guid? owner, IllustrationMedia[] images) =>
+        images.All(image => owner.HasValue && image is not null && ValidName(image.File) &&
+            !IsVideo(image.File) && Exists(owner.Value, image.File));
+
     public FileStream? Open(Guid owner, string file)
     {
         if (!ValidName(file)) return null;
@@ -50,7 +56,7 @@ public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environme
         catch (DirectoryNotFoundException) { return null; }
     }
 
-    public async Task<string> Upload(Guid owner, IFormFile file, CancellationToken ct)
+    public async Task<string> Upload(Guid owner, IFormFile file, CancellationToken ct, bool forPuzzle = false)
     {
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (extension == ".jpeg") extension = ".jpg";
@@ -72,11 +78,15 @@ public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environme
         var created = false;
         try
         {
-            await using var destination = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65_536, useAsync: true);
-            created = true;
-            await destination.WriteAsync(prefix, ct);
-            await source.CopyToAsync(destination, ct);
-            if (destination.Length != file.Length) throw new EndOfStreamException();
+            await using (var destination = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65_536, useAsync: true))
+            {
+                created = true;
+                await destination.WriteAsync(prefix, ct);
+                await source.CopyToAsync(destination, ct);
+                if (destination.Length != file.Length) throw new EndOfStreamException();
+            }
+            if (forPuzzle && await PuzzleVideoError(owner, name, ct) is { } problem)
+                throw new ArgumentException(problem);
         }
         catch
         {

@@ -61,6 +61,18 @@ html { scrollbar-gutter: stable; }
     --theme-bottom-height: 64px;
 }
 :where(button, input, select, textarea, summary) { font-family: inherit; }
+/* Подсветка браузера закрашивает и текст, и углы за скруглением кнопки. */
+:where(
+    a[href], button, summary, select, [role="button"], [role="link"], [role="tab"], [role="menuitem"],
+    input:is([type="button"], [type="submit"], [type="reset"], [type="image"], [type="checkbox"], [type="radio"], [type="file"]),
+    label:has(input:is([type="checkbox"], [type="radio"], [type="file"])), .editor-file-button, [data-admin-linked-row]
+) { -webkit-tap-highlight-color: transparent; }
+/* Тень следует скруглению и не перекрывает текст. Только на время касания
+   она заменяет тень компонента, включая явный box-shadow: none в уроке. */
+[data-touch-pressed]:not(:focus-visible):not(:disabled),
+:where(.cv-level-option, .status-options label) input[data-touch-pressed]:not(:focus-visible) + span {
+    box-shadow: inset 0 0 0 100vmax rgb(13 45 34 / 14%) !important;
+}
 .green-theme { background: var(--theme-bg); color: var(--theme-ink); padding: var(--space-5) var(--space-6); }
 .green-theme [hidden] { display: none !important; }
 .site-frame { display: flex; flex-direction: column; max-width: var(--theme-frame-width); margin: auto; background: var(--theme-surface); border-radius: var(--theme-radius-shell); box-shadow: var(--theme-shadow); min-height: calc(100dvh - 40px); }
@@ -221,6 +233,7 @@ html { scrollbar-gutter: stable; }
 .format-dialogs { background: var(--theme-sage); }
 .format-dialogs .format-icon { background: #dce7d3; color: var(--theme-green); }
 .format-dialogs .round-arrow { color: var(--theme-green); }
+.format-word-connect { background: var(--theme-blue); }
 .format-crosswords { background: var(--theme-sage); }
 .format-crosswords .format-icon { background: #dce7d3; color: var(--theme-green); }
 .format-crosswords .round-arrow { color: var(--theme-green); }
@@ -265,9 +278,10 @@ html { scrollbar-gutter: stable; }
 .editor-page .editor-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; margin: 0 0 36px; }
 .editor-page .editor-choices a { min-height: 118px; grid-template-rows: auto auto; align-content: center; column-gap: 14px; row-gap: 6px; border-color: var(--choice-border); background: var(--choice-bg); padding: 20px; }
 .editor-page .editor-choices a[href$="/word"] { --choice-bg: #eff4e9; --choice-border: #dce6d2; --choice-icon-bg: #dce9cf; --choice-ink: #315329; }
-.editor-page .editor-choices a[href$="/audio"] { --choice-bg: #edf4fc; --choice-border: #d8e5f4; --choice-icon-bg: #cfe2f7; --choice-ink: #28598d; }
+.editor-page .editor-choices a[href$="/audio"], .editor-page .editor-choices a[href$="/video"] { --choice-bg: #edf4fc; --choice-border: #d8e5f4; --choice-icon-bg: #cfe2f7; --choice-ink: #28598d; }
 .editor-page .editor-choices a[href$="/translation"] { --choice-bg: #fff5e7; --choice-border: #efdfc7; --choice-icon-bg: #ffe2b6; --choice-ink: #805018; }
 .editor-page .editor-choices a[href$="/book"] { --choice-bg: #f3eef9; --choice-border: #e3d9ef; --choice-icon-bg: #e4d7f2; --choice-ink: #68508a; }
+.editor-page .editor-choices a[href$="/choice"] { --choice-bg: #edf5e6; --choice-border: #d6e5cb; --choice-icon-bg: #e0edd7; --choice-ink: #315d3c; }
 .editor-page .editor-choices a[href$="/dialogue"] { --choice-bg: #fceeed; --choice-border: #efd9d5; --choice-icon-bg: #f6d7d0; --choice-ink: #994c42; }
 .editor-page .editor-choices a:hover { border-color: var(--choice-ink); }
 .editor-page .editor-choices a > span { background: var(--choice-icon-bg); color: var(--choice-ink); border-radius: 50%; }

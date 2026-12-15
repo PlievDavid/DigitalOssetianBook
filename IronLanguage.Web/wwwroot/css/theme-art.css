@@ -1,0 +1,79 @@
+/* Only built-in illustrations. Keep the original day palette, author media and avatars intact. */
+:root:is([data-mode="dark"], [data-palette="blue"], [data-palette="terracotta"]) {
+  /* Day and night have their own paintings. Fade the edge into the matching
+     surface, not a bright gradient or a multiply filter over the scenery. */
+  & .green-theme .home-shell .home-hero {
+    background: var(--md-sys-color-surface-container);
+    border-color: var(--md-sys-color-outline-variant);
+  }
+
+  /* In the editor the mountains are a background, not a second foreground image. */
+  & .green-theme.editor-page .editor-page-heading {
+    --art-veil: 58%;
+    background:
+      linear-gradient(90deg, var(--md-sys-color-surface-container) 50%,
+        color-mix(in srgb, var(--md-sys-color-surface-container) var(--art-veil), transparent)),
+      var(--md-sys-color-surface-container) url('../images/green/mountains.png') right bottom / auto 150px no-repeat;
+  }
+
+  /* Section and empty-state icons already draw using currentColor. */
+  & :is(:is(.home-shell, .games-catalog) .format-card .format-icon, .reading-flow .reading-step-icon,
+      .section-symbol, .exercise-empty-icon, .cm-empty-icon, .cm-catalog-empty-icon,
+      .cw-heading-art span) {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-primary-container));
+    color: var(--md-sys-color-on-primary-container);
+    border-color: var(--md-sys-color-outline-variant);
+  }
+
+  & :is(:is(.home-shell, .games-catalog) :is(.format-audio, .format-matching) .format-icon, .section-tone-blue .section-symbol) {
+    background-color: color-mix(in srgb, var(--md-sys-color-secondary) 12%, var(--md-sys-color-secondary-container));
+    color: var(--md-sys-color-on-secondary-container);
+  }
+
+  & :is(:is(.home-shell, .games-catalog) :is(.format-translate, .format-wordle) .format-icon,
+      .section-tone-sand .section-symbol, .cw-heading-art span:nth-child(even)) {
+    background-color: color-mix(in srgb, var(--md-sys-color-tertiary) 12%, var(--md-sys-color-tertiary-container));
+    color: var(--md-sys-color-on-tertiary-container);
+  }
+
+  @media (max-width: 599px) {
+    & .green-theme.editor-page .editor-page-heading { --art-veil: 82%; }
+    /* On phones icons share the label row. Keep their original transparent backdrop. */
+    & .green-theme .home-shell .format-card .format-icon { background-color: transparent; }
+  }
+
+  & .game-heading-art rect:first-of-type { fill: var(--md-sys-color-primary-container); }
+  & .game-heading-art rect:last-of-type { fill: var(--md-sys-color-tertiary-container); }
+  & .game-heading-art path { stroke: var(--md-sys-color-primary); }
+  & .game-heading-art circle { fill: var(--md-sys-color-primary); }
+}
+
+:root[data-mode="dark"] {
+  /* Light behind transparent pixels, never a filter over the drawing. */
+  & :is(.cw-card-art, .words-topic-art) {
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent) 15%, transparent);
+  }
+  & .green-theme .reading-flow .home-learning-grid::before {
+    background-image: url('../images/green/book.png'),
+      radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-tertiary) 26%, transparent), transparent);
+  }
+}
+
+/* The longest line can reach into the mountains. Fade the ink only under
+   the phone description, leaving the skyline and the tower unchanged. */
+@media (max-width: 599px) {
+  .green-theme .home-hero .home-hero-art,
+  .green-theme .home-hero-winter::after {
+    mask-image: linear-gradient(90deg, transparent 4%, #000 63%),
+      radial-gradient(ellipse 78% 26% at left 61%, #0004 87%, #000 100%);
+    mask-composite: intersect;
+  }
+}
+
+/* Just past the tablet breakpoint a second action shares the art's edge. */
+@media (701px <= width <= 800px) {
+  .green-theme .home-hero .home-hero-art,
+  .green-theme .home-hero-winter::after {
+    mask-image: linear-gradient(90deg, transparent 12%, #0005 39%, #000 68%);
+  }
+}

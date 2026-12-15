@@ -1,0 +1,29 @@
+@model SupportMessageInput
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Повторить отправку · Адӕм</title>
+    <partial name="_Typography" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme-green.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/sections-green.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/support.css" asp-append-version="true" />
+</head>
+<body class="green-theme">
+<main class="support-shell support-detail support-panel">
+    <h1>Не удалось подтвердить отправку</h1>
+    <p role="alert">Текст остался в форме. Отправьте его ещё раз через минуту. Дубликат не появится.</p>
+    @if (Model is SupportReportInput report)
+    {
+        <partial name="~/Views/Support/_ReportForm.cshtml" model="report" />
+    }
+    else
+    {
+        <partial name="~/Areas/Admin/Views/Support/_ReplyForm.cshtml" model="Model" />
+    }
+</main>
+</body>
+</html>

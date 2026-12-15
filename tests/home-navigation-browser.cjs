@@ -7,10 +7,11 @@ const base = process.env.ADAM_TEST_URL;
 assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
 
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge' });
   const output = path.resolve(__dirname, '../.run-local/home-navigation');
   fs.mkdirSync(output, { recursive: true });
-  const routes = ['/audio-puzzles', '/listening', '/dialogs', '/translate', '/grammar', '/matching', '/picture', '/grouping'];
+  const routes = ['/audio-puzzles', '/video-puzzles', '/listening', '/dialogs', '/choice', '/translate', '/grammar', '/matching', '/picture', '/grouping'];
   try {
     for (const [width, dpr] of [[320, 1], [390, 2], [516, 1], [768, 1], [1242, 1]]) {
       const page = await browser.newPage({ viewport: { width, height: 667 }, deviceScaleFactor: dpr });
@@ -19,7 +20,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       const images = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('request', request => {
-        if (/kurt-tag-watercolor|\/green\/hero\.png/.test(request.url())) images.push(new URL(request.url()).pathname);
+        if (/\/home-hero\/|kurt-tag-watercolor|\/green\/hero\.png/.test(request.url())) images.push(new URL(request.url()).pathname);
       });
       const noOverflow = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const pressLink = async (link, route) => {
@@ -36,7 +37,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       const image = hero.locator('.home-hero-art');
       assert(await image.evaluate(async img => { await img.decode(); return img.naturalWidth > 0 && img.fetchPriority === 'high'; }));
       assert.equal(images.length, 1);
-      assert(images[0].endsWith('-440.webp'), images[0]);
+      assert.equal(images[0], '/images/home-hero/green-light-440.webp');
       assert.equal(await hero.locator('.hero-actions').evaluate(el => getComputedStyle(el).animationName), 'home-arrive');
       if (width < 600) {
         const shortcuts = page.locator('#practice-formats .format-card');
@@ -139,7 +140,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       const page = await browser.newPage({ viewport: { width, height: 678 } });
       await page.goto(base + '/exercises');
       const rows = page.locator('.exercise-catalog-link');
-      assert.equal(await rows.count(), 8);
+      assert.equal(await rows.count(), routes.length);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const data = await page.evaluate(async () => {
         const read = async path => {
@@ -149,7 +150,8 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         };
         const [catalog, listening, dialogue, grammar, matching, picture, grouping] =
           await Promise.all(['catalog', 'listening', 'dialogs', 'grammars', 'matching', 'pictures', 'groupings'].map(read));
-        return [catalog.exercises.filter(x => x.kind === 'audio').length, listening.length, dialogue.length,
+        return [catalog.exercises.filter(x => x.kind === 'audio').length, catalog.exercises.filter(x => x.kind === 'video').length,
+          listening.length, dialogue.length, catalog.exercises.filter(x => x.kind === 'choice').length,
           catalog.exercises.filter(x => x.kind === 'translation').length, grammar.length, matching.length, picture.length, grouping.length];
       });
       const labels = await rows.locator('.exercise-catalog-count').allTextContents();
@@ -166,12 +168,12 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       }));
       const firstRow = rows.first();
       await firstRow.focus();
-      for (let index = 1; index < 8; index++) {
+      for (let index = 1; index < routes.length; index++) {
         await page.keyboard.press('Tab');
         assert(await rows.nth(index).evaluate(el => el === document.activeElement));
       }
       await page.keyboard.press('Shift+Tab');
-      assert(await rows.nth(6).evaluate(el => el === document.activeElement));
+      assert(await rows.nth(routes.length - 2).evaluate(el => el === document.activeElement));
       await page.evaluate(() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         window.scrollTo(0, 0);
@@ -190,13 +192,17 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       const animation = page.locator('.exercise-category').last();
       await animation.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
       if (width >= 390) {
-        const last = await rows.last().boundingBox();
         const visibleBottom = width >= 600 ? 678 : (await page.locator('.mobile-bottom-nav').boundingBox()).y;
-        assert(last.y + last.height <= visibleBottom, `Last row clipped at ${width}`);
+        const video = await page.locator('a[href="/video-puzzles"]').boundingBox();
+        assert(video.y >= 0 && video.y + video.height <= visibleBottom, `Video puzzle clipped at ${width}`);
         assert.equal(await page.evaluate(() => scrollY), 0);
+        // Ten rows with descriptions now require scrolling. Even the last must clear the fixed navigation.
+        await rows.last().evaluate(link => link.scrollIntoView({ block: 'end', behavior: 'instant' }));
+        const last = await rows.last().boundingBox();
+        assert(last.y >= 0 && last.y + last.height <= visibleBottom + 1, `Last row clipped at ${width}`);
       } else {
         await page.addStyleTag({ content: 'html { font-size: 175%; }' });
-        await rows.nth(6).focus();
+        await rows.nth(routes.length - 2).focus();
         await page.keyboard.press('Tab');
         assert(await rows.last().evaluate(el => el === document.activeElement && el.matches(':focus-visible')));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -206,7 +212,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       assert.deepEqual(await page.locator('.cm-discover h1').evaluate(headingStyle), exerciseHeadingStyle);
       await page.close();
     }
-    console.log('Exercise counts match all eight lists and align on the right; target viewports fit and the 320px focused layout reflows.');
+    console.log('Exercise counts match all catalog lists and align on the right; video and last rows are accessible and the 320px focused layout reflows.');
     const reduced = await browser.newPage({ reducedMotion: 'reduce' });
     await reduced.goto(base);
     await reduced.locator('.home-reading').scrollIntoViewIfNeeded();

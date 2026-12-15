@@ -44,6 +44,7 @@
       busy = false;
       selectedWord = null;
       session = next;
+      window.AdamExerciseUx.illustration($("grouping-illustration"), session.illustrations, session.title, embedded, "grouping", session.sessionId);
       list.hidden = true; play.hidden = false;
       result.textContent = "";
       render();
@@ -54,7 +55,6 @@
   function render() {
     if (!session) return;
     $("grouping-title").textContent = session.title;
-    window.AdamExerciseUx.illustration("grouping-illustration", session.illustrations, session.title);
     $("grouping-counters").textContent = `Разложено: ${session.placed} из ${session.total}`;
     const free = session.tiles.filter(tile => !tile.solved);
     pool.replaceChildren(...free.map(wordTile));

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace IronLanguage.Web.Controllers;
 
 [Authorize(Roles = "Editor"), Route("editor")]
-public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment, ICourseMaterialRepository materials) : Controller
+public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment, ICourseMaterialRepository materials, CourseTheoryMediaStore media) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -73,26 +73,32 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
     }
 
     [HttpPost("publish/{kind}/{id:guid}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (!confirmReviewed) return BadRequest("Подтвердите проверку материала и прав на публикацию.");
         if (kind == "exercise") kind = (await catalog.Exercise(id, true, ct))?.Kind ?? kind;
+        Guid? owner = null;
         if (EfCourseMaterialRepository.Supports(kind))
         {
             var access = await materials.Access(kind, id, ct);
+            owner = access?.OwnerId;
             if (access?.OwnerId != User.UserId() && !(access?.OwnerId is null && User.IsInRole("Admin"))) return NotFound();
         }
-        if (kind is "audio" or "translation" or "listening")
+        if (kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await catalog.Exercise(id, true, ct);
-            if (exercise is null || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
-            if (kind == "listening")
+            if (exercise is null || exercise.Kind != kind || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
+            if (!media.ImagesAvailable(owner, IllustrationMedia.Parse(exercise.IllustrationsJson)))
+                return BadRequest("Одна из иллюстраций недоступна. Замените её или удалите.");
+            if (kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, exercise.AudioPath, ct) is { } error)
+                return BadRequest(error);
+            if (kind is "listening" or "choice")
             {
                 var options = JsonSerializer.Deserialize<string[]>(exercise.OptionsJson) ?? [];
                 if (!ListeningService.IsValidOptions(options, exercise.CorrectOption))
                     return BadRequest("Проверьте вопрос, варианты ответа и выбранный правильный ответ.");
             }
-            if (kind is "audio" or "translation")
+            if (kind is "audio" or "video" or "translation")
             {
                 var linkedIds = (JsonSerializer.Deserialize<Guid[]>(exercise.WordIdsJson) ?? []).Distinct().ToArray();
                 if ((await catalog.WordsByIds(linkedIds, ct)).Count != linkedIds.Length)
@@ -113,11 +119,16 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         }
         else if (kind is "word" or "dialogue" or "matching" or "picture" or "grammar" or "grouping")
         {
-            if (!(await editor.Material(kind, id, ct) is { Published: false })) return NotFound();
+            if (await editor.Material(kind, id, ct) is not { Published: false } draft) return NotFound();
+            if (kind is not ("word" or "picture") && !media.ImagesAvailable(owner, IllustrationMedia.FromPayload(draft.PayloadJson)))
+                return BadRequest("Одна из иллюстраций недоступна. Замените её или удалите.");
+            if (kind == "dialogue" && DialogueScript.NeedsChoices(
+                JsonSerializer.Deserialize<DialogueMaterial>(draft.PayloadJson, CourseAuthoringService.JsonOptions)))
+                return BadRequest(DialogueScript.UpgradeMessage);
         }
         else return NotFound();
         if (!await editor.PublishDraft(kind, id, User.UserId()!.Value, ct)) return Conflict();
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     private static bool CanAssemble(string answer, string[] pieces)

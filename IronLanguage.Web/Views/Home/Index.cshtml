@@ -1,13 +1,17 @@
 @{
     ViewData["Title"] = "Осетинский становится ближе";
     ViewData["PageClass"] = "home-page";
+    const string artSizes = "(max-width: 599px) 56vw, (max-width: 700px) calc(100vw - 32px), (max-width: 1000px) 42vw, 420px";
 }
 <div class="home-shell">
     <section class="home-hero" aria-labelledby="home-title">
-        <img class="home-hero-art" src="~/images/green/kurt-tag-watercolor-440.webp"
-             srcset="/images/green/kurt-tag-watercolor-440.webp 440w, /images/green/kurt-tag-watercolor-880.webp 880w"
-             sizes="(max-width: 599px) 56vw, (max-width: 700px) calc(100vw - 32px), (max-width: 1000px) 42vw, 420px"
-             width="880" height="1173" fetchpriority="high" loading="eager" decoding="async" alt="" />
+        <adam-home-art data-sizes="@artSizes">
+            <noscript>
+                <img class="home-hero-art" src="~/images/home-hero/green-light-440.webp"
+                     srcset="/images/home-hero/green-light-440.webp 440w, /images/home-hero/green-light-880.webp 880w"
+                     sizes="@artSizes" width="880" height="1173" fetchpriority="high" decoding="async" alt="" />
+            </noscript>
+        </adam-home-art>
         <div class="hero-copy">
             <span class="home-hero-signature"><img src="~/images/adam-mark.svg" alt="" width="24" height="20" /> Адӕм</span>
             <h1 id="home-title">Осетинский<br />становится ближе</h1>
@@ -52,6 +56,7 @@
                     <span class="format-icon" aria-hidden="true">@await Html.PartialAsync("_NavIcon", "matching")</span>
                     <h3>Подбор пар</h3><p>Соедините слова с переводами</p>
                 </a>
+                @await Html.PartialAsync("_WordConnectCard", false)
             </div>
         </section>
         <section class="home-reading reading-flow home-motion-section" aria-labelledby="reading-title">

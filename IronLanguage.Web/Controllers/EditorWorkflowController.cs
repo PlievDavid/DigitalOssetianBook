@@ -9,10 +9,10 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace IronLanguage.Web.Controllers;
 
 [Authorize(Roles = "Editor"), Route("editor")]
-public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogRepository catalog, DictionaryService dictionary, IWebHostEnvironment environment, ICurriculumRepository curriculum, ICourseMaterialRepository materials, GuestLearningStore previews, LearningService learning, EditorPracticePreviews practicePreviews) : Controller
+public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogRepository catalog, DictionaryService dictionary, IWebHostEnvironment environment, ICurriculumRepository curriculum, ICourseMaterialRepository materials, GuestLearningStore previews, LearningService learning, EditorPracticePreviews practicePreviews, CourseTheoryMediaStore media) : Controller
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly string[] Kinds = ["word", "audio", "translation", "listening", "grammar", "book", "dialogue", "matching", "picture", "grouping"];
+    private static readonly string[] Kinds = ["word", "audio", "video", "translation", "listening", "choice", "grammar", "book", "dialogue", "matching", "picture", "grouping"];
 
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
@@ -40,90 +40,133 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     [HttpPost("published/{kind}/{id:guid}/access"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfigureAccess(string kind, Guid id, bool inCatalog, bool shared, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> ConfigureAccess(string kind, Guid id, bool inCatalog, bool shared, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (await editor.Material(kind, id, ct) is not { Published: true } ||
             !await materials.Configure(User.UserId()!.Value, kind, id, inCatalog, shared, ct)) return NotFound();
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
+    }
+
+    private static string AutomaticTitle(EditorFormModel model)
+    {
+        // Keep the suggestion out of ModelState: a validation error must not freeze old input as a title.
+        static IEnumerable<string> Rows(string text) =>
+            text.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        static string First(string line) => line.Split('|', 2)[0].Trim();
+        return model.Kind switch
+        {
+            "matching" => string.IsNullOrWhiteSpace(model.MatchingTitle)
+                ? ExerciseHeading.Matching(Rows(model.PairsText).Select(First)) : model.MatchingTitle,
+            "grouping" => string.IsNullOrWhiteSpace(model.GroupingTitle)
+                ? ExerciseHeading.Grouping(Rows(model.GroupingGroupsText)) : model.GroupingTitle,
+            "picture" => string.IsNullOrWhiteSpace(model.PictureTitle)
+                ? ExerciseHeading.Picture(model.PictureMode) : model.PictureTitle,
+            "grammar" => string.IsNullOrWhiteSpace(model.GrammarTitle)
+                ? ExerciseHeading.Grammar(model.GrammarPrompt, model.GrammarBlank) : model.GrammarTitle,
+            "dialogue" => string.IsNullOrWhiteSpace(model.DialogueTitle)
+                ? ExerciseHeading.Dialogue(Rows(model.CharactersText).Select(First)
+                    .Append(model.DialogueFormat == "comic" ? First(model.ComicPlayerText ?? "") : ""), model.DialogueFormat == "comic")
+                : model.DialogueTitle,
+            _ => throw new ArgumentException("Для этого вида задания заголовком служит само условие.")
+        };
+    }
+
+    private Guid? CurrentOwner => (ViewData["MaterialAccess"] as CourseMaterialAccess)?.OwnerId;
+    private string? CurrentDialect => (ViewData["MaterialAccess"] as CourseMaterialAccess)?.Dialect;
+
+    // A form from before the selector existed omits Dialect. An explicit empty selection clears it.
+    private void KeepMetadataWhenOmitted(EditorFormModel model, string payload, string? previous)
+    {
+        // An explicit blank requests an automatic title. An omitted field is not a rename.
+        if (!Request.Form.ContainsKey(nameof(model.DialogueTitle)) && model.Kind == "dialogue")
+            model.DialogueTitle = ExerciseHeading.Read(model.Kind, payload).Title ?? "";
+        if (!Request.Form.ContainsKey(nameof(model.MatchingTitle)) && model.Kind == "matching")
+            model.MatchingTitle = ExerciseHeading.Read(model.Kind, payload).Title ?? "";
+        if (!Request.Form.ContainsKey(nameof(model.GroupingTitle)) && model.Kind == "grouping")
+            model.GroupingTitle = ExerciseHeading.Read(model.Kind, payload).Title ?? "";
+        if (!Request.Form.ContainsKey(nameof(model.PictureTitle)) && model.Kind == "picture")
+            model.PictureTitle = ExerciseHeading.Read(model.Kind, payload).Title ?? "";
+        if (!Request.Form.ContainsKey(nameof(model.GrammarTitle)) && model.Kind == "grammar")
+            model.GrammarTitle = ExerciseHeading.Read(model.Kind, payload).Title ?? "";
+        if (model.Kind is not ("word" or "book" or "picture") && !Request.Form.ContainsKey(nameof(model.ExerciseIllustrationsJson)))
+            model.ExerciseIllustrationsJson = IllustrationMedia.Serialize(IllustrationMedia.FromPayload(payload));
+        if (Request.Form.ContainsKey(nameof(model.Dialect))) return;
+        model.Dialect = model.Kind == "dialogue"
+            ? JsonSerializer.Deserialize<DialogueMaterial>(payload, JsonOptions)?.Dialect : previous;
     }
 
     [HttpGet("new/{kind}")]
-    public IActionResult New(string kind, Guid? courseId, Guid? lessonId)
+    public IActionResult New(string kind, Guid? courseId, Guid? lessonId, Guid? blockId = null, string? format = null)
     {
         if (!Kinds.Contains(kind)) return NotFound();
-        SetReturn(courseId, lessonId);
-        return View("Form", new EditorFormModel { Kind = kind });
+        SetReturn(courseId, lessonId, blockId);
+        var model = new EditorFormModel { Kind = kind };
+        if (kind == "dialogue" && format == "comic")
+        {
+            // Offer two editable roles, never generated teaching content.
+            var player = DialoguePortrait.Templates[0];
+            var speaker = DialoguePortrait.Templates[1];
+            model.DialogueFormat = "comic";
+            model.ComicPlayerText = $"{player.Name} | #203f34 | {player.Id}";
+            model.CharactersText = $"{speaker.Name} | #853f38 | {speaker.Id}";
+        }
+        return View("Form", model);
     }
 
-    [HttpPost("new/{kind}"), ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
-    public async Task<IActionResult> New(string kind, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    [HttpPost("new/{kind}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
+    public async Task<IActionResult> New(string kind, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (!Kinds.Contains(kind)) return NotFound();
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         model.Kind = kind;
         var payload = await BuildPayload(model, null, null, ct);
         if (payload is null) return View("Form", model);
-        var id = await editor.Create(kind, payload, ct, User.UserId());
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        var id = await editor.Create(kind, payload, ct, User.UserId(), model.Dialect);
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpPost("illustration-media"), ValidateAntiForgeryToken, RequestSizeLimit(5_500_000)]
     public async Task<IActionResult> UploadIllustrationMedia(IFormFile? file, CancellationToken ct)
     {
-        if (file is null || file.Length == 0) return BadRequest(new { error = "Выберите изображение." });
-        if (file.Length > 5_000_000) return BadRequest(new { error = "Иллюстрация должна быть не больше 5 МБ." });
-        await using var input = file.OpenReadStream();
-        await using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer, ct);
-        var bytes = buffer.ToArray();
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant() switch { ".jpeg" => ".jpg", var value => value };
-        var valid = extension switch
-        {
-            ".png" => bytes.Length >= 8 && bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
-            ".jpg" => bytes.Length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255,
-            ".webp" => bytes.Length >= 12 && System.Text.Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF"
-                && System.Text.Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP",
-            _ => false
-        };
-        if (!valid) return BadRequest(new { error = "Выберите PNG, JPEG или WebP." });
-        var folder = Path.Combine(environment.WebRootPath, "media", "illustrations");
-        Directory.CreateDirectory(folder);
-        var name = Guid.NewGuid().ToString("N") + extension;
-        await System.IO.File.WriteAllBytesAsync(Path.Combine(folder, name), bytes, ct);
-        return Json(new { file = name });
+        if (file is null || Path.GetExtension(file.FileName).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+            return BadRequest(new { error = "Выберите PNG, JPEG или WebP." });
+        try { return Json(new { file = await media.Upload(User.UserId()!.Value, file, ct) }); }
+        catch (EndOfStreamException) { return BadRequest(new { error = "Файл загружен не полностью. Выберите его ещё раз." }); }
+        catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
     [HttpGet("draft/{kind}/{id:guid}")]
-    public async Task<IActionResult> EditDraft(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> EditDraft(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var material = await editor.Material(kind, id, ct);
-        return material is null || material.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(kind, material.PayloadJson, id));
+        return material is null || material.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(kind, material.PayloadJson, id, dialect: CurrentDialect));
     }
 
-    [HttpPost("draft/{kind}/{id:guid}"), ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
-    public async Task<IActionResult> EditDraft(string kind, Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    [HttpPost("draft/{kind}/{id:guid}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
+    public async Task<IActionResult> EditDraft(string kind, Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var material = await editor.Material(kind, id, ct);
         if (material is null || material.Published) return NotFound();
         model.Kind = kind; model.ContentId = id;
+        KeepMetadataWhenOmitted(model, material.PayloadJson, CurrentDialect);
         var audio = AudioPath(kind, material.PayloadJson);
         model.ExistingAudioPath = audio;
         var cover = CoverPath(kind, material.PayloadJson);
         model.ExistingCoverImagePath = cover;
         var payload = await BuildPayload(model, audio, cover, ct);
         if (payload is null) return View("Form", model);
-        if (!await editor.UpdateDraft(kind, id, payload, ct)) return Conflict();
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        if (!await editor.UpdateDraft(kind, id, payload, ct, model.Dialect)) return Conflict();
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpPost("published/{kind}/{id:guid}/revise"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Revise(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> Revise(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (!Kinds.Contains(kind)) return NotFound();
         var revisionId = await editor.StartRevision(kind, id, User.UserId()!.Value, ct);
-        return revisionId is null ? NotFound() : Redirect($"/editor/revisions/{revisionId}/edit{CourseEditorReturn.Query(courseId, lessonId)}");
+        return revisionId is null ? NotFound() : Redirect($"/editor/revisions/{revisionId}/edit{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpPost("draft/{kind}/{id:guid}/delete"), ValidateAntiForgeryToken]
@@ -172,44 +215,45 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     [HttpGet("revisions/{id:guid}/edit")]
-    public async Task<IActionResult> EditRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> EditRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
-        return revision is null || revision.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(revision.Kind, revision.PayloadJson, revision.ContentId, id));
+        return revision is null || revision.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(revision.Kind, revision.PayloadJson, revision.ContentId, id, revision.Dialect));
     }
 
-    [HttpPost("revisions/{id:guid}/edit"), ValidateAntiForgeryToken, RequestSizeLimit(20_000_000)]
-    public async Task<IActionResult> EditRevision(Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    [HttpPost("revisions/{id:guid}/edit"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
+    public async Task<IActionResult> EditRevision(Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
         model.Kind = revision.Kind; model.ContentId = revision.ContentId; model.RevisionId = id;
+        KeepMetadataWhenOmitted(model, revision.PayloadJson, revision.Dialect);
         var audio = AudioPath(revision.Kind, revision.PayloadJson);
         model.ExistingAudioPath = audio;
         var cover = CoverPath(revision.Kind, revision.PayloadJson);
         model.ExistingCoverImagePath = cover;
         var payload = await BuildPayload(model, audio, cover, ct);
         if (payload is null) return View("Form", model);
-        if (!await editor.UpdateRevision(id, payload, ct)) return Conflict();
-        return Redirect($"/editor/revisions/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        if (!await editor.UpdateRevision(id, payload, ct, model.Dialect)) return Conflict();
+        return Redirect($"/editor/revisions/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpGet("{kind}/{id:guid}/preview")]
-    public async Task<IActionResult> Preview(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> Preview(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var material = await editor.Material(kind, id, ct);
-        return material is null ? NotFound() : View("Preview", await PreviewModel(kind, id, null, material.Version, material.Published, false, material.PayloadJson, ct));
+        return material is null ? NotFound() : View("Preview", await PreviewModel(kind, id, null, material.Version, material.Published, false, material.PayloadJson, ct, CurrentDialect));
     }
 
     [HttpGet("revisions/{id:guid}/preview")]
-    public async Task<IActionResult> PreviewRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> PreviewRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
-        return revision is null ? NotFound() : View("Preview", await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, revision.Published, revision.Published, revision.PayloadJson, ct));
+        return revision is null ? NotFound() : View("Preview", await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, revision.Published, revision.Published, revision.PayloadJson, ct, revision.Dialect));
     }
 
     [HttpPost("/api/v1/editor/preview/{kind}/{id:guid}/sessions"), ValidateAntiForgeryToken]
@@ -227,7 +271,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     private static bool SupportsPreview(string kind) =>
-        kind is "matching" or "translation" or "audio" || EditorPracticePreviews.Supports(kind);
+        kind is "matching" or "translation" or "audio" or "video" || EditorPracticePreviews.Supports(kind);
 
     private async Task<IActionResult> StartPreview(string kind, Guid id, int version, string payload, CancellationToken ct)
     {
@@ -247,6 +291,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         var exercise = JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions);
         if (exercise is null) return UnprocessableEntity(new { error = "Не удалось открыть материал." });
+        if (kind == "video" && await media.PuzzleVideoError(owner, exercise.AudioPath, ct) is { } problem)
+            return UnprocessableEntity(new { error = problem });
         var attempt = LearningService.CreateSnapshot(new Exercise
         {
             Id = id,
@@ -264,7 +310,10 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         try { previews.Add(owner, attempt.Id, attempt); }
         catch (GuestCapacityException)
         { return StatusCode(503, new { error = "Не удалось начать предпросмотр. Попробуйте позже." }); }
-        return Ok(new { attemptId = attempt.Id, card = await learning.SnapshotCard(kind, attempt, ct) });
+        var card = await learning.SnapshotCard(kind, attempt, ct);
+        if (kind == "video" && CourseTheoryMediaStore.IsPuzzleVideo(exercise.AudioPath))
+            card = card with { AudioPath = $"/api/v1/author/theory-media/{exercise.AudioPath}" };
+        return Ok(new { attemptId = attempt.Id, card });
     }
 
     [HttpPost("/api/v1/editor/preview/translation/sessions/{attemptId:guid}/answer"), ValidateAntiForgeryToken]
@@ -315,41 +364,49 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     public async Task<IActionResult> History(string kind, Guid id, int version, CancellationToken ct)
     {
         var revision = (await editor.History(kind, id, ct)).SingleOrDefault(x => x.Version == version);
-        return revision is null ? NotFound() : View("Preview", await PreviewModel(kind, id, revision.Id, version, true, true, revision.PayloadJson, ct));
+        return revision is null ? NotFound() : View("Preview", await PreviewModel(kind, id, revision.Id, version, true, true, revision.PayloadJson, ct, revision.Dialect));
     }
 
     [HttpPost("revisions/{id:guid}/publish"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> PublishRevision(Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> PublishRevision(Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
-        var model = await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, false, false, revision.PayloadJson, ct);
+        var model = await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, false, false, revision.PayloadJson, ct, revision.Dialect);
         if (!confirmReviewed) { model.Error = "Подтвердите проверку текста, перевода и прав на материал."; return View("Preview", model); }
+        if (DialogueScript.NeedsChoices(model.Dialogue))
+        { model.Error = DialogueScript.UpgradeMessage; return View("Preview", model); }
         if (model.Book is not null && BookTranslationReview.HasWarnings(model.Book))
         { model.Error = "Сначала исправьте отмеченные строки перевода."; return View("Preview", model); }
+        if (revision.Kind is not ("word" or "book" or "picture") &&
+            !media.ImagesAvailable(CurrentOwner, IllustrationMedia.FromPayload(revision.PayloadJson)))
+        { model.Error = "Одна из иллюстраций недоступна. Замените её или удалите."; return View("Preview", model); }
+        if (revision.Kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, model.Exercise?.AudioPath, ct) is { } problem)
+        { model.Error = problem; return View("Preview", model); }
         if (!PublishedLinksValid(revision.Kind, revision.PayloadJson, model.Words.Keys.ToHashSet()))
         { model.Error = "Сначала опубликуйте связанные слова."; return View("Preview", model); }
         if (!await editor.PublishRevision(id))
         { model.Error = "Материал уже изменился. Откройте его заново перед публикацией."; return View("Preview", model); }
-        return Redirect($"/editor/{revision.Kind}/{revision.ContentId}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{revision.Kind}/{revision.ContentId}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
-    private void SetReturn(Guid? courseId, Guid? lessonId)
+    private void SetReturn(Guid? courseId, Guid? lessonId, Guid? blockId)
     {
-        ViewData["CourseReturnUrl"] = CourseEditorReturn.Url(courseId, lessonId);
-        ViewData["CourseReturnQuery"] = CourseEditorReturn.Query(courseId, lessonId);
+        ViewData["CourseBlockId"] = blockId;
+        ViewData["CourseReturnUrl"] = CourseEditorReturn.Url(courseId, lessonId, blockId);
+        ViewData["CourseReturnQuery"] = CourseEditorReturn.Query(courseId, lessonId, blockId);
     }
 
-    private async Task<EditorPreviewModel> PreviewModel(string kind, Guid id, Guid? revisionId, int version, bool published, bool historical, string payload, CancellationToken ct)
+    private async Task<EditorPreviewModel> PreviewModel(string kind, Guid id, Guid? revisionId, int version, bool published, bool historical, string payload, CancellationToken ct, string? dialect)
     {
         var words = (await catalog.WordsByIds(LinkedWordIds(kind, payload), ct)).ToDictionary(x => x.Id);
         return new EditorPreviewModel
         {
-            Kind = kind, ContentId = id, RevisionId = revisionId, Version = version, Published = published, Historical = historical,
+            Kind = kind, ContentId = id, RevisionId = revisionId, Version = version, Published = published, Historical = historical, Dialect = dialect,
             Word = kind == "word" ? JsonSerializer.Deserialize<WordMaterial>(payload, JsonOptions) : null,
-            Exercise = kind is "audio" or "translation" ? JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions) : null,
-            Listening = kind == "listening" ? JsonSerializer.Deserialize<ListeningMaterial>(payload, JsonOptions) : null,
+            Exercise = kind is "audio" or "video" or "translation" ? JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions) : null,
+            Listening = kind is ("listening" or "choice") ? JsonSerializer.Deserialize<ListeningMaterial>(payload, JsonOptions) : null,
             Book = kind == "book" ? JsonSerializer.Deserialize<BookMaterial>(payload, JsonOptions) : null,
             Dialogue = kind == "dialogue" ? JsonSerializer.Deserialize<DialogueMaterial>(payload, JsonOptions) : null,
             Matching = kind == "matching" ? JsonSerializer.Deserialize<MatchingMaterial>(payload, JsonOptions) : null,
@@ -374,6 +431,11 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         model.PictureDistractor1 ??= ""; model.PictureDistractor2 ??= "";
         model.GroupingTitle ??= ""; model.GroupingGroupsText ??= ""; model.GroupingWordsText ??= "";
         var kind = model.Kind;
+        if (!ExerciseDialects.Valid(model.Dialect))
+        {
+            ModelState.AddModelError(nameof(model.Dialect), "Выберите вариант осетинского из списка.");
+            return null;
+        }
         CleanOssetianText(kind, model);
         var selectedIds = model.WordIdsCsv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToArray();
@@ -394,8 +456,9 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 payload = JsonSerializer.Serialize(new WordMaterial(model.Ossetian.Trim(), model.Russian.Trim(), model.Example.Trim(), audio, model.ExampleRussian?.Trim()), JsonOptions);
             }
         }
-        else if (kind is "audio" or "translation")
+        else if (kind is "audio" or "video" or "translation")
         {
+            var puzzle = kind is "audio" or "video";
             var phrase = SplitWords(kind == "translation" ? model.OssetianAnswer : model.TokensText);
             var extra = kind == "translation"
                 ? model.TranslationDistractorsText.Split(model.TranslationDistractorsText.Contains('\n') ? '\n' : ',',
@@ -409,8 +472,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 else wordIds.Add(id);
             }
             if (string.IsNullOrWhiteSpace(model.RussianPrompt))
-                ModelState.AddModelError(nameof(model.RussianPrompt), kind == "audio" ? "Укажите перевод предложения." : "Укажите фразу на русском.");
-            if (kind == "audio" && (tokens.Length is < 2 or > 30 || tokens.Any(x => x.Length > 80)))
+                ModelState.AddModelError(nameof(model.RussianPrompt), puzzle ? "Укажите перевод предложения." : "Укажите фразу на русском.");
+            if (puzzle && (tokens.Length is < 2 or > 30 || tokens.Any(x => x.Length > 80)))
                 ModelState.AddModelError(nameof(model.TokensText), "Введите от 2 до 30 слов длиной до 80 символов.");
             if (kind == "translation" && (phrase.Length > 30 || phrase.Any(word => word.Length > 80)))
                 ModelState.AddModelError(nameof(model.OssetianAnswer), "Во фразе может быть до 30 слов длиной до 80 символов.");
@@ -419,9 +482,9 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             string ossetianAnswer;
             string[] alternatives;
             string[][] distractors = [];
-            if (kind == "audio")
+            if (puzzle)
             {
-                // Для аудиопазла ответ собирается из правильного предложения, варианты — из двух отвлекающих слов на шаг.
+                // Для аудио- и видеопазлов ответ собирается из правильного предложения, варианты — из двух отвлекающих слов на шаг.
                 var distractorLines = model.DistractorsText.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
                 if (distractorLines.Length != tokens.Length)
                     ModelState.AddModelError(nameof(model.DistractorsText), "Добавьте строку с двумя отвлекающими словами для каждого слова предложения.");
@@ -453,6 +516,12 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             }
             if (kind == "audio" && model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))
                 ModelState.AddModelError(nameof(model.Audio), "Для аудиопазла нужна запись.");
+            if (kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, model.VideoFile, ct) is { } problem)
+            {
+                if (!CourseTheoryMediaStore.IsPuzzleVideo(model.VideoFile) || !media.Exists(User.UserId()!.Value, model.VideoFile!))
+                    model.VideoFile = null;
+                ModelState.AddModelError(nameof(model.VideoFile), problem);
+            }
             if (ModelState.IsValid)
             {
                 if (model.AutoLinkWords)
@@ -465,35 +534,43 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                     foreach (var sense in await dictionary.UnambiguousSenses(phraseWords, ct))
                         if (await dictionary.EnsureSavedWord(sense, ct) is Guid wordId) wordIds.Add(wordId);
                 }
-                var audio = kind == "audio" ? model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath : null;
+                var recording = kind switch
+                {
+                    "audio" => model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath,
+                    "video" => model.VideoFile,
+                    _ => null
+                };
                 payload = JsonSerializer.Serialize(new ExerciseMaterial(kind, model.RussianPrompt.Trim(), ossetianAnswer.Trim(), tokens,
-                    alternatives, model.Explanation.Trim(), wordIds.Distinct().ToArray(), audio, distractors) { Illustrations = exerciseIllustrations }, JsonOptions);
+                    alternatives, model.Explanation.Trim(), wordIds.Distinct().ToArray(), recording, distractors) { Illustrations = exerciseIllustrations }, JsonOptions);
             }
         }
-        else if (kind == "listening")
+        else if (kind is ("listening" or "choice"))
         {
             var options = model.ListeningOptions.Length > 0
                 ? model.ListeningOptions.Select(x => x?.Trim() ?? "").ToArray()
                 : model.ListeningOptionsText.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             options = options.Select(OssetianText.FixAe).ToArray();
             model.ListeningOptions = options;
-            if (string.IsNullOrWhiteSpace(model.RussianPrompt)) ModelState.AddModelError(nameof(model.RussianPrompt), "Укажите вопрос к записи.");
+            if (string.IsNullOrWhiteSpace(model.RussianPrompt)) ModelState.AddModelError(nameof(model.RussianPrompt), "Укажите вопрос.");
             if (model.RussianPrompt.Length > 500) ModelState.AddModelError(nameof(model.RussianPrompt), "Вопрос должен быть короче 500 символов.");
             if (options.Length is < ListeningService.MinimumOptions or > ListeningService.MaximumOptions || options.Any(string.IsNullOrWhiteSpace))
                 ModelState.AddModelError(nameof(model.ListeningOptionsText), "Добавьте от двух до восьми непустых вариантов.");
             if (options.Any(x => x.Length > 300)) ModelState.AddModelError(nameof(model.ListeningOptionsText), "Каждый вариант должен быть короче 300 символов.");
             if (options.Select(LearningService.Normalize).Distinct().Count() != options.Length)
                 ModelState.AddModelError(nameof(model.ListeningOptionsText), "Варианты ответа не должны повторяться.");
-            if (model.CorrectOption < 1 || model.CorrectOption > options.Length) ModelState.AddModelError(nameof(model.CorrectOption), "Отметьте один правильный вариант.");
-            if (model.Transcript.Length > 5000) ModelState.AddModelError(nameof(model.Transcript), "Текст записи должен быть короче 5000 символов.");
+            var correct = kind == "choice" ? model.CorrectOptions : [model.CorrectOption];
+            if (correct.Length == 0 || correct.Distinct().Count() != correct.Length || correct.Any(i => i < 1 || i > options.Length))
+                ModelState.AddModelError(nameof(model.CorrectOption), kind == "choice" ? "Отметьте хотя бы один правильный вариант." : "Отметьте один правильный вариант.");
+            if (model.Transcript.Length > 5000) ModelState.AddModelError(nameof(model.Transcript), "Текст должен быть короче 5000 символов.");
             if (model.Explanation.Length > 1000) ModelState.AddModelError(nameof(model.Explanation), "Пояснение должно быть короче 1000 символов.");
-            if (model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))
+            if (kind == "listening" && model.Audio is not { Length: > 0 } && string.IsNullOrEmpty(originalAudioPath))
                 ModelState.AddModelError(nameof(model.Audio), "Для аудирования нужна запись.");
             if (ModelState.IsValid)
             {
-                var audio = model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath;
+                var audio = kind == "listening" ? (model.Audio is { Length: > 0 } ? await SaveAudio(model.Audio, ct) : originalAudioPath) : null;
                 payload = JsonSerializer.Serialize(new ListeningMaterial(model.RussianPrompt.Trim(), options,
-                    model.CorrectOption - 1, model.Transcript.Trim(), model.Explanation.Trim(), audio) { Illustrations = exerciseIllustrations }, JsonOptions);
+                    correct[0] - 1, kind == "choice" ? "" : model.Transcript.Trim(), model.Explanation.Trim(), audio,
+                    kind == "choice" ? correct.Select(i => i - 1).Order().ToArray() : null) { Illustrations = exerciseIllustrations }, JsonOptions);
             }
         }
         else if (kind == "book")
@@ -557,8 +634,8 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         }
         else if (kind == "dialogue")
         {
-            var (material, errors) = DialogueScript.Parse(model.DialogueTitle, model.Dialect, model.Level,
-                model.CharactersText, model.LinesText, model.TurnsText);
+            var (material, errors) = DialogueScript.Parse(AutomaticTitle(model), model.Dialect, model.Level,
+                model.CharactersText, model.LinesText, model.TurnsText, model.DialogueFormat, model.ComicPlayerText);
             foreach (var error in errors) ModelState.AddModelError("", error);
             if (material is not null && ModelState.IsValid) payload = JsonSerializer.Serialize(material with { Illustrations = exerciseIllustrations }, JsonOptions);
         }
@@ -570,7 +647,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 if (!Guid.TryParse(value, out var id) || !publishedWords.Contains(id)) ModelState.AddModelError(nameof(model.WordIdsCsv), "Выберите опубликованные слова из списка.");
                 else wordIds.Add(id);
             }
-            var (material, errors) = MatchingScript.Parse(model.MatchingTitle, model.PairsText, model.DistractorsText);
+            var (material, errors) = MatchingScript.Parse(AutomaticTitle(model), model.PairsText, model.DistractorsText);
             foreach (var error in errors) ModelState.AddModelError("", error);
             if (material is not null && ModelState.IsValid) payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Illustrations = exerciseIllustrations }, JsonOptions);
         }
@@ -598,7 +675,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                     }
                 }
             }
-            var (material, errors) = PictureScript.Validate(model.PictureTitle, path, model.PictureWord, model.PictureMode,
+            var (material, errors) = PictureScript.Validate(AutomaticTitle(model), path, model.PictureWord, model.PictureMode,
                 model.PictureMode == "choice" ? $"{model.PictureDistractor1}\n{model.PictureDistractor2}" : null);
             foreach (var error in errors) ModelState.AddModelError("", error);
             var caption = OssetianText.FixAe(model.PictureCaption ?? "").Trim();
@@ -606,7 +683,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             model.PicturePath = path;
             model.ExistingPicturePath = path.Length > 0 ? path : null;
             if (material is not null && ModelState.IsValid)
-                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Caption = caption.Length == 0 ? null : caption, Illustrations = exerciseIllustrations }, JsonOptions);
+                payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Caption = caption.Length == 0 ? null : caption }, JsonOptions);
         }
         else if (kind == "grouping")
         {
@@ -616,7 +693,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 if (!Guid.TryParse(value, out var id) || !publishedWords.Contains(id)) ModelState.AddModelError(nameof(model.WordIdsCsv), "Выберите опубликованные слова из списка.");
                 else wordIds.Add(id);
             }
-            var (material, errors) = GroupingScript.Parse(model.GroupingTitle, model.GroupingGroupsText, model.GroupingWordsText);
+            var (material, errors) = GroupingScript.Parse(AutomaticTitle(model), model.GroupingGroupsText, model.GroupingWordsText);
             foreach (var error in errors) ModelState.AddModelError("", error);
             if (material is not null && ModelState.IsValid)
                 payload = JsonSerializer.Serialize(material with { WordIds = wordIds.Distinct().ToArray(), Illustrations = exerciseIllustrations }, JsonOptions);
@@ -629,7 +706,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 if (!Guid.TryParse(value, out var id) || !publishedWords.Contains(id)) ModelState.AddModelError(nameof(model.WordIdsCsv), "Выберите опубликованные слова из списка.");
                 else wordIds.Add(id);
             }
-            var (material, errors) = GrammarScript.Validate(model.GrammarTitle, model.GrammarPrompt, model.GrammarBlank,
+            var (material, errors) = GrammarScript.Validate(AutomaticTitle(model), model.GrammarPrompt, model.GrammarBlank,
                 model.GrammarCorrect, model.GrammarRule,
                 $"{model.GrammarDistractor1}\n{model.GrammarDistractor2}\n{model.GrammarDistractor3}");
             foreach (var error in errors) ModelState.AddModelError("", error);
@@ -648,7 +725,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             model.Ossetian = OssetianText.FixAe(model.Ossetian);
             model.Example = OssetianText.FixAe(model.Example);
         }
-        else if (kind is "audio" or "translation")
+        else if (kind is "audio" or "video" or "translation")
         {
             model.TokensText = OssetianText.FixAe(model.TokensText);
             model.OssetianAnswer = OssetianText.FixAe(model.OssetianAnswer);
@@ -659,6 +736,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         else if (kind == "dialogue")
         {
             model.DialogueTitle = OssetianText.FixAe(model.DialogueTitle);
+            model.ComicPlayerText = OssetianText.FixAe(model.ComicPlayerText ?? "");
             model.CharactersText = OssetianText.FixAe(model.CharactersText);
             model.LinesText = OssetianText.FixAe(model.LinesText);
             model.TurnsText = OssetianText.FixAe(model.TurnsText);
@@ -722,11 +800,20 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
             ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Добавьте не больше 10 иллюстраций.");
             return [];
         }
-        var folder = Path.Combine(environment.WebRootPath, "media", "illustrations");
+        if (items.Length > 0 && ViewData.ContainsKey("MaterialAccess") && CurrentOwner is null)
+        {
+            ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "У задания нет автора для хранения изображений.");
+            return [];
+        }
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<IllustrationMedia>(items.Length);
         foreach (var item in items)
         {
+            if (item is null || item.Alignment is not (null or "left" or "center" or "right"))
+            {
+                ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Проверьте список иллюстраций.");
+                return [];
+            }
             var file = item.File?.Trim() ?? "";
             var caption = (item.Caption ?? "").Trim();
             var alt = (item.Alt ?? "").Trim();
@@ -741,7 +828,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
                 ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Подпись и описание иллюстрации должны быть короче 300 символов.");
                 return [];
             }
-            if (!System.IO.File.Exists(Path.Combine(folder, file)))
+            if (!media.Exists(User.UserId()!.Value, file))
             {
                 ModelState.AddModelError(nameof(EditorFormModel.ExerciseIllustrationsJson), "Файл иллюстрации не найден. Загрузите его заново.");
                 return [];
@@ -802,7 +889,7 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
 
     private static Guid[] LinkedWordIds(string kind, string payload) => kind switch
     {
-        "audio" or "translation" => JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions)?.WordIds ?? [],
+        "audio" or "video" or "translation" => JsonSerializer.Deserialize<ExerciseMaterial>(payload, JsonOptions)?.WordIds ?? [],
         "book" => [.. (JsonSerializer.Deserialize<BookMaterial>(payload, JsonOptions)?.Chapters ?? [])
             .SelectMany(chapter => chapter.Tokens).Select(token => token.WordId).OfType<Guid>().Distinct()],
         "matching" => JsonSerializer.Deserialize<MatchingMaterial>(payload, JsonOptions)?.WordIds ?? [],

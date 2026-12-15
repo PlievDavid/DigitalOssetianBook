@@ -210,6 +210,7 @@
     }
     const create = button('Создать курс', e => run(e.currentTarget, async () => {
       const trigger = e.currentTarget;
+      const { withHelp } = await import('/js/course-field-help.js');
       await import('/js/course-rich-text.js');
       await window.AdamCourseRichText.load();
       const dialog = node('dialog', null, 'cv-dialog cv-create-dialog');
@@ -250,7 +251,7 @@
       });
       dialog.addEventListener('cancel', event => { if (submit.disabled) event.preventDefault(); });
       dialog.addEventListener('close', () => { dialog.remove(); trigger.focus(); });
-      form.append(titleField, outcomesEditor, error, actions(cancel, submit));
+      form.append(withHelp(titleField, 'course'), withHelp(outcomesEditor, 'outcomes'), error, actions(cancel, submit));
       dialog.append(title, form);
       document.body.append(dialog);
       dialog.showModal();
@@ -644,18 +645,22 @@
       program.append(section);
     });
     root.append(program);
+    window.AdamCourseReviews?.({ root, id, api, node, append, button, link });
   }
   async function studio() {
     await import('/js/course-studio.js');
     return window.AdamCourseStudio({ root, api, post, node, append, link, button, actions, field, confirm, run, showError, notice, message, setDirty: value => dirty = value });
   }
+
   async function player(id) {
     await import('/js/course-rich-text.js');
+    const { blockDiscussion } = await import('/js/course-discussion.js');
+    const discussionDrafts = new Map(); // Only for this open player; never store private text in browser storage.
     const { renderTheoryGallery } = await import('/js/course-theory-media.js');
     const entry = new URLSearchParams(location.search);
     let state, disposePlayer, refreshing = false, pendingExerciseRequests = 0;
     shell(); root.classList.add('cv-lesson-page'); const area = node('div', null, 'cv-player'); root.append(area);
-    async function refresh(blockId = null, showCompletion = false, entryStep = null) {
+    async function refresh(blockId = null, showCompletion = false, entryStep = null, openDiscussion = false) {
       refreshing = true;
       try {
       const blockQuery = blockId ? '?block=' + encodeURIComponent(blockId) : '';
@@ -673,12 +678,22 @@
         blockId = entryBlock.id;
         if (state.block?.id !== blockId) state = await api(`/course-sessions/${id}?block=${blockId}`);
       }
-      if (state.block?.kind === 'theory' && !state.steps[state.viewStep].completed) {
+      if (!openDiscussion && state.block?.kind === 'theory' && !state.steps[state.viewStep].completed) {
         blockId = state.block.id;
         await post(`/course-sessions/${id}/next`, { blockId });
         state = await api(`/course-sessions/${id}?block=${blockId}`);
       }
       const url = new URL(location.href); url.searchParams.delete('start'); blockId ? url.searchParams.set('block', blockId) : url.searchParams.delete('block'); history.replaceState(null, '', url); draw();
+      if (!state.preview && state.block && !state.block.unavailable) {
+        const focusReply = openDiscussion && state.block.id === entry.get('block') ? replyTarget : null;
+        const panel = blockDiscussion(id, state.block.id, { api, post, node, append, link, button, confirm, discussionDrafts, focusReply });
+        area.append(panel);
+        if (openDiscussion && state.block.id === entry.get('block')) {
+          panel.open = true;
+          panel.querySelector('summary').focus({ preventScroll: true });
+          panel.scrollIntoView({ block: 'start' });
+        }
+      }
       if (updated) notice('Программа курса обновилась. Зачёт неизменённых блоков сохранён.');
       if (window.AdamAuthenticated && !state.preview && state.block && !state.block.unavailable)
         post(`/course-sessions/${id}/view`, { blockId: state.block.id }).catch(() => {});
@@ -771,6 +786,7 @@
         }));
       }
       const embedded = {
+        illustrationBase: `/api/v1${sessionPath}/illustrations/${block.id}/`,
         preview: state.preview,
         load: () => block.practice ? practiceData(block.practice) : {
           card: block.card, attemptId: block.attemptId, draftIndices: block.draftIndices,
@@ -790,7 +806,7 @@
         answer: payload => request(async () => {
           if (!block.practice) {
             let result = await post(sessionPath + '/answers', { blockId: block.id, attemptId: block.attemptId, tokenIndices: payload });
-            if (block.kind === 'listening') {
+            if (['listening', 'choice'].includes(block.kind)) {
               const latest = await api(sessionPath + '?block=' + block.id);
               result = latest.block?.result;
               if (!result) throw new Error('Не удалось обновить результат аудирования.');
@@ -825,7 +841,8 @@
       disposePlayer?.();
       disposePlayer = null;
       area.replaceChildren(); root.dataset.theme = state.theme || "sage";
-      area.append(link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? `/author/courses/${state.courseId}` : `/courses/${state.courseId}`, 'back-link'));
+      const editorUrl = `/author/courses/${state.courseId}?lesson=${state.lessonId}`;
+      area.append(link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? editorUrl : `/courses/${state.courseId}`, 'back-link'));
       if (state.preview) area.append(node('p', 'Предпросмотр. Прогресс и очки не сохраняются.', 'cv-notice'));
       else if (!window.AdamAuthenticated) area.append(node('p', 'Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice'));
       const header = node('section', null, 'cv-player-header');
@@ -893,10 +910,13 @@
       }); header.append(top, steps); area.append(header);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);
-        const action = state.preview ? link('Вернуться в конструктор', `/author/courses/${state.courseId}`, 'button primary')
+        const action = state.preview ? link('Вернуться в конструктор', editorUrl, 'button primary')
           : nextLesson ? button('Продолжить курс', e => run(e.currentTarget, () => continueCourse(state.courseId, nextLesson.id, 'first')), 'button primary')
           : link('К программе курса', `/courses/${state.courseId}`, 'button primary');
-        area.append(empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
+        area.append(state.preview
+          ? empty('Предпросмотр завершён', 'Прогресс не изменился.', action)
+          : empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action));
+        return;
       }
       const b = state.block, card = append(node('section', null, 'cv-player-card'),
         b.kind === 'theory' ? node('h2', b.title) : window.AdamCourseExerciseHeading(b));
@@ -904,10 +924,12 @@
         const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
         if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
         await refresh(nextBlock, !nextBlock);
-        const heading = area.querySelector('h2');
-        if (heading) {
+        const destination = area.querySelector(':scope > .cv-player-card, :scope > .cv-empty');
+        const heading = destination?.querySelector('h2');
+        if (heading && destination !== card) {
           heading.tabIndex = -1;
-          heading.focus();
+          heading.focus({ preventScroll: true });
+          destination.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
       }), 'button primary');
       if (b.unavailable) {
@@ -936,7 +958,31 @@
     }
     const startAt = entry.get('start');
     const entryStep = entry.has('block') ? null : startAt === '1' ? 'first' : startAt === 'last' ? 'last' : null;
-    await refresh(entry.get('block'), false, entryStep);
+    const resume = window.AdamAuthenticated && entry.get('discussion') === '1' && entry.has('block');
+    if (resume) {
+      // The server verifies the original guest cookie, block and current publication, then starts
+      // or restores this account’s own lesson. A guest attempt must never become an account attempt.
+      const block = encodeURIComponent(entry.get('block'));
+      try {
+        const session = await post('/course-sessions/' + id + '/blocks/' + block + '/comments/resume');
+        id = session.id;
+        history.replaceState(null, '', '/courses/sessions/' + id + '?block=' + block);
+      } catch (error) {
+        area.append(empty('Обсуждение недоступно', error.status === 400 ? error.message : 'Откройте актуальный урок из программы курса.',
+          link('К курсам', '/courses', 'button primary')));
+        return;
+      }
+    }
+    const question = Number(entry.get('question')), reply = Number(entry.get('reply'));
+    const replyTarget = window.AdamAuthenticated && [question, reply].every(n => Number.isSafeInteger(n) && n > 0)
+      ? { question, reply } : null;
+    if (replyTarget) {
+      const clean = new URL(location.href);
+      clean.searchParams.delete('question');
+      clean.searchParams.delete('reply');
+      history.replaceState(null, '', clean);
+    }
+    await refresh(entry.get('block'), false, entryStep, resume || Boolean(replyTarget));
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden || state?.preview || refreshing || pendingExerciseRequests || area.querySelector('dialog[open], button[aria-busy="true"]') ||
           [...area.querySelectorAll('input, textarea')].some(input => input.value)) return;

@@ -19,7 +19,7 @@ export function renderTheoryMedia(media, node, framed = false) {
     asset.setAttribute('aria-label', media.caption || 'Видео к объяснению');
   } else {
     figure.dataset.alignment = media.alignment || 'left';
-    asset.alt = media.alt?.trim() || (media.caption?.trim() ? '' : 'Изображение к объяснению');
+    asset.alt = media.alt?.trim() || (media.caption?.trim() ? '' : media.defaultAlt || 'Изображение к объяснению');
     asset.decoding = 'async';
   }
   asset.addEventListener('error', () => {
@@ -101,9 +101,9 @@ export function authorTheoryMedia(items, node) {
     url: '/api/v1/author/theory-media/' + encodeURIComponent(media.file) })), node);
 }
 
-export function illustrationGallery(items, node) {
+export function illustrationGallery(items, node, base) {
   if (!items?.length) return null;
-  return renderTheoryGallery(items.map(media => ({ ...media, url: '/media/illustrations/' + encodeURIComponent(media.file) })),
+  return renderTheoryGallery(items.map(media => ({ ...media, defaultAlt: 'Иллюстрация к заданию', url: base + encodeURIComponent(media.file) })),
     node, 'Иллюстрации к заданию');
 }
 
@@ -209,7 +209,7 @@ function mediaEditor(options) {
     metadata.replaceChildren();
     const hasVideo = allowVideo && videoPattern.test(items[0]?.file);
     input.accept = allowVideo && !items.length ? '.jpg,.jpeg,.png,.webp,.mp4,.webm' : '.jpg,.jpeg,.png,.webp';
-    choose.querySelector('span').textContent = items.length ? 'Добавить изображение' : 'Выбрать изображение';
+    choose.querySelector('span').textContent = items.length ? 'Добавить изображение' : allowVideo ? 'Выбрать файл' : 'Выбрать изображение';
     choose.disabled = hasVideo || items.length >= limit || Boolean(request);
     choose.hidden = hasVideo || items.length >= limit;
     items.forEach((media, index) => {
@@ -219,7 +219,7 @@ function mediaEditor(options) {
       group.tabIndex = -1;
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', name);
-      const figure = renderTheoryMedia({ ...media, video, caption: '', url: previewUrl(media.file) }, node);
+      const figure = renderTheoryMedia({ ...media, video, defaultAlt: allowVideo ? null : 'Иллюстрация к заданию', caption: '', url: previewUrl(media.file) }, node);
       const fields = node('div', null, 'cs-theory-media-item-fields');
       const caption = field('Подпись (необязательно)', media.caption, value => {
         media.caption = value;
@@ -252,7 +252,8 @@ function mediaEditor(options) {
       const down = iconButton('Ниже', () => move(1), 'down');
       up.disabled = index === 0;
       down.disabled = index === items.length - 1;
-      const crop = video ? null : action('Обрезать изображение', () => editCrop(index));
+      const crop = video ? null : action(allowVideo ? 'Обрезать изображение' : 'Обрезать', () => editCrop(index));
+      if (crop) crop.setAttribute('aria-label', 'Обрезать изображение');
       const remove = iconButton(removeLabel, () => {
         items.splice(index, 1);
         sync();
@@ -334,6 +335,7 @@ function mediaEditor(options) {
     const token = document.querySelector('#api-antiforgery input[name="__RequestVerificationToken"]')?.value;
     if (token) upload.setRequestHeader('RequestVerificationToken', token);
     cancel.hidden = false;
+    progress.setAttribute('aria-label', video ? 'Загрузка видео' : 'Загрузка изображения');
     progress.hidden = false;
     progress.removeAttribute('value');
     status('Загружаем ' + file.name + '…');
@@ -389,7 +391,7 @@ export function editExerciseMedia(initial, update, busy = () => {}) {
   return mediaEditor({
     initial, update, busy, allowVideo: false, limit: 10,
     uploadUrl: '/editor/illustration-media',
-    previewUrl: file => '/media/illustrations/' + encodeURIComponent(file),
+    previewUrl: file => '/api/v1/author/theory-media/' + encodeURIComponent(file),
     heading: 'Изображения',
     help: 'До 10 изображений по 5 МБ. Показываются перед выполнением и не влияют на проверку ответа.',
     defaultAlignment: 'left'

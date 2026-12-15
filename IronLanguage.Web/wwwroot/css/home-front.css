@@ -1,33 +1,52 @@
-.home-hero-art {
+adam-home-art { display: contents; }
+
+.home-hero-art,
+.home-hero-winter::after {
     position: absolute;
     inset: 0 0 0 auto;
     width: min(42%, 420px);
     height: 100%;
     object-fit: cover;
-    object-position: center 55%;
+    object-position: center 30%;
     mask-image: linear-gradient(90deg, transparent, #000 48%);
     pointer-events: none;
+}
+
+.home-hero-winter::after {
+    content: "";
+    background: url("../images/green/home-snow.svg") right top;
+    opacity: .6;
 }
 
 @media (max-width: 700px) {
     .home-hero-art {
         position: relative;
         display: block;
+    }
+    .home-hero-art,
+    .home-hero-winter::after {
         width: 100%;
         height: clamp(130px, 33vw, 215px);
-        object-position: center 25%;
+        object-position: center 16%;
         mask-image: linear-gradient(#000 72%, transparent);
     }
     .green-theme .home-hero .hero-copy { gap: 12px; padding-top: 4px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .home-hero-winter::after { animation: home-snowfall 4s ease-out; }
     .home-hero .hero-actions { animation: home-arrive 360ms cubic-bezier(.2, .65, .3, 1) both; }
     .home-motion-section.home-arrived { animation: home-arrive 420ms cubic-bezier(.2, .65, .3, 1) both; }
 
 }
 
 .home-shell .format-card p { padding-inline-end: 0; }
+
+@keyframes home-snowfall {
+    from { transform: translate(6px, -36px); opacity: 0; }
+    25% { opacity: 1; }
+    to { transform: none; }
+}
 
 @keyframes home-arrive {
     from { opacity: .72; transform: translateY(8px); }
@@ -43,7 +62,8 @@
         border: 1px solid #e5e8dc;
         border-radius: 24px;
     }
-    .home-hero .home-hero-art {
+    .home-hero .home-hero-art,
+    .home-hero-winter::after {
         position: absolute;
         inset: 0 0 0 auto;
         width: 56%;
@@ -70,7 +90,11 @@
         line-height: 1.06;
         overflow-wrap: normal;
     }
-    .green-theme .home-hero .hero-copy > p { max-width: min(100%, 31ch); }
+    .home-hero-winter::after { background-size: cover; }
+    .green-theme .home-hero .hero-copy > p {
+        max-width: min(100%, 24ch);
+        text-wrap: balance;
+    }
     .green-theme .home-hero .hero-actions { display: flex; align-items: center; }
     .green-theme .home-hero .hero-actions .theme-button-primary {
         width: auto;
@@ -100,8 +124,4 @@
     .green-theme .home-shell .home-formats .format-icon svg { width: 21px; height: 21px; }
     .green-theme .home-shell .home-formats .format-card h3 { grid-area: 2 / 1; font-size: 14px; text-align: center; }
     .green-theme .home-shell .home-formats .format-card p { display: none; }
-}
-
-@media (max-width: 379px) {
-    .green-theme .home-hero .hero-copy > p { max-width: 24ch; }
 }
