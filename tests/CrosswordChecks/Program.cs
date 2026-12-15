@@ -137,6 +137,59 @@ try { await service.Check(null, 1, 1, new() { ["0,0"] = "слишком длин
 catch (ArgumentException) { }
 Console.WriteLine($"Crossword checks passed: all 10 grids, {addedKeys.Count} extra vocabulary cards and their sources, normalization, stars, guest checks, resume, retries, user isolation and versions.");
 
+var circleCatalog = new WordConnectCatalog(environment);
+using var guests = new GuestLearningStore();
+var circle = new WordConnectService(circleCatalog, repository, guests);
+var visitor = Guid.NewGuid();
+int[] PathFor(CircleLevel level, CircleWord word)
+{
+    var chosen = new HashSet<int>();
+    return word.Word.Select(letter => Enumerable.Range(0, level.Letters.Length)
+        .First(i => level.Letters[i] == letter && chosen.Add(i))).ToArray();
+}
+async Task<JsonElement> CircleWords(WordConnectService game, Guid? account, Guid guest)
+{
+    var levels = JsonSerializer.SerializeToElement(await game.Levels(account, guest, default));
+    return levels[0].GetProperty("words");
+}
+var emptyCircle = await CircleWords(circle, userA, default);
+Require(emptyCircle.EnumerateArray().All(w => w.GetProperty("answer").ValueKind == JsonValueKind.Null &&
+    w.GetProperty("translation").ValueKind == JsonValueKind.Null), "Не показываем ответы и не используем прогресс обычного кроссворда");
+var startLevel = circleCatalog.Current[0];
+var firstPath = PathFor(startLevel, startLevel.Words[0]);
+foreach (var invalid in new int[][] { [], [0], [1, 1, 0], [-1, 1, 0], [3, 0, 1] })
+{
+    try { await circle.Check(userA, default, 1, 1, invalid, default); throw new Exception("Принята неверная цепочка"); }
+    catch (ArgumentException) { }
+}
+Require(await circle.Check(userA, default, 1, 999, firstPath, default) is null, "Неизвестная версия круга");
+var wrong = JsonSerializer.SerializeToElement(await circle.Check(userA, default, 1, 1, [0, 1, 2], default));
+Require(!wrong.GetProperty("found").GetBoolean(), "Слова нет в сетке");
+var hint = JsonSerializer.SerializeToElement(await circle.Hint(userA, default, 1, 1, default));
+Require(hint.GetProperty("letter").GetString() == "С" && hint.GetProperty("Translation").GetString() == "лист",
+    "Подсказка не соответствует слову");
+Require(circleCatalog.Current.Length == 100, "Должно быть 100 уровней");
+foreach (var puzzle in circleCatalog.Current)
+{
+    foreach (var target in puzzle.Words)
+    {
+        if (puzzle.Id > 50)
+        {
+            var nextHint = JsonSerializer.SerializeToElement(await circle.Hint(null, visitor, puzzle.Id, puzzle.Version, default));
+            Require(nextHint.TryGetProperty("Translation", out var meaning) && meaning.GetString() == target.Translation,
+                $"Пропущено слово {target.Word} в подсказке уровня {puzzle.Id}");
+        }
+        var result = JsonSerializer.SerializeToElement(await circle.Check(null, visitor, puzzle.Id, puzzle.Version, PathFor(puzzle, target), default));
+        Require(result.GetProperty("answer").GetString() == target.Word && result.GetProperty("Translation").GetString() == target.Translation,
+            $"Не собирается слово {target.Word} на уровне {puzzle.Id}");
+    }
+}
+Require(repository.Items.Count == 1, "Ошибка, подсказка и гостевые ответы не изменяют БД");
+Require((await CircleWords(circle, null, visitor))[0].GetProperty("answer").GetString() == "СЫФ", "Потерян гостевой сеанс");
+Require((await CircleWords(circle, null, Guid.NewGuid()))[0].GetProperty("answer").ValueKind == JsonValueKind.Null,
+    "Другой гость видит чужие ответы");
+Console.WriteLine("Словесный круг: пройдены все 100 уровней, проверены цепочки, подсказка и изоляция гостей.");
+
 if (args.Contains("--database"))
 {
     var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Adam") ?? throw new Exception("Load .run-local/connection.ps1 first.");
@@ -161,6 +214,18 @@ if (args.Contains("--database"))
         Require(opened.GetProperty("words").EnumerateArray().Count(x => x.GetProperty("solved").GetBoolean()) == 1, "Database resume");
         await realService.Check(null, 1, 1, partial, default);
         Require(await db.CrosswordSolvedWords.CountAsync(x => ids.Contains(x.UserId)) == 1, "Guests do not write to database");
+        var realCircle = new WordConnectService(circleCatalog, new EfCrosswordRepository(db), guests);
+        var otherCircle = new WordConnectService(circleCatalog, new EfCrosswordRepository(concurrentA), guests);
+        await Task.WhenAll(realCircle.Check(ids[0], default, 1, 1, firstPath, default),
+            otherCircle.Check(ids[0], default, 1, 1, firstPath, default));
+        var levelWords = await CircleWords(realCircle, ids[0], default);
+        Require(levelWords[0].GetProperty("translation").GetString() == "лист" &&
+            levelWords[1].GetProperty("answer").ValueKind == JsonValueKind.Null, "Не восстановилось найденное слово");
+        Require((await CircleWords(otherCircle, ids[1], default))[0].GetProperty("answer").ValueKind == JsonValueKind.Null,
+            "Ответы видны другому пользователю");
+        Require(await db.CrosswordSolvedWords.CountAsync(x => x.UserId == ids[0]) == 2, "Зачёт слова задублирован");
+        var classic = JsonSerializer.SerializeToElement(await realService.Open(ids[0], 1, 1, default));
+        Require(classic.ToString() == opened.ToString(), "Игра изменила состояние обычного кроссворда");
         Console.WriteLine("PostgreSQL checks passed: migration snapshot, saved progress, concurrent retries, guest no-write and account isolation.");
     }
     finally { await db.Users.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(); }

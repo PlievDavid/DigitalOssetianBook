@@ -12,7 +12,7 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     page.on('pageerror', error => errors.push(error.message));
     const output = path.resolve(__dirname, '../.run-local/games-navigation');
     fs.mkdirSync(output, { recursive: true });
-    const routes = ['/games/crosswords', '/games/wordle', '/game'];
+    const routes = ['/games/crosswords', '/games/wordle', '/game', '/games/word-connect'];
     const backStyle = locator => locator.evaluate(element => {
       const style = getComputedStyle(element);
       return ['fontSize', 'fontWeight', 'paddingTop', 'paddingBottom', 'minHeight', 'color']

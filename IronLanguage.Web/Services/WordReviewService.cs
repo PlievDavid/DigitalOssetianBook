@@ -10,14 +10,18 @@ public sealed record ReviewCardSnapshot(Guid WordId, bool Reverse, string Prompt
 public sealed record ReviewAnswerResult(bool Correct, string Expected, DateTimeOffset NextDue, string? Answer = null);
 public sealed record ReviewPairView(Guid WordId, string Prompt, string? Expected, bool? Correct);
 public sealed record ReviewPairBatch(int[] Submission, ReviewAnswerResult?[] Results);
-public sealed record ReviewCardView(Guid WordId, string Direction, string Prompt, string Kind, string[] Options, string? Translation, ReviewPairView[]? Pairs = null, int[]? PairIndices = null);
+public sealed record ReviewCardView(Guid WordId, string Direction, string Prompt, string Kind, string[] Options, string? Translation, ReviewPairView[]? Pairs = null, int[]? PairIndices = null, string? Reason = null);
 public sealed record ReviewSessionView(Guid Id, int Index, int Total, string Mode, bool Revealed,
     ReviewCardView? Card, ReviewAnswerResult? Result, int Correct, int Errors, int Skipped, int Points, int SeenWords, int TotalWords);
 public sealed record ReviewCommand(int Index, string Action, string? Answer = null, bool? Known = null, int[]? PairIndices = null);
 
+public sealed class ReviewSessionChangedException() : InvalidOperationException(
+    "Занятие изменилось в другой вкладке. Проверьте текущее занятие перед заменой.");
+
 public static class WordReviewRules
 {
     public const int KnownStage = 5;
+    private const int SessionCardLimit = 100;
     public static readonly TimeSpan[] Intervals = [TimeSpan.FromHours(4), TimeSpan.FromHours(12), TimeSpan.FromDays(1),
         TimeSpan.FromDays(6), TimeSpan.FromDays(12), TimeSpan.FromDays(48), TimeSpan.FromDays(96)];
     public static string Normalize(string text) => string.Join(' ', text.Normalize(NormalizationForm.FormD)
@@ -55,13 +59,14 @@ public static class WordReviewRules
         var pending = candidates.ToList();
         var result = new List<ReviewCardSnapshot>();
         var reviewRun = 0;
-        while (pending.Count > 0)
+        // Cap the interleaved queue, not its input: a large backlog must not crowd out new words.
+        while (pending.Count > 0 && result.Count < SessionCardLimit)
         {
             var recent = result.TakeLast(3).Select(x => x.WordId).ToHashSet();
             bool Eligible(ReviewCardSnapshot item) => !recent.Contains(item.WordId) &&
                 (!item.Reverse || !item.NewWord || result.Any(x => x.WordId == item.WordId && !x.Reverse));
             var preferNew = mode == "new" || mode == "mixed" && reviewRun >= 3;
-            var next = pending.FirstOrDefault(x => Eligible(x) && x.NewWord == preferNew) ?? pending.FirstOrDefault(Eligible);
+            var next = pending.FirstOrDefault(x => x.NewWord == preferNew && Eligible(x)) ?? pending.FirstOrDefault(Eligible);
             if (next is null) break; // The opposite direction waits for another session if there aren't three other cards.
             result.Add(next); pending.Remove(next);
             reviewRun = next.NewWord ? 0 : reviewRun + 1;
@@ -152,22 +157,50 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
             pairs=item.Pairs!.Select((x,i)=>new ReviewPairView(x.WordId,x.Prompt,complete?batch!.Results[i]!.Expected:null,complete?batch!.Results[i]!.Correct:null)).ToArray();
         }
         else if(session.ResultJson is not null)result=JsonSerializer.Deserialize<ReviewAnswerResult>(session.ResultJson,Json);
+        string? reason = null;
+        if (item?.Kind is "choice" or "input")
+        {
+            var opposite = cards.Take(session.Index).Any(previous =>
+                previous.Kind != "cards" && previous.Reverse != item.Reverse && Words(previous).Contains(item.WordId));
+            reason = opposite ? "opposite" : item.InitialPractice ? "initial-practice" : null;
+        }
         var card=item is null?null:new ReviewCardView(item.WordId,item.Reverse?"Русский → осетинский":"Осетинский → русский",item.Prompt,item.Kind,item.Options,
-            item.Kind=="cards" && session.Revealed || item.Kind!="pairs" && result is not null ? item.Answers[0] : null,pairs,submission);
+            item.Kind=="cards" && session.Revealed || item.Kind!="pairs" && result is not null ? item.Answers[0] : null,pairs,submission,reason);
         var seenWords = cards.Take(session.Index + (result is null ? 0 : 1)).SelectMany(Words).Distinct().Count();
         var totalWords = cards.SelectMany(Words).Distinct().Count();
         return new(session.Id, session.Index, cards.Length, session.Mode, session.Revealed, card, result,
             session.Correct, session.Errors, session.Skipped, session.Points, seenWords, totalWords);
     }
-    public async Task<ReviewSessionView?> Current(Guid userId,CancellationToken ct)
+    private static bool Expired(WordReviewSession session, DateTimeOffset now) =>
+        session.StartedAt <= now.AddDays(-7);
+
+    private static ReviewSessionView? Resume(WordReviewSession? session, DateTimeOffset now)
     {
-        var session=await repository.Session(userId,ct);
-        var now = Now;
-        if (session is null || session.StartedAt < now.AddDays(-7)) return null;
+        if (session is null || Expired(session, now)) return null;
         // Present old snapshots in their migrated form without writing during GET.
         if (IsImmediatePractice(session, Cards(session))) DeferImmediatePractice(session);
-        return session is null ? null : View(session);
+        return View(session);
     }
+
+    public async Task<ReviewSessionView?> Current(Guid userId, CancellationToken ct) =>
+        Resume(await repository.Session(userId, ct), Now);
+
+    private static ReviewCardSnapshot PairRound(IReadOnlyList<ReviewCardSnapshot> group) => group[0] with
+    {
+        Kind = "pairs", Prompt = "Соедините слова и переводы",
+        Options = WordReviewRules.PairOptions(group.Select(x => x.Answers[0]).ToArray()), Pairs = group.ToArray()
+    };
+
+    private static ReviewCardSnapshot? WithoutSkipped(ReviewCardSnapshot card, HashSet<Guid> skipped)
+    {
+        if (card.Pairs is null) return skipped.Contains(card.WordId) ? null : card;
+        var remaining = card.Pairs.Where(x => !skipped.Contains(x.WordId)).ToArray();
+        if (remaining.Length == card.Pairs.Length) return card;
+        // A later matching round may also contain words the learner did not skip.
+        // Each child keeps its original options, direction and deadline.
+        return remaining.Length switch { 0 => null, 1 => remaining[0], _ => PairRound(remaining) };
+    }
+
     private static ReviewCardSnapshot[] PairRounds(ReviewCardSnapshot[] cards)
     {
         var output=new List<ReviewCardSnapshot>();var rounds=0;
@@ -182,17 +215,37 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
             }
             if(group.Count>=2 && rounds++%2==0)
             {
-                output.Add(cards[i] with {Kind="pairs",Prompt="Соедините слова и переводы",Options=WordReviewRules.PairOptions(group.Select(x=>x.Answers[0]).ToArray()),Pairs=group.ToArray()});i+=group.Count;
+                output.Add(PairRound(group));
+                i += group.Count;
             }
             else output.Add(cards[i++]);
         }
         return output.ToArray();
     }
-    public async Task<ReviewSessionView> Start(Guid userId,string mode,CancellationToken ct)
+    public async Task<ReviewSessionView> Start(Guid userId, string mode, CancellationToken ct,
+        bool protectCurrent = false, Guid? expectedSessionId = null)
     {
-        if(mode is not("new" or "due" or "mixed"))throw new ArgumentException("Выберите режим занятия.");
-        var settings=await repository.Settings(userId,ct);var sources=await repository.Sources(userId,ct);var now=Now;
-        var pool=sources.Select(x=>x.Saved.Word).ToArray();var candidates=new List<ReviewCardSnapshot>();
+        if (mode is not ("new" or "due" or "mixed")) throw new ArgumentException("Выберите режим занятия.");
+        var session = await repository.Start(userId, async previous =>
+        {
+            var now = Now;
+            if (protectCurrent || expectedSessionId.HasValue)
+            {
+                var current = Resume(previous, now);
+                var activeId = current?.Card is null ? (Guid?)null : current.Id;
+                if (activeId != expectedSessionId) throw new ReviewSessionChangedException();
+            }
+            return await Prepare(userId, mode, now, ct);
+        }, ct);
+        return View(session);
+    }
+
+    private async Task<WordReviewSession> Prepare(Guid userId, string mode, DateTimeOffset now, CancellationToken ct)
+    {
+        var settings = await repository.Settings(userId, ct);
+        var sources = await repository.Sources(userId, ct);
+        var pool = sources.Select(x => x.Saved.Word).ToArray();
+        var candidates = new List<(DateTimeOffset Due, ReviewCardSnapshot Card)>();
         var forwardAnswers = pool.Where(x => !string.IsNullOrWhiteSpace(x.Ossetian) && !string.IsNullOrWhiteSpace(x.Russian))
             .GroupBy(x => WordReviewRules.Normalize(x.Ossetian)).ToDictionary(x => x.Key, x => x.Select(w => w.Russian).Distinct().ToArray());
         var backwardAnswers = pool.Where(x => !string.IsNullOrWhiteSpace(x.Ossetian) && !string.IsNullOrWhiteSpace(x.Russian))
@@ -201,6 +254,12 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
         var backwardOptions = backwardAnswers.Values.SelectMany(x => x).DistinctBy(WordReviewRules.Normalize).ToArray();
         static bool Fresh(ReviewSource source) => (source.Forward is null || source.Forward.Stage < 0 && source.Forward.DueAt is null) &&
             (source.Backward is null || source.Backward.Stage < 0 && source.Backward.DueAt is null);
+        static DateTimeOffset FirstDue(ReviewSource source)
+        {
+            var forward = source.Forward?.DueAt ?? source.Saved.AddedAt;
+            var backward = source.Backward?.DueAt ?? source.Saved.AddedAt;
+            return forward < backward ? forward : backward;
+        }
         // Different dictionary senses can have the same spelling. Select at most one
         // eligible sense per spelling for this session, while retaining all confirmed
         // translations in the answer pool above.
@@ -209,7 +268,7 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
                 (mode != "new" || Fresh(source)) && (mode != "due" || !Fresh(source)) &&
                 (Fresh(source) || source.Forward?.DueAt is null || source.Forward.DueAt <= now ||
                     source.Backward?.DueAt is null || source.Backward.DueAt <= now))
-            .OrderBy(x => x.Forward?.DueAt ?? x.Backward?.DueAt ?? DateTimeOffset.MaxValue)
+            .OrderBy(Fresh).ThenBy(FirstDue)
             .ThenBy(x => x.Saved.AddedAt).ThenBy(x => x.Saved.WordId)
             .DistinctBy(x => WordReviewRules.Normalize(x.Saved.Word.Ossetian));
         foreach(var source in eligibleSources)
@@ -231,19 +290,33 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
                 }
                 return new(word.Id,reverse,reverse?word.Russian:word.Ossetian,answers,kind,options,state?.Stage??-1,state?.DueAt,fresh);
             }
-            if(string.IsNullOrWhiteSpace(word.Ossetian)||string.IsNullOrWhiteSpace(word.Russian))continue;
-            var forward=Practice(false,source.Forward);var backward=Practice(true,source.Backward);
-            if(fresh)candidates.Add(forward with {Kind="cards",Options=[],PracticeKind=forward.Kind,PracticeOptions=forward.Options,Opposite=backward});
-            else
+            if (fresh)
             {
-                if(source.Forward?.DueAt is null || source.Forward.DueAt<=now)candidates.Add(forward);
-                if(source.Backward?.DueAt is null || source.Backward.DueAt<=now)candidates.Add(backward);
+                var forward = Practice(false, source.Forward);
+                candidates.Add((source.Saved.AddedAt, forward with
+                {
+                    Kind = "cards", Options = [], PracticeKind = forward.Kind, PracticeOptions = forward.Options,
+                    Opposite = Practice(true, source.Backward)
+                }));
+                continue;
             }
+
+            // Compare individual deadlines even for the two directions of the same word.
+            // Never replace a null stage deadline in the snapshot used for stale-answer checks.
+            if (source.Forward?.DueAt is null || source.Forward.DueAt <= now)
+                candidates.Add((source.Forward?.DueAt ?? source.Saved.AddedAt, Practice(false, source.Forward)));
+            if (source.Backward?.DueAt is null || source.Backward.DueAt <= now)
+                candidates.Add((source.Backward?.DueAt ?? source.Saved.AddedAt, Practice(true, source.Backward)));
         }
         if (candidates.Count == 0) throw new ArgumentException("Нет слов для выбранного режима занятия.");
-        var session=new WordReviewSession {UserId=userId,StartedAt=now,Mode=mode,ItemsJson=JsonSerializer.Serialize(PairRounds(WordReviewRules.Order(candidates.Take(100),mode)),Json)};
-        await repository.Start(session,ct);return View(session);
+        var ordered = WordReviewRules.Order(candidates.OrderBy(x => x.Due).Select(x => x.Card), mode);
+        return new WordReviewSession
+        {
+            UserId = userId, StartedAt = now, Mode = mode,
+            ItemsJson = JsonSerializer.Serialize(PairRounds(ordered), Json)
+        };
     }
+
     private async Task<ReviewSessionView?> Match(Guid userId,Guid id,ReviewCommand input,ReviewCardSnapshot round,DateTimeOffset now,CancellationToken ct)
     {
         var choices=input.PairIndices??[];var pairs=round.Pairs!;
@@ -281,8 +354,9 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
     public async Task<ReviewSessionView?> Command(Guid userId,Guid id,ReviewCommand command,CancellationToken ct)
     {
         if(command.Index<0||command.Answer?.Length>1000||command.PairIndices?.Length>4||command.Action is not("reveal" or "answer" or "next" or "skip" or "finish"))throw new ArgumentException("Некорректное действие.");
-        var snapshot=await repository.Session(userId,ct);if(snapshot is null||snapshot.Id!=id||snapshot.StartedAt<Now.AddDays(-7))return null;
-        var now=Now;
+        var snapshot = await repository.Session(userId, ct);
+        var now = Now;
+        if (snapshot is null || snapshot.Id != id || Expired(snapshot, now)) return null;
         if (IsImmediatePractice(snapshot, Cards(snapshot)))
         {
             snapshot = await repository.Mutate(userId,id,null,false,now,(current,_,_) => { DeferImmediatePractice(current); return false; },ct);
@@ -298,7 +372,14 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
             if(command.Action is "skip" or "next")
             {
                 if(command.Action=="next"&&(current.ResultJson is null || item.Kind=="pairs"&&Batch(current)!.Results.Any(x=>x is null)))throw new ArgumentException("Сначала ответьте или пропустите задание.");
-                if(current.ResultJson is null){current.Skipped++;var ids=Words(item).ToHashSet();Store(current,Cards(current).Where((x,i)=>i<=current.Index||!Words(x).Any(ids.Contains)));}
+                if (current.ResultJson is null)
+                {
+                    current.Skipped++;
+                    var skipped = Words(item).ToHashSet();
+                    var cards = Cards(current);
+                    var pending = cards.Skip(current.Index + 1).Select(card => WithoutSkipped(card, skipped)).OfType<ReviewCardSnapshot>();
+                    Store(current, cards.Take(current.Index + 1).Concat(pending));
+                }
                 Advance(current);return false;
             }
             if(current.ResultJson is not null)return false;

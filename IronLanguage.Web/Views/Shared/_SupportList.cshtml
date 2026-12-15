@@ -1,0 +1,36 @@
+@model SupportList
+@{
+    var list = Model.Reports;
+    string? filter = Model.Pending ? "true" : null;
+    string? fragment = Model.Admin ? null : "reports";
+}
+
+@if (list.Rows.Count == 0)
+{
+    <p class="support-hint">@(Model.Admin ? Model.Pending ? "Все обращения получили ответ." : "Обращений пока нет." : "Здесь появятся ваши сообщения и ответы администраторов.")</p>
+}
+else
+{
+    <ul class="support-list">
+    @foreach (var row in list.Rows)
+    {
+        <li>
+            <a asp-action="Details" asp-route-id="@row.Id" asp-route-page="@(list.Page > 1 ? list.Page : (int?)null)" asp-route-pending="@filter">
+                <strong>@row.Subject</strong>
+                <span class="support-meta">
+                    <span class="support-badge @(row.Answered ? "answered" : "")">@(row.Answered ? "Есть ответ" : "Без ответа")</span>
+                    <time datetime="@row.CreatedAt.ToString("O")">@row.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy HH:mm") UTC</time>
+                </span>
+            </a>
+        </li>
+    }
+    </ul>
+    @if (list.Pages > 1)
+    {
+        <nav class="support-pages" aria-label="Страницы обращений">
+            @if (list.Page > 1) { <a asp-action="Index" asp-route-page="@(list.Page - 1)" asp-route-pending="@filter" asp-fragment="@fragment">← Назад</a> }
+            <span>@list.Page из @list.Pages</span>
+            @if (list.Page < list.Pages) { <a asp-action="Index" asp-route-page="@(list.Page + 1)" asp-route-pending="@filter" asp-fragment="@fragment">Далее →</a> }
+        </nav>
+    }
+}

@@ -74,6 +74,7 @@ try
     await Reject(() => Change(admin.Id, admin.Id, "block"), "Самоблокировка разрешена");
     await Reject(() => Change(admin.Id, admin.Id, "revoke-admin"), "Снятие собственного Admin разрешено");
     await Change(admin.Id, second.Id, "grant-admin");
+    await SupportChecks.Run(options, learner.Id, id, admin.Id, second.Id, Check);
     await Change(admin.Id, learner.Id, "grant-editor");
     string oldStamp;
     using (var scope = provider.CreateScope())
@@ -137,7 +138,7 @@ try
         var events = new List<string>(); while (recorder.Reader.TryRead(out var metric)) events.Add(metric.Event);
         Check(events.SequenceEqual(new[] { "start", "complete" }), "Гостевое завершение записано повторно");
     }
-    if (args.Contains("--browser"))
+    if (args.Contains("--browser") || args.Contains("--support-browser"))
     {
         await Change(null, admin.Id, "grant-admin", true);
         using (var scope = provider.CreateScope())
@@ -165,7 +166,7 @@ try
         for (var i = 0; i < 80; i++) { if (site.HasExited) throw new Exception("Тестовый сервер завершился до запуска браузера"); try { ready = (await http.GetAsync("http://127.0.0.1:58429/account/login")).IsSuccessStatusCode; if (ready) break; } catch (HttpRequestException) { } await Task.Delay(250); }
         Check(ready, "Тестовый сервер недоступен");
         var browser = new ProcessStartInfo("node") { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        browser.ArgumentList.Add("tests/admin-browser.cjs"); browser.Environment["ADAM_TEST_URL"] = "http://127.0.0.1:58429";
+        browser.ArgumentList.Add(args.Contains("--support-browser") ? "tests/support-browser.cjs" : "tests/admin-browser.cjs"); browser.Environment["ADAM_TEST_URL"] = "http://127.0.0.1:58429";
         browser.Environment["ADAM_ADMIN_FIXTURE"] = JsonSerializer.Serialize(new { admin = admin.Email, learner = learner.Email, legacy = legacyEmail, password, learnerId = learner.Id });
         using var process = Process.Start(browser)!;
         var browserOutput = process.StandardOutput.ReadToEndAsync(); var browserError = process.StandardError.ReadToEndAsync();

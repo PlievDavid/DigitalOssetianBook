@@ -7,15 +7,45 @@ public sealed record ReadingImportItem(Guid Id, BookMaterial Material);
 public sealed record ReadingImportResult(int Added, int Archived);
 public sealed record ReadingPublicationItem(Guid Id, BookMaterial Material, string PreviousTranslation);
 public sealed record ReadingPublicationResult(int Added, int Updated, int Unchanged);
+public sealed record ReadingVisit(Guid ChapterId, DateTimeOffset UpdatedAt);
+public sealed record ReadingShelfBook(Guid Id, string Title, string Authors, string Difficulty, string Description,
+    string? CoverImagePath, string? CoverDesignJson, string IllustrationsJson, Guid[] ChapterIds, int TranslationCount,
+    ReadingVisit? Recent);
 
 public interface IReadingLibraryRepository
 {
+    Task<List<ReadingShelfBook>> Shelf(Guid? reader, CancellationToken ct);
+    Task<bool> Opened(Guid reader, Guid book, Guid chapter, CancellationToken ct);
     Task<ReadingImportResult> ReplaceLibrary(ReadingImportItem[] items, Guid editorId, CancellationToken ct);
     Task<ReadingPublicationResult> PublishSeeds(ReadingPublicationItem[] items, Guid editorId, CancellationToken ct);
 }
 
 public sealed class EfReadingLibraryRepository(AdamDbContext db) : IReadingLibraryRepository
 {
+    // Load only shelf metadata, not chapter bodies, dictionary tokens or unpublished translations.
+    public Task<List<ReadingShelfBook>> Shelf(Guid? reader, CancellationToken ct) =>
+        db.Books.AsNoTracking().Where(b => b.Published && !b.Archived && b.Chapters.Any())
+            .OrderBy(b => b.Title).ThenBy(b => b.Id)
+            .Select(b => new ReadingShelfBook(b.Id, b.Title, b.Authors, b.Difficulty, b.Description,
+                b.CoverImagePath, b.CoverDesignJson, b.IllustrationsJson,
+                b.Chapters.OrderBy(c => c.Number).Select(c => c.Id).ToArray(),
+                !b.TranslationReviewed ? 0
+                    : b.Chapters.Count == 1 && b.LiteraryTranslation != "" ? 1
+                    : b.Chapters.Count(c => c.Translation != ""),
+                db.ReadingPositions.Where(p => p.UserId == reader && p.BookId == b.Id && b.Chapters.Any(c => c.Id == p.ChapterId))
+                    .Select(p => new ReadingVisit(p.ChapterId, p.UpdatedAt)).FirstOrDefault()))
+            .ToListAsync(ct);
+
+    // Reopening, even from a stale tab, must never overwrite a later bookmark with token zero.
+    public async Task<bool> Opened(Guid reader, Guid book, Guid chapter, CancellationToken ct) =>
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "ReadingPositions" ("UserId", "BookId", "ChapterId", "TokenIndex", "UpdatedAt")
+            SELECT {reader}, b."Id", c."Id", 0, CURRENT_TIMESTAMP
+            FROM "Books" AS b JOIN "Chapters" AS c ON c."BookId" = b."Id"
+            WHERE b."Id" = {book} AND c."Id" = {chapter} AND b."Published" AND NOT b."Archived"
+            ON CONFLICT ("UserId", "BookId") DO UPDATE SET "UpdatedAt" = EXCLUDED."UpdatedAt"
+            """, ct) == 1;
+
     public async Task<ReadingPublicationResult> PublishSeeds(ReadingPublicationItem[] items, Guid editorId, CancellationToken ct)
     {
         if (items.Length != 3 || items.Select(item => item.Id).Distinct().Count() != 3

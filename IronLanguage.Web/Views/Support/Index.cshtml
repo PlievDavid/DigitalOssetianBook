@@ -1,0 +1,21 @@
+@model SupportIndex
+@{ ViewData["Title"] = "Сообщить о проблеме"; }
+@section Styles { <link rel="stylesheet" href="~/css/support.css" asp-append-version="true" /> }
+
+<div class="support-shell">
+    <div class="support-top">
+        <a class="support-back" href="/">← На главную</a>
+        @if (Model.Reports.Rows.Count != 0) { <a class="support-jump" href="#reports">Мои обращения ↓</a> }
+    </div>
+    <div class="support-columns">
+        <section>
+            <h1>Сообщить о проблеме</h1>
+            <p class="support-hint">Что вы делали и на каком шаге что-то пошло не так?</p>
+            <partial name="_ReportForm" model="Model.Input" />
+        </section>
+        <section id="reports" class="support-panel" tabindex="-1" aria-labelledby="reports-title">
+            <h2 id="reports-title">Мои обращения</h2>
+            <partial name="_SupportList" model="new SupportList(Model.Reports)" />
+        </section>
+    </div>
+</div>
