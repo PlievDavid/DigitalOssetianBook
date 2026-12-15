@@ -15,6 +15,43 @@
 .cv-field { display:grid; gap:7px; font-size:14px; font-weight:600; min-width:0; margin:0 0 18px; }
 .cv-field input,.cv-field textarea,.cv-field select { font:400 16px/1.5 var(--theme-font); color:var(--theme-ink); border:1px solid var(--cv-line,var(--theme-border)); border-radius:10px; background:var(--theme-surface); width:100%; min-width:0; padding:11px 13px; box-sizing:border-box; }
 .cv-field textarea { resize:none; min-height:140px; }
+.cv-help-input-first { grid-template-columns:minmax(0,max-content) 1fr; column-gap:0; align-items:center; }
+.cv-help-input-first > input { grid-column:1 / -1; grid-row:2; }
+.cv-help-input-first > .cv-help-group { grid-column:2; grid-row:1; justify-self:start; }
+.cv-help-caption { display:flex; align-items:center; min-width:0; }
+.cv-help-group { display:inline-flex; flex:none; margin-block:-6px; }
+.cv-help-group .cv-help-button {
+    position:relative; display:grid; place-items:center;
+    width:34px; min-height:34px; padding:0; border:0; border-radius:50%;
+    font:600 13px/1 var(--theme-font); color:var(--theme-muted);
+    background:transparent; cursor:help;
+}
+.cv-help-button::before { content:""; position:absolute; width:18px; height:18px; border:1.5px solid currentColor; border-radius:50%; box-sizing:border-box; }
+.cv-help-button:is(:hover, :focus-visible, [aria-expanded="true"]),
+:is(.cv-help-group:has(:popover-open)) .cv-help-button { color:var(--theme-green); background:var(--theme-sage); }
+.cv-help-button:focus-visible { outline:2px solid var(--theme-focus); outline-offset:1px; }
+.cv-help-tip[hidden] { display:none; }
+.cv-help-tip {
+    position:fixed; z-index:65; inset:auto; margin:0; padding:10px 13px;
+    box-sizing:border-box; width:max-content; max-width:min(20rem, calc(100vw - 24px));
+    max-height:calc(100dvh - 16px); overflow:auto;
+    color:white; background:rgb(23 63 49 / 90%); border:0; border-radius:10px;
+    box-shadow:inset 0 0 0 1px rgb(255 255 255 / 16%), 0 3px 10px rgb(23 63 49 / 14%);
+    font:400 14px/1.5 var(--theme-font); text-align:left;
+}
+@supports (backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px)) {
+    .cv-help-tip {
+        background:color-mix(in srgb,var(--theme-green) 78%,transparent);
+        -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    }
+}
+@media (prefers-reduced-transparency:reduce) {
+    .cv-help-tip { background:var(--theme-green); }
+}
+@media (pointer:coarse) {
+    .cv-help-group .cv-help-button { width:44px; min-height:44px; }
+    .cv-help-tip { padding-block:8px; line-height:1.35; }
+}
 .cv-tools .cv-field { margin:0; flex:1 1 230px; }
 .cv-tools .cv-field:has(select) { flex:0 1 210px; }
 .cv-blocked-status { color:var(--theme-error); overflow-wrap:anywhere; }

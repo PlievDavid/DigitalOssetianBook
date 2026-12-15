@@ -253,10 +253,10 @@
 @media(max-width:700px) {
   .cs-workspace[data-tab="settings"] { margin-top:12px; }
   .cs-workspace[data-tab="settings"] .cs-canvas { padding:12px; border-radius:20px; }
-  .cs-settings-heading { margin:0 4px 12px; }
+  .cs-settings-heading { margin:0 4px 8px; }
   .cs-settings-heading h2 { font-size:22px; }
-  .cs-settings-form { padding:16px 14px; }
-  .cs-settings-form .cv-field { margin-bottom:16px; gap:6px; }
+  .cs-settings-form { padding:10px 14px 16px; }
+  .cs-settings-form .cv-field { margin-bottom:12px; gap:6px; }
   .cs-settings-form .ql-editor { min-height:108px; padding:12px 14px; }
 }
 @media(max-width:350px) {
