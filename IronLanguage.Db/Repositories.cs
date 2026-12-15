@@ -39,10 +39,16 @@ public sealed class EfAccountRepository(AdamDbContext db) : IAccountRepository
 
 }
 
+public readonly record struct ExerciseAttribution(string? Author, string? Dialect);
+
+public sealed record CatalogResult(Guid Id, string Kind, string Title, string? Detail, string? Author, string? Dialect);
+public sealed record CatalogResults(CatalogResult[] Items, bool HasMore);
+
 public interface ICatalogRepository
 {
     Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default);
-    Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default);
+    Task<CatalogResults> FindExercises(string query, string? dialect, int page, CancellationToken ct);
+    Task<Dictionary<(string Kind, Guid Id), ExerciseAttribution>> ExerciseAttributions(Guid[] ids, CancellationToken ct = default);
     Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default);
     Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default);
     Task<List<WordEntry>> Words(CancellationToken ct = default);
@@ -74,15 +80,16 @@ public interface ICatalogRepository
 
 public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
 {
-    public async Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default)
+    public async Task<Dictionary<(string Kind, Guid Id), ExerciseAttribution>> ExerciseAttributions(Guid[] ids, CancellationToken ct = default)
     {
         if (ids.Length == 0) return [];
-        var names = await (from access in db.CourseMaterialAccesses.AsNoTracking()
-                           join author in db.Users.AsNoTracking() on access.OwnerId equals (Guid?)author.Id
-                           where ids.Contains(access.MaterialId) && author.PublicName != null
-                           select new { access.Kind, access.MaterialId, author.PublicName }).ToListAsync(ct);
-        return names.Where(x => !string.IsNullOrWhiteSpace(x.PublicName))
-            .ToDictionary(x => (x.Kind, x.MaterialId), x => x.PublicName!.Trim());
+        var rows = await (from access in db.CourseMaterialAccesses.AsNoTracking()
+                          join author in db.Users.AsNoTracking() on access.OwnerId equals (Guid?)author.Id into authors
+                          from author in authors.DefaultIfEmpty()
+                          where ids.Contains(access.MaterialId)
+                          select new { access.Kind, access.MaterialId, access.Dialect, author.PublicName }).ToListAsync(ct);
+        return rows.ToDictionary(x => (x.Kind, x.MaterialId), x => new ExerciseAttribution(
+            string.IsNullOrWhiteSpace(x.PublicName) ? null : x.PublicName.Trim(), x.Dialect));
     }
 
     public Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default) =>
@@ -95,6 +102,58 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
             .GroupBy(kind => kind)
             .Select(group => new { Kind = group.Key, Count = group.Count() })
             .ToDictionaryAsync(x => x.Kind, x => x.Count, ct);
+
+    public async Task<CatalogResults> FindExercises(string query, string? dialect, int page, CancellationToken ct)
+    {
+        // Share each player's visibility predicate. Do not use the author library: shared and
+        // publicly listed are different permissions, and its previews contain answer keys.
+        var catalog = CatalogExercises
+            .Where(x => x.Kind == "translation" || x.Kind == "audio" || x.Kind == "video" || x.Kind == "choice" || x.Kind == "listening")
+            .Select(x => new { x.Id, x.Kind, Title = x.RussianPrompt, Script = (string?)null, Dialect = (string?)null })
+            .Concat(CatalogDialogues.Select(x => new { x.Id, Kind = "dialogue", x.Title, Script = (string?)x.ScriptJson, Dialect = (string?)x.Dialect }))
+            .Concat(CatalogGroupings.Select(x => new { x.Id, Kind = "grouping", x.Title, Script = (string?)x.ScriptJson, Dialect = (string?)null }))
+            .Concat(CatalogMatchings.Select(x => new { x.Id, Kind = "matching", x.Title, Script = (string?)x.ScriptJson, Dialect = (string?)null }))
+            .Concat(CatalogGrammars.Select(x => new { x.Id, Kind = "grammar", x.Title, Script = (string?)x.ScriptJson, Dialect = (string?)null }))
+            .Concat(CatalogPictures.Select(x => new { x.Id, Kind = "picture", x.Title, Script = (string?)x.ScriptJson, Dialect = (string?)null }));
+        var candidates = from item in catalog
+                         join meta in db.CourseMaterialAccesses on new { item.Kind, MaterialId = item.Id }
+                             equals new { meta.Kind, meta.MaterialId } into metadata
+                         from meta in metadata.DefaultIfEmpty()
+                         join author in db.Users on meta.OwnerId equals (Guid?)author.Id into authors
+                         from author in authors.DefaultIfEmpty()
+                         select new { item.Id, item.Kind, item.Title, item.Script, Author = author.PublicName,
+                             Dialect = item.Kind == "dialogue" ? item.Dialect : meta.Dialect };
+        if (dialect == "none") candidates = candidates.Where(x => x.Dialect == null || x.Dialect == "");
+        else if (!string.IsNullOrEmpty(dialect)) candidates = candidates.Where(x => x.Dialect == dialect);
+
+        var term = ExerciseSearch.Normalize(query).TrimStart('№', '#').TrimStart();
+        if (Guid.TryParseExact(term, "D", out var id))
+        {
+            candidates = candidates.Where(x => x.Id == id);
+            term = "";
+        }
+        else if (term.Length == 8 && term.All(char.IsAsciiHexDigit))
+        {
+            var prefix = term;
+            candidates = candidates.Where(x => x.Id.ToString().StartsWith(prefix));
+            term = "";
+        }
+
+        const int size = 12;
+        var skip = (page - 1) * size;
+        var hits = new List<CatalogResult>(size);
+        // Only the visible, allowlisted hint may match. Never search raw script JSON.
+        var ordered = candidates.OrderBy(x => x.Title).ThenBy(x => x.Kind).ThenBy(x => x.Id);
+        await foreach (var item in ordered.AsAsyncEnumerable().WithCancellation(ct))
+        {
+            var detail = ExerciseHeading.Read(item.Kind, item.Script).Detail;
+            if (!ExerciseSearch.Matches(term, item.Title, item.Author, detail)) continue;
+            if (skip > 0) { skip--; continue; }
+            if (hits.Count == size) return new([.. hits], true);
+            hits.Add(new(item.Id, item.Kind, item.Title, detail, item.Author?.Trim(), item.Dialect));
+        }
+        return new([.. hits], false);
+    }
 
     private IQueryable<Exercise> CatalogExercises => db.Exercises.AsNoTracking()
         .Where(x => x.Published && !x.Archived && !db.CourseMaterialAccesses.Any(a => a.Kind == x.Kind && a.MaterialId == x.Id && (!a.InCatalog || a.Blocked)));

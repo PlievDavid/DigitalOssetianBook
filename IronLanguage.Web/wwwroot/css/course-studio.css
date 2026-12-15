@@ -305,6 +305,7 @@
 .cs-material-picker .cs-material-item button { min-height:44px; padding:6px 10px; border-radius:10px; background:var(--theme-sage); color:var(--theme-green); font-weight:600; }
 .cs-material-results { display:grid; gap:10px; margin-top:10px; }
 .cs-material-item { min-width: 0; padding: .85rem; border: 1px solid var(--line, #dce4df); border-radius: .75rem; overflow-wrap: anywhere; }
+.cs-material-detail { margin: .4rem 0; color: var(--theme-green); overflow-wrap: anywhere; }
 .cs-material-item details { margin-block: .5rem; }
 .cs-material-item img, .cs-material-item audio { max-width: 100%; }
 .cs-theory-media { display: grid; gap: 8px; margin-block: 16px; padding-block-start: 12px; min-width: 0; }
