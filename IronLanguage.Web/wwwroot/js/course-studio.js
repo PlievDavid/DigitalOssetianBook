@@ -805,7 +805,7 @@ window.AdamCourseStudio = async function (ui) {
         event.stopImmediatePropagation();
         event.preventDefault();
       }, { capture: true });
-      dialog.append(node('p', `«${draft.title}» будет удалён вместе с черновиком, всеми публикациями и прогрессом учеников по этому курсу.`),
+      dialog.append(node('p', `«${draft.title}» будет удалён вместе с черновиком, всеми публикациями, обсуждениями и прогрессом учеников по этому курсу.`),
         node('p', 'Восстановить курс не получится. Уроки из библиотеки и самостоятельные упражнения останутся.', 'cs-help'),
         feedback, actions(cancel, remove));
     });
