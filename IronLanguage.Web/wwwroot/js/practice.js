@@ -19,7 +19,9 @@
     };
   }
   const inLesson = Boolean(embedded || lessonUrl);
-  const audioFlow = kind === "audio";
+  const video = kind === "video";
+  const puzzle = kind === "audio" || video;
+  const wrongWords = new Set();
   const $ = id => root.querySelector("#" + id);
   const status = $("exercise-status");
   const list = $("exercise-list");
@@ -35,7 +37,8 @@
   const hint = $("exercise-hint");
   const eyebrow = $("exercise-eyebrow");
   const result = $("exercise-result");
-  const audio = $("exercise-audio");
+  const media = $(video ? "exercise-video" : "exercise-audio");
+  const readyToPlay = () => !media.error && media.readyState >= 2 && (!video || media.videoWidth > 0);
   const actionsBar = $("exercise-actions");
   const submit = $("exercise-submit");
   const clear = $("exercise-clear");
@@ -47,7 +50,7 @@
   };
   const lowercaseWord = value => value.toLocaleLowerCase("ru").replaceAll("æ", "ӕ");
   const norm = value => value.trim().replace(/\s+/g, " ").toUpperCase();
-  const render = () => { if (audioFlow) renderSteps(); else renderTiles(); };
+  const render = () => { if (puzzle) renderSteps(); else renderTiles(); };
   async function load() {
     window.AdamExerciseUx.catalogLoading(status);
     try {
@@ -74,27 +77,28 @@
     try {
       const data = embedded ? await embedded.load() : lessonUrl ? await AdamApi(lessonUrl.replace(/^\/api\/v1/, "")) : await AdamApi(`/exercises/${id}/attempts`, { method: "POST" });
       if (request !== generation || !root.isConnected) return;
-      card = audioFlow ? {
+      card = puzzle ? {
         ...data.card,
         tokens: data.card.tokens.map(lowercaseWord),
         steps: data.card.steps.map(options => options.map(lowercaseWord))
       } : data.card;
       attemptId = data.attemptId; submitted = false;
       const draft = data.draftIndices || [];
-      indices = audioFlow ? (draft.every((value, position) => value === position) ? [...draft] : []) : [...draft];
+      indices = puzzle ? (draft.every((value, position) => value === position) ? [...draft] : []) : [...draft];
       list.hidden = true; play.hidden = false; result.textContent = ""; result.classList.remove("exercise-feedback", "is-correct", "is-incorrect"); status.textContent = ""; clear.hidden = false;
       picked.classList.remove("is-correct", "show-correct-transition");
       $("exercise-words").replaceChildren();
       actionsBar.hidden = false;
       play.removeAttribute("aria-busy");
-      eyebrow.hidden = !audioFlow; if (audioFlow) eyebrow.textContent = "ПЕРЕВОД";
+      eyebrow.hidden = !puzzle; if (puzzle) eyebrow.textContent = "ПЕРЕВОД";
       $("exercise-prompt").textContent = card.russianPrompt;
-      tilesBlock.hidden = audioFlow; stepsBlock.hidden = !audioFlow;
+      tilesBlock.hidden = puzzle; stepsBlock.hidden = !puzzle;
+      wrongWords.clear();
       hint.hidden = true;
-      submit.hidden = audioFlow; submit.textContent = "Проверить ответ";
-      audio.hidden = !audioFlow; $("exercise-audio-error").hidden = true;
-      if (audioFlow && card.audioPath) { audio.src = card.audioPath; audio.load(); if (!embedded) audio.play().catch(() => {}); }
-      else if (audioFlow) { audio.hidden = true; $("exercise-audio-error").hidden = false; }
+      submit.hidden = puzzle; submit.textContent = "Проверить ответ";
+      media.hidden = !puzzle; $("exercise-audio-error").hidden = true;
+      if (puzzle && card.audioPath) { media.src = card.audioPath; media.load(); if (!embedded && !video) media.play().catch(() => {}); }
+      else if (puzzle) { media.hidden = true; $("exercise-audio-error").hidden = false; }
       render();
       if (!inLesson) {
         const prompt = $("exercise-prompt");
@@ -102,7 +106,7 @@
         prompt.focus();
       }
       if (data.completed && data.result) showAnswer(data.result);
-      if (audioFlow && indices.length === card.tokens.length && indices.length && audio.readyState >= 2 && !audio.error) submitAnswer();
+      if (puzzle && indices.length === card.tokens.length && indices.length && readyToPlay()) submitAnswer();
     } catch (error) { if (request !== generation || !root.isConnected) return; status.textContent = lessonUrl ? "Не удалось загрузить задание. Обновите страницу или вернитесь к содержанию курса." : error.message; }
   }
   function renderTiles() {
@@ -147,20 +151,24 @@
     progress.textContent = step < card.tokens.length ? `Слово ${step + 1} из ${card.tokens.length}` : "Фраза собрана.";
     $("exercise-options-label").hidden = step >= card.tokens.length;
     options.replaceChildren();
-    const ready = !audio.error && audio.readyState >= 2;
+    const ready = readyToPlay();
     if (step < card.tokens.length) {
       const choices = card.steps && card.steps[step] ? card.steps[step] : [card.tokens[step]];
       choices.forEach(word => {
         const choice = button(word, event => pick(word, step, event.detail === 0), "word-tile");
-        choice.disabled = submitted || checking || !ready;
+        choice.disabled = submitted || checking || !ready || wrongWords.has(word);
+        choice.classList.toggle("is-wrong", wrongWords.has(word));
+        if (video && wrongWords.size >= 2 && norm(word) === norm(card.tokens[step]))
+          choice.classList.add("is-hint");
         options.append(choice);
       });
     }
     clear.disabled = !indices.length || submitted || checking;
   }
   function pick(word, step, keyboard) {
-    if (submitted || checking || step !== indices.length) return;
+    if (submitted || checking || step !== indices.length || wrongWords.has(word) || !readyToPlay()) return;
     if (norm(word) === norm(card.tokens[step])) {
+      wrongWords.clear();
       hint.hidden = true;
       indices.push(step);
       renderSteps();
@@ -170,7 +178,14 @@
       if (indices.length === card.tokens.length) submitAnswer();
       return;
     }
+    wrongWords.add(word);
     hint.hidden = false;
+    hint.textContent = "Неверный вариант. Выберите другой.";
+    if (video && wrongWords.size >= 2) {
+      const expected = card.tokens[step];
+      hint.textContent = "Подсказка: выберите «" + expected + "».";
+      Array.from(options.children).find(button => norm(button.textContent) === norm(expected))?.classList.add("is-hint");
+    }
     const choice = Array.from(options.children).find(element => element.textContent === word && !element.disabled);
     if (choice) {
       choice.disabled = true;
@@ -180,18 +195,18 @@
     }
   }
   $("exercise-audio-retry").addEventListener("click", () => {
-    if (card?.audioPath) audio.load();
+    if (card?.audioPath) media.load();
   });
-  audio.addEventListener("error", () => {
-    if (!audioFlow || !card) return;
+  media.addEventListener("error", () => {
+    if (!puzzle || !card) return;
     $("exercise-audio-error").hidden = false;
     renderSteps();
   });
-  audio.addEventListener("canplay", () => {
-    if (!audioFlow || !card) return;
-    $("exercise-audio-error").hidden = true;
+  media.addEventListener("canplay", () => {
+    if (!puzzle || !card) return;
+    $("exercise-audio-error").hidden = readyToPlay();
     renderSteps();
-    if (!submitted && indices.length > 0 && indices.length === card.tokens.length) submitAnswer();
+    if (readyToPlay() && !submitted && indices.length > 0 && indices.length === card.tokens.length) submitAnswer();
   });
   function saveDraft() {
     if (!AdamAuthenticated && !inLesson) return;
@@ -204,7 +219,7 @@
   }
   async function submitAnswer() {
     if (submitted || checking) return;
-    if (audioFlow && audio.error) { $("exercise-audio-error").hidden = false; return; }
+    if (puzzle && !readyToPlay()) { $("exercise-audio-error").hidden = false; return; }
     const request = generation, id = attemptId, selection = [...indices];
     const current = () => request === generation && root.isConnected;
     checking = true;
@@ -217,14 +232,14 @@
       const answer = embedded ? await embedded.answer(selection) : await AdamApi(`/attempts/${id}/answer`, { method: "POST", body: JSON.stringify({ tokenIndices: selection }) });
       if (!current()) return;
       showAnswer(answer, true);
-      if (!audioFlow && answer.correct) ux.reveal(result, 180, 0);
+      if (!puzzle && answer.correct) ux.reveal(result, 180, 0);
       else if (!inLesson) ux.reveal(result);
       result.focus({ preventScroll: inLesson });
     } catch (error) {
       if (!current()) return;
       result.classList.remove("exercise-feedback", "is-correct", "is-incorrect");
       result.textContent = "Не удалось проверить ответ. Попробуйте ещё раз.";
-      if (audioFlow && indices.length === card.tokens.length) {
+      if (puzzle && indices.length === card.tokens.length) {
         submit.hidden = false; submit.disabled = false; submit.textContent = "Отправить ответ";
       }
     } finally {
@@ -241,7 +256,7 @@
   function showAnswer(answer, justSubmitted = false) {
       submitted = true;
       if (restart) restart.hidden = false;
-      if (!audioFlow && answer.correct) {
+      if (!puzzle && answer.correct) {
         picked.classList.toggle("show-correct-transition", justSubmitted);
         picked.classList.add("is-correct");
       }
@@ -251,9 +266,9 @@
       render();
       result.classList.add("exercise-feedback", answer.correct ? "is-correct" : "is-incorrect");
       result.textContent = answer.correct
-        ? `${audioFlow ? "Верно!" : "Отлично! Фраза собрана верно."} ${answer.explanation || ""}`.trim()
-        : `Пока неверно. Правильный ответ: ${audioFlow ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}. ${answer.explanation || ""}`.trim();
-      if (!inLesson) result.append(button(audioFlow ? "К аудиопазлам" : "К заданиям «Собери фразу»", back));
+        ? `${puzzle ? "Верно!" : "Отлично! Фраза собрана верно."} ${answer.explanation || ""}`.trim()
+        : `Пока неверно. Правильный ответ: ${puzzle ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}. ${answer.explanation || ""}`.trim();
+      if (!inLesson) result.append(button(video ? "К видеопазлам" : puzzle ? "К аудиопазлам" : "К заданиям «Собери фразу»", back));
       const words = $("exercise-words"); words.replaceChildren();
       for (const word of card.words) {
         const el = document.createElement("div"); el.className = "feature-card";
@@ -274,7 +289,7 @@
   function back() {
     generation++;
     card = null;
-    audio.pause();
+    media.pause();
     status.textContent = "";
     play.hidden = true;
     list.hidden = false;
@@ -284,14 +299,15 @@
   $("exercise-back").addEventListener("click", event => { event.preventDefault(); back(); });
   clear.addEventListener("click", () => {
     if (submitted || checking) return;
-    indices = []; hint.hidden = true;
+    indices = []; wrongWords.clear(); hint.hidden = true;
     render(); saveDraft();
   });
   restart?.addEventListener("click", () => start());
   if (inLesson) start(); else load();
-  return () => { generation++; card = null; audio.pause(); };
+  return () => { generation++; card = null; media.pause(); };
 };
 window.AdamExercisePlayers.audio = window.AdamExercisePlayers.translation;
+window.AdamExercisePlayers.video = window.AdamExercisePlayers.translation;
 (() => {
   const root = document.getElementById("exercise-app");
   if (root) window.AdamExercisePlayers.translation(root);

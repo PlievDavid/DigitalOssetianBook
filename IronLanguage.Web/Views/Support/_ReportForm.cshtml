@@ -1,0 +1,17 @@
+@using IronLanguage.Db
+@model SupportReportInput
+@{ var invalid = ViewData.ModelState["Subject"]?.Errors.Count > 0; }
+
+<form asp-action="Create" method="post" class="support-form">
+    <div asp-validation-summary="ModelOnly" class="support-error" role="alert"></div>
+    <div class="support-field">
+        <label asp-for="Subject">Тема</label>
+        <input asp-for="Subject" maxlength="@SupportReport.SubjectLimit" required autofocus="@invalid"
+               aria-invalid="@(invalid ? "true" : null)" aria-describedby="subject-error"
+               placeholder="Например, не слышно запись" />
+        <span asp-validation-for="Subject" class="support-error" id="subject-error"></span>
+    </div>
+    <partial name="_SupportMessage" model="Model" />
+    <p class="support-hint">Обращение увидите только вы и администраторы. Не указывайте пароли и личные данные.</p>
+    <button class="button primary" type="submit">Отправить обращение</button>
+</form>

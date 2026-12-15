@@ -645,6 +645,7 @@
       program.append(section);
     });
     root.append(program);
+    window.AdamCourseReviews?.({ root, id, api, node, append, button, link });
   }
   async function studio() {
     await import('/js/course-studio.js');
@@ -897,7 +898,10 @@
         const action = state.preview ? link('Вернуться в конструктор', `/author/courses/${state.courseId}`, 'button primary')
           : nextLesson ? button('Продолжить курс', e => run(e.currentTarget, () => continueCourse(state.courseId, nextLesson.id, 'first')), 'button primary')
           : link('К программе курса', `/courses/${state.courseId}`, 'button primary');
-        area.append(empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action)); return;
+        area.append(state.preview
+          ? empty('Предпросмотр завершён', 'Прогресс не изменился.', action)
+          : empty('Урок пройден', nextLesson ? 'Переходите к следующему уроку программы.' : 'Вы завершили все уроки курса.', action));
+        return;
       }
       const b = state.block, card = append(node('section', null, 'cv-player-card'),
         b.kind === 'theory' ? node('h2', b.title) : window.AdamCourseExerciseHeading(b));
@@ -905,10 +909,12 @@
         const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
         if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
         await refresh(nextBlock, !nextBlock);
-        const heading = area.querySelector('h2');
-        if (heading) {
+        const destination = area.querySelector(':scope > .cv-player-card, :scope > .cv-empty');
+        const heading = destination?.querySelector('h2');
+        if (heading && destination !== card) {
           heading.tabIndex = -1;
-          heading.focus();
+          heading.focus({ preventScroll: true });
+          destination.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
       }), 'button primary');
       if (b.unavailable) {

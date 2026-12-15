@@ -90,8 +90,7 @@ module.exports = async function checkTheoryMedia({ api, base, page, student, aut
   await open();
   await media.getByRole('group', { name: 'Изображение 1' }).getByRole('button', { name: 'Убрать вложение' }).click();
   await media.getByRole('button', { name: 'Убрать вложение' }).click();
-  // A synthetic two-frame, 80×48 VP8 clip with a duration of half a second.
-  const clip = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZ0DKFUmpZqAq17GDD0JARImIQH9AAAAAAABNgIRBZGFtV0GEQWRhbRZUrmubrpnXgQFzxYEBg4EBhoVWX1ZQOOCGsIFQuoEwH0O2dUB/54EAo7yBAACAkAMAnQEqUAAwAD6RSKFMpaQjIiIoALASCWkAABBoVZyELjfEAAD+8LAX/4i0tzdUrkOpRQAAAACjvIEA+oCwAwCdASpQADAAPpFIoEylpCMiIigAsBIJaQDT2AY7jfU1AFdQAAD+9DUSGZNZcwvAohWEqIAAAA==', 'base64');
+  const clip = require('./video-clip.cjs');
   await file.setInputFiles({ name: 'theory.webm', mimeType: 'video/webm', buffer: clip });
   await media.getByRole('status').filter({ hasText: 'Видео добавлено.' }).waitFor();
   await media.getByLabel('Подпись (необязательно)').fill('Подпись к видео');
