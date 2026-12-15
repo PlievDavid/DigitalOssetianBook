@@ -161,7 +161,10 @@ try
         LessonId = Guid.NewGuid(), AttemptIdsJson = JsonSerializer.Serialize<Guid?[]>([linkedPractice.Id, null]) };
     db.AddRange(linkedPractice, orphanPractice, legacySession);
     await db.SaveChangesAsync();
+    await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"CourseRatings\" (\"CourseId\", \"UserId\", \"Score\") VALUES ({legacyCourse.Id}, {legacyOwner.Id}, 4)");
     await migrator.MigrateAsync();
+    Check(await db.CourseRatings.AnyAsync(r => r.CourseId == legacyCourse.Id && r.Score == 4 && r.Text == null && !r.Hidden && r.ReviewId != Guid.Empty),
+        "Миграция отзывов не сохранила ранее выставленную оценку");
     Check(await db.CoursePracticeRuns.AnyAsync(run => run.Id == linkedPractice.Id && run.SessionId == legacySession.Id) &&
         !await db.CoursePracticeRuns.AnyAsync(run => run.Id == orphanPractice.Id), "Миграция потеряла используемую практику или оставила сироту");
     Check(await new EfCourseRepository(db).Delete(legacyCourse.Id, legacyOwner.Id, 0, CancellationToken.None) == true,
@@ -682,6 +685,7 @@ try
     var alteredVersion = (await service.Publish(evolving.Id, owner.Id, 2, true, ct))!;
     Check((await runner.LessonBlockProgress(alteredVersion, learner.Id, guestOwner, ct))[lesson.Id] == 0, "Изменённый блок сохранил зачёт");
     Check(await runner.State(evolvingSession.Id, other.Id, guestOwner, ct) is null, "Обновление открыло чужую попытку");
+    await CourseReviewChecks.Run(options, draft, Check);
     if (args.Contains("--browser"))
     {
         // Copy only a confirmed, already published phrase into our isolated fixture.

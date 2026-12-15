@@ -11,9 +11,9 @@
     <header class="words-home-hero">
         <div>
             <h1>Слова</h1>
-            <p>Открывай новые слова и закрепляй знакомые.</p>
+            <p id="words-plan">Открывай новые слова и закрепляй знакомые.</p>
         </div>
-        <a class="button primary" href="/word-practice">К занятию</a>
+        <a class="button primary" id="words-plan-link" href="/word-practice">К занятию</a>
     </header>
     <div class="words-home-lower">
         <nav class="words-home-links" aria-label="Разделы словаря">
@@ -45,3 +45,4 @@
         </section>
     </div>
 </section>
+@section Scripts { <script src="~/js/review-plan.js" asp-append-version="true" defer></script> }

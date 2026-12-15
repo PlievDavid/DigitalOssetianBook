@@ -11,6 +11,8 @@ window.AdamCourseStudio = async function (ui) {
   const materials = new Map((course.materials ?? []).map(material => [material.id, material]));
   const exerciseTypes = { word: 'Слово', translation: 'Собери фразу', listening: 'Аудирование', choice: 'Выбор варианта ответа', audio: 'Аудиопазл', video: 'Видеопазл',
     matching: 'Соотнесение', picture: 'Картинка и слово', grammar: 'Форма слова', grouping: 'Группировка слов', dialogue: 'Диалог' };
+  const libraryTypes = { comic: 'Комикс', ...exerciseTypes };
+  const typeLabel = item => item.comic ? libraryTypes.comic : exerciseTypes[item.kind];
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   const firstLessonId = () => draft.modules.find(m => m.lessons.length)?.lessons[0].id;
   const returnUrl = new URL(location.href);
@@ -263,7 +265,7 @@ window.AdamCourseStudio = async function (ui) {
   }
   function addExerciseBlock(lesson, material) {
     mutate(() => {
-      const block = { id: uuid(), kind: material.kind, title: exerciseTypes[material.kind], text: '', materialId: material.id };
+      const block = { id: uuid(), kind: material.kind, title: typeLabel(material), text: '', materialId: material.id };
       lesson.blocks.push(block);
       selectedBlock = block.id;
     });
@@ -280,13 +282,14 @@ window.AdamCourseStudio = async function (ui) {
           canvas.querySelector('.cs-block-edit input')?.focus();
         };
         const b = button('', () => { close(); if (kind === 'theory') add(); else chooseMaterial(kind, add, true); }, 'cs-block-choice');
-        b.append(blockIcon(kind), append(node('span'), node('strong', label), node('small', exerciseActions[kind] ?? description))); return b;
+        b.append(blockIcon(kind === 'comic' ? 'dialogue' : kind), append(node('span'), node('strong', label), node('small', exerciseActions[kind] ?? description))); return b;
       };
       d.append(choice('Объяснение', 'Правило, пример или короткая инструкция', 'theory'));
+      d.append(choice('Комикс', 'Создайте сцену с героями или выберите готовую', 'comic'));
       Object.entries(exerciseTypes).forEach(([kind, label]) => d.append(choice(label, 'Упражнение из библиотеки', kind)));
     });
   }
-  function chooseMaterial(kind, select, canChangeType = false) {
+  function chooseMaterial(kind, select, canChangeType = false, block = null) {
     modal('Библиотека упражнений', (dialog, close) => {
       preparePicker(dialog, 'cs-material-picker');
       let own = true, query = '', page = 1, request = 0, timer;
@@ -309,17 +312,27 @@ window.AdamCourseStudio = async function (ui) {
       clear.hidden = true;
       const create = action('Создать упражнение', e => run(e.currentTarget, async () => {
         if (!kind) return;
-        await save();
-        location.href = '/editor/new/' + kind + '?' + new URLSearchParams({ courseId: id, lessonId: selectedLesson });
+        const query = new URLSearchParams({ courseId: id, lessonId: selectedLesson });
+        if (block) query.set('blockId', block.id);
+        if (kind === 'comic') query.set('format', 'comic');
+        const path = kind === 'comic' ? 'dialogue' : kind;
+        try { await save(); }
+        catch (error) { feedback.textContent = error.message; return; }
+        if (dialog.open) location.href = '/editor/new/' + path + '?' + query;
       }), null, 'cs-primary');
+      const setCreateLabel = () => {
+        create.hidden = !kind;
+        create.replaceChildren(node('span', kind === 'comic' ? 'Создать комикс' : 'Создать упражнение'));
+      };
+      setCreateLabel();
       const type = canChangeType ? field('Тип упражнения', kind, value => {
         kind = value;
         page = 1;
-        create.hidden = !kind;
+        setCreateLabel();
         clearTimeout(timer);
         load();
-      }, { values: [{ value: '', label: 'Все типы' }, ...Object.entries(exerciseTypes).map(([value, label]) => ({ value, label }))] })
-        : node('p', exerciseTypes[kind], 'cs-help');
+      }, { values: [{ value: '', label: 'Все типы' }, ...Object.entries(libraryTypes).map(([value, label]) => ({ value, label }))] })
+        : node('p', libraryTypes[kind], 'cs-help');
       const scopes = actions(ownButton, sharedButton);
       scopes.classList.add('cs-material-scopes');
       dialog.append(type, create, scopes, append(node('div', null, 'cs-material-search'), search, clear), feedback, list);
@@ -337,9 +350,9 @@ window.AdamCourseStudio = async function (ui) {
             ? (byNumber ? 'Найдено по номеру в ваших и доступных материалах.' : page > 1 || result.hasMore ? `Страница ${page}` : '')
             : 'Нет подходящих опубликованных упражнений.';
           result.items.forEach(item => {
-            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', `${exerciseTypes[item.kind]} · ${item.author}`, 'cs-help'));
+            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', `${typeLabel(item)} · ${item.author}`, 'cs-help'));
             const preview = node('details');
-            preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${exerciseTypes[item.kind]}`), node('p', item.fragment));
+            preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${typeLabel(item)}`), node('p', item.fragment));
             if (item.answers.length) preview.append(node('strong', 'Правильные ответы'), append(node('ul'), ...item.answers.map(answer => node('li', answer))));
             if (item.audioPath) {
               const media = node(item.kind === 'video' ? 'video' : 'audio');
@@ -366,7 +379,7 @@ window.AdamCourseStudio = async function (ui) {
           list.append(action('Повторить загрузку', load));
         }
       }
-      queueMicrotask(load);
+      queueMicrotask(() => { if (kind === 'comic' && dialog.open) create.focus(); load(); });
     });
   }
   // Адресуем элементы по постоянным ID, а не по названиям или тексту ошибки.
@@ -593,8 +606,9 @@ window.AdamCourseStudio = async function (ui) {
       node('h2', 'Первый блок урока'), node('p', 'Начните с объяснения или сразу дайте задание.')));
     lesson.blocks.forEach((b, bi) => {
       const editing = selectedBlock === b.id;
+      const material = materials.get(b.materialId);
       const card = node('article', null, `cs-block${editing ? ' cs-block-edit' : ''}`);
-      card.append(append(node('div', null, 'cs-block-head'), append(node('span', null, 'cs-block-type'), blockIcon(b.kind), node('span', b.kind === 'theory' ? 'Объяснение' : exerciseTypes[b.kind]), node('small', editing ? `Блок ${bi + 1}` : String(bi + 1))), actions(editing ? null : action('Редактировать', () => { selectedBlock = b.id; drawLesson(); canvas.querySelector('.cs-block-edit input')?.focus(); }), iconButton('Действия с блоком ' + (bi + 1), () => blockMenu(lesson, b)))));
+      card.append(append(node('div', null, 'cs-block-head'), append(node('span', null, 'cs-block-type'), blockIcon(b.kind), node('span', b.kind === 'theory' ? 'Объяснение' : typeLabel(material ?? b)), node('small', editing ? `Блок ${bi + 1}` : String(bi + 1))), actions(editing ? null : action('Редактировать', () => { selectedBlock = b.id; drawLesson(); canvas.querySelector('.cs-block-edit input')?.focus(); }), iconButton('Действия с блоком ' + (bi + 1), () => blockMenu(lesson, b)))));
       if (editing) {
         const done = action('Готово', () => { selectedBlock = null; drawLesson(); save().catch(showError); }, 'check', 'cs-done');
         card.append(requiredField('Заголовок блока', b.title, v => { b.title = v; dirty(); }, { max: 150 }));
@@ -624,15 +638,26 @@ window.AdamCourseStudio = async function (ui) {
           card.append(editor, attachment.section);
         } else {
           card.append(field('Описание задания (необязательно)', b.text, value => { b.text = value; dirty(); }, { multiline: true, max: 20000 }));
-          const material = materials.get(b.materialId);
           card.append(node('p', material?.title ?? (b.materialId ? 'Сведения об упражнении недоступны' : 'Выберите упражнение'), 'cs-block-body'),
             material ? node('p', material.author, 'cs-help') : null,
             actions(correctionTarget(b.id, action(b.materialId ? 'Заменить' : 'Выбрать упражнение',
-              () => chooseMaterial(b.kind, item => mutate(() => { b.materialId = item.id; })))),
-              material?.own ? action('Открыть оригинал', e => run(e.currentTarget, async () => {
+              () => chooseMaterial(material?.comic ? 'comic' : b.kind, item => mutate(() => { b.materialId = item.id; }), false, b))),
+              material?.own ? action(material.comic ? 'Изменить комикс' : 'Открыть оригинал', e => run(e.currentTarget, async () => {
+                const query = new URLSearchParams({ courseId: id, lessonId: lesson.id, blockId: b.id });
+                const original = b.materialId;
                 await save();
-                location.href = `/editor/${b.kind}/${b.materialId}/preview?` + new URLSearchParams({ courseId: id, lessonId: lesson.id });
+                if (current().lesson !== lesson || !lesson.blocks.includes(b) || b.materialId !== original) return;
+                if (!material.comic) { location.href = '/editor/' + b.kind + '/' + original + '/preview?' + query; return; }
+                // Reuse the existing authenticated revision flow, including an unfinished draft.
+                const form = node('form');
+                form.method = 'post';
+                form.action = '/editor/published/dialogue/' + original + '/revise?' + query;
+                form.append(document.querySelector('#api-antiforgery input[name="__RequestVerificationToken"]').cloneNode(true));
+                document.body.append(form);
+                form.submit();
               }), null, 'cs-action') : null));
+          if (material?.comic && material.own) card.append(node('p',
+            'Правки откроются в черновике. Чтобы обновить урок для учеников, опубликуйте комикс и курс.', 'cs-help'));
         }
         card.append(done);
       } else {
@@ -854,17 +879,61 @@ window.AdamCourseStudio = async function (ui) {
     returnUrl.searchParams.delete('lesson');
     history.replaceState(null, '', returnUrl);
   } else if (!draft.modules.length) tab = 'settings';
+  const blockId = returnUrl.searchParams.get('blockId');
+  const comicId = returnUrl.searchParams.get('comicId');
+  const target = current().lesson;
+  const returnedBlock = target?.blocks.find(b => b.id === blockId);
+  if (returnedBlock && !target.libraryVersionId) selectedBlock = returnedBlock.id;
   draw();
+  if (selectedBlock) {
+    const card = canvas.querySelector('.cs-block-edit');
+    if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); card.scrollIntoView({ block: 'center' }); }
+  }
+  // A URL alone never edits the course. Offer only the exact published material,
+  // and require confirmation before inserting or replacing it in this lesson.
+  if (comicId) {
+    returnUrl.searchParams.delete('comicId');
+    history.replaceState(null, '', returnUrl);
+    if (!target || target.libraryVersionId || (blockId && returnedBlock?.kind !== 'dialogue')) {
+      showError(new Error('Урок или блок недоступен. Комикс сохранён в библиотеке.'));
+      return;
+    }
+    if (returnedBlock?.materialId === comicId) return;
+    let comic;
+    try {
+      const result = await api('/author/course-materials?' + new URLSearchParams({ kind: 'comic', own: true, q: comicId }));
+      comic = result.items.find(x => x.id === comicId && x.comic && x.own);
+    } catch { showError(new Error('Не удалось загрузить комикс. Он сохранён в библиотеке.')); return; }
+    if (!comic || current().lesson !== target || (returnedBlock && !target.blocks.includes(returnedBlock))) {
+      showError(new Error('Не удалось добавить комикс. Откройте его из библиотеки в нужном уроке.'));
+      return;
+    }
+    modal(returnedBlock ? 'Заменить комикс?' : 'Добавить комикс в урок?', (dialog, close) => {
+      dialog.append(node('strong', comic.title), node('p', 'Урок: ' + target.title),
+        actions(action(returnedBlock ? 'Заменить в блоке' : 'Добавить в урок', () => {
+          close();
+          materials.set(comic.id, comic);
+          if (returnedBlock) mutate(() => { returnedBlock.materialId = comic.id; });
+          else addExerciseBlock(target, comic);
+          returnUrl.searchParams.set('blockId', selectedBlock);
+          history.replaceState(null, '', returnUrl);
+          canvas.querySelector('.cs-block-edit')?.scrollIntoView({ block: 'center' });
+          save().catch(showError);
+        }, 'plus', 'button primary'), action('Отмена', close)));
+    });
+    return;
+  }
   const materialKind = returnUrl.searchParams.get('materialKind');
   if (unavailable) {
     message.tabIndex = -1;
     message.focus();
-  } else if (requestedLesson && !materialKind) focusLesson();
+  } else if (requestedLesson && !materialKind && !selectedBlock) focusLesson();
   if (materialKind) {
     returnUrl.searchParams.delete('materialKind');
     history.replaceState(null, '', returnUrl);
-    const { lesson } = current();
-    if (lesson && Object.hasOwn(exerciseTypes, materialKind))
-      chooseMaterial(materialKind, material => addExerciseBlock(lesson, material), true);
+    if (!target || target.libraryVersionId || !Object.hasOwn(libraryTypes, materialKind)) return;
+    if (!blockId) chooseMaterial(materialKind, material => addExerciseBlock(target, material), true);
+    else if (returnedBlock && (materials.get(returnedBlock.materialId)?.comic ? 'comic' : returnedBlock.kind) === materialKind)
+      chooseMaterial(materialKind, material => mutate(() => { returnedBlock.materialId = material.id; }), false, returnedBlock);
   }
 };

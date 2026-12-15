@@ -360,3 +360,52 @@
 #words-add-form h2, #words-add-error, #words-add-form .words-dialog-actions { margin: 0; }
 #words-add-form .words-dialog-actions { flex-wrap: wrap; }
 .words-heading:has(#words-add) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* The vocabulary and practice screens share the same personal queue. */
+.words-plan-row, #review-continue {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:4px 16px; margin-bottom:16px; color:var(--theme-ink); line-height:1.45;
+}
+.words-plan-row { display:grid; grid-template-columns:minmax(0,1fr) max-content; font-size:14px; margin-bottom:8px; }
+#words-plan { text-wrap:balance; overflow-wrap:anywhere; }
+.words-plan-row:has(#words-plan:empty) { display:none; }
+.words-plan-row a { display:inline-flex; align-items:center; min-height:44px; color:var(--theme-green); font-weight:650; text-underline-offset:3px; }
+#review-continue { gap:12px; padding-bottom:16px; border-bottom:1px solid var(--words-line); }
+#review-empty { margin:0 0 8px; font:650 22px/1.25 var(--theme-heading-font); }
+.review-modes { min-width:0; margin:18px 0 12px; }
+.review-modes input { margin-inline:0; }
+.review-modes label:has(input:disabled:not([data-was-disabled])) { cursor:default; background:var(--theme-surface); }
+.review-modes label:has(input:disabled:not([data-was-disabled])) :is(strong,span) { color:var(--theme-muted); }
+.review-modes label:has(input:focus-visible) { outline:3px solid var(--theme-focus); outline-offset:3px; }
+#review-start-note { margin:0; color:var(--theme-muted); }
+.review-start-actions { margin-top:16px; }
+#review-unknown-note { text-align:center; margin:0; color:var(--theme-muted); }
+.review-step-actions { grid-template-rows:auto minmax(40px,auto); }
+#review-feedback {
+    grid-area:2/1; margin:6px 0 0; align-self:start; max-width:32em;
+    text-align:center; font-size:14px; line-height:1.4; color:var(--theme-ink); text-wrap:balance;
+}
+#review-finish-note, #review-finish-plan { line-height:1.5; margin:14px auto; }
+#review-replace .words-dialog-actions { flex-wrap:wrap; }
+@media (max-width:599px) {
+    #review-continue { gap:8px; }
+    .review-step-actions { scroll-margin-block-end:calc(76px + env(safe-area-inset-bottom)); }
+    #review-continue .button { width:100%; }
+    .review-modes { margin-top:14px; gap:8px; }
+    .review-modes label { padding:12px; gap:8px; grid-template-columns:20px minmax(0,1fr) auto; }
+    .review-modes input { margin:0; grid-row:1; }
+    .review-modes label>span { grid-row:1; }
+    .review-modes strong { overflow-wrap:anywhere; }
+    #review-replace .words-dialog-actions { flex-direction:column; }
+    #review-finish .review-finish-actions { flex-direction:column; }
+    #review-feedback { font-size:13px; }
+}
+@media (max-width:599px) and (max-height:680px) {
+    .green-theme .review-page[data-view=study] { padding-block-start:6px; }
+    .review-page[data-view=study]>.words-heading, .review-progress { margin:0; }
+    .review-stage { padding-top:2px; }
+    .review-step-actions { margin-top:4px; }
+    #review-pairs-instructions { margin-bottom:6px; }
+    .green-theme #review-pairs .game-board > div { gap:6px; }
+    .green-theme #review-pairs .game-column .word-tile { min-height:44px; }
+}
