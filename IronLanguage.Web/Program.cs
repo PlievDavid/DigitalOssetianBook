@@ -39,6 +39,8 @@ builder.Services.AddScoped<ICourseDiscussionRepository, EfCourseDiscussionReposi
 builder.Services.AddScoped<CourseLearningService>();
 builder.Services.AddScoped<INotificationRepository, EfNotificationRepository>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<IAchievementRepository, EfAchievementRepository>();
+builder.Services.AddScoped<AchievementService>();
 builder.Services.AddScoped<CourseAnalytics>();
 builder.Services.AddScoped<CurriculumService>();
 builder.Services.AddScoped<IProgressRepository, EfProgressRepository>();

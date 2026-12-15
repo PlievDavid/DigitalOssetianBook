@@ -57,7 +57,10 @@ public sealed class EfCourseRepository(AdamDbContext db) : ICourseRepository
         db.Courses.Select(x => x.DraftJson)
             .Concat(db.CourseVersions.Select(x => x.SnapshotJson))
             .Concat(db.LibraryLessons.Select(x => x.LessonJson))
-            .Concat(db.ContentRevisions.Where(x => x.Kind == "course" || x.Kind == "lesson").Select(x => x.PayloadJson))
+            .Concat(db.ContentRevisions.Where(x => x.Kind == "course" || x.Kind == "lesson" || x.Kind == "video").Select(x => x.PayloadJson))
+            .Concat(db.Exercises.Where(x => x.Kind == "video" && x.AudioPath != null).Select(x => x.AudioPath!))
+            .Concat(db.Attempts.Where(x => x.AudioPath != null && (x.AudioPath.EndsWith(".mp4") || x.AudioPath.EndsWith(".webm")))
+                .Select(x => x.AudioPath!))
             .AsAsyncEnumerable();
 
     internal static Task Lock(AdamDbContext db, Guid id, CancellationToken ct, bool shared = false)

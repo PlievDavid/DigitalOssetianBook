@@ -10,10 +10,10 @@ public sealed class NotificationsController(NotificationService notifications, C
     GuestLearningStore guests) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(bool unread, long? before, CancellationToken ct)
+    public async Task<IActionResult> Index(bool unread, long? before, long? beforeAward, CancellationToken ct)
     {
-        if (before is <= 0 || !ModelState.IsValid) return BadRequest();
-        var page = await notifications.Page(User.UserId()!.Value, unread, before, ct);
+        if (before is <= 0 || beforeAward is <= 0 || !ModelState.IsValid) return BadRequest();
+        var page = await notifications.Page(User.UserId()!.Value, unread, before, ct, beforeAward);
         ViewData["NotificationCount"] = page.Unread;
         return View(page);
     }
@@ -23,17 +23,32 @@ public sealed class NotificationsController(NotificationService notifications, C
         Ok(new { count = await notifications.Unread(User.UserId()!.Value, ct) });
 
     [HttpPost("{id:long}/read")]
-    public async Task<IActionResult> Read(long id, [FromForm] bool unread, [FromForm] long? before, CancellationToken ct)
+    public async Task<IActionResult> Read(long id, [FromForm] bool unread, [FromForm] long? before, [FromForm] long? beforeAward, CancellationToken ct)
     {
         if (!await notifications.Mark(User.UserId()!.Value, id, ct)) return Unavailable();
-        return RedirectToAction(nameof(Index), new { unread = unread ? true : (bool?)null, before });
+        return RedirectToAction(nameof(Index), new { unread = unread ? true : (bool?)null, before, beforeAward });
+    }
+
+    [HttpPost("achievements/{id:long}/read")]
+    public async Task<IActionResult> ReadAward(long id, [FromForm] bool unread, [FromForm] long? before,
+        [FromForm] long? beforeAward, CancellationToken ct)
+    {
+        if (await notifications.MarkAward(User.UserId()!.Value, id, ct) is null) return NotFound();
+        return RedirectToAction(nameof(Index), new { unread = unread ? true : (bool?)null, before, beforeAward });
+    }
+
+    [HttpPost("achievements/{id:long}/open")]
+    public async Task<IActionResult> OpenAward(long id, CancellationToken ct)
+    {
+        if (await notifications.MarkAward(User.UserId()!.Value, id, ct) is not { } code) return NotFound();
+        return LocalRedirect(AchievementCatalog.ByCode.ContainsKey(code) ? $"/achievements#achievement-{code}" : "/achievements");
     }
 
     [HttpPost("read-all")]
-    public async Task<IActionResult> ReadAll([FromForm] long through, [FromForm] bool unread, CancellationToken ct)
+    public async Task<IActionResult> ReadAll([FromForm] long through, [FromForm] long throughAward, [FromForm] bool unread, CancellationToken ct)
     {
-        if (through <= 0) return BadRequest();
-        await notifications.MarkAll(User.UserId()!.Value, through, ct);
+        if (!ModelState.IsValid || through < 0 || throughAward < 0 || through == 0 && throughAward == 0) return BadRequest();
+        await notifications.MarkAll(User.UserId()!.Value, through, ct, throughAward);
         return RedirectToAction(nameof(Index), new { unread = unread ? true : (bool?)null });
     }
 

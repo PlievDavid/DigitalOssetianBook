@@ -6,10 +6,11 @@
 <section class="notifications-shell" aria-labelledby="notifications-title">
     <header class="notifications-heading">
         <h1 id="notifications-title">Уведомления</h1>
-        @if (Model.Unread > 0 && Model.Before is null && Model.Items.Length > 0)
+        @if (Model.Unread > 0 && Model.Before is null && Model.BeforeAward is null && Model.Entries.Length > 0)
         {
             <form method="post" asp-action="ReadAll">
-                <input type="hidden" name="through" value="@Model.Items[0].Reply.Id" />
+                <input type="hidden" name="through" value="@Model.Through" />
+                <input type="hidden" name="throughAward" value="@Model.ThroughAward" />
                 <input type="hidden" name="unread" value="@Model.UnreadOnly.ToString().ToLowerInvariant()" />
                 <button class="notice-text-action" type="submit">Отметить все прочитанными</button>
             </form>
@@ -25,7 +26,7 @@
     {
         <a class="notice-text-action" href="@(Model.UnreadOnly ? "/notifications?unread=true" : "/notifications")">← К последним</a>
     }
-    @if (Model.Items.Length == 0)
+    @if (Model.Entries.Length == 0)
     {
         <div class="notice-empty">
             <div class="notice-symbol">@await Html.PartialAsync("_NoticeIcon", "bell")</div>
@@ -37,7 +38,7 @@
             else
             {
                 <h2>Пока нет уведомлений</h2>
-                <p>Оставьте вопрос в обсуждении урока. Когда вам ответят, здесь появится ссылка на ответ.</p>
+                <p>Здесь появятся ответы из обсуждений уроков и ваши новые достижения.</p>
                 <a class="button primary" href="/my-courses">Мои курсы</a>
             }
         </div>
@@ -45,28 +46,31 @@
     else
     {
         <ol class="notice-list">
-        @foreach (var item in Model.Items)
+        @foreach (var item in Model.Entries)
         {
-            var reply = item.Reply;
-            <li class="notice-row @(reply.Unread ? "is-unread" : "")">
-                <div class="notice-symbol">@await Html.PartialAsync("_NoticeIcon", "reply")</div>
+            var title = item.IsAward ? $"Открыто достижение «{item.Name}»" : $"Вам ответили в уроке «{item.Name}»";
+            var open = item.IsAward ? "К достижению" : "Открыть ответ";
+            var label = item.IsAward ? $"достижение «{item.Name}»" : $"ответ в уроке «{item.Name}»";
+            <li class="notice-row @(item.Unread ? "is-unread" : "")">
+                <div class="notice-symbol">@await Html.PartialAsync("_NoticeIcon", item.IsAward ? "award" : "reply")</div>
                 <div class="notice-body">
                     <div class="notice-meta">
-                        @if (reply.Unread) { <strong>Новое</strong> }
-                        <time datetime="@reply.CreatedAt.ToString("O")">@reply.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy, HH:mm") UTC</time>
+                        @if (item.Unread) { <strong>Новое</strong> }
+                        <time datetime="@item.CreatedAt.ToString("O")">@item.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy, HH:mm") UTC</time>
                     </div>
-                    <h2>Вам ответили в уроке «@item.LessonTitle»</h2>
-                    <p>@item.CourseTitle</p>
+                    <h2>@title</h2>
+                    <p>@item.Detail</p>
                     <div class="notice-actions">
-                        <form asp-action="Open" asp-route-id="@reply.Id" method="post">
-                            <button type="submit" class="button @(reply.Unread ? "primary" : "secondary")" aria-label="Открыть ответ в уроке «@item.LessonTitle»">Открыть ответ</button>
+                        <form asp-action="@(item.IsAward ? "OpenAward" : "Open")" asp-route-id="@item.Id" method="post">
+                            <button type="submit" class="button @(item.Unread ? "primary" : "secondary")" aria-label="Открыть @label">@open</button>
                         </form>
-                        @if (reply.Unread)
+                        @if (item.Unread)
                         {
-                            <form asp-action="Read" asp-route-id="@reply.Id" method="post">
+                            <form asp-action="@(item.IsAward ? "ReadAward" : "Read")" asp-route-id="@item.Id" method="post">
                                 <input name="unread" type="hidden" value="@Model.UnreadOnly.ToString().ToLowerInvariant()" />
                                 <input name="before" type="hidden" value="@Model.Before" />
-                                <button type="submit" class="notice-text-action" aria-label="Отметить прочитанным ответ в уроке «@item.LessonTitle»">Отметить прочитанным</button>
+                                <input name="beforeAward" type="hidden" value="@Model.BeforeAward" />
+                                <button type="submit" class="notice-text-action" aria-label="Отметить прочитанным: @label">Отметить прочитанным</button>
                             </form>
                         }
                     </div>
@@ -76,7 +80,7 @@
         </ol>
         @if (Model.Next is long next)
         {
-            <a class="button secondary notice-next" asp-action="Index" asp-route-before="@next" asp-route-unread="@Model.UnreadOnly">Более ранние</a>
+            <a class="button secondary notice-next" asp-action="Index" asp-route-before="@next" asp-route-beforeAward="@Model.NextAward" asp-route-unread="@Model.UnreadOnly">Более ранние</a>
         }
     }
 </section>

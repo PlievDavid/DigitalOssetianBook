@@ -7,9 +7,13 @@ namespace IronLanguage.Db;
 public sealed record CourseReplyNotice(long Id, long ParentId, Guid CourseId, Guid VersionId,
     Guid BlockId, Guid? MaterialId, DateTimeOffset CreatedAt, bool Unread);
 
+public sealed record AwardNotice(long Id, string Code, DateTimeOffset CreatedAt, bool Unread);
+
 public interface INotificationRepository
 {
     Task<CourseReplyNotice[]> Replies(Guid user, bool unreadOnly, long? before, long? id, int limit, CancellationToken ct);
+    Task<AwardNotice[]> Awards(Guid user, bool unreadOnly, long? before, long? id, int limit, CancellationToken ct);
+    Task<int> MarkAwards(Guid user, long through, bool all, DateTimeOffset now, CancellationToken ct);
     Task<int> MarkRead(Guid user, long[] replies, DateTimeOffset now, CancellationToken ct);
     Task<Guid[]> OpenedLessons(Guid user, Guid course, CancellationToken ct);
 }
@@ -42,6 +46,22 @@ public sealed class EfNotificationRepository(AdamDbContext db) : INotificationRe
                     reply.BlockId, reply.MaterialId, reply.CreatedAt, reply.ReadByParentAt == null))
             .Take(limit).ToArrayAsync(ct);
     }
+
+    public Task<AwardNotice[]> Awards(Guid user, bool unreadOnly, long? before, long? id, int limit, CancellationToken ct)
+    {
+        var query = db.Achievements.Where(a => a.UserId == user && a.NoticeId != null);
+        if (unreadOnly) query = query.Where(a => a.ReadAt == null);
+        if (before is long cursor) query = query.Where(a => a.NoticeId < cursor);
+        if (id is long target) query = query.Where(a => a.NoticeId == target);
+        return query.OrderByDescending(a => a.NoticeId)
+            .Select(a => new AwardNotice(a.NoticeId!.Value, a.Code, a.AwardedAt, a.ReadAt == null))
+            .Take(limit).ToArrayAsync(ct);
+    }
+
+    public Task<int> MarkAwards(Guid user, long through, bool all, DateTimeOffset now, CancellationToken ct) =>
+        db.Achievements.Where(a => a.UserId == user && a.NoticeId != null && a.ReadAt == null &&
+            (all ? a.NoticeId <= through : a.NoticeId == through))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.ReadAt, now), ct);
 
     public Task<int> MarkRead(Guid user, long[] replies, DateTimeOffset now, CancellationToken ct) =>
         Inbox(user).Where(r => replies.Contains(r.Id) && r.ReadByParentAt == null)

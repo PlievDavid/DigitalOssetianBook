@@ -3,6 +3,7 @@
   if (!root) return;
   const el = id => document.getElementById(id);
   const rows = text => text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const comic = () => el('DialogueFormat').value === 'comic';
   const sourceLines = rows(el('LinesText').value);
   const turnNumbers = rows(el('TurnsText').value).map(row => row.split('|')[0].trim());
   // Do not normalize malformed input: it must reach server validation without data loss.
@@ -14,7 +15,8 @@
     warning.className = 'form-error'; warning.setAttribute('role', 'alert');
     warning.textContent = 'В исходном диалоге есть реплика без «:», неверный номер хода или повторный ход. Данные сохранены без изменений. Исправьте текст ниже и сохраните черновик; сервер проверит его, после чего снова откроется конструктор.';
     root.prepend(warning);
-    for (const [id, title] of [['CharactersText', 'Персонажи: имя | цвет'], ['LinesText', 'Реплики: персонаж: текст'],
+    const actorFields = comic() ? [['ComicPlayerText', 'Персонаж ученика: имя | цвет | образ']] : [];
+    for (const [id, title] of [...actorFields, ['CharactersText', comic() ? 'Персонажи: имя | цвет | образ' : 'Персонажи: имя | цвет'], ['LinesText', 'Реплики: персонаж: текст'],
       ['TurnsText', 'Ходы: № реплики | choice или free | эталоны через ; | варианты через ; | порог подсказки | да или нет']]) {
       const input = el(id), label = document.createElement('label'), textarea = document.createElement('textarea');
       label.className = 'editor-field-label'; label.textContent = title;
@@ -23,10 +25,26 @@
     }
     return;
   }
-  const characters = rows(el('CharactersText').value).map(row => {
-    const [name, color] = row.split('|').map(x => x.trim());
-    return { name, color: color || '#203f34' };
-  });
+  const parseCharacter = row => {
+    const [name, color, portrait] = row.split('|').map(x => x.trim());
+    return { name, color: color || '#203f34', portrait };
+  };
+  const characters = rows(el('CharactersText').value).map(parseCharacter);
+  const portraits = [...el('character-portraits').querySelectorAll('input')];
+  let player = el('ComicPlayerText').value ? parseCharacter(el('ComicPlayerText').value) : null;
+  const sameName = (a, b) => a.toLocaleLowerCase('ru') === b.toLocaleLowerCase('ru');
+  const nextPortrait = () => portraits.find(option =>
+    ![player, ...characters].some(c => c && (c.portrait === option.value || sameName(c.name, option.dataset.name)))) || portraits[0];
+  const initCast = () => {
+    if (!comic()) return;
+    if (!player) {
+      const option = nextPortrait();
+      let name = option.dataset.name, number = 2;
+      while (characters.some(c => sameName(c.name, name))) name = `${option.dataset.name} ${number++}`;
+      player = { name, color: '#203f34', portrait: option.value };
+    }
+    for (const actor of characters) actor.portrait ||= nextPortrait().value;
+  };
   const turns = new Map(rows(el('TurnsText').value).map(row => {
     const [number, kind, references, options, threshold, skip] = row.split('|').map(x => x.trim());
     return [Number(number), { kind, references: (references || '').split(';').map(x => x.trim()).filter(Boolean),
@@ -36,7 +54,8 @@
     const colon = row.indexOf(':');
     return { speaker: row.slice(0, colon).trim(), text: row.slice(colon + 1).trim(), turn: turns.get(i + 1) };
   });
-  const student = name => name.toLocaleLowerCase('ru') === 'ученик';
+  const student = name => sameName(name, 'Ученик');
+  const speakerLabel = name => comic() && student(name) ? `${player.name} (ученик)` : name;
   // Match the server's comparison when locating the correct option in existing material.
   const answerKey = value => {
     let text = value.normalize('NFC').replace(/[\u00a0\u202f]/g, ' ').replace(/[‘’ʼ`]/g, "'")
@@ -61,7 +80,9 @@
     node.addEventListener('click', action); return node;
   };
   const sync = () => {
-    el('CharactersText').value = characters.map(c => `${c.name} | ${c.color}`).join('\n');
+    const serialize = c => [c.name, c.color, ...(comic() ? [c.portrait] : [])].join(' | ');
+    el('CharactersText').value = characters.map(serialize).join('\n');
+    el('ComicPlayerText').value = comic() ? serialize(player) : '';
     el('LinesText').value = lines.map(line => `${line.speaker}: ${line.text}`).join('\n');
     el('TurnsText').value = lines.flatMap((line, i) => line.turn ? [
       `${i + 1} | ${line.turn.kind} | ${line.turn.references.join('; ')} | ${line.turn.options.join('; ')} | ${line.turn.threshold} | ${line.turn.skippable ? 'да' : 'нет'}`
@@ -89,37 +110,68 @@
       }
     });
   }
+  const playerIndex = -2;
+  for (const portrait of portraits) portrait.addEventListener('change', () => {
+    const name = el('character-name');
+    if (!name.value.trim() || portraits.some(option => option.dataset.name === name.value))
+      name.value = portrait.dataset.name;
+  });
   const editCharacter = (index, trigger) => {
     characterIndex = index;
-    el('character-name').value = characters[index]?.name || '';
+    const actor = index === playerIndex ? player : characters[index];
+    el('character-portraits').hidden = !comic();
+    el('character-name').value = actor?.name || '';
+    if (comic()) {
+      const selected = portraits.find(option => option.value === actor?.portrait) || nextPortrait();
+      selected.checked = true;
+      if (!actor && ![player, ...characters].some(c => sameName(c.name, selected.dataset.name)))
+        el('character-name').value = selected.dataset.name;
+    }
     const palette = el('character-color');
-    const color = characters[index]?.color.toLowerCase();
+    const color = actor?.color.toLowerCase();
     palette.value = [...palette.options].some(option => option.value === color) ? color : palette.options[0].value;
     el('character-error').textContent = '';
-    el('character-dialog-title').textContent = index < 0 ? 'Добавить персонажа' : 'Настройки персонажа';
-    el('save-character').textContent = index < 0 ? 'Добавить персонажа' : 'Сохранить изменения';
+    el('character-dialog-title').textContent = index === playerIndex ? 'Персонаж ученика' : actor ? 'Настройки персонажа' : 'Добавить персонажа';
+    el('save-character').textContent = actor ? 'Сохранить изменения' : 'Добавить персонажа';
     open(el('character-dialog'), trigger); el('character-name').focus();
   };
   const render = () => {
+    initCast();
     sync();
+    el('characters-help').textContent = comic()
+      ? 'Первым показан герой ученика. Настройте его и добавьте хотя бы одного собеседника. Имена в шаблонах можно менять.'
+      : 'Добавьте собеседников. Ученик уже доступен при создании реплики.';
     const cast = el('builder-characters'), conversation = el('builder-lines');
     cast.replaceChildren(); conversation.replaceChildren();
-    if (!characters.length) cast.append(element('p', 'Здесь появятся персонажи диалога.', 'builder-empty'));
-    characters.forEach((c, i) => {
+    const renderCharacter = (c, i) => {
+      const isPlayer = i === playerIndex;
       const card = element('div', undefined, 'builder-character');
-      const dot = element('span', c.name.slice(0, 1), 'builder-avatar'); dot.style.backgroundColor = c.color;
+      if (comic()) {
+        const image = portraits.find(option => option.value === c.portrait)?.nextElementSibling?.cloneNode();
+        if (image) { image.className = 'builder-portrait'; card.append(image); }
+      } else {
+        const dot = element('span', c.name.slice(0, 1), 'builder-avatar'); dot.style.backgroundColor = c.color;
+        card.append(dot);
+      }
       const actions = element('div', undefined, 'builder-actions');
       actions.append(button('Настроить', event => editCharacter(i, event.currentTarget), `Настроить персонажа ${c.name}`));
-      const remove = button('Удалить', () => { characters.splice(i, 1); render(); el('add-character').focus(); }, `Удалить персонажа ${c.name}`);
-      remove.disabled = lines.some(l => l.speaker === c.name);
-      if (remove.disabled) remove.title = 'Сначала удалите или измените реплики этого персонажа';
-      actions.append(remove); card.append(dot, element('strong', c.name), actions); cast.append(card);
-    });
+      if (!isPlayer) {
+        const remove = button('Удалить', () => { characters.splice(i, 1); render(); el('add-character').focus(); }, `Удалить персонажа ${c.name}`);
+        remove.disabled = lines.some(l => l.speaker === c.name);
+        if (remove.disabled) remove.title = 'Сначала удалите или измените реплики этого персонажа';
+        actions.append(remove);
+      }
+      card.append(element('strong', isPlayer ? speakerLabel('Ученик') : c.name), actions);
+      cast.append(card);
+    };
+    if (comic()) renderCharacter(player, playerIndex);
+    characters.forEach(renderCharacter);
+    if (!characters.length) cast.append(element('p', comic() ? 'Добавьте собеседника для героя.' : 'Здесь появятся персонажи диалога.', 'builder-empty'));
     if (!lines.length) conversation.append(element('p', 'Добавьте первую реплику собеседника или ответ ученика.', 'builder-empty'));
     lines.forEach((line, i) => {
       const card = element('article', undefined, `builder-line${student(line.speaker) ? ' is-student' : ''}`);
       const heading = element('div', undefined, 'builder-heading');
-      heading.append(element('strong', `${i + 1}. ${line.speaker}`));
+      heading.append(element('strong', `${i + 1}. ${speakerLabel(line.speaker)}`));
       const actions = element('div', undefined, 'builder-actions');
       actions.append(button('Изменить', event => editLine(i, event.currentTarget), `Изменить реплику ${i + 1}`));
       const move = delta => { [lines[i], lines[i + delta]] = [lines[i + delta], lines[i]]; render();
@@ -140,16 +192,21 @@
       conversation.append(card);
     });
   };
+  el('DialogueFormat').addEventListener('change', render);
   el('add-character').addEventListener('click', event => editCharacter(-1, event.currentTarget));
   el('save-character').addEventListener('click', () => {
     const name = el('character-name').value.trim();
+    const duplicate = characters.some((c, i) => i !== characterIndex && sameName(c.name, name)) ||
+      (comic() && characterIndex !== playerIndex && sameName(player.name, name));
     const error = !name ? 'Укажите имя персонажа.' : invalidText(name) || /[:;]/.test(name) ? 'Используйте имя без латинских букв, двоеточия и разделителей.' :
       student(name) ? 'Ученик уже добавлен. Выберите его при создании реплики.' :
-      characters.some((c, i) => i !== characterIndex && c.name.toLocaleLowerCase('ru') === name.toLocaleLowerCase('ru')) ? 'Персонаж с таким именем уже есть.' : '';
+      duplicate ? 'Персонаж с таким именем уже есть.' : '';
     el('character-error').textContent = error;
     if (error) { el('character-name').focus(); return; }
-    const c = { name, color: el('character-color').value };
-    if (characterIndex < 0) characters.push(c);
+    const c = { name, color: el('character-color').value,
+      portrait: comic() ? portraits.find(p => p.checked).value : characters[characterIndex]?.portrait };
+    if (characterIndex === playerIndex) player = c;
+    else if (characterIndex < 0) characters.push(c);
     else { const old = characters[characterIndex].name; lines.forEach(l => { if (l.speaker === old) l.speaker = name; }); characters[characterIndex] = c; }
     render(); el('character-dialog').close(); el('add-character').focus();
   });
@@ -189,7 +246,7 @@
     lineIndex = index;
     const line = lines[index], turn = line?.turn;
     const select = el('line-speaker'); select.replaceChildren();
-    [...characters.map(c => c.name), 'Ученик'].forEach(name => { const option = element('option', name); option.value = name; select.append(option); });
+    [...characters.map(c => c.name), 'Ученик'].forEach(name => { const option = element('option', speakerLabel(name)); option.value = name; select.append(option); });
     select.value = line?.speaker || characters[0]?.name || 'Ученик';
     el('line-text').value = line?.text || '';
     el('line-kind').value = turn?.kind || 'choice';

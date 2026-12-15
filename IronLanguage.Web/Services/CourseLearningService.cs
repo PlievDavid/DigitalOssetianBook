@@ -160,7 +160,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                 ids[i] = practice.Id;
                 continue;
             }
-            if (block.PublishedExercise is not { } exercise || exercise.Kind is not ("translation" or "listening" or "choice" or "audio")) throw new ArgumentException("Упражнение недоступно в этой версии курса.");
+            if (block.PublishedExercise is not { } exercise || exercise.Kind is not ("translation" or "listening" or "choice" or "audio" or "video")) throw new ArgumentException("Упражнение недоступно в этой версии курса.");
             var attempt = CreateAttempt(exercise, session.UserId);
             attempt.LessonRunId = session.Id;
             attempts.Add(attempt); ids[i] = attempt.Id;
@@ -270,7 +270,8 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                 {
                     var attempt = temporary ? guests.Find<ExerciseAttempt>(owner, aid)?.Value : await progress.Attempt(user!.Value, aid, ct);
                     if (attempt is null) throw new ArgumentException("Занятие истекло. Откройте урок заново.");
-                    var audioPath = attempt.AudioPath is null ? null : $"/api/v1/course-sessions/{id}/media/{block.Id}";
+                    var mediaRoute = block.Kind == "video" ? "theory-media" : "media";
+                    var audioPath = attempt.AudioPath is null ? null : $"/api/v1/course-sessions/{id}/{mediaRoute}/{block.Id}";
                     if (block.Kind is ("listening" or "choice"))
                     {
                         card = ListeningService.Card(attempt) with { AudioPath = audioPath };
@@ -281,8 +282,8 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
                     {
                         var tokens = block.Kind == "audio" ? block.PublishedExercise?.TokensJson : null;
                         card = (await learning.SnapshotCard(block.Kind, attempt, ct, tokens)) with { AudioPath = audioPath };
-                        draftIndices = block.Kind == "audio" && attempt.Correct == true && tokens is not null
-                            ? Enumerable.Range(0, LearningService.ParseTokens(tokens).Length).ToArray()
+                        draftIndices = block.Kind is "audio" or "video" && attempt.Correct == true
+                            ? Enumerable.Range(0, LearningService.ParseTokens(tokens ?? attempt.TokensJson).Length).ToArray()
                             : JsonSerializer.Deserialize<int[]>(attempt.DraftIndicesJson) ?? [];
                         if (attempt.CompletedAt is not null)
                             result = new { correct = attempt.Correct, expectedAnswer = attempt.ExpectedAnswer, explanation = attempt.Explanation };
@@ -360,7 +361,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         if (await Find(id, user, owner, ct) is not { } found) return null;
         var lesson = Lesson(found.Version, found.Session.LessonId)!;
         var index = Array.FindIndex(lesson.Blocks, block => block.Id == blockId);
-        if (index < 0 || lesson.Blocks[index] is not { Kind: "translation" or "audio" } block ||
+        if (index < 0 || lesson.Blocks[index] is not { Kind: "translation" or "audio" or "video" } block ||
             Attempts(found.Session)[index] != expectedAttempt) return null;
         if (!await CanUse(found.Session.CourseId, block, found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview, ct)) return null;
 
@@ -545,12 +546,17 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
     {
         if (await Find(id, user, owner, ct) is not { } found) return null;
         var block = Lesson(found.Version, found.Session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
-        if (block is not { Kind: "theory" } || index < 0) return null;
-        var attachments = block.Attachments();
-        if (index >= attachments.Count) return null;
-        var attachment = attachments[index];
+        if (block is null || index < 0) return null;
         var preview = found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview;
         if (!await CanUse(found.Session.CourseId, block, preview, ct)) return null;
+        // A shared puzzle lives in the exercise author's folder, not the course author's.
+        if (block is { Kind: "video", PublishedExercise: { Kind: "video" } video } && index == 0 &&
+            materials is not null && CourseTheoryMediaStore.IsPuzzleVideo(video.AudioPath) &&
+            await materials.Access("video", video.Id, ct) is { OwnerId: Guid editor, Blocked: false })
+            return (editor, video.AudioPath!);
+        var attachments = block.Attachments();
+        if (block.Kind != "theory" || index >= attachments.Count) return null;
+        var attachment = attachments[index];
         return await courses.Owner(found.Session.CourseId, ct) is Guid author ? (author, attachment.File) : null;
     }
 

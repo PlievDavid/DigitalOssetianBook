@@ -113,7 +113,7 @@
 .progress-feedback button[aria-disabled="true"] { opacity: .65; cursor: wait; }
 
 .progress-awards { margin-top: 29px; }
-.progress-awards h2 { margin-bottom: 12px; }
+.progress-awards .profile-results-heading { flex-wrap: wrap; }
 .progress-award-list, .progress-empty {
     margin: 0;
     border: 1px solid var(--profile-line);
@@ -166,6 +166,10 @@
 .profile-row strong, .profile-row small { display: block; }
 .profile-row strong { font-size: 15px; font-weight: 610; }
 .profile-row small { margin-top: 2px; color: var(--profile-muted); font-size: 12px; }
+
+.profile-achievements { margin-top: 12px; border: 1px solid var(--profile-line); border-radius: 16px; }
+.profile-achievements span { overflow-wrap: anywhere; }
+.profile-achievements svg:last-child { margin-inline-start: auto; }
 
 .profile-sign-out { margin-top: 16px; }
 .profile-sign-out button {

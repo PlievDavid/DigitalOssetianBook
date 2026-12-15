@@ -1,0 +1,52 @@
+@model AchievementCard
+@{
+    static string StepName(string metric) => metric switch
+    {
+        "audioExercises" => "Решённые аудиопазлы",
+        "completedCourses" => "Пройденные курсы",
+        "completedDialogues" => "Прохождения диалогов",
+        "completedLessons" => "Пройденные уроки",
+        "correctedExercises" => "Задания с исправленной ошибкой",
+        "crosswordLevels" => "Кроссворды с разгаданным словом",
+        "crosswordWords" => "Слова в кроссвордах",
+        "dialogueTurns" => "Верные реплики",
+        "dialogues" => "Разные пройденные диалоги",
+        "exerciseKinds" => "Типы решённых заданий",
+        "exerciseWins" => "Верные ответы",
+        "listeningExercises" => "Задания по аудированию",
+        "masteredWords" => "Выученные слова",
+        "perfectDialogues" => "Диалоги без ошибок и помощи",
+        "personalWords" => "Свои пары слов",
+        "readingBooks" => "Тексты с сохранённым местом",
+        "reviewDays" => "Дни с очками за слова",
+        "reviewedWords" => "Слова, за которые получены очки",
+        "savedWords" => "Слова в словаре",
+        "translationExercises" => "Собранные фразы",
+        "unaidedDialogues" => "Диалоги без подсказок",
+        "wordleDoubleWins" => "Победы со словом с повтором буквы",
+        "wordleWins" => "Победы в «Пяти буквах»",
+        _ => "Условие"
+    };
+}
+<details class="achievement-steps">
+    <summary class="achievement-state">
+        <span><svg viewBox="0 0 20 20" aria-hidden="true"><use href="#award-locked"/></svg>Закрыто</span>
+        <progress value="@Model.Current" max="@Model.Target" aria-label="Прогресс: @Model.Title"></progress>
+        <b>Условий: @Model.Current из @Model.Target</b>
+    </summary>
+    <dl>
+        @foreach (var step in Model.Steps)
+        {
+            <div>
+                <dt>@StepName(step.Metric)</dt>
+                <dd>
+                    @if (step.Current >= step.Target)
+                    {
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#award-open"/></svg>
+                    }
+                    @step.Current из @step.Target
+                </dd>
+            </div>
+        }
+    </dl>
+</details>

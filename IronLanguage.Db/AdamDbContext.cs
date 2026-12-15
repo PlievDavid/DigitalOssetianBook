@@ -23,6 +23,10 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     public DbSet<DailyActivity> DailyActivities => Set<DailyActivity>();
     public DbSet<ExerciseReward> ExerciseRewards => Set<ExerciseReward>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
+    // Request-scoped signal only. Regularity awards are written inside the learner's
+    // transaction, before other achievements are confirmed by the same scope.
+    internal int NewActivityAwards { get; set; }
+    public DbSet<AchievementState> AchievementStates => Set<AchievementState>();
     public DbSet<ContentRevision> ContentRevisions => Set<ContentRevision>();
     public DbSet<Dialogue> Dialogues => Set<Dialogue>();
     public DbSet<Matching> Matchings => Set<Matching>();
@@ -126,6 +130,11 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<DailyActivity>().HasKey(x => new { x.UserId, x.Day });
         model.Entity<ExerciseReward>().HasKey(x => new { x.UserId, x.ExerciseId, x.Day });
         model.Entity<Achievement>().HasKey(x => new { x.UserId, x.Code });
+        model.HasSequence<long>("AchievementNoticeIds");
+        model.Entity<Achievement>().HasIndex(x => x.NoticeId).IsUnique().HasFilter("\"NoticeId\" IS NOT NULL");
+        model.Entity<AchievementState>().HasKey(x => x.UserId);
+        model.Entity<AchievementState>().HasOne<UserAccount>().WithOne().HasForeignKey<AchievementState>(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
         model.Entity<ExerciseAttempt>().HasIndex(x => new { x.UserId, x.ExerciseId, x.CompletedAt });
         model.Entity<ContentRevision>().HasIndex(x => new { x.Kind, x.ContentId, x.Version }).IsUnique().HasFilter("\"Published\"");
         model.Entity<ContentRevision>().HasIndex(x => new { x.Kind, x.ContentId }).IsUnique().HasFilter("NOT \"Published\"");
