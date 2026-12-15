@@ -16,7 +16,7 @@ public sealed record DialogueHint(int Stage, string? Prefix, string? Expected, i
 public sealed record DialogueSessionView(
     Guid SessionId, Guid DialogueId, int DialogueVersion, string Title, bool Finished,
     DialogueLineView[] Lines, DialogueTurnView? Turn, DialogueCounters Counters, DialogueSummary? Summary,
-    DialogueMeaningView[] Dictionary);
+    DialogueMeaningView[] Dictionary, DialogueCharacterView[]? ComicCast = null);
 
 public sealed record DialogueAnswerView(
     bool Correct, DialogueHint? Hint, DialogueLineView[] Lines, DialogueTurnView? Turn,
@@ -29,7 +29,7 @@ public sealed record DialogueConditionsView(
     Guid Id, string Title, string Dialect, int Level,
     DialogueCharacterView[] Characters, DialogueLineView[] Lines, DialogueTurnView[] Turns);
 
-public sealed record DialogueCharacterView(string Id, string Name, string Color);
+public sealed record DialogueCharacterView(string Id, string Name, string Color, string? Image = null);
 
 public sealed record DialogueHistoryItem(Guid SessionId, DateTimeOffset CompletedAt, string Title, int Turns, int Errors, int Hints);
 

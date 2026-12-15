@@ -10,6 +10,7 @@ public sealed class CourseBlockComment
     public Guid BlockId { get; set; }
     public Guid? MaterialId { get; set; }
     public long? ParentId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public DateTimeOffset? ReadByParentAt { get; set; }
     public Guid UserId { get; set; }
     public string Text { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -23,7 +24,7 @@ public sealed record CourseCommentsPage(CourseComment[] Comments, bool HasMore);
 
 public interface ICourseDiscussionRepository
 {
-    Task<CourseCommentsPage> Read(CourseDiscussion thread, long? before, CancellationToken ct, long? parentId = null);
+    Task<CourseCommentsPage> Read(CourseDiscussion thread, long? before, CancellationToken ct, long? parentId = null, long? focusId = null);
     Task<bool> Post(CourseDiscussion thread, string text, CancellationToken ct, long? parentId = null);
     Task<bool> DeleteOwn(CourseDiscussion thread, long comment, CancellationToken ct);
 }
@@ -35,15 +36,16 @@ public sealed class EfCourseDiscussionRepository(AdamDbContext db) : ICourseDisc
     private IQueryable<CourseBlockComment> Messages(CourseDiscussion thread) =>
         db.CourseBlockComments.Where(c => c.CourseId == thread.CourseId && c.BlockId == thread.BlockId && c.MaterialId == thread.MaterialId);
 
-    public async Task<CourseCommentsPage> Read(CourseDiscussion thread, long? before, CancellationToken ct, long? parentId = null)
+    public async Task<CourseCommentsPage> Read(CourseDiscussion thread, long? before, CancellationToken ct, long? parentId = null, long? focusId = null)
     {
         var scoped = Messages(thread);
         var messages = scoped.Where(c => c.ParentId == parentId);
-        if (before is long cursor) messages = messages.Where(c => c.Id < cursor);
+        // An older notification target is pinned once, not repeated on subsequent cursor pages.
+        if (before is long cursor) messages = messages.Where(c => c.Id < cursor && c.Id != focusId);
         var page = await (from message in messages
             join user in db.Users on message.UserId equals user.Id
             join course in db.Courses on message.CourseId equals course.Id
-            orderby message.Id descending
+            orderby message.Id == focusId descending, message.Id descending
             select new CourseComment(message.Id,
                 user.PublicName == null || user.PublicName.Trim() == "" || user.PublicName.Contains("@") ? "Участник" : user.PublicName,
                 course.OwnerId == user.Id, user.Id == thread.Viewer, message.CreatedAt, message.Text, message.ParentId,

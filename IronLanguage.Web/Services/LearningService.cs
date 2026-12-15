@@ -42,7 +42,7 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
     public async Task<(ExerciseCard Card, ExerciseAttempt? Attempt)?> Start(Guid? userId, Guid exerciseId, CancellationToken ct)
     {
         var exercise = await catalog.Exercise(exerciseId, ct: ct);
-        if (exercise is null || exercise.Kind is not ("audio" or "translation")) return null;
+        if (exercise is null || exercise.Kind is not ("audio" or "video" or "translation")) return null;
         ExerciseAttempt? attempt = null;
         if (userId is Guid id)
         {
@@ -68,14 +68,17 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
             if (word is not null) words.Add(new ExerciseWord(word.Id, word.Ossetian, word.Russian));
         }
         var tokens = ParseTokens(tokensJson);
+        var mediaPath = attempt is null ? exercise.AudioPath : attempt.AudioPath;
+        if (exercise.Kind == "video")
+            mediaPath = attempt is null ? null : $"/api/v1/attempts/{attempt.Id}/video";
         return new ExerciseCard(exercise.Id, exercise.Kind, attempt?.RussianPrompt is { Length: > 0 } ? attempt.RussianPrompt : exercise.RussianPrompt,
-            attempt is null ? exercise.AudioPath : attempt.AudioPath, tokens, words.ToArray(), BuildSteps(exercise, attempt, tokens));
+            mediaPath, tokens, words.ToArray(), BuildSteps(exercise, attempt, tokens));
     }
 
-    // Для аудиопазла: на каждый шаг — три варианта (правильное слово и два отвлекающих), порядок перемешивается.
+    // Для аудио- и видеопазлов: на каждый шаг — три варианта (правильное слово и два отвлекающих), порядок перемешивается.
     private static string[][] BuildSteps(Exercise exercise, ExerciseAttempt? attempt, string[] tokens)
     {
-        if (exercise.Kind != "audio") return [];
+        if (exercise.Kind is not ("audio" or "video")) return [];
         var distractorsJson = attempt?.DistractorsJson is { Length: > 2 } ? attempt.DistractorsJson : exercise.DistractorsJson;
         var distractors = JsonSerializer.Deserialize<string[][]>(distractorsJson) ?? [];
         var steps = new string[tokens.Length][];
@@ -116,7 +119,7 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
     public async Task<(ExerciseCard Card, ExerciseAttempt Attempt)?> StartGuest(Guid owner, Guid exerciseId, CancellationToken ct)
     {
         var exercise = await catalog.Exercise(exerciseId, ct: ct);
-        if (exercise is null || exercise.Kind is not ("audio" or "translation")) return null;
+        if (exercise is null || exercise.Kind is not ("audio" or "video" or "translation")) return null;
         var attempt = CreateSnapshot(exercise, Guid.Empty);
         var card = await Card(exercise, attempt, ct);
         guests.Add(owner, attempt.Id, attempt);
@@ -189,6 +192,6 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         if (!days.Contains(cursor)) cursor = cursor.AddDays(-1);
         var streak = 0;
         while (days.Contains(cursor)) { streak++; cursor = cursor.AddDays(-1); }
-        return new ProgressSummary(activities.Sum(x => x.Points), streak, achievements.Select(x => x.Code).ToArray());
+        return new ProgressSummary(activities.Sum(x => x.Points), streak, achievements.Where(x => x.Code is "first" or "streak-7" or "streak-30").Select(x => x.Code).ToArray());
     }
 }

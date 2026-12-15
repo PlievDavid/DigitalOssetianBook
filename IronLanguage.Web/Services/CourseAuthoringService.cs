@@ -36,7 +36,8 @@ public sealed record CourseDraftBlock(Guid Id, string Kind, string Title, string
     public IReadOnlyList<CourseTheoryMedia> Attachments() =>
         TheoryImages ?? (TheoryMedia is { } single ? [single] : []);
 }
-public sealed record CoursePublicationIssue(string Message, Guid? LessonId = null, Guid? BlockId = null);
+public sealed record CoursePublicationIssue(string Message, Guid? LessonId = null, Guid? BlockId = null,
+    Guid? ModuleId = null, string? Target = null);
 
 public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMaterialRepository? materials = null, ICourseLearningRepository? publications = null,
     IEditorRepository? editor = null, ILessonLibraryRepository? library = null, IWebHostEnvironment? environment = null,
@@ -46,18 +47,48 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
 
     public static void Validate(CourseDraft draft, bool publishing)
     {
-        if (draft.AuthorName?.Length > 150) throw new ArgumentException("Имя автора должно содержать не более 150 символов.");
-        if (draft.Theme is not ("sage" or "sky" or "sand") || draft.CoverPath is not null && !System.Text.RegularExpressions.Regex.IsMatch(draft.CoverPath, @"^/media/course-covers/[a-f0-9]{32}\.(png|jpg|jpeg|webp)$")) throw new ArgumentException("Проверьте главное фото и оформление курса.");
-        if (draft.Level is not ("Начальный" or "Средний" or "Продвинутый") || draft.Outcomes is null || draft.Outcomes.Length > 3000 ||
-            CourseRichText.PlainText(new CourseDraftBlock(Guid.Empty, "theory", "", draft.Outcomes) { RichText = draft.OutcomesRichText }).Length > 3000)
-            throw new ArgumentException("Проверьте уровень и результаты обучения (до 3000 символов).");
+        if (SettingsIssues(draft, publishing).FirstOrDefault() is { } issue)
+            throw new ArgumentException(issue.Message);
+        ValidateProgram(draft.Modules, publishing);
+    }
+
+    private static IEnumerable<CoursePublicationIssue> SettingsIssues(CourseDraft draft, bool publishing)
+    {
+        if (draft.AuthorName?.Length > 150)
+            yield return new("Имя автора должно содержать не более 150 символов.", Target: "authorName");
+        if (draft.Theme is not ("sage" or "sky" or "sand"))
+            yield return new("Выберите оформление страницы курса.", Target: "theme");
+        if (draft.CoverPath is not null && !System.Text.RegularExpressions.Regex.IsMatch(draft.CoverPath, @"^/media/course-covers/[a-f0-9]{32}\.(png|jpg|jpeg|webp)$"))
+            yield return new("Замените главное фото курса или уберите его.", Target: "cover");
+        if (draft.Level is not ("Начальный" or "Средний" or "Продвинутый"))
+            yield return new("Выберите уровень: начальный, средний или продвинутый.", Target: "level");
+        if (TextIssue("outcomes", draft.Outcomes, draft.OutcomesRichText, 3000, false,
+            "Проверьте результаты обучения: не более 3 000 символов.") is { } outcomes)
+            yield return outcomes;
         if (string.IsNullOrWhiteSpace(draft.Title) || draft.Title.Length > 150)
-            throw new ArgumentException("Укажите название до 150 символов.");
-        var description = CourseRichText.PlainText(new CourseDraftBlock(Guid.Empty, "theory", "", draft.Description) { RichText = draft.DescriptionRichText });
-        if (description is null || description.Length > 10_000 || publishing && string.IsNullOrWhiteSpace(description)) throw new ArgumentException("Заполните описание до 10 000 символов.");
-        if (draft.Description is null || draft.Description.Length > 10_000 || publishing && string.IsNullOrWhiteSpace(draft.Description))
-            throw new ArgumentException("Для публикации нужно описание до 10 000 символов.");
-        if (draft.Modules is null || draft.Modules.Length > 50 || publishing && draft.Modules.Length == 0)
+            yield return new("Укажите название курса до 150 символов.", Target: "title");
+        if (TextIssue("description", draft.Description, draft.DescriptionRichText, 10_000, publishing,
+            "Заполните описание до 10 000 символов.") is { } description)
+            yield return description;
+    }
+
+    private static CoursePublicationIssue? TextIssue(string target, string text, JsonElement? richText,
+        int limit, bool required, string message)
+    {
+        bool Invalid(string? value) => value is null || value.Length > limit || required && string.IsNullOrWhiteSpace(value);
+        try
+        {
+            if (Invalid(text) || richText is not null && Invalid(CourseRichText.PlainText(
+                new CourseDraftBlock(Guid.Empty, "theory", "", text) { RichText = richText })))
+                return new(message, Target: target);
+            return null;
+        }
+        catch (ArgumentException error) { return new(error.Message, Target: target); }
+    }
+
+    private static void ValidateProgram(CourseDraftModule[] modules, bool publishing)
+    {
+        if (modules is null || modules.Length > 50 || publishing && modules.Length == 0)
             throw new ArgumentException("Добавьте от 1 до 50 модулей.");
         var ids = new HashSet<Guid>();
         void Identity(Guid id, string title)
@@ -65,7 +96,7 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
             if (id == Guid.Empty || !ids.Add(id)) throw new ArgumentException("У элементов должны быть разные постоянные идентификаторы.");
             if (string.IsNullOrWhiteSpace(title) || title.Length > 150) throw new ArgumentException("Название элемента: от 1 до 150 символов.");
         }
-        foreach (var module in draft.Modules)
+        foreach (var module in modules)
         {
             if (module is null) throw new ArgumentException("Пустой модуль.");
             Identity(module.Id, module.Title);
@@ -143,16 +174,22 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
 
     private async Task CheckLinks(CourseDraft draft, Guid owner, CancellationToken ct)
     {
+        if (await LinkIssue(draft, owner, ct) is { } issue) throw new ArgumentException(issue.Message);
+    }
+
+    private async Task<CoursePublicationIssue?> LinkIssue(CourseDraft draft, Guid owner, CancellationToken ct)
+    {
         var links = draft.Modules.SelectMany(m => m.Lessons).Where(l => l.LibraryVersionId.HasValue).ToArray();
-        if (links.Length == 0) return;
-        if (library is null) throw new ArgumentException("Библиотека уроков недоступна.");
+        if (links.Length == 0) return null;
+        if (library is null) return new("Библиотека уроков недоступна.", links[0].Id);
         var sources = (await library.Owned(owner, ct)).ToDictionary(x => x.Id);
         foreach (var lesson in links)
         {
             if (!sources.TryGetValue(lesson.LibraryVersionId!.Value, out var source) ||
                 JsonSerializer.Serialize(Include(source, lesson.Id), JsonOptions) != JsonSerializer.Serialize(lesson, JsonOptions))
-                throw new ArgumentException($"Связанный урок «{lesson.Title}» изменён. Отделите копию или обновите его из библиотеки.");
+                return new($"Связанный урок «{lesson.Title}» изменён. Отделите копию или обновите его из библиотеки.", lesson.Id);
         }
+        return null;
     }
 
     private async Task<Dictionary<Guid, CourseDraftBlock>> PublishedBlocks(Course course, CancellationToken ct) =>
@@ -191,33 +228,32 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
     public async Task<CoursePublicationIssue[]> PublicationIssues(Course course, CancellationToken ct)
     {
         var draft = JsonSerializer.Deserialize<CourseDraft>(course.DraftJson, JsonOptions)!;
-        var issues = new List<CoursePublicationIssue>();
+        var issues = SettingsIssues(draft, true).ToList();
         var published = await PublishedBlocks(course, ct);
-        var placeholder = new CourseDraftModule(Guid.NewGuid(), "Проверка", [new(Guid.NewGuid(), "Проверка", [new(Guid.NewGuid(), "theory", "Проверка", "Проверка")])]);
-        try { Validate(draft with { Modules = [placeholder] }, true); CheckFile(draft.CoverPath, "Главное фото курса", required: false); }
-        catch (ArgumentException error) { issues.Add(new(error.Message)); }
-        if (draft.Modules.Length == 0) issues.Add(new("Добавьте хотя бы один модуль."));
+        if (!issues.Any(issue => issue.Target == "cover"))
+        {
+            try { CheckFile(draft.CoverPath, "Главное фото курса", required: false); }
+            catch (ArgumentException error) { issues.Add(new(error.Message, Target: "cover")); }
+        }
+        if (draft.Modules.Length == 0) issues.Add(new("Добавьте хотя бы один модуль.", Target: "program"));
         foreach (var module in draft.Modules)
         {
-            if (module.Lessons.Length == 0) issues.Add(new($"Добавьте урок в модуль «{module.Title}»."));
+            if (module.Lessons.Length == 0) issues.Add(new($"Добавьте урок в модуль «{module.Title}».", ModuleId: module.Id));
             foreach (var lesson in module.Lessons)
             {
                 if (lesson.Blocks.Length == 0) issues.Add(new($"Добавьте блоки в урок «{lesson.Title}».", lesson.Id));
                 foreach (var block in lesson.Blocks)
                 {
-                    var single = draft with { Title = "Проверка", Description = "Проверка", DescriptionRichText = null,
-                        Modules = [module with { Lessons = [lesson with { Blocks = [block] }] }] };
                     try
                     {
-                        Validate(single, true);
+                        ValidateProgram([module with { Lessons = [lesson with { Blocks = [block] }] }], true);
                         await ResolveBlock(block, course.OwnerId, published, ct);
                     }
                     catch (ArgumentException error) { issues.Add(new(error.Message, lesson.Id, block.Id)); }
                 }
             }
         }
-        try { await CheckLinks(draft, course.OwnerId, ct); }
-        catch (ArgumentException error) { issues.Add(new(error.Message)); }
+        if (await LinkIssue(draft, course.OwnerId, ct) is { } issue) issues.Add(issue);
         return issues.Distinct().ToArray();
     }
 
@@ -272,7 +308,15 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
             materials is not null && (await materials.Access(block.Kind, materialId, ct))?.Blocked != true)
             exercise = storedExercise;
         if (exercise is null || exercise.Kind != block.Kind) throw new ArgumentException(unavailable);
-        CheckFile(exercise.AudioPath, $"Запись блока «{block.Title}»", required: exercise.Kind is "audio" or "listening");
+        if (exercise.Kind == "video")
+        {
+            if (theoryMedia is null || materials is null ||
+                await materials.Access("video", exercise.Id, ct) is not { OwnerId: Guid author, Blocked: false })
+                throw new ArgumentException($"Видео блока «{block.Title}» недоступно. Проверьте вложение видеопазла.");
+            if (await theoryMedia.PuzzleVideoError(author, exercise.AudioPath, ct) is { } problem)
+                throw new ArgumentException($"Видеопазл «{block.Title}»: {problem}");
+        }
+        else CheckFile(exercise.AudioPath, $"Запись блока «{block.Title}»", required: exercise.Kind is "audio" or "listening");
         return block with { PublishedExercise = exercise };
     }
 

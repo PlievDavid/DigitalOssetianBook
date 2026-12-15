@@ -20,6 +20,7 @@ public sealed class WordleController(WordleService service, GuestLearningStore g
         try { return Ok(await service.Open(User.UserId(), GuestOwner(), ct)); }
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
+    [TrackAchievements(AchievementSource.Wordle | AchievementSource.Activity)]
     [HttpPost("api/v1/wordle/guess"), RequestSizeLimit(1024)]
     public async Task<IActionResult> Guess([FromBody] WordleInput? input, CancellationToken ct)
     {
@@ -32,6 +33,7 @@ public sealed class WordleController(WordleService service, GuestLearningStore g
     [Authorize, HttpGet("api/v1/wordle/statistics"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Statistics(CancellationToken ct) => Ok(await service.Statistics(User.UserId()!.Value, ct));
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpPost("api/v1/wordle/vocabulary"), RequestSizeLimit(1024)]
     public async Task<IActionResult> SaveAnswer([FromBody] WordleSaveInput? input, CancellationToken ct)
     {

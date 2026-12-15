@@ -1,3 +1,4 @@
+using IronLanguage.Db;
 using IronLanguage.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +22,7 @@ public sealed class CrosswordsController(CrosswordService service) : Controller
         return result is null ? NotFound() : Ok(result);
     }
 
+    [TrackAchievements(AchievementSource.Crossword)]
     [HttpPost("api/v1/crosswords/{id:int}/{version:int}/check"), RequestSizeLimit(16384)]
     public async Task<IActionResult> Check(int id, int version, [FromBody] CrosswordInput? input, CancellationToken ct)
     {

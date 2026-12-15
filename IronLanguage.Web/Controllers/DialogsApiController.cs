@@ -1,3 +1,4 @@
+using System.Text.Json;
 using IronLanguage.Db;
 using IronLanguage.Web.Models;
 using IronLanguage.Web.Services;
@@ -14,7 +15,13 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
     {
         var items = await catalog.Dialogues(ct);
         var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Dialect, x.Level, x.Version, Author = authors.GetValueOrDefault(("dialogue", x.Id)) }));
+        return Ok(items.Select(x =>
+        {
+            using var script = JsonDocument.Parse(x.ScriptJson);
+            var comic = script.RootElement.TryGetProperty("player", out var player) && player.ValueKind == JsonValueKind.Object;
+            return new { x.Id, x.Title, x.Dialect, x.Level, x.Version, Comic = comic,
+                Author = authors.GetValueOrDefault(("dialogue", x.Id)) };
+        }));
     }
 
     [HttpGet("dialogs/{id:guid}")]
@@ -33,6 +40,7 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Dialogues | AchievementSource.Activity)]
     [HttpPost("dialogs/sessions/{sid:guid}/answer")]
     public async Task<IActionResult> Answer(Guid sid, DialogueAnswerInput input, CancellationToken ct)
     {

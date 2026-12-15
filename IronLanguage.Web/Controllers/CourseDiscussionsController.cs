@@ -15,11 +15,11 @@ public sealed class CourseDiscussionsController(CourseLearningService learning, 
         learning.Discussion(id, block, User.UserId(), guests.Owner(HttpContext), ct);
 
     [HttpGet]
-    public async Task<IActionResult> Read(Guid id, Guid block, long? before, long? parentId, CancellationToken ct)
+    public async Task<IActionResult> Read(Guid id, Guid block, long? before, long? parentId, long? focusId, CancellationToken ct)
     {
-        if (before is <= 0 || parentId is <= 0) return BadRequest();
+        if (before is <= 0 || parentId is <= 0 || focusId is <= 0) return BadRequest();
         if (await Thread(id, block, ct) is not { } thread) return NotFound();
-        var page = await comments.Read(thread, before, ct, parentId);
+        var page = await comments.Read(thread, before, ct, parentId, focusId);
         return Ok(new { page.Comments, page.HasMore, canPost = thread.Viewer.HasValue });
     }
 

@@ -683,7 +683,8 @@
       }
       const url = new URL(location.href); url.searchParams.delete('start'); blockId ? url.searchParams.set('block', blockId) : url.searchParams.delete('block'); history.replaceState(null, '', url); draw();
       if (!state.preview && state.block && !state.block.unavailable) {
-        const panel = blockDiscussion(id, state.block.id, { api, post, node, append, link, button, confirm, discussionDrafts });
+        const focusReply = openDiscussion && state.block.id === entry.get('block') ? replyTarget : null;
+        const panel = blockDiscussion(id, state.block.id, { api, post, node, append, link, button, confirm, discussionDrafts, focusReply });
         area.append(panel);
         if (openDiscussion && state.block.id === entry.get('block')) {
           panel.open = true;
@@ -963,7 +964,16 @@
         return;
       }
     }
-    await refresh(entry.get('block'), false, entryStep, resume);
+    const question = Number(entry.get('question')), reply = Number(entry.get('reply'));
+    const replyTarget = window.AdamAuthenticated && [question, reply].every(n => Number.isSafeInteger(n) && n > 0)
+      ? { question, reply } : null;
+    if (replyTarget) {
+      const clean = new URL(location.href);
+      clean.searchParams.delete('question');
+      clean.searchParams.delete('reply');
+      history.replaceState(null, '', clean);
+    }
+    await refresh(entry.get('block'), false, entryStep, resume || Boolean(replyTarget));
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden || state?.preview || refreshing || pendingExerciseRequests || area.querySelector('dialog[open], button[aria-busy="true"]') ||
           [...area.querySelectorAll('input, textarea')].some(input => input.value)) return;

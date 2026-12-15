@@ -1,0 +1,13 @@
+@model bool
+@{
+    var count = ViewData["NotificationCount"] as int?;
+    var label = count > 99 ? "99+" : count?.ToString();
+    var name = "Уведомления";
+    var current = Context.Request.Path.StartsWithSegments("/notifications");
+}
+<a href="/notifications" class="notice-bell @(current ? "is-current" : "")" aria-current="@(current ? "page" : null)"
+   aria-label="@(count > 0 ? $"{name}, непрочитанных: {label}" : name)" title="Уведомления">
+    @await Html.PartialAsync("_NoticeIcon", "bell")
+    <b hidden="@(count is not > 0)" aria-hidden="true">@label</b>
+    @if (Model) { <span>События</span> }
+</a>

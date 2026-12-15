@@ -2,7 +2,7 @@
 @using IronLanguage.Web.Services
 @model IronLanguage.Web.Models.EditorPreviewModel
 @{
-    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
+    var title = Model.Kind switch { "word" => "Слово", "audio" => "Аудиопазл", "video" => "Видеопазл", "translation" => "Собери фразу", "choice" => "Выбор варианта ответа", "listening" => "Аудирование", "dialogue" => "Диалог", "matching" => "Соотнесение", "picture" => "Картинка и слово", "grammar" => "Форма слова", "grouping" => "Группировка слов", _ => "Произведение" };
     ViewData["Title"] = $"Предпросмотр: {title}";
     ViewData["PageClass"] = "editor-page";
     var courseReturn = ViewData["CourseReturnUrl"] as string;
@@ -97,6 +97,10 @@
             {
                 <form method="post" action="@(publishAction + returnQuery)" class="editor-publish-form" autocomplete="off">
                     @Html.AntiForgeryToken()
+                    @if (Model.Kind == "video" && Model.RevisionId is null)
+                    {
+                        <p>После публикации видео будет доступно в общем каталоге и другим преподавателям для их курсов. Доступ можно изменить после публикации.</p>
+                    }
                     <label><input type="checkbox" id="editor-review-confirmation" name="confirmReviewed" value="true" checked required autocomplete="off" /> Я проверил текст, перевод и права на публикацию</label>
                     <div class="editor-publish-buttons">
                         <a class="button secondary" href="@((Model.RevisionId is Guid draftRevision ? $"/editor/revisions/{draftRevision}/edit" : $"/editor/draft/{Model.Kind}/{Model.ContentId}") + returnQuery)">Изменить</a>
