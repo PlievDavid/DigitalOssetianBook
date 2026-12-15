@@ -1122,6 +1122,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await student.getByRole('heading', { name: 'Изменённая копия', exact: true }).waitFor();
     check(await student.locator('.cv-player').evaluate(el => el.getBoundingClientRect().width > 1000), 'Контейнер остался узким');
     await student.screenshot({ path: path.join(out, 'lesson-wide.png'), fullPage: true });
+    await require('./material-themes-browser.cjs')({
+      browser, author, learner, base, session: student.url(), editor: base + '/author/courses/' + second.id, check, out
+    });
     await page.keyboard.press('Tab'); check(await page.evaluate(() => document.activeElement !== document.body), 'Нет клавиатурного фокуса');
     await page.goto(base + '/courses');
     await page.locator('.cm-catalog-card').first().waitFor();
