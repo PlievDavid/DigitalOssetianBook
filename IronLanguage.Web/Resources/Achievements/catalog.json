@@ -1,0 +1,1438 @@
+[
+  {
+    "id": "first",
+    "title": "Первое занятие",
+    "hint": "Отметьте первый день активности: например, завершите аудиопазл или выиграйте в «Пять букв».",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "activeDays",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "three-visits",
+    "title": "Ещё увидимся",
+    "hint": "Занимайтесь в 3 разных дня. Перерывы не помешают.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "activeDays",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "eight-visits",
+    "title": "Свой ритм",
+    "hint": "Накопите 8 дней активности. Не обязательно подряд.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "activeDays",
+        "target": 8
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "twenty-visits",
+    "title": "Календарь занятий",
+    "hint": "Наберите 20 дней активности в любом темпе.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "activeDays",
+        "target": 20
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "fifty-visits",
+    "title": "Долгая дорога",
+    "hint": "Отметьте 50 дней активности. Дни отдыха не вычитаются.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "activeDays",
+        "target": 50
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "hundred-points",
+    "title": "Круглый счёт",
+    "hint": "Наберите 100 очков за занятия.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "points",
+        "target": 100
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "ridge",
+    "title": "На гребне",
+    "hint": "Наберите 300 очков за занятия.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "points",
+        "target": 300
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "thousand-points",
+    "title": "Тысяча над уровнем моря",
+    "hint": "Наберите 1 000 очков за занятия.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "points",
+        "target": 1000
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "streak-7",
+    "title": "7 дней подряд",
+    "hint": "Отметьте активность 7 дней подряд. Дни считаются по UTC.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "bestStreak",
+        "target": 7
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "streak-30",
+    "title": "30 дней подряд",
+    "hint": "Отметьте активность 30 дней подряд. Дни считаются по UTC.",
+    "category": "rhythm",
+    "requirements": [
+      {
+        "metric": "bestStreak",
+        "target": 30
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-lesson",
+    "title": "Первая отметка",
+    "hint": "Пройдите до конца один урок курса.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-trio",
+    "title": "Шаг за шагом",
+    "hint": "Завершите 3 разных урока. Можно в разных курсах.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-octet",
+    "title": "Тропа наверх",
+    "hint": "Пройдите 8 разных уроков в курсах.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 8
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-summit",
+    "title": "Высота взята",
+    "hint": "Завершите 15 разных уроков в курсах.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 15
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-variety",
+    "title": "Два подхода",
+    "hint": "Пройдите 2 разных урока и верно выполните задания 2 типов.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 2
+      },
+      {
+        "metric": "exerciseKinds",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-review",
+    "title": "Закрепим?",
+    "hint": "Пройдите 3 разных урока и получите очки в тренировках слов в 2 разных дня.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 3
+      },
+      {
+        "metric": "reviewDays",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-notes",
+    "title": "На полях тетради",
+    "hint": "Завершите урок и сохраните 3 слова в словаре.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 1
+      },
+      {
+        "metric": "savedWords",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-glossary",
+    "title": "Личный конспект",
+    "hint": "Пройдите 5 разных уроков и добавьте в словарь 2 собственные пары «слово — перевод».",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 5
+      },
+      {
+        "metric": "personalWords",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-course",
+    "title": "От начала до конца",
+    "hint": "Пройдите все уроки одного курса.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedCourses",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "course-keepsake",
+    "title": "Возьму с собой",
+    "hint": "Закончите курс и получите очки за 15 разных слов в тренировках.",
+    "category": "courses",
+    "requirements": [
+      {
+        "metric": "completedCourses",
+        "target": 1
+      },
+      {
+        "metric": "reviewedWords",
+        "target": 15
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-phrase",
+    "title": "Всё на своих местах",
+    "hint": "Верно соберите фразу в задании «Собери фразу».",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "translationExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "pair-of-puzzles",
+    "title": "Ухо востро",
+    "hint": "Решите 2 разных аудиопазла.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "audioExercises",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "ear-for-detail",
+    "title": "Слышу ответ",
+    "hint": "Правильно ответьте на вопрос по записи в «Аудировании».",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "listeningExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "choice-made",
+    "title": "Вот этот вариант",
+    "hint": "Верно выполните задание «Выбор варианта ответа».",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "choiceExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "second-wind",
+    "title": "Ещё одна попытка",
+    "hint": "После ошибки вернитесь к тому же заданию и ответьте правильно.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "correctedExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "practice-five",
+    "title": "Пять точных ответов",
+    "hint": "Дайте верный ответ в 5 разных заданиях.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "correctExercises",
+        "target": 5
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "practice-dozen",
+    "title": "Дюжина решений",
+    "hint": "Верно выполните 12 разных заданий.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "correctExercises",
+        "target": 12
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "practice-ten",
+    "title": "На повторе",
+    "hint": "Дайте 10 верных ответов в заданиях. Повторы тоже считаются.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "exerciseWins",
+        "target": 10
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "practice-forty",
+    "title": "Запас прочности",
+    "hint": "Дайте 40 верных ответов в заданиях, в том числе при повторении.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "exerciseWins",
+        "target": 40
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "practice-return",
+    "title": "До следующего раза",
+    "hint": "Правильно решите хотя бы одно задание в каждый из 3 разных дней.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "exerciseDays",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "practice-calendar",
+    "title": "Десять встреч",
+    "hint": "Дайте верные ответы в заданиях в 10 разных дней.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "exerciseDays",
+        "target": 10
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "three-formats",
+    "title": "Смена формата",
+    "hint": "Правильно выполните задания 3 разных типов, например аудиопазл, сборку фразы и выбор ответа.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "exerciseKinds",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "three-phrases",
+    "title": "Складная речь",
+    "hint": "Верно соберите 3 разные фразы в заданиях «Собери фразу».",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "translationExercises",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "two-by-ear",
+    "title": "На слух",
+    "hint": "Решите аудиопазл и верно ответьте на вопрос по аудированию.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "audioExercises",
+        "target": 1
+      },
+      {
+        "metric": "listeningExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "work-on-mistakes",
+    "title": "Разбор полётов",
+    "hint": "Исправьте ошибки в 2 разных заданиях и дайте верные ответы в заданиях 2 типов.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "correctedExercises",
+        "target": 2
+      },
+      {
+        "metric": "exerciseKinds",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "different-answers",
+    "title": "С разных сторон",
+    "hint": "Выполните верно задания 4 типов и наберите 20 правильных ответов с учётом повторов.",
+    "category": "practice",
+    "requirements": [
+      {
+        "metric": "exerciseKinds",
+        "target": 4
+      },
+      {
+        "metric": "exerciseWins",
+        "target": 20
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-dialogue",
+    "title": "Давайте знакомиться",
+    "hint": "Пройдите диалог до конца в разделе «Задания».",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "dialogues",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "different-dialogues",
+    "title": "Новая встреча",
+    "hint": "Завершите 2 разных диалога.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "dialogues",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "take-three",
+    "title": "Репетиция",
+    "hint": "Пройдите диалоги 3 раза. Можно повторять знакомый разговор.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "completedDialogues",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-six",
+    "title": "Слово за слово",
+    "hint": "Дайте 6 верных реплик в завершённых диалогах.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "dialogueTurns",
+        "target": 6
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-twelve",
+    "title": "Долгий разговор",
+    "hint": "Ответьте верно 12 раз в завершённых диалогах. Можно в разных беседах.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "dialogueTurns",
+        "target": 12
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-perfect",
+    "title": "Точно в тон",
+    "hint": "Пройдите диалог без ошибок, подсказок и пропусков.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "perfectDialogues",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-independent",
+    "title": "Своими силами",
+    "hint": "Пройдите 2 разных диалога без подсказок.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "unaidedDialogues",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-pause",
+    "title": "Знакомые голоса",
+    "hint": "Пройдите диалоги 5 раз и получите очки за 5 разных слов в тренировках.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "completedDialogues",
+        "target": 5
+      },
+      {
+        "metric": "reviewedWords",
+        "target": 5
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-script",
+    "title": "Текст роли",
+    "hint": "Соберите фразу и пройдите диалог без ошибок, подсказок и пропусков.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "translationExercises",
+        "target": 1
+      },
+      {
+        "metric": "perfectDialogues",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "encore",
+    "title": "На бис",
+    "hint": "Пройдите 2 разных диалога без ошибок, подсказок и пропусков. Наберите 10 верных реплик всего.",
+    "category": "dialogue",
+    "requirements": [
+      {
+        "metric": "perfectDialogues",
+        "target": 2
+      },
+      {
+        "metric": "dialogueTurns",
+        "target": 10
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "first-word",
+    "title": "Слово в кармане",
+    "hint": "Сохраните первое слово в личном словаре.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "savedWords",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "word-handful",
+    "title": "На пальцах одной руки",
+    "hint": "Соберите в словаре 5 слов.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "savedWords",
+        "target": 5
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "word-satchel",
+    "title": "Походный словарь",
+    "hint": "Соберите 15 слов в личном словаре.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "savedWords",
+        "target": 15
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "word-shelf",
+    "title": "Своя полка",
+    "hint": "Соберите 50 слов в личном словаре.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "savedWords",
+        "target": 50
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "word-century",
+    "title": "Сто слов с собой",
+    "hint": "Соберите в личном словаре 100 слов.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "savedWords",
+        "target": 100
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "own-card",
+    "title": "Своей рукой",
+    "hint": "Добавьте в словарь свою пару «слово — перевод».",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "personalWords",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "own-set",
+    "title": "Своя подборка",
+    "hint": "Соберите в словаре 5 собственных пар «слово — перевод».",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "personalWords",
+        "target": 5
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-review",
+    "title": "Знакомое слово",
+    "hint": "Получите первое очко за слово в тренировке.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewedWords",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "review-eight",
+    "title": "Уже встречались",
+    "hint": "Получите очки за 8 разных слов в тренировках.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewedWords",
+        "target": 8
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "review-quarter",
+    "title": "Четверть сотни",
+    "hint": "Получите очки за 25 разных слов в тренировках.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewedWords",
+        "target": 25
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "review-sixty",
+    "title": "В памяти",
+    "hint": "Получите очки за 60 разных слов в тренировках.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewedWords",
+        "target": 60
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "review-three-days",
+    "title": "Снова к словам",
+    "hint": "Получите очки в тренировках слов в 3 разных дня.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewDays",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "review-eight-days",
+    "title": "Время вспомнить",
+    "hint": "Получите очки в тренировках слов в 8 разных дней.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewDays",
+        "target": 8
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "mastery-five",
+    "title": "Пятёрка знакомых",
+    "hint": "Доведите 5 разных слов до статуса «Выучено».",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "masteredWords",
+        "target": 5
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "mastery-twenty",
+    "title": "Знакомые лица",
+    "hint": "Доведите 20 разных слов до статуса «Выучено».",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "masteredWords",
+        "target": 20
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "word-practice-habit",
+    "title": "Надолго",
+    "hint": "Получите очки в тренировках слов: за 40 разных слов и в 12 разных дней.",
+    "category": "words",
+    "requirements": [
+      {
+        "metric": "reviewedWords",
+        "target": 40
+      },
+      {
+        "metric": "reviewDays",
+        "target": 12
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-page",
+    "title": "Между строк",
+    "hint": "Нажмите на слово в осетинском тексте, чтобы сохранить место чтения.",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "book-pair",
+    "title": "Две закладки",
+    "hint": "Сохраните место в 2 разных произведениях, нажав на слово в каждом.",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "book-trio",
+    "title": "Книжная полка",
+    "hint": "Сохраните место чтения в 3 разных произведениях.",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "word-in-margin",
+    "title": "Карандаш на полях",
+    "hint": "Сохраните место в тексте и добавьте в словарь свою пару «слово — перевод».",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 1
+      },
+      {
+        "metric": "personalWords",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "reading-vocabulary",
+    "title": "Читаю со словарём",
+    "hint": "Сохраните место в 2 произведениях и соберите в словаре 10 слов.",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 2
+      },
+      {
+        "metric": "savedWords",
+        "target": 10
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "reading-review",
+    "title": "После чтения",
+    "hint": "Сохраните место в тексте и получите очки за 12 разных слов в тренировках.",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 1
+      },
+      {
+        "metric": "reviewedWords",
+        "target": 12
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "reading-aloud",
+    "title": "Живые строки",
+    "hint": "Сохраните место в 3 текстах и пройдите диалог без ошибок, подсказок и пропусков.",
+    "category": "reading",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 3
+      },
+      {
+        "metric": "perfectDialogues",
+        "target": 1
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "first-grid",
+    "title": "Всё сошлось",
+    "hint": "Разгадайте и проверьте одно слово в кроссворде.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordWords",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "grid-eight",
+    "title": "Первые пересечения",
+    "hint": "Разгадайте 8 слов в кроссвордах. Проверенные слова сохраняются.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordWords",
+        "target": 8
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "grid-thirty",
+    "title": "Вдоль и поперёк",
+    "hint": "Разгадайте 30 слов в кроссвордах.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordWords",
+        "target": 30
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "grid-sixty-one",
+    "title": "Ни клетки мимо",
+    "hint": "Разгадайте 61 слово в кроссвордах.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordWords",
+        "target": 61
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "grid-three-topics",
+    "title": "Три темы",
+    "hint": "Разгадайте хотя бы по слову в 3 разных кроссвордах.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordLevels",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "grid-six-topics",
+    "title": "Широкий кругозор",
+    "hint": "Разгадайте хотя бы по слову в 6 разных кроссвордах.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordLevels",
+        "target": 6
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "grid-ten-topics",
+    "title": "Во всех уголках",
+    "hint": "Разгадайте хотя бы по слову в 10 разных кроссвордах.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "crosswordLevels",
+        "target": 10
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "first-five",
+    "title": "Слово дня",
+    "hint": "Впервые угадайте слово в игре «Пять букв».",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleWins",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "five-quartet",
+    "title": "Четыре разгадки",
+    "hint": "Выиграйте в «Пять букв» 4 раза. Не обязательно подряд.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleWins",
+        "target": 4
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "five-dozen",
+    "title": "Календарь загадок",
+    "hint": "Выиграйте в «Пять букв» в 12 разных дней.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleWins",
+        "target": 12
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "five-thirty",
+    "title": "Тридцать побед",
+    "hint": "Соберите 30 побед в игре «Пять букв». Перерывы не помешают.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleWins",
+        "target": 30
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "three-tries",
+    "title": "В трёх шагах",
+    "hint": "Угадайте слово в игре «Пять букв» за 3 попытки или быстрее.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleQuickWins",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "three-by-three",
+    "title": "Трижды три",
+    "hint": "В игре «Пять букв» 3 раза угадайте слово не более чем за 3 попытки.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleQuickWins",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "native-letter",
+    "title": "Та самая ӕ",
+    "hint": "Угадайте в игре «Пять букв» слово с буквой ӕ.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleAeWins",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "native-letter-set",
+    "title": "Созвездие ӕ",
+    "hint": "В игре «Пять букв» 4 раза угадайте слово с буквой ӕ.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleAeWins",
+        "target": 4
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "double-letter",
+    "title": "Двойное эхо",
+    "hint": "Угадайте в игре «Пять букв» слово, в котором одна буква встречается несколько раз.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleDoubleWins",
+        "target": 1
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "last-chance",
+    "title": "Шестое чувство",
+    "hint": "Угадайте слово в игре «Пять букв» с шестой попытки.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleLastWins",
+        "target": 1
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "two-games",
+    "title": "На двух полях",
+    "hint": "Угадайте слово в игре «Пять букв» и разгадайте 5 слов в кроссвордах.",
+    "category": "games",
+    "requirements": [
+      {
+        "metric": "wordleWins",
+        "target": 1
+      },
+      {
+        "metric": "crosswordWords",
+        "target": 5
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "sentence-and-sound",
+    "title": "Услышать и собрать",
+    "hint": "Решите 2 аудиопазла и верно соберите фразу в задании «Собери фразу».",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "audioExercises",
+        "target": 2
+      },
+      {
+        "metric": "translationExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "small-talk",
+    "title": "От слова к беседе",
+    "hint": "Соберите 8 слов в словаре и завершите 2 разных диалога.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "savedWords",
+        "target": 8
+      },
+      {
+        "metric": "dialogues",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "story-listener",
+    "title": "Слушаю и читаю",
+    "hint": "Сохраните место в 2 произведениях и верно ответьте на вопрос по аудированию.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 2
+      },
+      {
+        "metric": "listeningExercises",
+        "target": 1
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "game-to-notebook",
+    "title": "Клетки и строчки",
+    "hint": "Разгадайте 10 слов в кроссвордах и добавьте в словарь 3 собственные пары «слово — перевод».",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "crosswordWords",
+        "target": 10
+      },
+      {
+        "metric": "personalWords",
+        "target": 3
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "dialogue-and-lesson",
+    "title": "После звонка",
+    "hint": "Завершите 3 разных урока и дайте 4 верные реплики в завершённых диалогах.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 3
+      },
+      {
+        "metric": "dialogueTurns",
+        "target": 4
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "hear-the-voice",
+    "title": "Живой разговор",
+    "hint": "Решите аудиопазл и завершите 2 разных диалога без подсказок.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "audioExercises",
+        "target": 1
+      },
+      {
+        "metric": "unaidedDialogues",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "lesson-and-book",
+    "title": "Из класса в библиотеку",
+    "hint": "Пройдите 4 разных урока и сохраните место чтения в 2 произведениях.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 4
+      },
+      {
+        "metric": "readingBooks",
+        "target": 2
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "games-and-review",
+    "title": "Игра на память",
+    "hint": "Выиграйте в «Пять букв» 5 раз и доведите 10 разных слов до статуса «Выучено».",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "wordleWins",
+        "target": 5
+      },
+      {
+        "metric": "masteredWords",
+        "target": 10
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "three-trails",
+    "title": "Три тропы",
+    "hint": "Завершите 3 разных урока, выиграйте в «Пять букв» 3 раза и разгадайте по слову в 3 кроссвордах.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 3
+      },
+      {
+        "metric": "wordleWins",
+        "target": 3
+      },
+      {
+        "metric": "crosswordLevels",
+        "target": 3
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "echo-in-the-gorge",
+    "title": "Эхо ущелья",
+    "hint": "В игре «Пять букв» дважды угадайте слово с повтором буквы. Дайте 2 верные реплики в диалогах.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "wordleDoubleWins",
+        "target": 2
+      },
+      {
+        "metric": "dialogueTurns",
+        "target": 2
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "careful-reader",
+    "title": "Внимательный читатель",
+    "hint": "Сохраните место в 3 текстах, решите 2 аудиопазла и разгадайте 15 слов в кроссвордах.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "readingBooks",
+        "target": 3
+      },
+      {
+        "metric": "audioExercises",
+        "target": 2
+      },
+      {
+        "metric": "crosswordWords",
+        "target": 15
+      }
+    ],
+    "secret": false
+  },
+  {
+    "id": "all-fives",
+    "title": "Все пятёрки",
+    "hint": "Завершите 5 разных уроков, пройдите диалоги 5 раз и разгадайте по слову в 5 кроссвордах.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "completedLessons",
+        "target": 5
+      },
+      {
+        "metric": "completedDialogues",
+        "target": 5
+      },
+      {
+        "metric": "crosswordLevels",
+        "target": 5
+      }
+    ],
+    "secret": true
+  },
+  {
+    "id": "mountain-pass",
+    "title": "На перевале",
+    "hint": "Закончите курс, доведите 25 слов до статуса «Выучено» и выиграйте в «Пять букв» 10 раз.",
+    "category": "paths",
+    "requirements": [
+      {
+        "metric": "completedCourses",
+        "target": 1
+      },
+      {
+        "metric": "masteredWords",
+        "target": 25
+      },
+      {
+        "metric": "wordleWins",
+        "target": 10
+      }
+    ],
+    "secret": false
+  }
+]

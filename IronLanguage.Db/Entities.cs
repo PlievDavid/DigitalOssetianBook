@@ -174,6 +174,16 @@ public sealed class Achievement
     public Guid UserId { get; set; }
     public string Code { get; set; } = "";
     public DateTimeOffset AwardedAt { get; set; } = DateTimeOffset.UtcNow;
+    // The award is the inbox event. Existing and silently imported awards have no notice.
+    public long? NoticeId { get; set; }
+    public DateTimeOffset? ReadAt { get; set; }
+}
+
+public sealed class AchievementState
+{
+    public Guid UserId { get; set; }
+    public string CountersJson { get; set; } = "{}";
+    public int Pending { get; set; }
 }
 
 public sealed class Dialogue

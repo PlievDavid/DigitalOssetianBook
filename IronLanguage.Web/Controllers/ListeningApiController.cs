@@ -37,6 +37,7 @@ public sealed class ListeningApiController(ICatalogRepository catalog, Listening
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("listening/attempts/{id:guid}/answer")]
     public async Task<IActionResult> Answer(Guid id, ListeningAnswerInput input, CancellationToken ct)
     {

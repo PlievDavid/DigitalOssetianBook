@@ -37,6 +37,7 @@ public sealed class ChoiceApiController(ICatalogRepository catalog, ListeningSer
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("choice/attempts/{id:guid}/answer")]
     public async Task<IActionResult> Answer(Guid id, ChoiceAnswerInput input, CancellationToken ct)
     {
