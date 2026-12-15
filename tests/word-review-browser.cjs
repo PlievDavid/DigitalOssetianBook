@@ -7,26 +7,39 @@ const fixture=JSON.parse(process.env.ADAM_REVIEW_WORDS||'[]');
 const vocabulary=JSON.parse(fs.readFileSync(path.resolve('IronLanguage.Web/Data/wordle/words.json'),'utf8')).answers;
 const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/g,'ӕ').replace(/Æ/g,'Ӕ').normalize('NFC').toLowerCase();
 (async()=>{
- const browser=await chromium.launch({channel:'msedge',headless:true}),out=path.resolve('.run-local/repetition-qa');fs.mkdirSync(out,{recursive:true});const errors=[];
+ const browser=await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH,headless:true} : {channel:'msedge',headless:true}),out=path.resolve('.run-local/repetition-qa');fs.mkdirSync(out,{recursive:true});const errors=[];
  try{
-  const context=await browser.newContext();
+  const context=await browser.newContext({timezoneId:'Europe/Moscow'});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base + '/account/login');
   await page.locator('#Email').fill(process.env.ADAM_REVIEW_EMAIL);
   await page.locator('#Password').fill(process.env.ADAM_REVIEW_PASSWORD);
   await page.locator('form button[type="submit"]').filter({ hasText: 'Войти' }).click();
   await page.waitForURL(url => url.pathname === '/');
-  const idle=()=>page.waitForFunction(()=>document.getElementById('spaced-review')?.getAttribute('aria-busy')==='false');
+  const idle=(target=page)=>target.waitForFunction(()=>document.getElementById('spaced-review')?.getAttribute('aria-busy')==='false');
   const wordsIdle=()=>page.waitForFunction(()=>document.getElementById('words-results')?.getAttribute('aria-busy')==='false');
   const api=(route,body,method='POST')=>page.evaluate(async({route,body,method})=>AdamApi(route,{method,body:JSON.stringify(body)}),{route,body,method});
-  const snapshot=async()=>await(await page.request.get(`${base}/api/v1/word-review/session`)).json();
+  const snapshot=()=>page.evaluate(()=>AdamApi('/word-review/session'));
+  const protectedStart = async target => {
+   await target.locator('#review-begin').press('Enter');
+   if (await target.locator('#review-replace').isVisible()) {
+    assert(await target.locator('#review-cancel').evaluate(x=>x===document.activeElement));
+    await target.locator('#review-confirm').press('Enter');
+   }
+   await idle(target);
+  };
   for(const width of[1440,768,390,320]){
    await page.setViewportSize({width,height:900});await page.goto(`${base}/vocabulary`);
+   await page.waitForSelector('#words-plan[data-loaded=true]');
+   const schedule=await page.locator('#words-plan').innerText();
+   assert.match(schedule,/Пора повторить/);
    assert.equal(await page.locator('.words-row').count(),0);
    assert.equal(await page.locator('.words-week-chart li').count(),7);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.screenshot({path:path.join(out,`overview-${width}.png`),fullPage:true});
    await page.locator('.words-home-links a[href="/vocabulary/all"]').focus();await page.keyboard.press('Enter');await wordsIdle();
+   assert.equal(await page.locator('#words-plan').innerText(),schedule);
+   assert.equal(await page.locator('#words-plan-link').getAttribute('href'),'/word-practice');
    assert.equal(await page.locator('.words-row').count(),30);assert.equal(await page.locator('.words-tab').count(),3);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
@@ -43,7 +56,31 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   await page.goto(`${base}/word-practice`);await idle();assert.equal(await page.locator('#review-points').count(),0);
   assert.equal((await page.request.post(`${base}/api/v1/word-review/sessions`,{data:{mode:'due'}})).status(),400);
   const guest=await browser.newContext();assert.equal((await guest.request.get(`${base}/api/v1/word-review/session`)).status(),401);await guest.close();
-  await page.locator('input[name=mode][value=new]').check();await page.locator('#review-begin').click();await idle();let front=await snapshot();assert.equal(front.card.kind,'cards');assert.equal(front.card.translation,null);assert.deepEqual(front.card.options,[]);
+  // Two pages saw the same lesson. Starting on one must not let the other
+  // silently replace it, even if its confirmation was already open.
+  const stale=await context.newPage();
+  await stale.goto(base+'/word-practice');await idle(stale);
+  await stale.locator('input[value=mixed]').check();
+  if (await stale.locator('#review-resume').isVisible()) await stale.locator('#review-begin').click();
+  await page.bringToFront();
+  await page.locator('input[name=mode][value=new]').check();
+  assert.match(await page.locator('#review-start-note').innerText(),/часть слов/);
+  await protectedStart(page);const front=await snapshot();
+  await stale.bringToFront();
+  if (await stale.locator('#review-replace').isVisible()) await stale.locator('#review-confirm').click();
+  else await stale.locator('#review-begin').click();
+  await idle(stale);
+  assert.match(await stale.locator('#review-status').innerText(),/изменилось/);
+  assert.equal((await snapshot()).id,front.id);
+  await stale.locator('#review-begin').press('Enter');
+  await stale.keyboard.press('Escape');
+  assert.equal(await stale.locator('#review-replace').isVisible(),false);
+  assert(await stale.locator('#review-begin').evaluate(x=>x===document.activeElement));
+  assert.equal((await snapshot()).id,front.id);
+  await stale.locator('#review-resume').press('Enter');await idle(stale);
+  assert(await stale.locator('#review-flip').isVisible());
+  await page.bringToFront();
+  assert.equal(front.card.kind,'cards');assert.equal(front.card.translation,null);assert.deepEqual(front.card.options,[]);
   await page.setViewportSize({width:1440,height:1000});const bounds=await page.locator('#review-flip').boundingBox(),stage=await page.locator('.review-stage').boundingBox();assert(bounds.width<=440&&stage.width>bounds.width*1.5);
   await page.screenshot({path:path.join(out,'card-front-wide.png'),fullPage:true});
   // Pause each half of the real animation, inspect the midpoint and then finish it.
@@ -66,7 +103,7 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   const progress = page.locator('#review-word-progress');
   assert(await progress.evaluate(bar => bar.max > 0 && bar.value >= 0 && bar.value <= bar.max));
   const mastered=await(await page.request.get(`${base}/api/v1/word-review/words?status=mastered&search=${encodeURIComponent(front.card.prompt)}`)).json();assert(mastered.items.some(x=>x.wordId===front.card.wordId));
-  await page.reload();await idle();await page.locator('#review-resume').click();await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.reload();await idle();await page.locator('#review-resume').click();await idle();await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
   await page.screenshot({path:path.join(out,'card-front-mobile.png'),fullPage:true});
   const unfamiliar=await snapshot();
   await page.locator('#review-reveal').click();await idle();await page.locator('#review-unknown').click();await idle();
@@ -76,6 +113,8 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
    await page.locator('#review-reveal').click();await idle();await page.locator('#review-known').click();await idle();
   }
   const practice=await snapshot();assert.equal(practice.card.wordId,unfamiliar.card.wordId);assert.equal(practice.card.kind,'choice');assert.equal(practice.result,null);assert.equal(practice.errors,0);assert(await page.locator('#review-check-form').isVisible());
+  assert.equal(practice.card.reason,'initial-practice');
+  assert.match(await page.locator('#review-choice-days').innerText(),/после знакомства/);
   const source=vocabulary.find(x=>normalize(x.word)===normalize(practice.card.prompt));assert(source);
   const correct=practice.card.options.find(x=>normalize(x)===normalize(source.russian));assert(correct);
   const wrongIndex=practice.card.options.findIndex(x=>x!==correct);
@@ -92,15 +131,28 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   const choiceTop=await checkTop();
   await page.locator('#review-check').click();await idle();assert.equal((await snapshot()).result?.correct,false);
   assert(Math.abs(await checkTop()-choiceTop)<1);
+  assert(await page.locator('#review-feedback').isVisible());
+  assert.match(await page.locator('#review-feedback').innerText(),/Ошибка.*Повтори перевод на русский.*\d\d:\d\d/);
   assert.equal(await wrongTile.getAttribute('data-outcome'),'incorrect');
   assert.equal(normalize((await page.locator('#review-options [data-outcome=correct] span').first().textContent())),normalize(correct));
-  await page.reload();await idle();await page.locator('#review-resume').click();
+  await page.reload();await idle();await page.locator('#review-resume').click();await idle();
   assert.equal(await wrongTile.getAttribute('data-outcome'),'incorrect');
   await page.screenshot({path:path.join(out,'choice-feedback.png'),fullPage:true});
   await page.locator('#review-settings-open').click();await idle();assert.equal(await page.locator('input[name=format]').count(),0);await page.keyboard.press('Escape');
   const round=await api('/word-review/sessions',{mode:'due'});assert.equal(round.card.kind,'pairs');assert(round.card.pairs.every(x=>x.expected===null));
+  await stale.locator('#review-reveal').click();await idle(stale);
+  assert.match(await stale.locator('#review-status').innerText(),/изменилось/);
+  assert(await stale.locator('#review-resume').isVisible());
+  assert.equal((await snapshot()).id,round.id);
+  await stale.close();await page.bringToFront();
   await page.setViewportSize({width:487,height:674});
-  await page.reload();await idle();await page.locator('#review-resume').click();assert(await page.locator('#review-pairs').isVisible());
+  await page.reload();await idle();await page.locator('#review-resume').click();await idle();assert(await page.locator('#review-pairs').isVisible());
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(()=>scrollTo(0,0));
+  const buttons = await page.locator('#review-pairs-check, #review-skip').evaluateAll(nodes=>nodes.map(x=>x.getBoundingClientRect().bottom));
+  const nav = await page.locator('.mobile-bottom-nav').boundingBox();
+  assert(buttons.every(bottom=>bottom<=nav.y), 'Both matching actions fit a short phone before scrolling');
+  await page.setViewportSize({width:487,height:674});
   await page.evaluate(()=>scrollTo(0,0));
   const skipBox=await page.locator('#review-skip').boundingBox(),navBox=await page.locator('.mobile-bottom-nav').boundingBox();
   assert(skipBox.y+skipBox.height<=navBox.y, 'Pair board and actions fit above mobile navigation');
@@ -118,15 +170,67 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   await page.locator('#review-pairs .review-pair-sweep').first().waitFor({state:'attached'});
   assert((await snapshot()).result?.correct,JSON.stringify({session:await snapshot(),status:await page.locator("#review-status").textContent()}));
   assert(Math.abs(await checkTop()-pairsTop)<1);
+  assert.match(await page.locator('#review-feedback').innerText(),/Ближайший повтор в группе/);
   await page.screenshot({path:path.join(out,'matching-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(out,'matching-wide.png'),fullPage:true});
   await api('/word-review/settings',{directInput:true},'PUT');const typed=await api('/word-review/sessions',{mode:'due'});assert.equal(typed.card.kind,'input');
-  await page.reload();await idle();await page.locator('#review-resume').click();await page.setViewportSize({width:390,height:674});
+  await page.reload();await idle();await page.locator('#review-resume').click();await idle();await page.setViewportSize({width:390,height:674});
   await page.locator('#review-input').fill('неверный ответ');const typedTop=await checkTop();
-  await page.locator('#review-input').press('Enter');await idle();
+  // Lose a request before delivery, then a response after the server committed.
+  // Refresh must only read the session, keeping an unsent draft or restoring the result.
+  const endpoint=base+'/api/v1/word-review/sessions/'+typed.id;
+  let submissions=0;
+  const countPost=req=>{if(req.url()===endpoint && req.method()==='POST') submissions++;};
+  page.on('request',countPost);
+  for (const delivered of [false,true]) {
+   await page.route(endpoint,async route=>{
+    if (delivered) assert((await route.fetch()).ok());
+    await route.abort('failed');
+   },{times:1});
+   await page.locator('#review-input').press('Enter');await idle();
+   assert.match(await page.locator('#review-status').innerText(),/ответ сервера/);
+   assert(await page.locator('#review-retry').isVisible());
+   await Promise.all([
+    page.waitForRequest(req=>req.url()===base+'/api/v1/word-review/session' && req.method()==='GET'),
+    page.locator('#review-retry').press('Enter')
+   ]);
+   await idle();
+   assert.equal(submissions,delivered?2:1);
+   assert.equal(await page.locator('#review-input').inputValue(),'неверный ответ');
+   assert.equal(await page.locator('#review-next').isVisible(),delivered);
+  }
+  page.off('request',countPost);
+  assert.equal((await snapshot()).errors,1);
   assert.match(await page.locator('#review-input-answer').innerText(),/Правильный ответ/);
   assert(Math.abs(await checkTop()-typedTop)<1);
   await page.screenshot({path:path.join(out,'input-error-mobile.png'),fullPage:true});await page.setViewportSize({width:320,height:700});await page.evaluate(()=>document.documentElement.style.fontSize='200%');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.evaluate(()=>document.documentElement.style.fontSize='');
-  await page.locator('#review-exit').click();await idle();assert.equal((await snapshot()).card,null);assert(!/Очки/.test(await page.locator('#review-totals').textContent()));await page.screenshot({path:path.join(out,'finish-mobile.png'),fullPage:true});
+  await page.locator('#review-exit').click();await idle();assert.equal((await snapshot()).card,null);assert.match(await page.locator('#review-finish-plan').innerText(),/Пора повторить/);assert(!/Очки/.test(await page.locator('#review-totals').textContent()));await page.screenshot({path:path.join(out,'finish-mobile.png'),fullPage:true});
+  await page.locator('#review-again').press('Enter');await idle();
+  assert(await page.locator('#review-begin').isEnabled());
+  await page.locator('input[value=mixed]').check();
+  await protectedStart(page);
+  const mixed=await snapshot();assert.equal(mixed.mode,'mixed');assert(mixed.card);
+  await page.reload();await idle();
+  await page.locator('input[value=due]').check();
+  await protectedStart(page);
+  const replacement=await snapshot();assert.equal(replacement.mode,'due');assert.notEqual(replacement.id,mixed.id);
+
+  // Deterministic clock boundary: UTC+3 is almost midnight. Only the counts
+  // are supplied by the test. No new lesson is created on this page.
+  const clockPage = await context.newPage();
+  const clock = { total:0, new:0, due:0, nextDue:null, serverNow:'2026-04-04T20:55:00Z' };
+  await clockPage.route('**/api/v1/word-review/summary', route => route.fulfill({ json:clock }));
+  await clockPage.route('**/api/v1/word-review/session', route => route.fulfill({ status:204 }));
+  await clockPage.goto(base+'/word-practice');await idle(clockPage);
+  assert(!await clockPage.locator('#review-begin').isVisible());
+  assert.equal(await clockPage.locator('#review-add-words').getAttribute('href'),'/vocabulary/available');
+  clock.total=1;clock.nextDue='2026-04-04T21:00:01Z';
+  await clockPage.reload();await idle(clockPage);
+  assert.match(await clockPage.locator('#review-start-note').innerText(),/завтра.+00:01/);
+  clock.due=1;clock.nextDue=null;
+  await clockPage.reload();await idle(clockPage);
+  assert(await clockPage.locator('input[value=due]').isChecked());
+  assert(await clockPage.locator('#review-begin').isEnabled());
+  await clockPage.close();
   const guestPage = await browser.newPage();
   await guestPage.goto(base + '/word-practice');
   assert.equal(new URL(guestPage.url()).pathname, '/account/login');
@@ -173,6 +277,6 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   await page.goto(`${base}/vocabulary`);
   assert.equal(Number(await page.locator('.words-week-total').textContent()),masteredBefore+1);
   await page.locator('.words-home-links a[href="/vocabulary/all"]').click();await wordsIdle();const before=await page.locator('.words-row').first().getAttribute('data-word-id');await page.locator('.words-delete').first().click();await page.locator('#words-remove-confirm').click();await wordsIdle();await page.waitForFunction(()=>document.getElementById('words-status').textContent.includes('\u0443\u0434\u0430\u043b\u0435\u043d\u043e'),null,{polling:100});assert.notEqual(await page.locator('.words-row').first().getAttribute('data-word-id'),before);
-  assert.deepEqual(errors,[]);console.log('Review UX passed: 4 widths, AJAX filters/sort/pages/history, initial diagnosis, smooth flip midpoints, known/unknown branching, integrated pairs with mouse and keyboard, typed checks, no score counters, themes, CSRF and guest route.');
+  assert.deepEqual(errors,[]);console.log('Review UX passed: 4 widths, protected starts across tabs, all three modes, local schedule, empty queue, AJAX filters/sort/pages/history, initial diagnosis, smooth flip midpoints, known/unknown branching, integrated pairs with mouse and keyboard, typed checks, no score counters, themes, CSRF and guest route.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
