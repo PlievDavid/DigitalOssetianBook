@@ -402,6 +402,9 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
 #dialog-play.is-comic .is-right .dialog-bubble { --paper: #e3f4ea; }
 #dialog-play.is-comic .is-wrong .dialog-bubble { --paper: #fbe7e2; }
 #dialog-play.is-comic .dialog-option { max-width: 100%; overflow-wrap: anywhere; }
+#dialog-play.is-comic .dialog-option:focus-visible { outline-offset: -3px; }
+#dialog-play.is-comic #comic-guidance { flex-basis: 100%; margin: 0; line-height: 1.35; }
+#dialog-play.is-comic .dialog-options { max-height: 34dvh; overflow-y: auto; }
 #dialog-play.is-comic :is(#dialog-composer, #dialog-summary) { scroll-margin-bottom: 16px; }
 @media (max-width: 600px) {
   .green-theme #dialog-play.is-comic { padding: 10px; }
@@ -414,6 +417,13 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
   #dialog-play.is-comic .dialog-options { gap: 6px; }
   #dialog-play.is-comic .dialog-option, #dialog-play.is-comic #dialog-send { width: 100%; padding-inline: 8px; }
   #dialog-play.is-comic #dialog-composer > .letter-field { flex-basis: 100%; min-width: 0; }
+}
+/* Four 48px choices and their gaps should fit above the bottom navigation. */
+@media (max-width: 600px) and (orientation: portrait) {
+  #dialog-play.is-comic:has(.dialog-option:nth-child(4)) .dialog-options { max-height: max(210px, 34dvh); }
+  #dialog-play.is-comic:has(#dialog-composer:not([hidden]) :is(.dialog-option:nth-child(4), #comic-guidance:not([hidden]))) .dialog-feed {
+    max-height: clamp(142px, 100dvh - 244px - var(--theme-bottom-height, 68px) - env(safe-area-inset-bottom), 52dvh);
+  }
 }
 @keyframes dialog-message-enter {
     from { opacity: 0; transform: translateY(7px); }
