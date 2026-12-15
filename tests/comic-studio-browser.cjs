@@ -90,8 +90,8 @@ module.exports = async function checkComicStudio({ api, base, page, student, che
   check((await savedLessons())[1].blocks.length === 1, 'Открытие ссылки не должно изменять курс');
   await button('Добавить в урок').click();
   const card = page.locator('.cs-block-edit');
-  await card.getByLabel('Заголовок блока').fill('Приветствие с Зариной');
-  await card.getByLabel('Описание задания (необязательно)').fill('Выберите ответ за Алана.');
+  await card.getByLabel('Заголовок блока', { exact: true }).fill('Приветствие с Зариной');
+  await card.getByLabel('Описание задания (необязательно)', { exact: true }).fill('Выберите ответ за Алана.');
   await shot('comic-linked-390', card);
   await button('Изменить комикс').click();
   await page.locator('.comic-frame-edit').first().waitFor();
@@ -103,7 +103,7 @@ module.exports = async function checkComicStudio({ api, base, page, student, che
   await button('Сохранить черновик').click();
   await page.getByRole('link', { name: 'В конструктор курса' }).click();
   await button('Изменить комикс').waitFor();
-  check(await card.getByLabel('Заголовок блока').inputValue() === block.title, 'Потеряно место в уроке');
+  check(await card.getByLabel('Заголовок блока', { exact: true }).inputValue() === block.title, 'Потеряно место в уроке');
   await button('Изменить комикс').click();
   await editor.locator('.comic-role').first().waitFor();
   check(await page.locator('#DialogueTitle').inputValue() === 'Первая встреча с Зариной' &&

@@ -119,7 +119,7 @@ function helpButton(control, text, id) {
 }
 
 // В обычном поле кнопка должна быть рядом с label, а не интерактивным элементом внутри него.
-export function withHelp(field, key) {
+export function withHelp(field, key, { inputFirst = false } = {}) {
   const control = field.querySelector('input, select, textarea, [role="textbox"]');
   const id = 'cv-help-' + ++sequence;
   const help = helpButton(control, hints[key], id);
@@ -129,6 +129,12 @@ export function withHelp(field, key) {
     field.className = '';
     control.id ||= id;
     field.htmlFor = control.id;
+    if (inputFirst) {
+      // После возврата в урок первый Tab должен вести в название, а не на кнопку подсказки.
+      wrapper.classList.add('cv-help-input-first');
+      wrapper.append(field, control, help);
+      return wrapper;
+    }
     const caption = document.createElement('div');
     caption.className = 'cv-help-caption';
     caption.append(field, help);

@@ -330,6 +330,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
             ? NoContent() : Conflict(new { error = "Повторная попытка недоступна. Обновите занятие." });
     }
     public sealed record AnswerInput(Guid BlockId, int[] TokenIndices, Guid? AttemptId = null);
+    [TrackAchievements(AchievementSource.Courses)]
     [HttpPost("api/v1/course-sessions/{id:guid}/practice")]
     public async Task<IActionResult> Practice(Guid id, [FromBody] CoursePracticeInput input, CancellationToken ct)
     {
@@ -355,6 +356,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Courses | AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("api/v1/course-sessions/{id:guid}/answers")]
     public async Task<IActionResult> Answer(Guid id, [FromBody] AnswerInput input, CancellationToken ct)
     {
@@ -363,6 +365,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         try { return await learning.Answer(id, input.BlockId, input.TokenIndices, User.UserId(), guests.Owner(HttpContext), ct, input.AttemptId) is { } answer ? Json(answer) : NotFound(); }
         catch (ArgumentException e) { return BadRequest(new { error = e.Message }); }
     }
+    [TrackAchievements(AchievementSource.Courses)]
     [HttpPost("api/v1/course-sessions/{id:guid}/next")]
     public async Task<IActionResult> Next(Guid id, [FromBody] StepInput input, CancellationToken ct)
     {

@@ -192,6 +192,6 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         if (!days.Contains(cursor)) cursor = cursor.AddDays(-1);
         var streak = 0;
         while (days.Contains(cursor)) { streak++; cursor = cursor.AddDays(-1); }
-        return new ProgressSummary(activities.Sum(x => x.Points), streak, achievements.Select(x => x.Code).ToArray());
+        return new ProgressSummary(activities.Sum(x => x.Points), streak, achievements.Where(x => x.Code is "first" or "streak-7" or "streak-30").Select(x => x.Code).ToArray());
     }
 }
