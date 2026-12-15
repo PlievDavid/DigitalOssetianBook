@@ -20,6 +20,7 @@ module.exports = async function checkFeedback({ browser, base, check, out }) {
     ]) {
       await page.setViewportSize({ width, height: 844 });
       await page.context().addCookies([
+        { name: 'Adam.UiTooltips', value: 'on', url: base },
         { name: 'Adam.UiLanguage', value: mode === 'ru' ? 'ru' : 'os', url: base },
         { name: 'Adam.UiOsVariant', value: mode === 'ru' ? 'digor' : mode, url: base }
       ]);
@@ -51,6 +52,10 @@ module.exports = async function checkFeedback({ browser, base, check, out }) {
         await page.locator('#listening-explanation').textContent() === 'ПЕРЕВОД' &&
         await page.locator('#listening-transcript[lang], #listening-explanation[lang], #listening-options span[lang]').count() === 0,
         'Текст автора не должен обрабатываться как подпись: ' + mode);
+      check(await page.locator('#listening-transcript[data-ui-key], #listening-explanation[data-ui-key], #listening-options [data-ui-key]').count() === 0,
+        'Подсказки не должны раскрывать ответы или переводить текст автора: ' + mode);
+      check(await result.getAttribute('data-ui-key') === (mode === 'kudar' ? null : 'Верно!'),
+        'Неверный ключ перевода результата: ' + mode);
       if (mode !== 'digor') continue;
       await page.screenshot({ path: out + '/listening-feedback-digor.png', animations: 'disabled' });
       await page.locator('#listening-back').click();

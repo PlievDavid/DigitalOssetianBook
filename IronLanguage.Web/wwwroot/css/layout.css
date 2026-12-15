@@ -83,7 +83,7 @@
     border-radius: 9px; background: transparent; color: var(--theme-ink); cursor: pointer;
     font: 500 15px/1.35 var(--theme-font); text-align: left;
 }
-.green-theme .ui-language .language-options > :is(button, a):hover { background: #f5f6f2; }
+.green-theme .ui-language .language-options > :is(button, a):hover { background: var(--theme-sage); color: var(--theme-on-selected); }
 .green-theme .ui-language .language-options button[aria-pressed=true] { color: var(--theme-green); background: var(--theme-sage); }
 .language-options button[aria-pressed=true]::after { content: "✓"; font-weight: 700; }
 .green-theme .ui-language .language-options > a { color: var(--theme-muted); font-size: 14px; }

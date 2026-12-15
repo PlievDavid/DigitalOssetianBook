@@ -32,7 +32,7 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
         'Описание перекрыто или расположено после обложки: ' + viewport.width);
       await button(phone, 'Добавить модуль').tap();
       const dialog = phone.getByRole('dialog');
-      check(await focused(dialog.getByLabel('Название модуля')), 'Фокус не на названии модуля');
+      check(await focused(dialog.getByLabel('Название модуля', { exact: true })), 'Фокус не на названии модуля');
       await button(dialog, 'Продолжить').tap();
       const add = button(phone, 'Добавить блок');
       await add.waitFor();
@@ -85,6 +85,10 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
   const preview = button(page, 'Предпросмотр');
   await preview.click();
   const next = button(page, 'Сохранить и посмотреть');
+  check(await description.evaluate(el => {
+    const ids = el.getAttribute('aria-describedby')?.split(' ') ?? [];
+    return ids.includes('cs-preview-error') && ids.some(id => document.getElementById(id)?.matches('[role=tooltip]'));
+  }), 'Предпросмотр должен связывать описание и с подсказкой, и с ошибкой');
   await description.fill('   ');
   await next.click();
   const warning = page.getByRole('dialog').getByRole('alert');
@@ -107,6 +111,10 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
     'После завершения предпросмотра потеряно выделение или фокус второго урока');
   await page.keyboard.press('Tab');
   check(await focused(page.locator('.cs-lesson-title')), 'Tab не переводит фокус к названию урока');
+  await page.keyboard.press('Tab');
+  check(await focused(button(heading, 'Подсказка: Название урока')) && await heading.getByRole('tooltip').isVisible(),
+    'Подсказка к названию урока недоступна с клавиатуры');
+  await page.keyboard.press('Escape');
   const saved = (await api(page, course)).data;
   check(!saved.publishedVersionId && JSON.parse(saved.draftJson).description === 'Первые слова при знакомстве',
     'Описание не сохранено в черновике или предпросмотр опубликовал курс');

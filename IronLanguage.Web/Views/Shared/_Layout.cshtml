@@ -1,6 +1,6 @@
 @inject IronLanguage.Web.Services.AvatarService Avatars
 <!DOCTYPE html>
-<html lang="@Ui.ContentLanguage" data-palette="green" data-mode="light" data-format-locale="@Ui.FormatLocale" data-os-variant="@(Ui.IsOssetian ? Ui.Variant : null)">
+<html lang="@Ui.ContentLanguage" data-palette="green" data-mode="light" data-format-locale="@Ui.FormatLocale" data-ui-hints="@Ui.HintLanguage" data-os-variant="@(Ui.IsOssetian ? Ui.Variant : null)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -27,6 +27,10 @@
     }
     <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme-art.css" asp-append-version="true" />
+    @if (Ui.ShowTooltips)
+    {
+        <link rel="stylesheet" href="~/css/ui-hints.css" asp-append-version="true" />
+    }
 </head>
 <body lang="@Ui.ContentLanguage" class="green-theme @ViewData["PageClass"]" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
     <a class="skip-link" href="#main-content" ui-text="Перейти к содержимому"></a>
@@ -102,7 +106,7 @@
         @if (User.Identity?.IsAuthenticated != true && new[] { "/audio-puzzles", "/video-puzzles", "/translate", "/listening", "/choice", "/dialogs", "/matching", "/picture", "/grammar", "/grouping", "/books", "/game", "/games", "/games/crosswords", "/games/wordle" }.Contains(normalizedPath))
         {
             var notice = isGamesSection ? "Без входа результаты не сохраняются." : "Занимайтесь без входа. Прогресс и слова не сохраняются.";
-            <p class="guest-notice container" lang="@Ui.LanguageFor(notice)">@Ui[notice] <a href="/account/login?ReturnUrl=@Uri.EscapeDataString(normalizedPath)" ui-text="Войти, чтобы сохранять"></a></p>
+            <p class="guest-notice container" lang="@Ui.LanguageFor(notice)"><span ui-text="@notice"></span> <a href="/account/login?ReturnUrl=@Uri.EscapeDataString(normalizedPath)" ui-text="Войти, чтобы сохранять"></a></p>
         }
         @RenderBody()
     </main>
@@ -135,13 +139,22 @@
         <partial name="_LanguageSwitch" />
     </nav>
     </div>
-    @if (Ui.IsOssetian) { <script src="~/language/os/@(Ui.Variant).js"></script> }
+    @if (Ui.IsOssetian || Ui.ShowTooltips) { <script src="~/language/os/@(Ui.Variant).js?v=2"></script> }
+    @if (Ui.ShowTooltips)
+    {
+        <div class="ui-hint" id="ui-hint" role="tooltip" lang="@Ui.HintLanguage" hidden></div>
+        <div class="ui-hint-prompt" lang="ru" hidden>
+            <span id="ui-hint-instruction">Коснитесь подписи</span>
+            <button type="button" aria-describedby="ui-hint-instruction">Отмена</button>
+        </div>
+        <script src="~/js/ui-hints.js" asp-append-version="true" defer></script>
+    }
     <script src="~/js/touch-feedback.js" asp-append-version="true" defer></script>
     <script src="~/js/nav.js" asp-append-version="true" defer></script>
     <script src="~/js/api.js" asp-append-version="true"></script>
     <script src="~/js/avatar.js" asp-append-version="true"></script>
     @if (User.Identity?.IsAuthenticated == true) { <script src="~/js/streak.js" asp-append-version="true" defer></script> }
-    <script src="~/js/exercise-ux.js" asp-append-version="true" defer></script>
+    <script src="~/js/exercise-ux.js" data-dialects="@System.Text.Json.JsonSerializer.Serialize(ExerciseDialectLabels.Names)" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

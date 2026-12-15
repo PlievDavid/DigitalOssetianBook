@@ -79,7 +79,6 @@
     }
   }
 
-  const dialectLabel = dialect => dialect === "Dval" ? ui('Дигорский') : ui('Иронский');
   const button = (label, action, className = "button secondary") => {
     const b = document.createElement("button"); b.type = "button"; b.className = className;
     b.textContent = label; b.addEventListener("click", action); return b;
@@ -91,7 +90,7 @@
       const [dialogs, history] = await Promise.all([AdamApi("/dialogs"), (AdamAuthenticated ? AdamApi("/dialogs/sessions/history") : Promise.resolve([]))]);
       list.replaceChildren();
       for (const item of dialogs) {
-        const subtitle = `${ui(item.comic ? 'КОМИКС' : 'ДИАЛОГ')} · ${dialectLabel(item.dialect).toUpperCase()} · ${ui('УРОВЕНЬ')} ${item.level}`;
+        const subtitle = `${ui(item.comic ? "КОМИКС" : "ДИАЛОГ")} · ${ui("УРОВЕНЬ")} ${item.level}`;
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id), subtitle));
       }
       renderHistory(history);
@@ -484,8 +483,8 @@
     hideSyncActions();
     setBusy(false);
     closeWord();
-    play.hidden = true; list.hidden = false; if ($("dialog-history-block")) $("dialog-history-block").hidden = false;
-    session = null; load();
+    play.hidden = true; if ($("dialog-history-block")) $("dialog-history-block").hidden = false;
+    session = null; window.AdamExerciseUx.returnToList(list, load);
   }
 
   sendButton.addEventListener("click", () => send(input.value));

@@ -18,12 +18,15 @@ public sealed class LanguageController : Controller
     public IActionResult Settings(string? returnUrl) => View(model: LocalUrl(returnUrl));
 
     [HttpPost("settings"), ValidateAntiForgeryToken]
-    public IActionResult SaveSettings([FromForm] string language, [FromForm] string variant, [FromForm] string? returnUrl)
+    public IActionResult SaveSettings([FromForm] string language, [FromForm] string variant,
+        [FromForm] string? returnUrl, [FromForm] string? tooltips)
     {
-        if (language is not ("ru" or "os") || variant is null || !UiText.IsSupported(variant))
+        if (language is not ("ru" or "os") || variant is null || !UiText.IsSupported(variant)
+            || tooltips is not (null or "on"))
             return BadRequest();
         Remember(UiText.Cookie, language);
         Remember(UiText.VariantCookie, variant);
+        Remember(UiText.TooltipCookie, tooltips ?? "off");
         return LocalRedirect(LocalUrl(returnUrl));
     }
 

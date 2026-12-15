@@ -1,16 +1,20 @@
 @{
     ViewData["UiTitle"] = "Осетинский становится ближе";
     ViewData["PageClass"] = "home-page";
+    const string artSizes = "(max-width: 599px) 56vw, (max-width: 700px) calc(100vw - 32px), (max-width: 1000px) 42vw, 420px";
 }
 <div class="home-shell">
     <section class="home-hero" aria-labelledby="home-title">
-        <img class="home-hero-art" src="~/images/green/kurt-tag-watercolor-440.webp"
-             srcset="/images/green/kurt-tag-watercolor-440.webp 440w, /images/green/kurt-tag-watercolor-880.webp 880w"
-             sizes="(max-width: 599px) 56vw, (max-width: 700px) calc(100vw - 32px), (max-width: 1000px) 42vw, 420px"
-             width="880" height="1173" fetchpriority="high" loading="eager" decoding="async" alt="" />
+        <adam-home-art data-sizes="@artSizes">
+            <noscript>
+                <img class="home-hero-art" src="~/images/home-hero/green-light-440.webp"
+                     srcset="/images/home-hero/green-light-440.webp 440w, /images/home-hero/green-light-880.webp 880w"
+                     sizes="@artSizes" width="880" height="1173" fetchpriority="high" decoding="async" alt="" />
+            </noscript>
+        </adam-home-art>
         <div class="hero-copy">
             <span class="home-hero-signature"><img src="~/images/adam-mark.svg" alt="" width="24" height="20" /> Адӕм</span>
-            <h1 id="home-title">@Ui["Осетинский"]<br />@Ui["становится ближе"]</h1>
+            <h1 id="home-title"><span ui-text="Осетинский"></span><br /><span ui-text="становится ближе"></span></h1>
             <p ui-text="Читайте, сохраняйте новые слова и проверяйте себя."></p>
             <div class="hero-actions">
                 <a class="theme-button theme-button-primary" href="/exercises" ui-text="Начать заниматься"></a>
@@ -59,14 +63,14 @@
             <h2 id="reading-title" ui-text="От чтения к тренировке"></h2>
             <div class="home-learning-grid">
                 <article class="home-reading-card">
-                    <span class="reading-step"><span class="reading-step-icon">@await Html.PartialAsync("_NavIcon", "books")</span> @Ui["Читайте"]</span>
+                    <span class="reading-step"><span class="reading-step-icon">@await Html.PartialAsync("_NavIcon", "books")</span> <span ui-text="Читайте"></span></span>
                     <h3 ui-text="Нашли новое слово?"></h3>
                     <p ui-text="Нажмите на него в тексте и сохраните перевод в свой словарь после входа."></p>
                     <a class="theme-button theme-button-primary" href="/reading" ui-text="Выбрать произведение"></a>
                 </article>
                 <aside class="home-words-card" aria-labelledby="words-title">
-                    <span class="reading-step"><span class="reading-step-icon">@await Html.PartialAsync("_NavIcon", "words")</span> @Ui["Закрепляйте"]</span><h3 id="words-title" ui-text="Проверьте, что запомнили"></h3>
-                    <p>@(User.Identity?.IsAuthenticated == true ? Ui["Повторяйте сохранённые слова в короткой тренировке: посмотрите слово и вспомните перевод."] : Ui["Войдите, чтобы повторять сохранённые слова."])</p>
+                    <span class="reading-step"><span class="reading-step-icon">@await Html.PartialAsync("_NavIcon", "words")</span> <span ui-text="Закрепляйте"></span></span><h3 id="words-title" ui-text="Проверьте, что запомнили"></h3>
+                    <p ui-text="@(User.Identity?.IsAuthenticated == true ? "Повторяйте сохранённые слова в короткой тренировке: посмотрите слово и вспомните перевод." : "Войдите, чтобы повторять сохранённые слова.")"></p>
                     @if (User.Identity?.IsAuthenticated == true) {
                         <a class="theme-button theme-button-primary" href="/word-practice"><span class="words-action-label" ui-text="Тренировать слова"></span></a>
                     }

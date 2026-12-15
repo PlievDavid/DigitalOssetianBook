@@ -59,7 +59,7 @@
     el('review-add-words').hidden = available;
     primary('review-begin', !active);
     primary('review-add-words', !active);
-    setText('review-begin', ui(active ? 'Начать другое занятие' : 'Начать занятие'));
+    window.AdamExerciseUx.label(active ? 'Начать другое занятие' : 'Начать занятие', el('review-begin'));
 
     const note = !available ? describe(summary)
       : modeCount(mode) > 100 ? 'За одно занятие пройдёшь часть слов. Остальные останутся на потом.'

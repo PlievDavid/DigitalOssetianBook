@@ -13,6 +13,10 @@
                 aria-pressed="@(!Ui.IsOssetian ? "true" : "false")">Русский</button>
         <button type="submit" form="ui-language-form" name="language" value="os"
                 aria-pressed="@(Ui.IsOssetian ? "true" : "false")">Осетинский</button>
+        @if (Ui.ShowTooltips)
+        {
+            <button type="button" data-pick-translation hidden>Перевести подпись</button>
+        }
         @if (!Context.Request.Path.StartsWithSegments("/language/settings"))
         {
             <a asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@returnUrl">Настройки языка</a>

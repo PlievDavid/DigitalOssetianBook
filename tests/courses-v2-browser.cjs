@@ -228,6 +228,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check((await page.locator('#audio-edit svg use').getAttribute('href')).endsWith('#content_cut'),
         'У панели обрезки отсутствует значок ножниц');
       await page.locator('#audio-edit').click();
+      // The panel opens after decodeAudioData, not on the click itself.
+      await page.locator('#audio-trim').waitFor({ state: 'visible' });
       check(await page.locator('#audio-trim .editor-icon-button[aria-label][data-tooltip] svg:visible use').count() === 3,
         'Действия обрезки не показывают иконки с подсказками');
       await page.locator('#audio-trim-start').fill('0,04');
@@ -533,6 +535,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check(await review.isChecked(), 'У новой версии нет подтверждения по умолчанию');
       check(true, 'Предпросмотр черновика и новой версии соотнесения');
     }
+    await require('./course-field-help.cjs')({ api, base, page, browser, author, check, out });
     await page.goto(base + '/author/courses');
     const create = page.getByRole('button', { name: 'Создать курс', exact: true });
     const courseCount = (await api(page, '/author/courses')).data.length;
@@ -555,7 +558,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await createDialog.press('Escape');
     check((await api(page, '/author/courses')).data.length === courseCount, 'Пустая или отменённая форма создала курс');
     await create.click();
-    await createDialog.getByLabel('Название курса').fill('Проверка создания курса');
+    await createDialog.getByLabel('Название курса', { exact: true }).fill('Проверка создания курса');
     const initialOutcomes = createDialog.getByRole('textbox', { name: 'Результаты обучения' });
     await initialOutcomes.fill('Результаты при создании Ӕ ӕ');
     await initialOutcomes.press('ControlOrMeta+a');
@@ -652,7 +655,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.screenshot({ path: path.join(out, 'rich-editor-phone.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByLabel('Текст объяснения', { exact: true }).press('Escape');
-    await page.getByLabel('Выравнивание содержимого блока').selectOption('right');
+    await page.getByLabel('Выравнивание содержимого блока', { exact: true }).selectOption('right');
     await page.getByRole('button', { name: 'Готово', exact: true }).click();
     await page.getByRole('button', { name: 'Добавить блок', exact: true }).click();
     await page.locator('dialog').getByRole('button', { name: /Собери фразу/ }).click();
@@ -660,7 +663,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await materialDialog.getByLabel('Тип упражнения').selectOption('listening');
     await materialDialog.locator('.cs-material-item strong').filter({ hasText: 'Проверка записи' }).waitFor();
     await materialDialog.getByLabel('Тип упражнения').selectOption('translation');
-    await materialDialog.getByPlaceholder('Название или номер задания').fill(fixture.phraseId);
+    await materialDialog.getByPlaceholder('Название, автор или номер').fill(fixture.phraseId);
     await materialDialog.getByText('Найдено по номеру в ваших и доступных материалах.').waitFor();
     const phrase = materialDialog.locator('.cs-material-item').filter({ hasText: fixture.phraseTitle });
     await phrase.getByText('Предпросмотр', { exact: true }).click();
@@ -1306,6 +1309,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await require('./course-publication-issues.cjs')({ api, base, page, check, out, legacySettingsId: fixture.legacySettingsId });
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
     await require('./video-puzzle-browser.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
+    await require('./exercise-dialects-browser.cjs')({ api, base, page, student, check, out });
     const shared = await guest.newPage();
     shared.on('pageerror', error => errors.push(error.message));
     await shared.goto(base + '/courses/' + fixture.practiceCourseId);
@@ -1401,12 +1405,15 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(await shared.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Общий проигрыватель выходит за экран телефона');
     await shared.close();
     await require('./dialogue-comic-browser.cjs')({ api, base, page, student, guestPage, check, out });
+    await require('./exercise-discovery-browser.cjs')({ api, base, page, student, guestPage, check, out });
     await require('./course-preview-finish.cjs')({ api, base, page, student, check });
     check(errors.length === 0, 'Ошибки JavaScript: ' + errors.join('; '));
     console.log(`Course browser checks: ${checks} passed.`);
   } catch (e) {
     console.error('Ошибки страницы:', errors.join('; '));
-    console.error('Состояние занятия:', await student.locator('#courses-workspace').innerText().catch(() => 'Страница недоступна'));
+    if (await student.locator('#courses-workspace').count())
+      console.error('Состояние занятия:', await student.locator('#courses-workspace').innerText());
+    await page.screenshot({ path: path.join(out, 'failure-author.png'), fullPage: true }).catch(() => {});
     await student.screenshot({ path: path.join(out, 'failure-student.png'), fullPage: true }).catch(() => {});
     throw e;
   } finally {

@@ -124,11 +124,11 @@
       if (note) { const text = document.createElement('p'); text.textContent = note; entry.append(text); }
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
       if (AdamAuthenticated) {
-        const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; save.textContent = ui('В мой словарь');
+        const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; window.AdamExerciseUx.label('В мой словарь', save);
         AdamSavedWordButton(save, path);
         save.onclick = async () => {
           save.disabled = true;
-          try { await AdamApi(path, { method: 'POST' }); save.textContent = ui('Сохранено'); }
+          try { await AdamApi(path, { method: 'POST' }); window.AdamExerciseUx.label('Сохранено', save); }
           catch (error) { status.textContent = error.message; save.disabled = false; }
         };
         entry.append(save);

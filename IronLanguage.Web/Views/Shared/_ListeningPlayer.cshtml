@@ -12,7 +12,7 @@
             @if (!choice)
             {
             <audio id="listening-audio" controls preload="metadata" ui-aria-label="Запись для аудирования"></audio>
-            <div id="listening-audio-error" class="form-error" hidden>@Ui["Запись недоступна."] <button id="listening-audio-retry" class="button secondary" type="button" ui-text="Загрузить запись снова"></button></div>
+            <div id="listening-audio-error" class="form-error" hidden><span ui-text="Запись недоступна."></span> <button id="listening-audio-retry" class="button secondary" type="button" ui-text="Загрузить запись снова"></button></div>
             <p class="field-help">Запись можно прослушивать сколько угодно раз. Когда запись загрузится, выберите ответ.</p>
             }
             <div id="listening-options" class="listening-options" role="group" ui-aria-label="Варианты ответа"></div>

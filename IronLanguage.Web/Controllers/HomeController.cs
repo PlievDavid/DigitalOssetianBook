@@ -14,16 +14,21 @@ public class HomeController(ICatalogRepository catalog, ILogger<HomeController> 
     public IActionResult Appearance() => View();
 
     [HttpGet("/exercises")]
-    public async Task<IActionResult> Exercises(CancellationToken ct)
+    public async Task<IActionResult> Exercises(CancellationToken ct, string? q = null, string? dialect = null, int page = 1)
     {
+        q = q?.Trim() ?? "";
+        if (q.Length > 150 || page is < 1 or > 10000 || !ExerciseDialects.Valid(dialect) && dialect != "none")
+            return BadRequest();
+        var model = new ExerciseCatalogModel(q, dialect, page);
         try
         {
-            return View(await catalog.ExerciseCounts(ct));
+            if (model.Searching) return View(model with { Results = await catalog.FindExercises(q, dialect, page, ct) });
+            return View(model with { Counts = await catalog.ExerciseCounts(ct) });
         }
         catch (Exception error) when (!ct.IsCancellationRequested && error is DbException or TimeoutException)
         {
-            logger.LogWarning("Не удалось загрузить количества заданий ({ErrorType}).", error.GetType().Name);
-            return View();
+            logger.LogWarning("Не удалось загрузить каталог заданий ({ErrorType}).", error.GetType().Name);
+            return View(model);
         }
     }
 

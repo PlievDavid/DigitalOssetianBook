@@ -129,9 +129,9 @@
     $('result').hidden = !state?.finished;
     $('save').hidden = !state?.finished || !window.AdamAuthenticated;
     $('save').disabled = saving || savedDay === state?.day;
-    $('save').textContent = savedDay === state?.day ? ui('В словаре') : ui('В мой словарь');
+    window.AdamExerciseUx.label(savedDay === state?.day ? 'В словаре' : 'В мой словарь', $('save'));
     if (state?.finished) {
-      $('result-title').textContent = state.won ? ui('Слово угадано!') : ui('Сегодня не получилось');
+      window.AdamExerciseUx.label(state.won ? 'Слово угадано!' : 'Сегодня не получилось', $('result-title'));
       $('result-summary').textContent = `${ui('Попытки:')} ${state.revision}${ui(' из ')}6`;
       $('result-symbol').classList.toggle('is-complete', !state.won);
       $('result-symbol').querySelector('path').setAttribute('d', state.won ? 'm5 12 4 4L19 6' : 'M12 6v6l4 2');
@@ -199,8 +199,8 @@
   }
   keyboard.forEach((row, i) => {
     const container = document.createElement('div'); container.className = 'wl-key-row';
-    const addAction = (label, action) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key is-wide'; button.textContent = label; button.addEventListener('click', action); container.append(button); };
-    if (i === 2) addAction(ui('Ввод'), submit);
+    const addAction = (label, action) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key is-wide'; window.AdamExerciseUx.label(label, button); button.addEventListener('click', action); container.append(button); };
+    if (i === 2) addAction('Ввод', submit);
     for (const letter of row) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key'; button.textContent = letter.toUpperCase(); button.dataset.letter = letter;
       button.addEventListener('click', () => type(letter)); container.append(button);
@@ -279,10 +279,10 @@
     const text = `Адӕм · ${ui('Пять букв')} ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
     try {
       await navigator.clipboard.writeText(text);
-      $('share').textContent = ui('Скопировано');
-      shareTimer = setTimeout(() => { $('share').textContent = ui('Поделиться'); }, 3000);
+      window.AdamExerciseUx.label('Скопировано', $('share'));
+      shareTimer = setTimeout(() => { window.AdamExerciseUx.label('Поделиться', $('share')); }, 3000);
     } catch {
-      $('share').textContent = ui('Поделиться');
+      window.AdamExerciseUx.label('Поделиться', $('share'));
       $('share-status').textContent = 'Не удалось скопировать. Разрешите доступ к буферу обмена.';
     }
   });

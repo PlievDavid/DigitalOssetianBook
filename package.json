@@ -4,6 +4,7 @@
   "scripts": {
     "test:dialogue-builder": "node tests/dialogue-builder-browser.cjs",
     "test:interface-language": "node tests/interface-language-browser.cjs",
+    "test:interface-hints": "node tests/interface-hints-browser.cjs",
     "test:navigation": "node tests/navigation-browser.cjs",
     "test:games-navigation": "node tests/games-navigation-browser.cjs",
     "test:crossword-cards": "node tests/crossword-cards-browser.cjs",

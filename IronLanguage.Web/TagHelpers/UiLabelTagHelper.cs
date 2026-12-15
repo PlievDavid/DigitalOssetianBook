@@ -14,7 +14,11 @@ public sealed class UiLabelTagHelper(UiText ui) : TagHelper
 
     public override void Process(TagHelperContext context, TagHelperOutput output)
     {
-        if (UiText is not null) output.Content.SetContent(ui[UiText]);
+        if (UiText is not null)
+        {
+            output.Content.SetContent(ui[UiText]);
+            if (ui.HasHint(UiText)) output.Attributes.SetAttribute("data-ui-key", UiText);
+        }
         if (UiAriaLabel is not null) output.Attributes.SetAttribute("aria-label", ui[UiAriaLabel]);
         if ((UiAriaLabel ?? UiText) is { } key) output.Attributes.SetAttribute("lang", ui.LanguageFor(key));
     }

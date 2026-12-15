@@ -38,7 +38,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         ] } });
       }
       if (path === '/api/v1/exercises/audio-7/attempts') {
-        return route.fulfill({ json: { attemptId: 'audio-7', card: { russianPrompt: 'Аудиопазл 7', tokens: ['ӕз'], steps: [['ӕз']], words: [] } } });
+        return route.fulfill({ json: { attemptId: 'audio-7', card: { russianPrompt: 'Аудиопазл 7', tokens: ['ӕз'], steps: [['ӕз', 'ды', 'уыд']], words: [] } } });
       }
       if (path === '/api/v1/exercises/fixture/attempts') {
         return route.fulfill({ json: { attemptId: 'fixture', card: { russianPrompt: 'Я говорю', tokens: ['ӕз', 'дзурын'], words: [] } } });
@@ -162,7 +162,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
     assert.equal(await page.locator('#exercise-prompt').textContent(), 'Аудиопазл 7');
     assert.equal(await page.locator('#exercise-options-label').textContent(), 'Дзырд равзар');
     assert.equal(await page.locator('#exercise-progress').textContent(), 'Дзырд 1 / 1');
-    assert.equal(await page.locator('#exercise-options .word-tile').textContent(), 'ӕз');
+    assert.deepEqual(await page.locator('#exercise-options .word-tile').allTextContents(), ['ӕз', 'ды', 'уыд']);
     assert.deepEqual(errors, []);
     console.log('Exercise UX passed: catalog retry, keyboard focus, answer retry, inline result, grouping, reduced motion and 320 px.');
   } finally {

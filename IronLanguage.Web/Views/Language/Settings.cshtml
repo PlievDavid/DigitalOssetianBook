@@ -1,7 +1,7 @@
 @model string
 @{ ViewData["Title"] = "Настройки языка"; }
 <section class="feature-shell language-settings" lang="ru" aria-labelledby="language-title">
-    <a class="back-link" href="@Model" lang="@Ui.LanguageFor("Назад")">← @Ui["Назад"]</a>
+    <a class="back-link" href="@Model" lang="@Ui.LanguageFor("Назад")">← <span ui-text="Назад"></span></a>
     <h1 id="language-title">Настройки языка</h1>
     <form method="post" asp-action="SaveSettings">
         <input type="hidden" name="returnUrl" value="@Model" />
@@ -21,6 +21,14 @@
             </div>
             <p id="variant-note">Для дигорского и кударского пока переведены отдельные слова. Остальные подписи останутся на русском.</p>
         </fieldset>
+        <div>
+            <label class="language-hints">
+                Перевод в подсказках
+                <input type="checkbox" role="switch" name="tooltips" value="on"
+                       checked="@Ui.ShowTooltips" aria-describedby="hint-note" />
+            </label>
+            <p id="hint-note">На компьютере наведите курсор или нажмите Tab. На телефоне: «Язык» → «Перевести подпись», затем коснитесь текста.</p>
+        </div>
         <p>Выбор сохранится в этом браузере. Язык заданий и книг не изменится.</p>
         <button type="submit" class="theme-button theme-button-primary" ui-text="Сохранить"></button>
     </form>

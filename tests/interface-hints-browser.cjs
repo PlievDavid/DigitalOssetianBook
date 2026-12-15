@@ -1,0 +1,176 @@
+// Run against a local build. Change only language preferences in isolated browser contexts.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const base = process.env.ADAM_TEST_URL;
+assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
+const primary = '.hero-actions a[href="/exercises"]';
+const menu = '.ui-language summary:visible';
+const picker = '.ui-language [data-pick-translation]:visible';
+const tip = '#ui-hint';
+const prompt = '.ui-hint-prompt';
+const shown = page => page.locator(tip).waitFor({ state: 'visible', timeout: 3000 });
+const hidden = page => page.locator(tip).waitFor({ state: 'hidden', timeout: 1500 });
+const checkContrast = async (page, selector) => {
+  const ratio = await page.locator(selector).evaluate(el => {
+    const luminosity = colour => colour.match(/[\d.]+/g).slice(0, 3).map(n => n / 255)
+      .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const css = getComputedStyle(el);
+    const a = luminosity(css.color), b = luminosity(css.backgroundColor);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  assert(ratio >= 4.5, 'Insufficient contrast: ' + selector + ' ' + ratio);
+};
+
+async function configure(page, { language = 'ru', variant = 'iron', on = true } = {}) {
+  const url = page.url();
+  await page.locator(menu).click();
+  await page.locator('.ui-language a:visible').click();
+  const form = page.locator('.language-settings form');
+  await form.locator('[name=language][value=' + language + ']').check();
+  await form.locator('[name=variant][value=' + variant + ']').check();
+  const toggle = form.getByRole('switch', { name: 'Перевод в подсказках' });
+  assert.equal(await toggle.isChecked(), !!(await page.context().cookies())
+    .find(c => c.name === 'Adam.UiTooltips' && c.value === 'on'));
+  await toggle.setChecked(on);
+  await checkContrast(page, '.language-pair label:first-child');
+  await checkContrast(page, '.language-pair label:last-child');
+  await form.locator('[type=submit]').click();
+  await page.waitForURL(url);
+  const preference = (await page.context().cookies()).find(c => c.name === 'Adam.UiTooltips');
+  assert.equal(preference.value, on ? 'on' : 'off');
+  assert(preference.httpOnly && preference.sameSite === 'Lax' && preference.expires > Date.now() / 1000);
+  assert.equal(await page.locator('html').getAttribute('data-ui-hints') || null, on ? language === 'os' ? 'ru' : 'os' : null);
+}
+
+async function desktop(browser, errors) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(base + '/?from=a%26b');
+  assert.equal(await page.locator('[data-ui-key], [data-pick-translation], #ui-hint, script[src*="language/os/"]').count(), 0);
+  await configure(page);
+  await page.reload();
+  const button = page.locator(primary);
+  assert.equal(await button.innerText(), 'Начать заниматься');
+  const bounds = await button.boundingBox();
+  await button.hover();
+  await shown(page);
+  assert.equal(await page.getByRole('tooltip').innerText(), 'Ахуыр райдайын');
+  assert.equal(await page.locator(tip).getAttribute('lang'), 'os');
+  assert.deepEqual(await button.boundingBox(), bounds);
+  await page.locator(tip).hover();
+  await page.waitForTimeout(260);
+  assert(await page.locator(tip).isVisible(), 'Can move onto tooltip');
+  await page.keyboard.press('Escape');
+  await hidden(page);
+  await page.mouse.move(2, 2);
+  await page.locator('.hero-copy > p').focus();
+  await page.keyboard.press('Tab');
+  assert(await button.evaluate(el => el === document.activeElement));
+  await shown(page);
+  assert.equal(await button.getAttribute('aria-describedby'), 'ui-hint');
+  await page.keyboard.press('Escape');
+  assert.equal(await button.getAttribute('aria-describedby'), null);
+  assert(await button.evaluate(el => el === document.activeElement));
+  await page.locator('.nav-inner [href="/courses"].nav-menu-trigger').hover();
+  await shown(page);
+  const dropdown = page.locator('#courses-menu a').first();
+  await dropdown.waitFor();
+  assert((await page.locator(tip).boundingBox()).y < (await dropdown.boundingBox()).y);
+  await page.locator(menu).click();
+  await page.locator('.ui-language button[value=os]:visible').click();
+  await button.hover();
+  await shown(page);
+  assert.equal(await page.locator(tip).innerText(), 'Начать заниматься');
+  assert.equal(await page.locator(tip).getAttribute('lang'), 'ru');
+  await button.click();
+  const card = page.locator('.exercise-catalog-link[href="/choice"]');
+  const original = await card.getAttribute('aria-describedby');
+  await card.locator('.exercise-catalog-title').hover();
+  await shown(page);
+  assert.equal(await page.locator(tip).innerText(), 'Прочитай и выбери ответ');
+  assert.equal(await card.getAttribute('aria-describedby'), original + ' ui-hint');
+  await page.keyboard.press('Escape');
+  assert.equal(await card.getAttribute('aria-describedby'), original);
+
+  await page.route('**/api/v1/courses', route => route.fulfill({ json: [
+    { id: 'sample', title: 'Курсы', description: 'Слова', author: 'Игры', level: 'Начальный', lessons: 1 }
+  ] }));
+  await page.goto(base + '/courses');
+  await page.locator('.cm-catalog-level').hover();
+  await shown(page);
+  assert.equal(await page.locator(tip).innerText(), 'Начальный');
+  for (const selector of ['.cm-catalog-card h3', '.cm-catalog-description', '.cm-catalog-author']) {
+    await page.locator(selector).hover();
+    await hidden(page);
+  }
+  await page.goto(base + '/exercises');
+  await configure(page, { language: 'os', variant: 'kudar' });
+  assert.equal(await page.locator('.exercise-find button').innerText(), 'Уарын');
+  await page.locator('.exercise-find button').hover();
+  await shown(page);
+  assert.equal(await page.locator(tip).innerText(), 'Найти');
+  await page.locator('.exercise-catalog-title').first().hover();
+  await hidden(page);
+  assert.equal(await page.locator('.exercise-catalog-title[data-ui-key]').count(), 0, 'No invented fallback hints');
+  const token = await page.locator('#ui-language-form input[name=__RequestVerificationToken]').inputValue();
+  const invalid = await page.request.post(base + '/language/settings', { form: {
+    language: 'os', variant: 'iron', tooltips: 'invalid', __RequestVerificationToken: token
+  }, maxRedirects: 0 });
+  assert.equal(invalid.status(), 400);
+  assert(!invalid.headers()['set-cookie']?.includes('Adam.Ui'));
+  await configure(page, { on: false });
+  assert.equal(await page.locator('[data-ui-key], [data-pick-translation], #ui-hint, script[src*="language/os/"]').count(), 0);
+  await page.close();
+}
+
+async function touch(browser, errors, width, palette, mode) {
+  const page = await browser.newPage({ viewport: { width, height: width === 320 ? 568 : 844 },
+    isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(settings => localStorage.setItem('adam.appearance', JSON.stringify(settings)), { palette, mode });
+  await page.goto(base + '/');
+  await configure(page, { language: mode === 'dark' ? 'os' : 'ru' });
+  const choose = async () => {
+    await page.locator(menu).tap();
+    await page.locator(picker).tap();
+    assert(await page.locator(prompt).isVisible());
+    await checkContrast(page, prompt);
+  };
+  await choose();
+  await page.locator(prompt + ' button').tap();
+  assert(await page.locator(prompt).isHidden());
+  await choose();
+  await page.locator(primary).tap();
+  await shown(page);
+  assert.equal(new URL(page.url()).pathname, '/');
+  assert.equal(await page.locator(tip).innerText(), mode === 'dark' ? 'Начать заниматься' : 'Ахуыр райдайын');
+  await checkContrast(page, tip);
+  assert(await page.locator(tip).evaluate(el => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
+  }));
+  await page.touchscreen.tap(4, 4);
+  await hidden(page);
+  await choose();
+  await page.locator('.mobile-bottom-nav [href="/courses"]').tap();
+  await shown(page);
+  assert.equal(await page.locator(tip).innerText(), mode === 'dark' ? 'Курсы' : 'Курстӕ');
+  await page.locator(primary).tap();
+  await page.waitForURL(base + '/exercises');
+  assert(await page.locator(tip).isHidden());
+  await page.close();
+}
+
+(async () => {
+  const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
+  const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'msedge' });
+  const errors = [];
+  try {
+    await desktop(browser, errors);
+    for (const palette of ['green', 'blue', 'terracotta'])
+      for (const mode of ['light', 'dark']) await touch(browser, errors, mode === 'dark' ? 390 : 320, palette, mode);
+    assert.deepEqual(errors, []);
+    console.log('Translation hints: opt-in, both languages, keyboard, mouse, one-tap mode, 6 themes, dynamic labels, content boundaries, fallback, POST guards and disabling passed.');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -30,7 +30,9 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       for (const route of routes) {
         const card = page.locator(`#games-catalog a[href="${route}"]`);
         await card.focus(); await page.keyboard.press('Enter'); await page.waitForURL(base + route);
-        const back = page.locator('#main-content > .feature-shell > a.back-link');
+        const back = page.locator(route === '/games/word-connect'
+          ? '#main-content > .feature-shell > .wc-top > a.back-link'
+          : '#main-content > .feature-shell > a.back-link');
         assert.equal(await back.innerText(), '← К играм');
         assert.equal(await back.getAttribute('href'), '/games');
         assert.deepEqual(await backStyle(back), expectedBack, `Shared return link at ${width}/${route}`);

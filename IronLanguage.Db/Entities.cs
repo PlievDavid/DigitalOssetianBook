@@ -138,6 +138,7 @@ public sealed class ContentRevision
     public Guid ContentId { get; set; }
     public int Version { get; set; }
     public int BaseVersion { get; set; }
+    public string? Dialect { get; set; }
     public string PayloadJson { get; set; } = "{}";
     public bool Published { get; set; }
     public Guid EditorId { get; set; }

@@ -38,8 +38,8 @@
         </div>
         <div class="tablet-account-actions">
             @if (signedIn) {
-                <a href="/profile" aria-current="@(path.StartsWith("/profile") ? "page" : null)">@await Html.PartialAsync("_MaterialNavigationIcon", "account_circle")@Ui["Профиль"]</a>
-                <a href="/progress" aria-current="@(path == "/progress" ? "page" : null)">@await Html.PartialAsync("_NavIcon", "progress")@Ui["Мои результаты"]</a>
+                <a href="/profile" aria-current="@(path.StartsWith("/profile") ? "page" : null)">@await Html.PartialAsync("_MaterialNavigationIcon", "account_circle")<span ui-text="Профиль"></span></a>
+                <a href="/progress" aria-current="@(path == "/progress" ? "page" : null)">@await Html.PartialAsync("_NavIcon", "progress")<span ui-text="Мои результаты"></span></a>
                 <form action="/account/logout" method="post">@Html.AntiForgeryToken()<button type="submit" ui-text="Выйти"></button></form>
             } else {
                 <a class="button primary" href="/account/login" ui-text="Войти"></a>
