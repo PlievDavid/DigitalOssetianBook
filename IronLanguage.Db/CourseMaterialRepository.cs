@@ -45,7 +45,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
     internal static Task LockAccess(AdamDbContext db, string kind, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"course-material:{kind}:{id}"}, 0))", ct);
 
-    public static bool Supports(string kind) => kind is "word" or "audio" or "translation" or "listening" or "choice" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
+    public static bool Supports(string kind) => kind is "word" or "audio" or "video" or "translation" or "listening" or "choice" or "matching" or "picture" or "grammar" or "dialogue" or "grouping";
 
     public Task<CourseMaterialAccess?> Access(string kind, Guid id, CancellationToken ct) =>
         db.CourseMaterialAccesses.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id, ct);
@@ -139,7 +139,7 @@ public sealed class EfCourseMaterialRepository(AdamDbContext db) : ICourseMateri
                     return (null, null, grouping.Words.Select(word => $"{word.Text} — {grouping.Groups[word.Group]}").ToArray());
                 case "grammar" when JsonSerializer.Deserialize<GrammarMaterial>(payload, Json) is { Correct.Length: > 0, Prompt.Length: > 0 } grammar:
                     return (grammar.Prompt, null, [grammar.Correct]);
-                case "audio" or "translation" or "listening" or "choice":
+                case "audio" or "video" or "translation" or "listening" or "choice":
                     if (JsonSerializer.Deserialize<ExercisePreview>(payload, Json) is not { Values: { } values } exercise ||
                         JsonSerializer.Deserialize<string[]>(values) is not { } options) return null;
                     if (kind == "choice" && exercise.CorrectChoices is { } stored &&
