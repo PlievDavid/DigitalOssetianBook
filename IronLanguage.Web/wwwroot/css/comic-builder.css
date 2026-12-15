@@ -1,0 +1,73 @@
+.dialogue-meta { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); gap:12px; }
+.dialogue-meta label, #dialogue-builder > label { display:grid; min-width:0; gap:8px; font-size:15px; font-weight:600; }
+#dialogue-builder { grid-template-columns:minmax(0, 1fr); }
+#dialogue-builder[data-format="comic"] { gap:20px; }
+#dialogue-builder[data-format="comic"] .builder-list { gap:10px; margin:12px 0; grid-template-columns:minmax(0, 1fr); }
+#dialogue-builder[data-format="comic"] #builder-characters { grid-template-columns:repeat(auto-fit,minmax(min(112px, 45%),1fr)); }
+#dialogue-builder[data-format="comic"] #characters-help { margin:6px 0 0; }
+#dialogue-builder[data-format="comic"] #add-character { min-height:40px; padding:7px 13px; font-size:14px; width:auto; }
+#dialogue-builder[data-format="comic"] #builder-add { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap:8px; }
+#dialogue-builder[data-format="comic"] #builder-add button { padding-inline:6px; min-height:44px; white-space:normal; }
+.comic-role, .comic-frame-edit { box-sizing:border-box; width:100%; font:inherit; color:inherit; overflow-wrap:anywhere; text-align:left; cursor:pointer; }
+.comic-role, .comic-frame { border:1px solid var(--theme-border,#d7e1d5); border-radius:16px; background:white; }
+.comic-role { display:grid; justify-items:center; align-content:start; gap:2px; padding:10px 4px; text-align:center; }
+.comic-role .builder-portrait { margin-bottom:4px; }
+.comic-role span { color:var(--theme-muted,#526273); font-size:13px; }
+.comic-role:first-child, .comic-frame.is-student { background:var(--theme-sage,#eff2e8); }
+.comic-role:hover, .comic-frame:hover { border-color:var(--theme-green,#173f31); }
+.comic-role:focus-visible, .comic-frame-edit:focus-visible, .comic-more summary:focus-visible { outline:3px solid var(--theme-green,#173f31); outline-offset:2px; }
+.comic-frame { position:relative; min-width:0; }
+.comic-frame-edit { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:8px; border:0; border-radius:inherit; background:transparent; padding:10px 14px 14px; }
+.comic-frame-name { display:flex; align-items:center; gap:8px; font-weight:650; font-size:14px; }
+.comic-frame-name img { width:36px; height:36px; flex:none; }
+.comic-edit-label { padding-right:40px; color:var(--theme-green,#173f31); font-size:13px; font-weight:600; }
+.comic-bubble, .comic-option, .comic-upgrade-label { grid-column:1 / -1; line-height:1.4; }
+.comic-option { display:flex; align-items:baseline; gap:8px; background:white; padding:8px 12px; border-radius:10px; border:1px solid transparent; }
+.comic-option.is-correct { color:var(--theme-green,#173f31); font-weight:600; border-color:#749078; }
+.comic-badge { white-space:nowrap; font-size:12px; }
+.comic-more summary { list-style:none; position:absolute; top:6px; right:4px; display:grid; place-items:center; width:42px; height:42px; border-radius:50%; cursor:pointer; color:var(--theme-green,#173f31); }
+.comic-more summary::-webkit-details-marker { display:none; }
+.comic-more[open] summary, .comic-more summary:hover { background:#173f3114; }
+.comic-more .builder-actions { padding:0 12px 12px; flex-wrap:wrap; gap:6px; }
+.comic-more button { min-height:40px; }
+.comic-more button:last-child, #remove-actor { color:#853f38; }
+#comic-upgrade, #previous-answers { padding:12px; margin:10px 0; border-radius:12px; background:#fff5dc; color:#664719; font-size:14px; line-height:1.4; }
+:is(#comic-upgrade, #previous-answers) p { margin:0 0 8px; }
+#previous-answers button { max-width:100%; overflow-wrap:anywhere; margin:0 4px 5px 0; text-align:left; }
+.comic-upgrade-label { color:#714519; font-size:14px; font-weight:600; }
+#dialogue-builder [hidden], .builder-dialog [hidden] { display:none !important; }
+.builder-dialog.is-comic { color:var(--theme-text, #101b34); padding:16px 18px; }
+.builder-dialog.is-comic > label { margin-block:10px; }
+.builder-dialog.is-comic .builder-actions { margin-top:12px; gap:8px; }
+.builder-dialog.is-comic .builder-list { margin:10px 0; gap:12px; }
+.builder-dialog.is-comic .builder-answer-row label { display:block; }
+.builder-dialog.is-comic .builder-answer-row .letter-field { margin-top:5px; }
+.builder-dialog.is-comic .builder-answer-row:has(> button:disabled) { grid-template-columns:24px minmax(0,1fr); }
+.builder-dialog.is-comic .builder-answer-row > button:disabled { display:none; }
+.builder-dialog.is-comic #answer-help { margin:10px 0; line-height:1.35; }
+.builder-dialog.is-comic #add-answer { min-height:40px; }
+.builder-dialog.is-comic #add-answer:disabled { display:none; }
+.comic-correct { color:#285533; font-weight:600; }
+.builder-answer-row:not(:has(input:checked)) .comic-correct { display:none; }
+#student-settings #line-options { margin-top:10px; }
+#line-options summary { cursor:pointer; font-size:14px; font-weight:600; padding:9px 0; }
+.builder-dialog:not(.is-comic) #line-options summary { display:none; }
+#line-options label { display:grid; font-size:14px; gap:6px; margin:10px 0; }
+@media (max-width: 480px) {
+  .builder-dialog.is-comic { padding:12px; width:calc(100% - 16px); max-height:calc(100dvh - 16px); }
+  .builder-dialog.is-comic .builder-heading h2 { font-size:19px; }
+  .builder-dialog.is-comic .builder-actions button { flex:1 1 auto; min-width:0; padding:9px 8px; white-space:normal; }
+  .builder-dialog.is-comic .builder-portraits { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+  .builder-dialog.is-comic .builder-portraits img { max-width:58px; }
+  .builder-dialog.is-comic .letter-field { gap:4px; }
+  .builder-dialog.is-comic .letter-keys { gap:2px; }
+  .builder-dialog.is-comic .letter-key { padding:0; min-width:30px; width:30px; }
+  .builder-dialog.is-comic .builder-answer-row { gap:6px; }
+  .comic-frame-edit { padding:10px; }
+  .comic-frame-name { gap:5px; font-size:13px; }
+  .comic-edit-label { font-size:12px; padding-right:34px; }
+  .comic-option { padding:8px; }
+  .comic-more summary { width:40px; right:0; }
+  .comic-role { font-size:14px; }
+  #dialogue-builder[data-format="comic"] #builder-add button { font-size:14px; }
+}

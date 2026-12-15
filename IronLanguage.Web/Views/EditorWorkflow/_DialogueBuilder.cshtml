@@ -1,5 +1,5 @@
 @model IronLanguage.Web.Models.EditorFormModel
-<div id="dialogue-builder">
+<div id="dialogue-builder" data-format="@Model.DialogueFormat">
     <label>Формат диалога
         <select asp-for="DialogueFormat" required>
             <option value="chat">Чат</option>
@@ -12,9 +12,14 @@
         <div id="builder-characters" class="builder-list"></div>
     </section>
     <section aria-labelledby="lines-heading">
-        <div class="builder-heading"><h2 id="lines-heading">Диалог <span class="editor-required" aria-label="Обязательно">*</span></h2><button type="button" class="button secondary" id="add-line">Добавить реплику</button></div>
-        <p class="field-help">Соберите разговор по порядку. Для ученика настройте ответ прямо в реплике.</p>
+        <div class="builder-heading"><h2 id="lines-heading">Диалог <span class="editor-required" aria-label="Обязательно">*</span></h2></div>
+        <p id="builder-lines-help" class="field-help">Соберите разговор по порядку. Для ученика настройте ответ прямо в реплике.</p>
+        <div id="comic-upgrade" hidden></div>
         <div id="builder-lines" class="builder-list"></div>
+        <div class="builder-actions" id="builder-add">
+            <button type="button" class="button secondary" id="add-line">Добавить реплику</button>
+            <button type="button" class="button primary" id="add-turn" hidden>Ответ ученика</button>
+        </div>
     </section>
     <input asp-for="ComicPlayerText" type="hidden" />
     <input asp-for="CharactersText" type="hidden" />
@@ -48,6 +53,7 @@
             <option value="#43515e">Графитовый</option>
         </select>
     </label>
+    <button type="button" id="remove-actor" class="builder-small-button" hidden>Удалить персонажа</button>
     <p class="form-error" id="character-error" role="alert"></p>
     <div class="builder-actions"><button type="button" class="button primary" id="save-character">Добавить персонажа</button><button type="button" class="button secondary" data-close>Отмена</button></div>
 </dialog>
@@ -56,12 +62,16 @@
     <label>Кто говорит<select id="line-speaker"></select></label>
     <label id="line-text-label">Текст реплики<textarea id="line-text" data-ossetian rows="3" maxlength="500"></textarea></label>
     <div id="student-settings">
-        <label>Как отвечает ученик<select id="line-kind"><option value="choice">Выбирает из вариантов</option><option value="free">Вводит текст</option></select></label>
+        <label id="line-kind-label">Как отвечает ученик<select id="line-kind"><option value="choice">Выбирает из вариантов</option><option value="free">Вводит текст</option></select></label>
+        <div id="previous-answers" hidden></div>
         <p class="field-help" id="answer-help"></p>
         <div id="line-answers" class="builder-list"></div>
         <button type="button" class="button secondary" id="add-answer">Добавить вариант</button>
-        <label>Показать подсказку после попытки<input id="line-threshold" type="number" min="1" max="2147483647" value="2" /></label>
-        <label class="builder-checkbox"><input id="line-skippable" type="checkbox" /> Разрешить пропустить ответ</label>
+        <details id="line-options">
+            <summary>Подсказка и пропуск</summary>
+            <label>Показать подсказку после попытки<input id="line-threshold" type="number" min="1" max="2147483647" value="2" /></label>
+            <label class="builder-checkbox"><input id="line-skippable" type="checkbox" /> Разрешить пропустить ответ</label>
+        </details>
     </div>
     <p class="form-error" id="line-error" role="alert"></p>
     <div class="builder-actions"><button type="button" class="button primary" id="save-line">Добавить реплику</button><button type="button" class="button secondary" data-close>Отмена</button></div>

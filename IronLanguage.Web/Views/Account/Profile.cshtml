@@ -43,6 +43,12 @@
                     @await Html.PartialAsync("_NavIcon", "edit")
                     <span><strong>Публичное имя</strong><small>Имя, которое увидят другие</small></span>
                 </button>
+                <a class="profile-row" href="/settings/appearance">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" /><path fill="currentColor" stroke="none" d="M12 3v18a9 9 0 0 1 0-18" />
+                    </svg>
+                    <span><strong>Оформление</strong><small>Палитра и светлый или тёмный режим</small></span>
+                </a>
                 <a class="profile-row" href="/profile/avatar">
                     @await Html.PartialAsync("_NavIcon", "profile")
                     <span><strong>Мой аватар</strong><small>Внешность персонажа</small></span>

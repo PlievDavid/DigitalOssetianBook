@@ -40,45 +40,55 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     [HttpPost("published/{kind}/{id:guid}/access"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfigureAccess(string kind, Guid id, bool inCatalog, bool shared, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> ConfigureAccess(string kind, Guid id, bool inCatalog, bool shared, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (await editor.Material(kind, id, ct) is not { Published: true } ||
             !await materials.Configure(User.UserId()!.Value, kind, id, inCatalog, shared, ct)) return NotFound();
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpGet("new/{kind}")]
-    public IActionResult New(string kind, Guid? courseId, Guid? lessonId)
+    public IActionResult New(string kind, Guid? courseId, Guid? lessonId, Guid? blockId = null, string? format = null)
     {
         if (!Kinds.Contains(kind)) return NotFound();
-        SetReturn(courseId, lessonId);
-        return View("Form", new EditorFormModel { Kind = kind });
+        SetReturn(courseId, lessonId, blockId);
+        var model = new EditorFormModel { Kind = kind };
+        if (kind == "dialogue" && format == "comic")
+        {
+            // Offer two editable roles, never generated teaching content.
+            var player = DialoguePortrait.Templates[0];
+            var speaker = DialoguePortrait.Templates[1];
+            model.DialogueFormat = "comic";
+            model.ComicPlayerText = $"{player.Name} | #203f34 | {player.Id}";
+            model.CharactersText = $"{speaker.Name} | #853f38 | {speaker.Id}";
+        }
+        return View("Form", model);
     }
 
     [HttpPost("new/{kind}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
-    public async Task<IActionResult> New(string kind, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> New(string kind, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (!Kinds.Contains(kind)) return NotFound();
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         model.Kind = kind;
         var payload = await BuildPayload(model, null, null, ct);
         if (payload is null) return View("Form", model);
         var id = await editor.Create(kind, payload, ct, User.UserId());
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpGet("draft/{kind}/{id:guid}")]
-    public async Task<IActionResult> EditDraft(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> EditDraft(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var material = await editor.Material(kind, id, ct);
         return material is null || material.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(kind, material.PayloadJson, id));
     }
 
     [HttpPost("draft/{kind}/{id:guid}"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
-    public async Task<IActionResult> EditDraft(string kind, Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> EditDraft(string kind, Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var material = await editor.Material(kind, id, ct);
         if (material is null || material.Published) return NotFound();
         model.Kind = kind; model.ContentId = id;
@@ -89,15 +99,15 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         var payload = await BuildPayload(model, audio, cover, ct);
         if (payload is null) return View("Form", model);
         if (!await editor.UpdateDraft(kind, id, payload, ct)) return Conflict();
-        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpPost("published/{kind}/{id:guid}/revise"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Revise(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> Revise(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
         if (!Kinds.Contains(kind)) return NotFound();
         var revisionId = await editor.StartRevision(kind, id, User.UserId()!.Value, ct);
-        return revisionId is null ? NotFound() : Redirect($"/editor/revisions/{revisionId}/edit{CourseEditorReturn.Query(courseId, lessonId)}");
+        return revisionId is null ? NotFound() : Redirect($"/editor/revisions/{revisionId}/edit{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpPost("draft/{kind}/{id:guid}/delete"), ValidateAntiForgeryToken]
@@ -146,17 +156,17 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     [HttpGet("revisions/{id:guid}/edit")]
-    public async Task<IActionResult> EditRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> EditRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
         return revision is null || revision.Published ? NotFound() : View("Form", EditorFormModel.FromPayload(revision.Kind, revision.PayloadJson, revision.ContentId, id));
     }
 
     [HttpPost("revisions/{id:guid}/edit"), ValidateAntiForgeryToken, RequestSizeLimit(12_000_000)]
-    public async Task<IActionResult> EditRevision(Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> EditRevision(Guid id, EditorFormModel model, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
         model.Kind = revision.Kind; model.ContentId = revision.ContentId; model.RevisionId = id;
@@ -167,21 +177,21 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         var payload = await BuildPayload(model, audio, cover, ct);
         if (payload is null) return View("Form", model);
         if (!await editor.UpdateRevision(id, payload, ct)) return Conflict();
-        return Redirect($"/editor/revisions/{id}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/revisions/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
     [HttpGet("{kind}/{id:guid}/preview")]
-    public async Task<IActionResult> Preview(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> Preview(string kind, Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var material = await editor.Material(kind, id, ct);
         return material is null ? NotFound() : View("Preview", await PreviewModel(kind, id, null, material.Version, material.Published, false, material.PayloadJson, ct));
     }
 
     [HttpGet("revisions/{id:guid}/preview")]
-    public async Task<IActionResult> PreviewRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> PreviewRevision(Guid id, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
         return revision is null ? NotFound() : View("Preview", await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, revision.Published, revision.Published, revision.PayloadJson, ct));
     }
@@ -297,13 +307,15 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
     }
 
     [HttpPost("revisions/{id:guid}/publish"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> PublishRevision(Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct)
+    public async Task<IActionResult> PublishRevision(Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
     {
-        SetReturn(courseId, lessonId);
+        SetReturn(courseId, lessonId, blockId);
         var revision = await editor.Revision(id, ct);
         if (revision is null || revision.Published) return NotFound();
         var model = await PreviewModel(revision.Kind, revision.ContentId, id, revision.Version, false, false, revision.PayloadJson, ct);
         if (!confirmReviewed) { model.Error = "Подтвердите проверку текста, перевода и прав на материал."; return View("Preview", model); }
+        if (DialogueScript.NeedsChoices(model.Dialogue))
+        { model.Error = DialogueScript.UpgradeMessage; return View("Preview", model); }
         if (model.Book is not null && BookTranslationReview.HasWarnings(model.Book))
         { model.Error = "Сначала исправьте отмеченные строки перевода."; return View("Preview", model); }
         if (revision.Kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, model.Exercise?.AudioPath, ct) is { } problem)
@@ -312,13 +324,14 @@ public sealed class EditorWorkflowController(IEditorRepository editor, ICatalogR
         { model.Error = "Сначала опубликуйте связанные слова."; return View("Preview", model); }
         if (!await editor.PublishRevision(id))
         { model.Error = "Материал уже изменился. Откройте его заново перед публикацией."; return View("Preview", model); }
-        return Redirect($"/editor/{revision.Kind}/{revision.ContentId}/preview{CourseEditorReturn.Query(courseId, lessonId)}");
+        return Redirect($"/editor/{revision.Kind}/{revision.ContentId}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 
-    private void SetReturn(Guid? courseId, Guid? lessonId)
+    private void SetReturn(Guid? courseId, Guid? lessonId, Guid? blockId)
     {
-        ViewData["CourseReturnUrl"] = CourseEditorReturn.Url(courseId, lessonId);
-        ViewData["CourseReturnQuery"] = CourseEditorReturn.Query(courseId, lessonId);
+        ViewData["CourseBlockId"] = blockId;
+        ViewData["CourseReturnUrl"] = CourseEditorReturn.Url(courseId, lessonId, blockId);
+        ViewData["CourseReturnQuery"] = CourseEditorReturn.Query(courseId, lessonId, blockId);
     }
 
     private async Task<EditorPreviewModel> PreviewModel(string kind, Guid id, Guid? revisionId, int version, bool published, bool historical, string payload, CancellationToken ct)

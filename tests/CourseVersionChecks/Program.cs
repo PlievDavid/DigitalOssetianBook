@@ -182,6 +182,7 @@ try
         INSERT INTO "CourseBlockComments" ("CourseId", "BlockId", "UserId", "Text", "CreatedAt")
         VALUES ({legacyCourse.Id}, {describedExercise.Id}, {legacyOwner.Id}, 'После замены', {replacementVersion.PublishedAt.AddSeconds(1)})
         """);
+    await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"CourseRatings\" (\"CourseId\", \"UserId\", \"Score\") VALUES ({legacyCourse.Id}, {legacyOwner.Id}, 4)");
     await migrator.MigrateAsync();
     var migrated = await db.CourseBlockComments.AsNoTracking().ToDictionaryAsync(c => c.Text, c => c.MaterialId);
     Check(migrated["До замены"] == describedExercise.MaterialId && migrated["После замены"] == replacementId,
@@ -193,6 +194,8 @@ try
     Check((await upgradedComments.Read(upgradedThread, null, default)).Comments.Single().Text == "После замены" &&
         (await upgradedComments.Read(upgradedThread with { BlockId = unchanged.Id, MaterialId = unchanged.MaterialId }, null, default))
             .Comments.Single().Text == "Без замены", "Чтение после миграции смешало ветки");
+    Check(await db.CourseRatings.AnyAsync(r => r.CourseId == legacyCourse.Id && r.Score == 4 && r.Text == null && !r.Hidden && r.ReviewId != Guid.Empty),
+        "Миграция отзывов не сохранила ранее выставленную оценку");
     Check(await db.CoursePracticeRuns.AnyAsync(run => run.Id == linkedPractice.Id && run.SessionId == legacySession.Id) &&
         !await db.CoursePracticeRuns.AnyAsync(run => run.Id == orphanPractice.Id), "Миграция потеряла используемую практику или оставила сироту");
     Check(await new EfCourseRepository(db).Delete(legacyCourse.Id, legacyOwner.Id, 0, CancellationToken.None) == true,
@@ -862,6 +865,7 @@ try
     var alteredVersion = (await service.Publish(evolving.Id, owner.Id, 2, true, ct))!;
     Check((await runner.LessonBlockProgress(alteredVersion, learner.Id, guestOwner, ct))[lesson.Id] == 0, "Изменённый блок сохранил зачёт");
     Check(await runner.State(evolvingSession.Id, other.Id, guestOwner, ct) is null, "Обновление открыло чужую попытку");
+    await CourseReviewChecks.Run(options, draft, Check);
     if (args.Contains("--browser"))
     {
         // Copy only a confirmed, already published phrase into our isolated fixture.
