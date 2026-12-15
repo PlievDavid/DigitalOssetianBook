@@ -17,6 +17,7 @@ var connection = builder.Configuration.GetConnectionString("Adam")
     ?? throw new InvalidOperationException("Set ConnectionStrings:Adam to a PostgreSQL connection string.");
 builder.Services.AddDbContext<AdamDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IAdminRepository, EfAdminRepository>();
+builder.Services.AddScoped<ISupportRepository, EfSupportRepository>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<IAnalyticsRepository, EfAnalyticsRepository>();
 builder.Services.AddSingleton<AnalyticsRecorder>();

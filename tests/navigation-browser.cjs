@@ -84,7 +84,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
       assert(await page.locator('#main-content').evaluate(element => !element.inert));
       assert(await toggle.evaluate(element => element === document.activeElement));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      if (width <= 700) assert(await page.locator('.site-footer').isHidden());
+      if (width <= 700) assert(await page.locator('.site-footer .footer-support').isVisible());
       checks += width <= 700 ? 14 : 13;
     }
     await page.locator('.mobile-menu-toggle').click();
