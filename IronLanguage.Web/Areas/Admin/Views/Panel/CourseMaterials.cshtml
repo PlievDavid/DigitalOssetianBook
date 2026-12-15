@@ -4,17 +4,41 @@
     var page = (int)ViewData["Page"]!;
     var query = ViewData["Query"] as string;
 }
-<section class="panel">
-    <form method="get"><label>Название <input name="q" type="search" value="@query" /></label><button type="submit">Найти</button></form>
-    @if (Model.Length == 0) { <p>Упражнения не найдены.</p> }
-    <div class="table-wrap"><table>
-        <thead><tr><th>Упражнение</th><th>Тип</th><th>Доступ</th></tr></thead>
-        <tbody>@foreach (var row in Model)
-        {
-            <tr><th><a href="/admin/course-materials/@row.Kind/@row.Id">@row.Title</a></th>
-                <td>@AdminLabels.Section(row.Kind)</td><td>@(row.Blocked ? "Заблокировано" : row.OwnerId is null ? "Владелец не установлен" : "Владелец установлен")</td></tr>
-        }</tbody>
-    </table></div>
-    @if (page > 1) { <a asp-action="CourseMaterials" asp-route-page="@(page - 1)" asp-route-q="@query">Назад</a> }
-    @if (ViewData["More"] is true) { <a asp-action="CourseMaterials" asp-route-page="@(page + 1)" asp-route-q="@query">Дальше</a> }
+<form method="get" class="panel filters">
+    <div class="search-field">
+        <label for="material-query">Название</label>
+        <input id="material-query" name="q" type="search" value="@query" />
+    </div>
+    <button class="primary" type="submit">Найти</button>
+</form>
+<section class="panel admin-table-panel">
+    @if (Model.Length == 0)
+    {
+        <p class="empty">Упражнения не найдены. Измените условия поиска.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="admin-stack-table material-access-table" role="table">
+                <thead><tr><th scope="col">Упражнение</th><th scope="col">Тип</th><th scope="col">Доступ</th></tr></thead>
+                <tbody role="rowgroup">
+                @foreach (var row in Model)
+                {
+                    <tr role="row" data-admin-linked-row>
+                        <th scope="row" role="rowheader"><a class="user-link" href="/admin/course-materials/@row.Kind/@row.Id">@row.Title</a></th>
+                        <td role="cell" data-label="Тип">@AdminLabels.Section(row.Kind)</td>
+                        <td role="cell" data-label="Доступ">@(row.Blocked ? "Заблокировано" : row.OwnerId is null ? "Владелец не установлен" : "Владелец установлен")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (page > 1 || ViewData["More"] is true)
+    {
+        <nav class="pagination" aria-label="Страницы упражнений">
+            @if (page > 1) { <a asp-action="CourseMaterials" asp-route-page="@(page - 1)" asp-route-q="@query">Назад</a> }
+            @if (ViewData["More"] is true) { <a asp-action="CourseMaterials" asp-route-page="@(page + 1)" asp-route-q="@query">Дальше</a> }
+        </nav>
+    }
 </section>

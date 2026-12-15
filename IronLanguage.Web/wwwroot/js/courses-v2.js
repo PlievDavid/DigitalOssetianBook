@@ -841,11 +841,16 @@
       disposePlayer = null;
       area.replaceChildren(); root.dataset.theme = state.theme || "sage";
       const editorUrl = `/author/courses/${state.courseId}?lesson=${state.lessonId}`;
-      area.append(link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? editorUrl : `/courses/${state.courseId}`, 'back-link'));
+      const navigation = append(node('div', null, 'cv-lesson-nav'),
+        link(state.preview ? '← В конструктор' : '← К программе курса', state.preview ? editorUrl : `/courses/${state.courseId}`, 'back-link'));
+      area.append(navigation);
       if (state.preview) area.append(node('p', 'Предпросмотр. Прогресс и очки не сохраняются.', 'cv-notice'));
       else if (!window.AdamAuthenticated) area.append(node('p', 'Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice'));
       const header = node('section', null, 'cv-player-header');
-      const top = append(node('div', null, 'cv-player-top'), heading(state.title, state.block ? `Шаг ${state.viewStep + 1} из ${state.count}` : 'Урок завершён'));
+      const stepLabel = state.block ? `Шаг ${state.viewStep + 1} из ${state.count}` : 'Урок завершён';
+      // Eight targets still fit in two rows on a 320px phone.
+      const longLesson = state.steps.length > 8;
+      const top = append(node('div', null, 'cv-player-top'), heading(state.title, longLesson ? null : stepLabel));
       if (!state.preview) {
         const drawer = node('dialog', null, 'cv-course-drawer');
         drawer.setAttribute('aria-label', 'Программа курса');
@@ -854,7 +859,9 @@
         const toggle = button(null, () => { mouseEntered = false; openedAt = performance.now(); drawer.showModal(); document.addEventListener('pointermove', trackDrawerMouse); toggle.setAttribute('aria-expanded', 'true'); }, 'cv-content-tab');
         toggle.append(node('span', 'Содержание'), icon('m9 5 7 7-7 7'));
         toggle.setAttribute('aria-haspopup', 'dialog'); toggle.setAttribute('aria-expanded', 'false');
-        drawer.append(append(node('header'), node('h2', 'Программа курса')));
+        const close = append(button(null, closeDrawer, 'cv-drawer-collapse'), icon('M6 6l12 12M18 6 6 18'));
+        close.setAttribute('aria-label', 'Закрыть содержание');
+        drawer.append(append(node('header'), node('h2', 'Программа курса'), close));
         if (state.courseProgress) {
           const { completedBlocks, totalBlocks } = state.courseProgress;
           const progress = node('progress', null, 'cv-drawer-course-progress');
@@ -899,14 +906,25 @@
         }
         drawer.addEventListener('close', () => { document.removeEventListener('pointermove', trackDrawerMouse); toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); });
         drawer.addEventListener('click', e => { if (e.target === drawer) { const r = drawer.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDrawer(); } });
-        area.append(drawer, toggle);
+        navigation.append(toggle);
+        area.append(drawer);
       }
       const steps = node('nav', null, 'cv-steps'); steps.setAttribute('aria-label', 'Шаги урока');
       state.steps.forEach((step, index) => {
-        const b = button(String(index + 1), e => run(e.currentTarget, () => refresh(step.id)), 'cv-step' + (step.completed ? ' is-complete' : ''));
+        const b = button(String(index + 1), e => run(e.currentTarget, async () => {
+          await refresh(step.id);
+          if (longLesson) area.querySelector('.cv-step-picker > summary')?.focus();
+        }), 'cv-step' + (step.completed ? ' is-complete' : ''));
         b.disabled = !step.available; b.title = `${step.title}${step.completed ? ' — пройден' : step.available ? '' : ' — сначала завершите предыдущие шаги'}`;
         b.setAttribute('aria-label', `Шаг ${index + 1}: ${step.title}${step.completed ? ', пройден' : ''}`); if (index === state.viewStep) b.setAttribute('aria-current', 'step'); steps.append(b);
-      }); header.append(top, steps); area.append(header);
+      });
+      header.append(top);
+      if (longLesson) {
+        const summary = append(node('summary'), node('span', stepLabel),
+          append(node('span', 'Все шаги'), icon('m6 9 6 6 6-6')));
+        header.append(append(node('details', null, 'cv-step-picker'), summary, steps));
+      } else header.append(steps);
+      area.append(header);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);
         const action = state.preview ? link('Вернуться в конструктор', editorUrl, 'button primary')

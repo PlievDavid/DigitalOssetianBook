@@ -41,7 +41,7 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         assert(await page.locator('.wl-back').isVisible(), `Back visible at ${width}/${mode}`);
         assert.equal(await page.locator('.wl-back').getAttribute('href'), '/games');
         assert.equal(await page.locator('#wordle-app').evaluate(el => getComputedStyle(el).paddingTop), width < 600 ? '0px' : expectedPadding);
-        assert.equal(await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display), expectedFooter, `Shared footer at ${width}`);
+        assert.equal(await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display), width < 600 ? 'none' : expectedFooter, `One-screen phone game or shared desktop footer at ${width}`);
         assert.equal(await page.locator('#wl-heading-action').innerText(), 'Статистика');
         assert.equal(await page.locator('#wl-keyboard').evaluate(element => getComputedStyle(element).borderTopWidth), '0px');
         if (width >= 850) {
@@ -66,6 +66,22 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         if (mode === 'active') {
           await page.locator('[data-letter="ӕ"]').click();
           assert.equal(await page.locator('#wl-input').inputValue(), 'ӕ');
+          if (width === 320) {
+            const keys = page.locator('.wl-key[data-letter]');
+            assert(await keys.evaluateAll(buttons => buttons.every(button => button.getBoundingClientRect().width >= 24)));
+            const letter = page.locator('[data-letter="х"]');
+            await letter.focus();
+            for (const [nextWidth, rows] of [[414, 3], [320, 4]]) {
+              await page.setViewportSize({ width: nextWidth, height });
+              await page.waitForFunction(count => document.querySelectorAll('.wl-key-row').length === count, rows);
+              assert(await letter.evaluate(button => button === document.activeElement));
+              assert.equal(await page.locator('#wl-input').inputValue(), 'ӕ');
+              const letters = await keys.evaluateAll(buttons => buttons.map(button => button.dataset.letter).sort());
+              assert.deepEqual(letters, [...'йцукенгшщзхъфывапролджэӕячсмитьбю'].sort());
+            }
+            await page.keyboard.press('Tab');
+            assert.equal(await page.locator(':focus').getAttribute('data-letter'), 'ъ');
+          }
           await page.locator('#wl-input').focus(); await page.keyboard.press('Backspace');
           assert.equal(await page.locator('#wl-input').inputValue(), '');
         }
