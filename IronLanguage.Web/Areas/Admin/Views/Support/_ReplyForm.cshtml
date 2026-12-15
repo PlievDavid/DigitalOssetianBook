@@ -1,0 +1,9 @@
+@using IronLanguage.Web.Models
+@model SupportMessageInput
+@{ var back = SupportReturn.From(Context.Request.Query); }
+<form class="support-form" asp-action="Reply" asp-route-id="@ViewContext.RouteData.Values["id"]"
+      asp-route-page="@back.Page" asp-route-pending="@back.Pending" method="post">
+    <div asp-validation-summary="ModelOnly" class="support-error" role="alert"></div>
+    <partial name="~/Views/Shared/_SupportMessage.cshtml" model="Model" />
+    <button class="primary" type="submit">Отправить ответ</button>
+</form>

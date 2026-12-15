@@ -1,4 +1,5 @@
-.home-hero-art {
+.home-hero-art,
+.home-hero-winter::after {
     position: absolute;
     inset: 0 0 0 auto;
     width: min(42%, 420px);
@@ -9,10 +10,18 @@
     pointer-events: none;
 }
 
+.home-hero-winter::after {
+    content: "";
+    background: url("../images/green/home-snow.svg") right top;
+}
+
 @media (max-width: 700px) {
     .home-hero-art {
         position: relative;
         display: block;
+    }
+    .home-hero-art,
+    .home-hero-winter::after {
         width: 100%;
         height: clamp(130px, 33vw, 215px);
         object-position: center 25%;
@@ -22,12 +31,19 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .home-hero-winter::after { animation: home-snowfall 4s ease-out; }
     .home-hero .hero-actions { animation: home-arrive 360ms cubic-bezier(.2, .65, .3, 1) both; }
     .home-motion-section.home-arrived { animation: home-arrive 420ms cubic-bezier(.2, .65, .3, 1) both; }
 
 }
 
 .home-shell .format-card p { padding-inline-end: 0; }
+
+@keyframes home-snowfall {
+    from { transform: translate(6px, -36px); opacity: 0; }
+    25% { opacity: 1; }
+    to { transform: none; }
+}
 
 @keyframes home-arrive {
     from { opacity: .72; transform: translateY(8px); }
@@ -43,7 +59,8 @@
         border: 1px solid #e5e8dc;
         border-radius: 24px;
     }
-    .home-hero .home-hero-art {
+    .home-hero .home-hero-art,
+    .home-hero-winter::after {
         position: absolute;
         inset: 0 0 0 auto;
         width: 56%;

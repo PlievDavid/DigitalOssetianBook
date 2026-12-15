@@ -23,6 +23,10 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     public DbSet<DailyActivity> DailyActivities => Set<DailyActivity>();
     public DbSet<ExerciseReward> ExerciseRewards => Set<ExerciseReward>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
+    // Request-scoped signal only. Regularity awards are written inside the learner's
+    // transaction, before other achievements are confirmed by the same scope.
+    internal int NewActivityAwards { get; set; }
+    public DbSet<AchievementState> AchievementStates => Set<AchievementState>();
     public DbSet<ContentRevision> ContentRevisions => Set<ContentRevision>();
     public DbSet<Dialogue> Dialogues => Set<Dialogue>();
     public DbSet<Matching> Matchings => Set<Matching>();
@@ -43,7 +47,10 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     public DbSet<CourseMaterialAccess> CourseMaterialAccesses => Set<CourseMaterialAccess>();
     public DbSet<CoursePracticeRun> CoursePracticeRuns => Set<CoursePracticeRun>();
     public DbSet<CourseBlockActivity> CourseBlockActivities => Set<CourseBlockActivity>();
+    public DbSet<CourseBlockComment> CourseBlockComments => Set<CourseBlockComment>();
 
+    public DbSet<SupportReport> SupportReports => Set<SupportReport>();
+    public DbSet<SupportReply> SupportReplies => Set<SupportReply>();
     public DbSet<AdminAudit> AdminAudits => Set<AdminAudit>();
     public DbSet<DailyMetric> DailyMetrics => Set<DailyMetric>();
     public DbSet<AnalyticsState> AnalyticsStates => Set<AnalyticsState>();
@@ -51,6 +58,14 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<SupportReport>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportReport>().HasIndex(x => new { x.UserId, x.RequestId }).IsUnique();
+        model.Entity<SupportReport>().HasIndex(x => new { x.UserId, x.CreatedAt, x.Id });
+        model.Entity<SupportReport>().HasIndex(x => new { x.CreatedAt, x.Id });
+        model.Entity<SupportReply>().HasOne<SupportReport>().WithMany(x => x.Replies).HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportReply>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.AdminId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<SupportReply>().HasIndex(x => new { x.ReportId, x.AdminId, x.RequestId }).IsUnique();
+
         model.Entity<WordReviewState>().HasKey(x => new { x.UserId, x.WordId, x.Reverse });
         model.Entity<WordReviewState>().HasOne<SavedWord>().WithMany().HasForeignKey(x => new { x.UserId, x.WordId }).OnDelete(DeleteBehavior.Cascade);
         model.Entity<WordReviewState>().HasIndex(x => new { x.UserId, x.DueAt });
@@ -67,6 +82,11 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<CourseMaterialAccess>().HasKey(x => new { x.Kind, x.MaterialId });
         model.Entity<CoursePracticeRun>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<CoursePracticeRun>().HasOne<CourseLessonSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<CourseBlockComment>().Property(x => x.Text).HasMaxLength(CourseBlockComment.MaxLength);
+        model.Entity<CourseBlockComment>().HasIndex(x => new { x.CourseId, x.BlockId, x.MaterialId, x.ParentId, x.Id });
+        model.Entity<CourseBlockComment>().HasOne<CourseBlockComment>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<CourseBlockComment>().HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<CourseBlockComment>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseBlockActivity>().HasKey(x => new { x.UserId, x.VersionId, x.BlockId, x.Key });
         model.Entity<CourseBlockActivity>().HasIndex(x => new { x.CourseId, x.At });
         model.Entity<CourseBlockActivity>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
@@ -92,6 +112,10 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<DailyMetric>().HasKey(x => new { x.Day, x.Section, x.Event });
         model.Entity<AnalyticsState>().HasKey(x => x.Id);
         model.Entity<CourseRating>().HasKey(x => new { x.CourseId, x.UserId });
+        model.Entity<CourseRating>().Property(x => x.Text).HasMaxLength(CourseRating.TextLimit);
+        model.Entity<CourseRating>().Property(x => x.ReviewId).HasDefaultValueSql("gen_random_uuid()");
+        model.Entity<CourseRating>().HasIndex(x => x.ReviewId).IsUnique();
+        model.Entity<CourseRating>().HasIndex(x => new { x.CourseId, x.Hidden, x.UpdatedAt, x.ReviewId }).IsDescending(false, false, true, false);
         model.Entity<CourseRating>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<CourseRating>().ToTable(t => t.HasCheckConstraint("CK_CourseRatings_Score", "\"Score\" >= 1 AND \"Score\" <= 5"));
         model.Entity<WordleGame>().HasKey(x => new { x.UserId, x.Day });
@@ -120,6 +144,11 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
         model.Entity<DailyActivity>().HasKey(x => new { x.UserId, x.Day });
         model.Entity<ExerciseReward>().HasKey(x => new { x.UserId, x.ExerciseId, x.Day });
         model.Entity<Achievement>().HasKey(x => new { x.UserId, x.Code });
+        model.HasSequence<long>("AchievementNoticeIds");
+        model.Entity<Achievement>().HasIndex(x => x.NoticeId).IsUnique().HasFilter("\"NoticeId\" IS NOT NULL");
+        model.Entity<AchievementState>().HasKey(x => x.UserId);
+        model.Entity<AchievementState>().HasOne<UserAccount>().WithOne().HasForeignKey<AchievementState>(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
         model.Entity<ExerciseAttempt>().HasIndex(x => new { x.UserId, x.ExerciseId, x.CompletedAt });
         model.Entity<ContentRevision>().HasIndex(x => new { x.Kind, x.ContentId, x.Version }).IsUnique().HasFilter("\"Published\"");
         model.Entity<ContentRevision>().HasIndex(x => new { x.Kind, x.ContentId }).IsUnique().HasFilter("NOT \"Published\"");

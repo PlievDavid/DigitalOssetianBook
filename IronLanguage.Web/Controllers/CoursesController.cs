@@ -201,7 +201,9 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
     public async Task<IActionResult> Materials(CancellationToken ct, string? kind, string? q, bool own = true, int page = 1)
     {
         if (page is < 1 or > 10_000 || q?.Length > 150) return BadRequest();
-        return Json(await materials.Search(User.UserId()!.Value, kind, q, own, page, ct));
+        var result = await materials.Search(User.UserId()!.Value, kind, q, own, page, ct);
+        return Json(result with { Items = result.Items.Select(item => item.Kind == "video"
+            ? item with { AudioPath = $"/api/v1/author/video-puzzles/{item.Id}" } : item).ToArray() });
     }
 
     [HttpPost("api/v1/author/courses/{id:guid}/archive"), Authorize(Roles = "Editor")]
@@ -328,6 +330,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
             ? NoContent() : Conflict(new { error = "Повторная попытка недоступна. Обновите занятие." });
     }
     public sealed record AnswerInput(Guid BlockId, int[] TokenIndices, Guid? AttemptId = null);
+    [TrackAchievements(AchievementSource.Courses)]
     [HttpPost("api/v1/course-sessions/{id:guid}/practice")]
     public async Task<IActionResult> Practice(Guid id, [FromBody] CoursePracticeInput input, CancellationToken ct)
     {
@@ -353,6 +356,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Courses | AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("api/v1/course-sessions/{id:guid}/answers")]
     public async Task<IActionResult> Answer(Guid id, [FromBody] AnswerInput input, CancellationToken ct)
     {
@@ -361,6 +365,7 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         try { return await learning.Answer(id, input.BlockId, input.TokenIndices, User.UserId(), guests.Owner(HttpContext), ct, input.AttemptId) is { } answer ? Json(answer) : NotFound(); }
         catch (ArgumentException e) { return BadRequest(new { error = e.Message }); }
     }
+    [TrackAchievements(AchievementSource.Courses)]
     [HttpPost("api/v1/course-sessions/{id:guid}/next")]
     public async Task<IActionResult> Next(Guid id, [FromBody] StepInput input, CancellationToken ct)
     {

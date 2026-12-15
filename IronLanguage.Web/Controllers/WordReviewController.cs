@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace IronLanguage.Web.Controllers;
 
-public sealed record ReviewStartInput(string Mode);
+public sealed record ReviewStartInput(string Mode, bool ProtectCurrent = false, Guid? ExpectedSessionId = null);
 public sealed record ReviewSettingsInput(bool DirectInput);
 public sealed record TopicSaveInput(Guid[] SenseIds);
 public sealed record TopicRatingInput(bool? Known);
@@ -19,6 +19,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
     [HttpGet("topics")]
     public async Task<IActionResult> Topics(CancellationToken ct) => Ok(await topics.Topics(User.UserId(), ct));
 
+    [TrackAchievements(AchievementSource.Words)]
     [HttpPost("topics/{id:int}/words")]
     public async Task<IActionResult> AddTopicWords(int id, TopicSaveInput input, CancellationToken ct)
     {
@@ -29,6 +30,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
     [HttpGet("summary")]
     public async Task<IActionResult> Summary(CancellationToken ct) => Ok(await repository.Counts(Owner, clock.GetUtcNow(), ct));
 
+    [TrackAchievements(AchievementSource.Words | AchievementSource.Reviews)]
     [HttpPost("topics/{id:int}/words/{senseId:guid}/rating")]
     public async Task<IActionResult> RateTopicWord(int id, Guid senseId, TopicRatingInput input, CancellationToken ct)
     {
@@ -41,6 +43,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Words)]
     [HttpPost("words")]
     public async Task<IActionResult> AddPersonalWord(PersonalWordInput input, CancellationToken ct)
     {
@@ -92,10 +95,12 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
     [HttpPost("sessions")]
     public async Task<IActionResult> Start(ReviewStartInput input, CancellationToken ct)
     {
-        try { return Ok(await service.Start(Owner, input.Mode, ct)); }
+        try { return Ok(await service.Start(Owner, input.Mode, ct, input.ProtectCurrent, input.ExpectedSessionId)); }
+        catch (ReviewSessionChangedException error) { return Conflict(new { error = error.Message }); }
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Reviews | AchievementSource.Activity)]
     [HttpPost("sessions/{id:guid}")]
     public async Task<IActionResult> Command(Guid id, ReviewCommand input, CancellationToken ct)
     {

@@ -4,11 +4,12 @@
   const element = id => document.getElementById(id);
   const flow = element('reading-flow'), grid = element('reading-library-grid');
   const panel = element('reading-word-panel'), status = element('reading-status');
+  const bottomNav = document.querySelector('.mobile-bottom-nav');
   const narrow = matchMedia('(max-width: 700px)');
   const key = text => text.normalize('NFC').toLocaleLowerCase('ru').replaceAll('æ', 'ӕ').replace(/\u0301/g, '').trim();
   let book, chapter, activeCard, activeWord, generation = 0, textSize = 20, catalogScroll = 0;
   let language = narrow.matches ? 'os' : 'both', words = [], meanings = new Map();
-  let pendingSave = Promise.resolve();
+  let position, saveTimer, pendingSave = Promise.resolve();
 
   function closeWord(restoreFocus = false) {
     panel.hidden = true;
@@ -25,16 +26,91 @@
       button.hidden = button.dataset.readingLanguage !== 'os' && !chapter?.translation;
     });
     closeWord();
+    restorePosition();
   }
 
-  function savePosition(tokenIndex) {
-    if (!AdamAuthenticated) return;
-    const path = `/books/${book.id}/position`, input = { chapterId: chapter.id, tokenIndex };
-    pendingSave = pendingSave.then(() => AdamApi(path, { method: 'PUT', body: JSON.stringify(input) }))
-      .catch(() => { status.textContent = 'Позицию чтения не удалось сохранить.'; });
+  // На телефоне оригинал может быть скрыт. Только у выровненного перевода
+  // есть достоверное соответствие между строкой и токеном оригинала.
+  function visibleTarget(token) {
+    return language === 'ru' ? token?.closest('[data-line]') : token;
   }
 
-  function showWord(token, index, target) {
+  function restorePosition() {
+    if (!position) return;
+    const target = visibleTarget(position.token);
+    if (position.index > 0 && target) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+    position.y = window.scrollY;
+    position.width = window.innerWidth;
+    position.beforeReturn = null;
+  }
+
+  function flushPosition() {
+    rememberLine(); // «К чтению» может сработать ещё до события scroll.
+    clearTimeout(saveTimer);
+    const current = position;
+    if (!AdamAuthenticated || !current) return;
+    current.beforeReturn = null;
+    if (current.index === current.queued) return;
+    const tokenIndex = current.index;
+    current.queued = tokenIndex;
+    const body = JSON.stringify({ chapterId: current.chapterId, tokenIndex });
+    pendingSave = pendingSave.then(() => AdamApi(current.path, { method: 'PUT', body, keepalive: true }))
+      .catch(() => {
+        if (current.queued === tokenIndex) current.queued = null;
+        if (position === current) status.textContent = 'Позицию чтения не удалось сохранить.';
+      });
+  }
+
+  function rememberLine() {
+    if (!position || position.y === window.scrollY) return;
+    const previous = position.y;
+    position.y = window.scrollY;
+    if (!panel.hidden || !position.words.length) return;
+    // До «К чтению» нужно прокрутить книгу вверх. Не записываем промежуточные
+    // строки этого жеста, если читатель не остановился на них.
+    if (position.y < previous) position.beforeReturn ??= { token: position.token, index: position.index };
+    else position.beforeReturn = null;
+    if (position.y <= 0) {
+      Object.assign(position, position.beforeReturn);
+      position.beforeReturn = null;
+      return;
+    }
+    const words = position.words;
+    const bottom = bottomNav?.getBoundingClientRect().top || window.innerHeight;
+    const end = Math.ceil(position.y + window.innerHeight) >= document.documentElement.scrollHeight;
+    const target = end ? bottom : bottom / 2;
+    // Ищем видимую строку за O(log n), не измеряя всю главу при каждом движении.
+    let low = 0, high = words.length - 1;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      const row = visibleTarget(words[mid]);
+      if (!row) return;
+      if (row.getBoundingClientRect().bottom < target) low = mid + 1;
+      else high = mid;
+    }
+    let line = visibleTarget(words[low])?.getBoundingClientRect();
+    if (!line) return;
+    if (line.top >= bottom && low > 0) {
+      // Если между строфами рисунок, следующая строка может быть за экраном.
+      low--;
+      line = visibleTarget(words[low]).getBoundingClientRect();
+    }
+    if (line.bottom <= 0 || line.top >= bottom) return;
+    position.token = words[low];
+    position.index = Number(position.token.dataset.tokenIndex);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushPosition, 350);
+  }
+
+  window.addEventListener('scroll', rememberLine, { passive: true });
+  window.addEventListener('resize', () => {
+    if (position && position.width !== window.innerWidth) restorePosition();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushPosition(); });
+  window.addEventListener('pagehide', flushPosition);
+
+  function showWord(token, target) {
     closeWord();
     activeWord = target;
     target.classList.add('is-current');
@@ -85,7 +161,6 @@
     }
     panel.hidden = false;
     panel.scrollTop = 0;
-    savePosition(index);
   }
 
   function makeLines() {
@@ -98,7 +173,7 @@
         if (/[\p{L}\p{M}]/u.test(part)) {
           word.className = 'reading-word'; word.tabIndex = 0;
           word.setAttribute('role', 'button'); word.setAttribute('aria-label', 'Словарная подсказка: ' + part);
-          word.onclick = () => showWord(token, index, word);
+          word.onclick = () => showWord(token, word);
           word.onkeydown = event => {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); word.click(); }
           };
@@ -121,7 +196,9 @@
     }
   }
 
-  function showChapter(selected, tokenIndex = 0) {
+  function showChapter(selected, tokenIndex = 0, changed = false) {
+    clearTimeout(saveTimer);
+    position = null;
     chapter = selected;
     setLanguage(narrow.matches ? language : 'both');
     element('reading-draft-notice').hidden = !chapter.translation || book.translationReviewed;
@@ -148,64 +225,115 @@
     appendIllustrations(originals.length);
     }
     root.querySelectorAll('[data-chapter-id]').forEach(button => button.setAttribute('aria-current', button.dataset.chapterId === chapter.id ? 'true' : 'false'));
-    const renderedTokens = [...flow.querySelectorAll('[data-token-index]')];
-    const savedToken = renderedTokens.find(token => Number(token.dataset.tokenIndex) >= tokenIndex) || renderedTokens.at(-1);
-    if (tokenIndex > 0 && savedToken) savedToken.scrollIntoView({ block: 'center' });
-    else window.scrollTo(0, 0);
+    if (!AdamAuthenticated || !chapter.tokens.length) { window.scrollTo(0, 0); return; }
+    const rendered = [...flow.querySelectorAll('[data-token-index]')];
+    position = {
+      path: `/books/${book.id}/position`, chapterId: chapter.id, words: flow.querySelectorAll('.reading-word'),
+      token: rendered.find(t => Number(t.dataset.tokenIndex) >= tokenIndex) || rendered.at(-1),
+      index: tokenIndex, queued: changed ? null : tokenIndex
+    };
+    restorePosition();
+    if (changed) flushPosition();
   }
+
+  const library = window.AdamReadingLibrary?.(openBook);
+  let catalog = [], sourceTop = 0;
 
   async function openBook(item, card) {
     const request = ++generation;
     status.textContent = 'Открываем произведение…';
     try {
       const loaded = await AdamApi(`/books/${item.id}`);
-      const saved = AdamAuthenticated ? await AdamApi(`/books/${item.id}/position`).catch(() => null) : null;
+      if (!loaded.chapters?.length) throw new Error('В этой книге пока нет глав.');
+      if (AdamAuthenticated) await pendingSave; // Быстрое повторное открытие не должно обогнать PUT.
+      if (request !== generation) return;
+      const saved = AdamAuthenticated ? await AdamApi(`/books/${item.id}/position`, { cache: 'no-store' }).catch(() => null) : null;
       if (request !== generation) return;
       book = loaded; activeCard = card; catalogScroll = window.scrollY;
       meanings = new Map((book.dictionary || []).map(meaning => [meaning.id, meaning]));
       element('reading-title').textContent = book.title;
       element('reading-authors').textContent = book.authors;
+      sourceTop = card.getBoundingClientRect().top;
       const chapters = element('reading-chapters'); chapters.replaceChildren(); chapters.hidden = book.chapters.length < 2;
       for (const part of book.chapters) {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = part.title;
-        button.dataset.chapterId = part.id; button.onclick = () => showChapter(part); chapters.append(button);
+        button.dataset.chapterId = part.id;
+        button.onclick = () => {
+          if (chapter !== part) showChapter(part, 0, true);
+          library?.remember(book, chapter);
+        };
+        chapters.append(button);
       }
       element('reading-library').hidden = true; element('reading-story').hidden = false;
       status.textContent = '';
-      history.replaceState(null, '', '#' + book.id);
+      if (location.hash !== '#' + book.id) history.pushState({ readingBook: book.id }, '', '#' + book.id);
       element('reading-title').focus({ preventScroll: true });
-      showChapter(book.chapters.find(part => part.id === saved?.chapterId) || book.chapters[0], saved?.tokenIndex || 0);
+      const resumed = book.chapters.find(part => part.id === (saved?.chapterId ?? library?.resume(book.id)));
+      showChapter(resumed || book.chapters[0], resumed ? saved?.tokenIndex || 0 : 0);
+      library?.remember(book, chapter);
+      if (library && AdamAuthenticated) {
+        const path = `/books/${book.id}/opened`, body = JSON.stringify({ chapterId: chapter.id });
+        pendingSave = pendingSave.then(() => AdamApi(path, { method: 'POST', body, keepalive: true }))
+          .catch(() => { if (request === generation) status.textContent = 'Не удалось сохранить книгу в недавних.'; });
+      }
     } catch (error) { if (request === generation) status.textContent = error.message; }
   }
 
   async function load() {
     status.textContent = 'Загружаем произведения…';
     try {
-      const catalog = await AdamApi('/books');
-      words = await AdamApi('/words').catch(() => []);
-      grid.replaceChildren(); element('reading-count').textContent = catalog.length ? `Произведений: ${catalog.length}` : '';
+      [catalog, words] = await Promise.all([AdamApi('/books'), AdamApi('/words').catch(() => [])]);
+      grid.replaceChildren();
+      library?.load(catalog);
       for (const item of catalog) {
         const card = document.createElement('button'); card.type = 'button'; card.className = 'reading-card'; card.dataset.bookId = item.id;
-        card.append(AdamBookCover.create(item));
+        card.append(library ? library.cover(item) : AdamBookCover.create(item));
         const title = document.createElement('strong'); title.textContent = item.title;
         const author = document.createElement('span'); author.textContent = item.authors;
-        card.append(title, author); card.onclick = () => openBook(item, card); grid.append(card);
+        card.append(title, author);
+        if (library) card.append(library.details(item));
+        card.onclick = () => openBook(item, card);
+        grid.append(card);
       }
-      status.textContent = catalog.length ? '' : 'Произведения пока не опубликованы.';
+      status.textContent = catalog.length ? '' : 'Здесь появятся книги, когда их опубликуют.';
       const initial = catalog.find(item => '#' + item.id === location.hash);
       if (initial) await openBook(initial, [...grid.children].find(card => card.dataset.bookId === initial.id));
     } catch (error) { status.textContent = error.message; }
   }
 
-  element('reading-back').onclick = () => {
+  function showLibrary() {
+    flushPosition();
+    position = null;
     generation++; closeWord(); element('reading-story').hidden = true; element('reading-library').hidden = false;
-    history.replaceState(null, '', location.pathname + location.search); status.textContent = '';
-    activeCard?.focus({ preventScroll: true }); window.scrollTo(0, catalogScroll);
+    status.textContent = '';
+    const source = activeCard?.isConnected ? activeCard
+      : [...root.querySelectorAll('[data-book-id]')].find(card => card.dataset.bookId === book?.id);
+    source?.focus({ preventScroll: true });
+    const row = source?.getBoundingClientRect();
+    const bottom = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect().top || innerHeight;
+    if (row && (catalogScroll > 0 || row.bottom > bottom)) window.scrollBy(0, row.top - sourceTop);
+    else window.scrollTo(0, catalogScroll);
+  }
+  element('reading-back').onclick = () => {
+    // Only traverse entries pushed by this catalogue. A shared direct link may have an external predecessor.
+    if (history.state?.readingBook === book.id) history.back();
+    else {
+      history.replaceState(null, '', location.pathname + location.search);
+      showLibrary();
+    }
   };
+  history.scrollRestoration = 'manual';
+  window.addEventListener('popstate', () => {
+    const item = catalog.find(entry => '#' + entry.id === location.hash);
+    if (item) openBook(item, [...grid.children].find(card => card.dataset.bookId === item.id));
+    else showLibrary();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   root.querySelectorAll('[data-reading-language]').forEach(button => button.onclick = () => setLanguage(button.dataset.readingLanguage));
   function setTextSize(value) {
     textSize = Math.max(16, Math.min(28, value)); root.style.setProperty('--reading-font-size', textSize + 'px');
     element('reading-smaller').disabled = textSize === 16; element('reading-larger').disabled = textSize === 28;
+    restorePosition();
   }
   element('reading-smaller').onclick = () => setTextSize(textSize - 2);
   element('reading-larger').onclick = () => setTextSize(textSize + 2);

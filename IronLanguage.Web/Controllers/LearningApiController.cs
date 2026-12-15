@@ -8,6 +8,7 @@ namespace IronLanguage.Web.Controllers;
 
 public sealed record AnswerInput(int[] TokenIndices);
 public sealed record ReadingInput(Guid ChapterId, int TokenIndex);
+public sealed record OpenedBookInput(Guid ChapterId);
 public sealed record ReviewInput(string Translation);
 public sealed record BookToken(string Text, Guid? WordId, DictionaryMatch[]? Matches = null);
 
@@ -21,7 +22,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         var exercises = await catalog.Exercises(ct: ct);
         var authors = await catalog.ExerciseAuthors(exercises.Select(x => x.Id).ToArray(), ct);
         var books = await catalog.Books(ct);
-        return Ok(new { exercises = exercises.Select(x => new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, Author = authors.GetValueOrDefault((x.Kind, x.Id)) }),
+        return Ok(new { exercises = exercises.Select(x => new { x.Id, x.Kind, x.RussianPrompt, AudioPath = x.Kind == "video" ? null : x.AudioPath, Author = authors.GetValueOrDefault((x.Kind, x.Id)) }),
             books = books.Select(x => new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath }) });
     }
 
@@ -29,7 +30,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     public async Task<IActionResult> Exercise(Guid id, CancellationToken ct)
     {
         var x = await catalog.Exercise(id, ct: ct);
-        return x is null ? NotFound() : Ok(new { x.Id, x.Kind, x.RussianPrompt, x.AudioPath, tokens = LearningService.ParseTokens(x.TokensJson) });
+        return x is null ? NotFound() : Ok(new { x.Id, x.Kind, x.RussianPrompt, AudioPath = x.Kind == "video" ? null : x.AudioPath, tokens = LearningService.ParseTokens(x.TokensJson) });
     }
 
     [HttpPost("exercises/{id:guid}/attempts")]
@@ -56,6 +57,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return attempt is null || attempt.LessonRunId is not null ? NotFound() : Ok(new { attempt.Id, attempt.ExerciseId, attempt.StartedAt, attempt.CompletedAt, attempt.Correct, attempt.SubmittedAnswer });
     }
 
+    [TrackAchievements(AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("attempts/{id:guid}/answer")]
     public async Task<IActionResult> Answer(Guid id, AnswerInput input, CancellationToken ct)
     {
@@ -94,9 +96,11 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     public async Task<IActionResult> Vocabulary(CancellationToken ct) => Ok((await progress.SavedWords(User.UserId()!.Value, ct)).Select(x =>
         new { x.WordId, x.Word.Ossetian, x.Word.Russian, x.Word.Example, x.Word.AudioPath, x.Word.DictionaryNote, x.Errors, x.ReviewedAt }));
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpPost("vocabulary/{id:guid}")]
     public async Task<IActionResult> SaveWord(Guid id, CancellationToken ct) => await progress.AddWord(User.UserId()!.Value, id, ct) ? Ok() : NotFound();
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpPost("vocabulary/dictionary/{id:guid}")]
     public async Task<IActionResult> SaveDictionaryWord(Guid id, CancellationToken ct)
     {
@@ -104,6 +108,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return wordId is Guid value && await progress.AddWord(User.UserId()!.Value, value, ct) ? Ok() : NotFound();
     }
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpDelete("vocabulary/{id:guid}")]
     public async Task<IActionResult> RemoveWord(Guid id, CancellationToken ct) => await progress.RemoveWord(User.UserId()!.Value, id, ct) ? NoContent() : NotFound();
 
@@ -124,10 +129,38 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return Ok(new { correct = LearningService.IsWordAnswerCorrect(word, input.Translation), expected = word.Russian });
     }
 
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("books")]
-    public async Task<IActionResult> Books(CancellationToken ct) => Ok((await catalog.Books(ct)).Select(x =>
-        new { x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath,
-            coverDesign = BookCoverDesign.Read(x.CoverDesignJson, x.Title) }));
+    public async Task<IActionResult> Books([FromServices] IReadingLibraryRepository library, CancellationToken ct)
+    {
+        var books = await library.Shelf(User.UserId(), ct);
+        return Ok(books.Select(x =>
+        {
+            var design = BookCoverDesign.Read(x.CoverDesignJson, x.Title);
+            return new
+            {
+                x.Id, x.Title, x.Authors, x.Difficulty, x.Description, x.CoverImagePath,
+                coverDesign = design, x.ChapterIds, x.TranslationCount, x.Recent,
+                artwork = design == BookCoverDesign.ForTitle(x.Title) ? ShelfArtwork(x) : null
+            };
+        }));
+    }
+
+    private static string? ShelfArtwork(ReadingShelfBook book)
+    {
+        try
+        {
+            var artwork = JsonSerializer.Deserialize<ReadingIllustration[]>(book.IllustrationsJson, BookJsonOptions);
+            return artwork?.FirstOrDefault(i => i is not null && book.ChapterIds.Contains(i.ChapterId)
+                && ReadingContent.ValidImagePath(i.ImagePath))?.ImagePath;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    [Authorize, HttpPost("books/{id:guid}/opened")]
+    public async Task<IActionResult> Opened(Guid id, OpenedBookInput input,
+        [FromServices] IReadingLibraryRepository library, CancellationToken ct) =>
+        await library.Opened(User.UserId()!.Value, id, input.ChapterId, ct) ? NoContent() : NotFound();
 
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("books/{id:guid}")]
@@ -149,6 +182,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
             chapters, dictionary = meanings });
     }
 
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Authorize, HttpGet("books/{id:guid}/position")]
     public async Task<IActionResult> Position(Guid id, CancellationToken ct)
     {
@@ -157,6 +191,7 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
         return Ok(await progress.ReadingPosition(User.UserId()!.Value, id, ct));
     }
 
+    [TrackAchievements(AchievementSource.Reading)]
     [Authorize, HttpPut("books/{id:guid}/position")]
     public async Task<IActionResult> SavePosition(Guid id, ReadingInput input, CancellationToken ct)
     {

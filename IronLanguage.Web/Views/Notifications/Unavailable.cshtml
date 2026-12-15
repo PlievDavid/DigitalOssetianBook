@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Ответ недоступен";
+    ViewData["PageClass"] = "notifications-page";
+}
+<section class="notifications-shell">
+    <div class="notice-empty">
+        <div class="notice-symbol">@await Html.PartialAsync("_NoticeIcon", "reply")</div>
+        <h1>Ответ недоступен</h1>
+        <p>Возможно, обсуждение удалили или доступ к уроку изменился.</p>
+        <a class="button primary" href="/notifications">К уведомлениям</a>
+    </div>
+</section>

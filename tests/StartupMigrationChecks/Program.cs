@@ -27,7 +27,8 @@ static NpgsqlConnectionStringBuilder Target(string connection)
 }
 
 async Task Run(string connection, string? command = null, string environment = "Development",
-    string? auto = null, bool ci = false, string? failure = null, string? approved = null)
+    string? auto = null, bool ci = false, string? failure = null, string? approved = null,
+    string? pgOptions = null)
 {
     var start = new ProcessStartInfo("dotnet")
     {
@@ -44,6 +45,7 @@ async Task Run(string connection, string? command = null, string environment = "
     // Also mask the developer's User Secrets when simulating an unconfigured process.
     start.Environment["Database__AutoMigrate"] = auto ?? "";
     start.Environment["Database__AutoMigrateFor"] = approved ?? "";
+    if (pgOptions is not null) start.Environment["PGOPTIONS"] = pgOptions;
     if (ci) start.Environment["CI"] = "true";
     else start.Environment.Remove("CI");
 
@@ -98,8 +100,43 @@ async Task InSchema(Func<AdamDbContext, string, Task> test)
 await Run("", "--migrate-only", failure: "ConnectionStrings__Adam");
 var unnamed = new NpgsqlConnectionStringBuilder(original.ConnectionString) { Database = null };
 await Run(unnamed.ConnectionString, "--migrate-only", failure: "Host и Database");
-var missing = new NpgsqlConnectionStringBuilder(original.ConnectionString) { Database = "missing_" + Guid.NewGuid().ToString("N") };
+var missing = new NpgsqlConnectionStringBuilder(original.ConnectionString)
+    { Database = "missing_" + Guid.NewGuid().ToString("N"), SearchPath = "missing_schema" };
 await Run(missing.ConnectionString, approved: Target(missing.ConnectionString).ConnectionString, failure: "3D000");
+await InSchema(async (db, cs) =>
+{
+    var target = Target(cs);
+    var schema = target.SearchPath!;
+    var implicitPath = new NpgsqlConnectionStringBuilder(cs) { SearchPath = null, Options = null };
+    // Reproduce a session default without changing any role/database settings or using public.
+    var defaults = "-c search_path=" + schema;
+    var probe = new NpgsqlConnectionStringBuilder(implicitPath.ConnectionString) { Options = defaults };
+    await using var session = new NpgsqlConnection(probe.ConnectionString);
+    await session.OpenAsync();
+    await using var current = new NpgsqlCommand("SELECT current_schema()::text", session);
+    Check(await current.ExecuteScalarAsync() as string == schema, "Не удалось проверить неявный search_path");
+    await Run(implicitPath.ConnectionString, approved: Target(implicitPath.ConnectionString).ConnectionString,
+        pgOptions: defaults, failure: "одну явную схему");
+    target.SearchPath = schema + "_other";
+    await Run(implicitPath.ConnectionString, approved: target.ConnectionString,
+        pgOptions: defaults, failure: "Автомиграции не разрешены");
+    foreach (var path in new[] { schema + ", public", "\"$user\"", "$user" })
+    {
+        var invalid = new NpgsqlConnectionStringBuilder(cs) { SearchPath = path }.ConnectionString;
+        await Run(invalid, approved: Target(invalid).ConnectionString, failure: "одну явную схему");
+    }
+
+    // Matching strings still do not prove the effective schema. One is absent; the other is
+    // folded to lowercase by PostgreSQL and resolves to our existing temporary schema.
+    foreach (var path in new[] { schema + "_missing", schema.ToUpperInvariant() })
+    {
+        var other = new NpgsqlConnectionStringBuilder(cs) { SearchPath = path }.ConnectionString;
+        await Run(other, approved: Target(other).ConnectionString, failure: "Фактическая схема");
+    }
+    await using var tables = new NpgsqlCommand(
+        "SELECT count(*) FROM pg_catalog.pg_class WHERE relnamespace = current_schema()::regnamespace", session);
+    Check((long)(await tables.ExecuteScalarAsync())! == 0, "До проверки схемы созданы объекты, включая историю EF");
+});
 await InSchema(async (db, cs) =>
 {
     await Run(cs, "--migrate-only", environment: "Production", ci: true);
