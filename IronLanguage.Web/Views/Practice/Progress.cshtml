@@ -12,9 +12,12 @@
             </div>
         </section>
         <section class="progress-awards" id="progress-awards" aria-labelledby="progress-awards-title" hidden>
-            <h2 id="progress-awards-title" ui-text="Награды"></h2>
+            <div class="profile-results-heading">
+                <h2 id="progress-awards-title" ui-text="За регулярность"></h2>
+                <a href="/achievements" ui-text="Все достижения"></a>
+            </div>
             <ul id="progress-achievements" class="progress-award-list" hidden></ul>
-            <p class="progress-empty" id="progress-empty" hidden ui-text="Пока нет наград. Первая появится после завершения занятия."></p>
+            <p class="progress-empty" id="progress-empty" hidden ui-text="Здесь появятся награды за дни занятий."></p>
             <template id="progress-award-template">
                 <li class="progress-award">
                     <span class="progress-award-icon">@await Html.PartialAsync("_NavIcon", "progress")</span>

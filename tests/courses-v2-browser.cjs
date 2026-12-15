@@ -7,7 +7,8 @@ assert(base && new URL(base).hostname === '127.0.0.1');
 const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH
-    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge', headless: true });
+    ? { executablePath: process.env.CHROMIUM_PATH, headless: true }
+    : { channel: 'msedge', headless: true });
   let checks = 0; const errors = [];
   const draftMediaFiles = new Set();
   async function trackDraftAudio(page) {
@@ -61,6 +62,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
         && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
     }
+    await require('./course-notifications-browser.cjs')({ browser, base, login, api, fixture, check, out });
+    await require('./course-discussion-browser.cjs')({ browser, base, login, api, fixture, check, out });
     const choiceContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const choicePage = await choiceContext.newPage();
     try {
@@ -814,6 +817,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('button', { name: 'Опубликовать курс', exact: true }).click();
     await page.getByRole('heading', { name: 'Курс опубликован', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Продолжить редактирование', exact: true }).click();
+    await require('./touch-feedback-browser.cjs')({ api, base, browser, author, id, check, errors });
     await login(student, fixture.learner); await student.goto(base + '/courses/' + id);
     await student.getByRole('heading', { name: 'Проверка курса Ӕ/ӕ' }).waitFor();
     check(await student.locator('.cv-course-outcomes .cr-text span').evaluate(el => getComputedStyle(el).fontWeight === '700'),
@@ -1298,6 +1302,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(libraryAfterDeletion?.sourceAvailable === false && libraryAfterDeletion.lesson.title === mediaLesson.title, 'Удаление затронуло сохранённый урок библиотеки');
     await page.setViewportSize({ width: 1440, height: 1000 });
 
+    await require('./course-studio-ux.cjs')({ api, base, page, check, author, browser });
     await require('./course-publication-issues.cjs')({ api, base, page, check, out, legacySettingsId: fixture.legacySettingsId });
     await require('./course-theory-media.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });
     await require('./video-puzzle-browser.cjs')({ api, base, page, student, author, learner, guest, browser, login, fixture, check, out });

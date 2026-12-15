@@ -25,6 +25,8 @@ window.AdamApi = async (path, options = {}) => {
     try { detail = (await response.json()).error || detail; } catch { /* empty response */ }
     throw Object.assign(new Error(detail), { status: response.status });
   }
+  if (response.headers?.get?.('X-Adam-Inbox-Changed') === '1')
+    document.dispatchEvent(new CustomEvent('adam-inbox-changed'));
   if (options.method === 'POST' && /^\/vocabulary\/(dictionary\/)?[0-9a-f-]+$/i.test(path)) {
     rememberSavedId(path, true);
     document.dispatchEvent(new CustomEvent('adam-word-saved', { detail: path }));

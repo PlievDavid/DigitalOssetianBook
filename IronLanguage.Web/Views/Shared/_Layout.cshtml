@@ -20,6 +20,11 @@
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/mobile-sections.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tablet-menu.css" asp-append-version="true" />
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" />
+        <script src="~/js/notifications.js" asp-append-version="true" defer></script>
+    }
     <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme-art.css" asp-append-version="true" />
 </head>
@@ -85,6 +90,7 @@
             <div class="header-actions">
                 @if (User.Identity?.IsAuthenticated == true) {
                     <span class="header-streak-slot"><a id="header-streak" class="header-streak" href="/progress" ui-aria-label="Серия занятий" hidden><img class="header-streak-icon" src="~/images/streak-flame.svg" asp-append-version="true" width="20" height="24" alt="" /><strong id="header-streak-value"></strong><span id="header-streak-label" class="header-streak-label" ui-text="дней подряд"></span></a></span>
+                    @await Html.PartialAsync("_NotificationBell", false)
                     <a class="profile-action" href="/profile" ui-aria-label="@(User.IsInRole("Editor") ? "Профиль редактора" : "Профиль")"><span class="profile-avatar" aria-hidden="true">@await Html.PartialAsync("_Avatar", new AvatarDisplayModel(await Avatars.Current(User), true))</span><span class="profile-action-label" ui-text="@(User.IsInRole("Editor") ? "Редактор · профиль" : "Профиль")"></span></a>
                 } else { <a class="account-action" href="/account/login" ui-text="Войти"></a> }
             </div>
@@ -123,12 +129,14 @@
         <a class="@(isCourseSection ? "is-current" : "")" aria-current="@(normalizedPath == "/courses" ? "page" : null)" href="/courses">@await Html.PartialAsync("_MaterialNavigationIcon", "school")<span ui-text="Курсы"></span></a>
         @if (User.Identity?.IsAuthenticated == true) {
             <a class="@(normalizedPath.StartsWith("/vocabulary") || normalizedPath.StartsWith("/word-practice") ? "is-current" : "")" aria-current="@(normalizedPath == "/vocabulary" ? "page" : null)" href="/vocabulary">@await Html.PartialAsync("_MaterialNavigationIcon", "library_books")<span ui-text="Слова"></span></a>
+            @await Html.PartialAsync("_NotificationBell", true)
         }
-        <a class="@(isTeachingSection || normalizedPath == "/settings/appearance" || normalizedPath.StartsWith("/profile") || normalizedPath.StartsWith("/account") || normalizedPath.StartsWith("/progress") ? "is-current" : "")" aria-current="@(normalizedPath == "/profile" ? "page" : null)" href="/profile">@await Html.PartialAsync("_MaterialNavigationIcon", "account_circle")<span ui-text="Профиль"></span></a>
+        <a class="@(isTeachingSection || normalizedPath == "/settings/appearance" || normalizedPath.StartsWith("/profile") || normalizedPath.StartsWith("/account") || normalizedPath.StartsWith("/progress") || currentPath.StartsWithSegments("/achievements") ? "is-current" : "")" aria-current="@(normalizedPath == "/profile" ? "page" : null)" href="/profile">@await Html.PartialAsync("_MaterialNavigationIcon", "account_circle")<span ui-text="Профиль"></span></a>
         <partial name="_LanguageSwitch" />
     </nav>
     </div>
     @if (Ui.IsOssetian) { <script src="~/language/os/@(Ui.Variant).js"></script> }
+    <script src="~/js/touch-feedback.js" asp-append-version="true" defer></script>
     <script src="~/js/nav.js" asp-append-version="true" defer></script>
     <script src="~/js/api.js" asp-append-version="true"></script>
     <script src="~/js/avatar.js" asp-append-version="true"></script>

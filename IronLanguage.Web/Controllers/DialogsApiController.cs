@@ -40,6 +40,7 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Dialogues | AchievementSource.Activity)]
     [HttpPost("dialogs/sessions/{sid:guid}/answer")]
     public async Task<IActionResult> Answer(Guid sid, DialogueAnswerInput input, CancellationToken ct)
     {

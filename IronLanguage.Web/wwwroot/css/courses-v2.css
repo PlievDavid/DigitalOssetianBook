@@ -263,6 +263,110 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
  .green-theme .cv-player-top .cv-heading h1 { font-size:26px; }
  .cv-lesson-page .cv-player-card { padding:22px; min-height:260px; border-radius:20px; }
 }
+
+.cv-discussion {
+  --side: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--cv-line);
+  border-radius: 22px;
+  padding-inline: var(--side);
+  background: var(--theme-surface);
+  overflow-wrap: anywhere;
+}
+.cv-discussion[open] { padding-bottom: 20px; }
+.cv-discussion summary,
+.cv-discussion-action,
+.cv-discussion-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 24px;
+  color: var(--theme-green);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cv-discussion summary {
+  display: flex;
+  gap: 10px;
+  min-height: 68px;
+  font: 600 18px/1.3 var(--theme-heading-font);
+  list-style: none;
+  user-select: none;
+}
+.cv-discussion summary::-webkit-details-marker { display:none; }
+.cv-discussion summary:focus-visible { outline-offset: -3px; }
+.cv-discussion svg { flex: none; width: 22px; height: 22px; fill: currentColor; stroke: none; }
+.cv-discussion summary > svg:first-child { padding: 8px; border-radius: 50%; background: var(--theme-sage); box-sizing: content-box; }
+.cv-discussion summary > svg:last-child { margin-left: auto; }
+.cv-discussion[open] summary > svg:last-child,
+.cv-discussion-action[aria-expanded=true] svg { transform: rotate(180deg); }
+.cv-discussion-action[hidden], .cv-discussion-remove[hidden] { display: none; }
+.cv-discussion summary:active > svg:first-child { background: var(--cv-line); }
+.cv-discussion form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+  margin: 4px 0 16px;
+}
+.cv-discussion .letter-field { display: contents; }
+.cv-discussion .letter-key { min-width: 44px; color: var(--theme-green); border-color: var(--cv-line); border-radius: 14px; }
+.cv-discussion textarea {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 74px;
+  max-height: 160px;
+  field-sizing: content;
+  resize: vertical;
+  padding: 12px 14px;
+  color: var(--theme-ink);
+  background: var(--theme-surface);
+  border: 1px solid var(--cv-line);
+  border-radius: 16px;
+  font: 400 16px/1.5 var(--theme-font);
+  scroll-margin-block: 80px 110px;
+}
+.cv-discussion textarea:focus { outline: 2px solid var(--theme-green); outline-offset: -2px; }
+.cv-discussion form .button { display: inline-flex; gap: 7px; align-items: center; margin-left: auto; padding: 10px 14px; border-radius: 24px; }
+.cv-discussion form .button svg, .cv-discussion-action svg { width: 19px; height: 19px; }
+.cv-discussion small { flex-basis: 100%; line-height: 1.4; }
+.cv-discussion .cv-draft-warning { color: #70480e; background: #fff3da; padding: 10px 12px; border-radius: 12px; }
+.cv-discussion a { display: inline-block; margin-bottom: 16px; line-height: 1.5; border-radius: 16px; }
+.cv-discussion ol { list-style: none; margin: 0; padding: 0; }
+.cv-comments > ol > li { padding: 18px 0; border-top: 1px solid var(--cv-line); }
+.cv-comments > ol > li:last-child { padding-bottom: 0; }
+.cv-discussion p { margin: 6px 0 0; line-height: 1.55; white-space: pre-wrap; max-width: 85ch; }
+.cv-discussion > p:not(:empty) { margin-bottom: 12px; }
+.cv-discussion-meta, .cv-reply-context { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.cv-discussion-meta > div, .cv-comment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.cv-discussion-meta strong { color: var(--theme-green); font-weight: 600; }
+.cv-discussion-meta time { font-size: 13px; color: var(--theme-muted); }
+.cv-discussion-author { font-size: 13px; color: var(--theme-green); background: var(--theme-sage); border-radius: 12px; padding: 4px 9px; }
+.cv-discussion-remove { flex: none; width: 44px; height: 44px; color: var(--theme-muted); }
+.cv-comment-actions { margin-top: 4px; gap: 0 8px; }
+.cv-discussion .cv-discussion-action { padding: 0 6px; font-size: 14px; font-weight: 500; }
+.cv-discussion-action:hover, .cv-discussion-action:active, .cv-discussion-remove:hover { background: var(--theme-sage); }
+.cv-discussion-remove:hover { color: var(--theme-error); }
+.cv-replies { margin-left: clamp(2px, 2vw, 28px); padding-left: clamp(12px, 2vw, 20px); border-left: 2px solid var(--theme-sage); }
+.cv-replies li + li { margin-top: 20px; }
+.cv-replies > button, .cv-comments > button { margin-top: 16px; }
+.cv-reply-context { flex: 1 0 100%; min-width: 0; font-size: 14px; gap: 4px; color: var(--theme-green); }
+.cv-reply-context[hidden] { display: none; }
+.cv-reply-context button { flex: none; }
+.cv-reply-slot form { border-radius: 16px; gap: 6px; margin-top: 0; }
+@media (max-width: 420px) {
+  .cv-discussion summary { font-size: 16px; gap: 8px; min-height: 62px; }
+  .cv-discussion summary > svg:first-child { padding: 6px; width: 20px; height: 20px; }
+  .cv-discussion-action, .cv-discussion-remove { padding: 0; }
+  .cv-replies { margin-left: 2px; padding-left: 10px; }
+  .cv-discussion form .button { padding-inline: 12px; }
+  .cv-discussion textarea { resize: none; }
+}
+
 .cv-material-catalog .cv-tools input[type="search"] { min-height:52px; border:1px solid var(--theme-border); border-radius:26px; padding-left:52px; background:var(--theme-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23173f32' stroke-width='1.8'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E") no-repeat 18px center; }
 .cv-material-catalog .cv-tools input[type="search"]:focus-visible { outline-color:color-mix(in srgb,var(--theme-green) 65%,var(--theme-surface)); outline-offset:-2px; }
 .cv-course-drawer { position:fixed; inset:0 auto 0 0; margin:0; width:min(360px,90vw); max-width:90vw; height:100dvh; max-height:100dvh; box-sizing:border-box; border:0; border-radius:0 24px 24px 0; padding:24px; background:var(--theme-surface); color:var(--theme-ink); overflow-y:auto; }
