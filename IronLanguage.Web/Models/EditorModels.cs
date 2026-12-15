@@ -48,6 +48,8 @@ public sealed class EditorFormModel
     public string DialogueTitle { get; set; } = "";
     public string Dialect { get; set; } = "Iron";
     public int Level { get; set; } = 1;
+    public string DialogueFormat { get; set; } = "chat";
+    public string? ComicPlayerText { get; set; }
     public string CharactersText { get; set; } = "";
     public string LinesText { get; set; } = "";
     public string TurnsText { get; set; } = "";
@@ -75,6 +77,7 @@ public sealed class EditorFormModel
     public string GroupingWordsText { get; set; } = "";
     public string? ExistingAudioPath { get; set; }
     public IFormFile? Audio { get; set; }
+    public string? VideoFile { get; set; }
 
     public static EditorFormModel FromPayload(string kind, string json, Guid? contentId = null, Guid? revisionId = null)
     {
@@ -85,11 +88,12 @@ public sealed class EditorFormModel
             var p = JsonSerializer.Deserialize<WordMaterial>(json, options)!;
             model.Ossetian = OssetianText.FixAe(p.Ossetian); model.Russian = p.Russian; model.Example = p.Example; model.ExampleRussian = p.ExampleRussian; model.ExistingAudioPath = p.AudioPath;
         }
-        else if (kind is "audio" or "translation")
+        else if (kind is "audio" or "video" or "translation")
         {
             var p = JsonSerializer.Deserialize<ExerciseMaterial>(json, options)!;
             model.RussianPrompt = p.RussianPrompt; model.OssetianAnswer = p.OssetianAnswer;
-            if (kind == "audio") model.TokensText = OssetianText.FixAe(string.Join(' ', p.Tokens));
+            if (kind == "video") model.VideoFile = p.AudioPath;
+            if (kind is "audio" or "video") model.TokensText = OssetianText.FixAe(string.Join(' ', p.Tokens));
             else
             {
                 var remaining = p.OssetianAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
@@ -143,7 +147,14 @@ public sealed class EditorFormModel
             var p = JsonSerializer.Deserialize<DialogueMaterial>(json, options)!;
             var names = p.Characters.ToDictionary(x => x.Id, x => x.Name);
             model.DialogueTitle = p.Title; model.Dialect = p.Dialect; model.Level = p.Level;
-            model.CharactersText = string.Join('\n', p.Characters.Select(x => x.Color.Length > 0 ? $"{x.Name} | {x.Color}" : x.Name));
+            static string CharacterText(DialogueCharacter actor) => actor.Portrait is null
+                ? $"{actor.Name} | {actor.Color}" : $"{actor.Name} | {actor.Color} | {actor.Portrait}";
+            if (p.Player is not null)
+            {
+                model.DialogueFormat = "comic";
+                model.ComicPlayerText = CharacterText(p.Player);
+            }
+            model.CharactersText = string.Join('\n', p.Characters.Select(CharacterText));
             model.LinesText = string.Join('\n', p.Lines.Select(x =>
                 $"{(x.CharacterId == Services.DialogueScript.StudentId ? Services.DialogueScript.StudentName : names.GetValueOrDefault(x.CharacterId, "?"))}: {x.Text}"));
             model.TurnsText = string.Join('\n', p.Turns.Select(x =>

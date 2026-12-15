@@ -1,6 +1,7 @@
 @{
     ViewData["UiTitle"] = "Курсы";
     var lesson = Context.Request.Path.StartsWithSegments("/courses/sessions");
+    var course = Context.Request.Path.StartsWithSegments("/courses") && Context.Request.RouteValues.ContainsKey("id");
 }
 <section class="feature-shell courses-v2" id="courses-workspace">
     <p class="cv-loading" role="status" ui-text="Загружаем курсы…"></p>
@@ -11,6 +12,7 @@
     var embedded = new ViewDataDictionary(ViewData) { ["EmbeddedExercise"] = true };
     <template id="course-exercise-translation">@await Html.PartialAsync("_ExercisePlayer", "translation", embedded)</template>
     <template id="course-exercise-audio">@await Html.PartialAsync("_ExercisePlayer", "audio", embedded)</template>
+    <template id="course-exercise-video">@await Html.PartialAsync("_ExercisePlayer", "video", embedded)</template>
     <template id="course-exercise-choice">@await Html.PartialAsync("_ListeningPlayer", null, new ViewDataDictionary(embedded) { ["ChoicePlayer"] = true })</template>
     <template id="course-exercise-listening">@await Html.PartialAsync("_ListeningPlayer", null, embedded)</template>
     <template id="course-exercise-matching">@await Html.PartialAsync("_MatchingPlayer", null, embedded)</template>
@@ -21,6 +23,10 @@
 }
 @section Styles {
     <link rel="stylesheet" href="~/css/courses-v2.css" asp-append-version="true" />
+    @if (course)
+    {
+        <link rel="stylesheet" href="~/css/course-reviews.css" asp-append-version="true" />
+    }
     @if (lesson)
     {
         <link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
@@ -41,6 +47,10 @@
         <script src="~/js/grouping.js" asp-append-version="true" defer></script>
         <script src="~/js/grammar.js" asp-append-version="true" defer></script>
         <script src="~/js/dialog.js" asp-append-version="true" defer></script>
+    }
+    @if (course)
+    {
+        <script src="~/js/course-reviews.js" asp-append-version="true" defer></script>
     }
     <script src="~/js/course-exercise-heading.js" asp-append-version="true" defer></script>
     <script src="~/js/courses-v2.js" asp-append-version="true" defer></script>

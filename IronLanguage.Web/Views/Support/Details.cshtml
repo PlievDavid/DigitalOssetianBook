@@ -1,0 +1,14 @@
+@model IronLanguage.Db.SupportThread
+@{ ViewData["Title"] = "Моё обращение"; }
+@section Styles { <link rel="stylesheet" href="~/css/support.css" asp-append-version="true" /> }
+
+<div class="support-shell support-detail">
+    <a class="support-back" asp-action="Index" asp-route-page="@SupportReturn.From(Context.Request.Query).Page" asp-fragment="reports">← Мои обращения</a>
+    @if (TempData["SupportSent"] is true)
+    {
+        <p class="support-sent" role="status">Обращение отправлено. Ответ появится здесь, в разделе «Мои обращения».</p>
+    }
+    <h1>@Model.Subject</h1>
+    <partial name="_SupportThread" model="Model" />
+    @if (Model.Answers.Count == 0) { <p class="support-hint">Пока без ответа</p> }
+</div>

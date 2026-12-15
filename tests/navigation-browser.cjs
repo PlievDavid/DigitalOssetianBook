@@ -29,7 +29,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
         checks += 2;
       }
       await page.goto(base);
-      for (const route of ['/games/crosswords', '/games/wordle']) {
+      for (const route of ['/games/crosswords', '/games/wordle', '/games/word-connect']) {
         const card = page.locator(`#games a[href="${route}"]`);
         assert.equal(await card.count(), 1);
         await card.focus(); await page.keyboard.press('Enter');
@@ -42,7 +42,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
         await back.focus(); await page.keyboard.press('Enter');
         await page.waitForURL(base + '/games');
         assert(await page.locator('#games-catalog').isVisible());
-        assert.equal(await page.locator('#games-catalog .format-card').count(), 3);
+        assert.equal(await page.locator('#games-catalog .format-card').count(), 4);
         assert.equal(await page.locator('#games-catalog a[href="/game"]').count(), 1);
         await page.goto(base);
         checks += 6;
@@ -69,6 +69,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
       assert(Math.abs(headings[0] - headings[1]) < 1, 'Mobile section headings share the same top edge.');
       assert.deepEqual(await page.locator('.tablet-nav-title span').allTextContents(), ['Курсы', 'Задания', 'Игры', 'Чтение']);
       assert.equal(await page.locator('.tablet-nav-group[aria-label="Игры"] a[href="/game"]').count(), 1);
+      assert.equal(await page.locator('.tablet-nav-group[aria-label="Игры"] a[href="/games/word-connect"]').count(), 1);
       assert.equal(await page.locator('.tablet-nav-group[aria-label="Слова"]').count(), 0);
       assert(await page.locator('.tablet-account-actions a[href="/account/login"]').isVisible());
       assert(await page.locator('.tablet-account-actions a[href="/account/register"]').isVisible());
@@ -84,7 +85,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
       assert(await page.locator('#main-content').evaluate(element => !element.inert));
       assert(await toggle.evaluate(element => element === document.activeElement));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      if (width <= 700) assert(await page.locator('.site-footer').isHidden());
+      if (width <= 700) assert(await page.locator('.site-footer .footer-support').isVisible());
       checks += width <= 700 ? 14 : 13;
     }
     await page.locator('.mobile-menu-toggle').click();
@@ -100,6 +101,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
     assert(await page.locator('.site-header').isVisible());
     assert.equal(await page.locator('#practice-menu a[href="/"], #games-menu a[href="/games"]').count(), 0);
     assert.equal(await page.locator('#games-menu a[href="/game"]').count(), 1);
+    assert.equal(await page.locator('#games-menu a[href="/games/word-connect"]').count(), 1);
     for (const width of [1024, 1110, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);

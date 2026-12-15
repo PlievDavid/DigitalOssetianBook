@@ -3,7 +3,7 @@
 (() => {
   const root=document.getElementById('review-pairs');if(!root)return;
   const board=document.getElementById('review-pairs-board'),check=document.getElementById('review-pairs-check'),status=document.getElementById('review-pairs-status');
-  const ns='http://www.w3.org/2000/svg';let key='',card=null,done=false,chosen=null,links=new Map(),left=[],right=[],svg=null,threads=null,drag=null,suppress=false;
+  const ns='http://www.w3.org/2000/svg';let key='',card=null,done=false,chosen=null,links=new Map(),left=[],right=[],svg=null,threads=null,drag=null;
   const color=i=>`var(--game-thread-${i},#286aab)`;
   function draw(){
     if(!svg || root.hidden)return;threads.replaceChildren();const bounds=board.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${bounds.width} ${bounds.height}`);
@@ -54,12 +54,18 @@
   function tile(value,index,side){
     const button=document.createElement('button');button.type='button';button.className=`word-tile ${side==='left'?'game-word':'game-translation'}`;button.textContent=AdamWordText(value);button.dataset[side]=index;
     button.setAttribute('aria-describedby','review-pairs-instructions');button.disabled=done;
-    button.onclick=()=>{if(!suppress)(side==='left'?select(index):connect(index));};
+    // Only ignore the synthetic click following a drag on this button. A
+    // keyboard activation or a tap on another tile is a separate choice.
+    let dragged = false;
+    button.onclick = event => {
+      if (dragged && event.detail) return;
+      if (side === 'left') select(index); else connect(index);
+    };
     if(side==='left'){
       button.style.setProperty('--thread-color',color(index));
-      button.onpointerdown=event=>{if(done||button.disabled||!event.isPrimary||event.button!==0)return;drag={index,button,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,moved:false};button.setPointerCapture(event.pointerId);};
+      button.onpointerdown=event=>{if(done||button.disabled||!event.isPrimary||event.button!==0)return;dragged=false;drag={index,button,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,moved:false};button.setPointerCapture(event.pointerId);};
       button.onpointermove=event=>{if(!drag||event.pointerId!==drag.pointerId)return;drag.x=event.clientX;drag.y=event.clientY;if(!drag.moved&&Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>6){drag.moved=true;chosen=index;update();}draw();};
-      button.onpointerup=event=>{if(!drag||event.pointerId!==drag.pointerId)return;const moved=drag.moved,target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-right]');cancel();if(!moved)return;suppress=true;setTimeout(()=>suppress=false,0);if(target)connect(Number(target.dataset.right));};
+      button.onpointerup=event=>{if(!drag||event.pointerId!==drag.pointerId)return;const moved=drag.moved,target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-right]');cancel();if(!moved)return;dragged=true;if(target)connect(Number(target.dataset.right));};
       button.onpointercancel=button.onlostpointercapture=()=>{drag=null;draw();};
     }
     return button;

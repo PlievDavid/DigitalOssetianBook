@@ -22,4 +22,5 @@
     <button class="button primary" type="submit" ui-text="Войти"></button>
 </form><p class="auth-switch">@Ui["Нет аккаунта?"] <a asp-action="Register" ui-text="Зарегистрироваться"></a></p>
 <p class="auth-switch" lang="ru"><a asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)">Настройки языка</a></p>
+    <p class="auth-switch"><a href="/settings/appearance" ui-text="Оформление"></a></p>
 </section></div>

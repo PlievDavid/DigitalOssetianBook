@@ -19,35 +19,150 @@
   }
   async function work(action) {
     if (busy) return;
-    status.textContent = ''; lock(true);
+    status.textContent = ''; el('review-retry').hidden = true; lock(true);
     try { await action(); }
-    catch (error) { status.textContent = error.message; }
+    catch (error) {
+      status.textContent = error.status ? error.message
+        : 'Не удалось получить ответ сервера. Проверь связь и обнови занятие.';
+      el('review-retry').hidden = false;
+      setTimeout(() => el('review-retry').focus(), 0);
+    }
     finally { lock(false); configureMode(); }
   }
-  function configureMode() {
-    if (!summary) return;
-    const mode = root.querySelector('input[name=mode]:checked').value;
-    const count = mode === 'due' ? summary.due : mode === 'new' ? summary.new : summary.due + summary.new;
-    el('review-begin').disabled = busy || !count;
-    el('review-add-words').hidden = !!count;
-    el('review-start-note').hidden = count > 0;
-    setText('review-start-note', mode === 'due' ? 'Пока нет слов для повторения. Открой новые карточки или выбери другое занятие.' : 'Открой карточки из любой темы или сохрани слово при чтении.');
+  const { when, describe, watch } = AdamReviewPlan;
+  const replace = el('review-replace');
+  const modes = { due: 'Повторение', new: 'Первое знакомство', mixed: 'Всё вместе' };
+  const selectedMode = () => root.querySelector('input[name=mode]:checked').value;
+  const modeCount = mode => mode === 'mixed' ? summary.due + summary.new : summary[mode];
+
+  function primary(id, active) {
+    el(id).classList.toggle('primary', active);
+    el(id).classList.toggle('secondary', !active);
   }
-  async function counts() {
-    const data = await AdamApi('/word-review/summary');
+  function configureMode() {
+    if (!summary || root.dataset.view !== 'start') return;
+    const available = modeCount('mixed') > 0;
+    const active = !!session?.card;
+    const chosen = selectedMode();
+    const mode = modeCount(chosen) ? chosen : summary.due ? 'due' : 'new';
+    root.querySelectorAll('input[name=mode]').forEach(input => {
+      input.checked = input.value === mode;
+      input.disabled = busy || !modeCount(input.value);
+    });
+    el('review-continue').hidden = !active;
+    if (active) setText('review-continue-step', `${modes[session.mode]} · шаг ${session.index + 1}`);
+    setText('review-legend', active ? 'Другое занятие' : 'Что доступно сейчас');
+    root.querySelector('.review-modes').hidden = !available;
+    el('review-empty').hidden = available || active;
+    setText('review-empty', summary.total ? 'Сейчас нет заданий' : 'Начни со слов');
+    el('review-begin').hidden = !available;
+    el('review-add-words').hidden = available;
+    primary('review-begin', !active);
+    primary('review-add-words', !active);
+    setText('review-begin', ui(active ? 'Начать другое занятие' : 'Начать занятие'));
+
+    const note = !available ? describe(summary)
+      : modeCount(mode) > 100 ? 'За одно занятие пройдёшь часть слов. Остальные останутся на потом.'
+      : mode === 'mixed' && summary.due && summary.new ? 'Повторение чередуется с новыми карточками.'
+      : mode === 'new' || !summary.due ? 'Открой перевод и отметь, знаешь ли ты это слово.'
+      : 'У каждого направления перевода свой срок повторения.';
+    const next = available && !summary.due && when(summary.nextDue);
+    setText('review-start-note', next ? `${note} Ближайший повтор — ${next}.` : note);
+  }
+  function updatePlan(data) {
     summary = data;
     const plural = new Intl.PluralRules(document.documentElement.dataset.formatLocale || 'ru-RU');
     const words = n => `${n} ${{ one: ui('слово'), few: ui('слова'), many: ui('слов'), other: ui('слов') }[plural.select(n)]}`;
-    setText('review-count-due', words(data.due));
-    setText('review-count-new', words(data.new));
-    setText('review-count-mixed', words(data.due + data.new));
+    watch(data, refreshPlan);
+    for (const mode of Object.keys(modes)) setText('review-count-' + mode, words(modeCount(mode)));
+    if (root.dataset.view === 'finish') {
+      const more = modeCount('mixed') > 0;
+      setText('review-finish-plan', describe(summary));
+      el('review-again').hidden = !more;
+      primary('review-again', more);
+      primary('review-to-words', !more);
+    } else if (!busy) configureMode();
   }
-  function showStart() {
+  const planError = 'Не удалось обновить расписание.';
+  async function refreshPlan() {
+    // Don't disturb answers, the mode under confirmation or a more recent request.
+    if (!summary || busy || replace.open || root.dataset.view === 'study') return;
+    const previous = summary;
+    try {
+      const data = await AdamApi('/word-review/summary');
+      if (previous !== summary || busy || replace.open || root.dataset.view === 'study') return;
+      if (status.textContent === planError) {
+        status.textContent = '';
+        el('review-retry').hidden = true;
+      }
+      updatePlan(data);
+    } catch {
+      if (previous === summary && !busy && root.dataset.view !== 'study') {
+        status.textContent = planError;
+        el('review-retry').hidden = false;
+      }
+    }
+  }
+  replace.addEventListener('close', () => {
+    if (summary?.nextDue && !when(summary.nextDue)) refreshPlan();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPlan(); });
+  window.addEventListener('pageshow', event => { if (event.persisted) refreshPlan(); });
+
+  async function showStart(message = '') {
+    const [data, current] = await Promise.all([AdamApi('/word-review/summary'), AdamApi('/word-review/session')]);
+    const initial = !summary;
+    session = current;
     root.dataset.view = 'start';
     el('review-start').hidden = false; el('review-study').hidden = true; el('review-finish').hidden = true;
-    el('review-resume').hidden = !session?.card;
+    if (initial && (!data.due || !data.new)) root.querySelector(`input[name=mode][value="${data.due ? 'due' : 'new'}"]`).checked = true;
+    updatePlan(data);
+    status.textContent = message;
+    if (!initial) setTimeout(() => {
+      const button = session?.card ? 'review-resume' : modeCount('mixed') ? 'review-begin' : 'review-add-words';
+      el(button).focus();
+    }, 0);
   }
-  function render() {
+  function feedback(card, result, correction) {
+    const line = el('review-feedback');
+    line.replaceChildren();
+    line.hidden = !result || card.kind === 'cards';
+    if (line.hidden) return;
+    const next = when(result.nextDue);
+    const pairs = card.kind === 'pairs';
+    const outcome = pairs ? `Верно: ${card.pairs.filter(p => p.correct).length} из ${card.pairs.length}.`
+      : result.correct ? 'Верно!' : 'Ошибка.';
+    const target = card.direction.startsWith('Русский') ? 'осетинский' : 'русский';
+    const reminder = pairs ? 'Ближайший повтор в группе —' : `Повтори перевод на ${target}`;
+    line.textContent = outcome + (next ? ` ${reminder} ${next}.` : '');
+    if (correction) {
+      const answer = document.createElement('span');
+      answer.className = 'visually-hidden';
+      answer.textContent = ' ' + correction;
+      line.append(answer);
+    }
+  }
+  function focusStep() {
+    setTimeout(() => {
+      if (!session?.card || root.dataset.view !== 'study') return;
+      if (session.result) {
+        el('review-next').focus({ preventScroll: true });
+        root.querySelector('.review-step-actions').scrollIntoView({ block: 'nearest' });
+      }
+      else if (session.card.kind === 'input') el('review-input').focus();
+      else if (session.card.kind === 'cards') el(session.revealed ? 'review-known' : 'review-flip').focus();
+      else if (session.card.kind === 'pairs') AdamReviewPairs.focus();
+      else root.querySelector('input[name=choice]')?.focus();
+    }, 0);
+  }
+  function presentStep(unknown = false) {
+    // Unlock the old controls before rendering, then keep the new state through
+    // the end of the request/animation. Restoring the previous step is unsafe.
+    lock(false);
+    render(unknown);
+    lock(true);
+  }
+  function render(unknown = false) {
     el('review-start').hidden = true;
     const card = session.card;
     root.dataset.view = card ? 'study' : 'finish';
@@ -56,7 +171,12 @@
       setText('review-total-correct', session.correct);
       setText('review-total-errors', session.errors);
       setText('review-total-skipped', session.skipped);
-      if (!session.total) status.textContent = 'Для этого режима пока нет карточек. Сохраните новые слова или дождитесь времени повторения.';
+      el('review-totals').hidden = !(session.correct || session.errors || session.skipped);
+      el('review-finish-note').hidden = !unknown;
+      setText('review-finish-note', unknown ? '«Не знаю» не считается ошибкой. Слово осталось на повторение.' : '');
+      setText('review-finish-plan', '');
+      el('review-again').hidden = true;
+      primary('review-to-words', true);
       el('review-finish-title').focus();
       return;
     }
@@ -91,15 +211,18 @@
     flip.querySelector('.review-back').setAttribute('aria-hidden', String(!session.revealed));
     // Keep the front button focusable, but a second click cannot reveal or award again.
     el('review-rating').hidden = !flash || !session.revealed || done;
+    el('review-unknown-note').hidden = el('review-rating').hidden;
     el('review-reveal').hidden = !flash || session.revealed || done;
     el('review-next').hidden = !done; el('review-skip').hidden = done;
     el('review-check').hidden = flash || pairs || done;
     el('review-pairs-check').hidden = !pairs || done;
     const correction = done && !flash && !pairs && !session.result.correct ? `${ui('Правильный ответ')}: ${AdamWordText(session.result.expected)}` : '';
-    setText('review-feedback', done && !flash ? (pairs ? ui('Пары проверены.') : correction || ui('Ответ правильный.')) : '');
+    feedback(card, session.result, correction);
     if (!flash && !pairs) {
       setText('review-test-direction', directionLabel); setText('review-test-prompt', AdamWordText(card.prompt));
-      setText('review-choice-days', card.kind === 'choice' ? ui('Выберите перевод') : ui('Введите перевод'));
+      setText('review-choice-days', card.reason === 'opposite' ? 'Теперь в обратную сторону'
+        : card.reason === 'initial-practice' ? 'Закрепим после знакомства'
+        : card.kind === 'choice' ? ui('Выберите перевод') : ui('Введите перевод'));
       const options = el('review-options'); options.querySelectorAll('label').forEach(x => x.remove());
       options.hidden = card.kind !== 'choice'; el('review-input-wrap').hidden = card.kind !== 'input';
       el('review-letter').hidden = direction !== 'русский → осетинский';
@@ -138,15 +261,28 @@
     if (!session?.card) return;
     const selfAssessment = action === 'answer' && session.card.kind === 'cards', submittedIndex=session.index,submittedWord=session.card.wordId;
     const checkingChoice = action === 'answer' && session.card.kind === 'choice' && !session.result;
-    const response = await post(`sessions/${session.id}`, { index: submittedIndex, action, ...extra });
+    const send = async (index, action, data = {}) => {
+      try { return await post(`sessions/${session.id}`, { index, action, ...data }); }
+      catch (error) {
+        if (error.status !== 404) throw error;
+        await showStart(changed);
+        return null;
+      }
+    };
+    const response = await send(submittedIndex, action, extra);
+    if (!response) return;
     const animate=action==='reveal' && !session.revealed && response.revealed && !reducedMotion.matches;
     const inner=el('review-flip').querySelector('.review-flip-inner'),controls=root.querySelector('.review-card-controls');
     let outgoing=null,incoming=null;
     try {
       if(animate){controls.classList.add('is-animating');outgoing=inner.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(-90deg)'}],{duration:140,easing:'cubic-bezier(.45,0,.8,.5)',fill:'forwards'});await outgoing.finished;}
       session=response;
-      if(selfAssessment && session.index===submittedIndex && session.card?.wordId===submittedWord && session.result)session=await post(`sessions/${session.id}`,{index:session.index,action:'next'});
-      lock(false);render();lock(true);
+      if (selfAssessment && session.index === submittedIndex && session.card?.wordId === submittedWord && session.result) {
+        const next = await send(session.index, 'next');
+        if (!next) return;
+        session = next;
+      }
+      presentStep(selfAssessment && extra.known === false);
       if (checkingChoice && session.index === submittedIndex && session.card?.wordId === submittedWord && session.result?.correct && !reducedMotion.matches) {
         el('review-options').querySelector('[data-outcome="correct"]')?.animate([
           { transform: 'scale(1)', boxShadow: '0 0 0 0 rgb(29 115 83 / .28)' },
@@ -156,25 +292,54 @@
       }
       if(animate){incoming=inner.animate([{transform:'rotateY(90deg)'},{transform:'rotateY(0deg)'}],{duration:170,easing:'cubic-bezier(.2,.5,.4,1)',fill:'forwards'});outgoing.cancel();await incoming.finished;}
     } finally {outgoing?.cancel();incoming?.cancel();controls.classList.remove('is-animating');}
-    // lock(false) restores pre-request controls; render after unlocking applies the new state.
-    if (action === 'reveal') setTimeout(() => el('review-known').focus(),0);
-    if (action === 'answer' && !selfAssessment) setTimeout(() => el('review-next').focus({ preventScroll: true }), 0);
-    if ((['next','skip'].includes(action) || selfAssessment) && session.card) setTimeout(() => {
-      if (session.card.kind === 'input') el('review-input').focus();
-      else if (session.card.kind === 'cards') el('review-flip').focus();
-      else if (session.card.kind === 'pairs') AdamReviewPairs.focus();
-      else root.querySelector('input[name=choice]')?.focus();
-    }, 0);
-    if (!session.card) await counts();
+    if (session.card) focusStep();
+    else updatePlan(await AdamApi('/word-review/summary'));
   }
-  el('review-begin').onclick = () => work(async () => {
-    session = await post('sessions', { mode: root.querySelector('input[name=mode]:checked').value });
-    if (!session.total) { showStart(); status.textContent='Для этого режима сейчас нет слов. Выберите другой режим или добавьте новые.'; return; }
-    lock(false); render(); lock(true);
+  const changed = 'Занятие изменилось. Выбери, как продолжить.';
+  async function start() {
+    const expectedSessionId = session?.card ? session.id : null;
+    try {
+      session = await post('sessions', { mode: selectedMode(), protectCurrent: true, expectedSessionId });
+    } catch (error) {
+      if (error.status === 409) return showStart(changed);
+      if (error.status === 400) return showStart(error.message);
+      throw error;
+    }
+    if (!session.card) return showStart('Для этого занятия сейчас нет слов.');
+    presentStep();
+    focusStep();
+  }
+  el('review-begin').onclick = () => {
+    if (session?.card) replace.showModal();
+    else work(start);
+  };
+  el('review-cancel').onclick = () => replace.close();
+  el('review-confirm').onclick = () => { replace.close(); work(start); };
+  async function resume() {
+    // A lost response is ambiguous. Read the stored step, never replay the POST.
+    const current = await AdamApi('/word-review/session');
+    const recovering = root.dataset.view === 'study';
+    if (!current || session.id !== current.id || (!current.card && !recovering)) return showStart(changed);
+    if (recovering && current.card && !current.result && current.index === session.index &&
+        current.revealed === session.revealed && current.card.wordId === session.card?.wordId) {
+      // Keep the unsent text, radio selection or pair connections in the DOM.
+      status.textContent = 'Задание не изменилось. Можно продолжить.';
+      focusStep();
+      return;
+    }
+    session = current;
+    presentStep();
+    if (session.card) focusStep();
+    else updatePlan(await AdamApi('/word-review/summary'));
+  }
+  el('review-resume').onclick = () => work(resume);
+  el('review-retry').onclick = () => work(async () => {
+    if (root.dataset.view === 'study') return resume();
+    if (root.dataset.view === 'finish') return updatePlan(await AdamApi('/word-review/summary'));
+    await showStart();
   });
-  el('review-resume').onclick = () => render();
   el('review-exit').onclick = () => work(() => command('finish'));
-  el('review-again').onclick = () => work(async () => { showStart(); await counts(); });
+  el('review-again').onclick = () => work(() => showStart());
   el('review-flip').onclick = () => { if (!session.revealed) work(() => command('reveal')); };
   el('review-reveal').onclick = () => work(() => command('reveal'));
   root.querySelectorAll('input[name=mode]').forEach(x => x.addEventListener('change', configureMode));
@@ -207,6 +372,7 @@
     const value = await AdamApi('/word-review/settings');
     settingsForm.elements.directInput.checked = value.directInput; setText('review-settings-error', '');
     settings.showModal();
+    setTimeout(() => settingsForm.elements.directInput.focus(), 0);
   });
   el('review-settings-close').onclick = () => settings.close();
   settings.addEventListener('close', () => el('review-settings-open').focus());
@@ -219,5 +385,5 @@
       } catch (error) { setText('review-settings-error', error.message); }
     });
   };
-  work(async () => { await counts(); session = await AdamApi('/word-review/session'); showStart(); });
+  work(() => showStart());
 })();

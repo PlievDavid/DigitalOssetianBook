@@ -2,7 +2,7 @@
 <section class="feature-shell dialog-page" id="dialog-app" data-start-url="@ViewData["LessonStartUrl"]">
     @if (ViewData["LessonStartUrl"] is null && ViewData["EmbeddedExercise"] is null) {
     <a class="back-link" href="/exercises" ui-text="← К заданиям"></a>
-    @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel("Диалоги", "Читайте реплики собеседника и отвечайте на осетинском. Подсказки помогут продолжить разговор.", "chat", Material: true))
+    @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel("Диалоги", "Ответьте собеседнику в чате или сыграйте героя комикса. Подсказки помогут продолжить разговор.", "chat", Material: true))
     }
     <div id="dialog-status" role="status"></div>
     <div id="dialog-list" class="exercise-list"></div>
@@ -12,9 +12,12 @@
             <span id="dialog-counters" class="dialog-counters" aria-live="polite"></span>
         </div>
         <h2 id="dialog-title"></h2>
-        <div id="dialog-feed" class="dialog-feed" ui-aria-label="Лента диалога"></div>
+        <div id="dialog-cast" class="dialog-cast" role="list" aria-label="Персонажи комикса" hidden></div>
+        <div id="dialog-feed" class="dialog-feed" ui-aria-label="Лента диалога"
+             style="--comic-scene: url('@IronLanguage.Web.Services.AvatarRenderer.SceneUrl("mountains")')"></div>
         <div id="dialog-hint" class="dialog-hint" hidden></div>
         <div id="dialog-composer" hidden>
+            <span id="comic-guidance" class="field-help" hidden></span>
             <div id="dialog-options" class="dialog-options"></div>
             <input id="dialog-input" type="text" autocomplete="off" maxlength="300" placeholder="@Ui["Ваш ответ по-осетински"]" ui-aria-label="Ваш ответ" data-ossetian />
             <button id="dialog-send" class="button primary" type="button" ui-text="Отправить"></button>

@@ -1,0 +1,20 @@
+@model IronLanguage.Db.SupportThread
+@{ var admin = ViewContext.RouteData.Values["area"]?.ToString() == "Admin"; }
+
+<section class="support-thread" aria-label="Переписка">
+    <article class="support-panel">
+        <header><strong>@(admin ? "Автор обращения" : "Вы")</strong>
+            <time datetime="@Model.CreatedAt.ToString("O")">@Model.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy HH:mm") UTC</time>
+        </header>
+        <p>@Model.Message</p>
+    </article>
+    @foreach (var answer in Model.Answers)
+    {
+        <article class="support-panel support-answer">
+            <header><strong>Администратор</strong>
+                <time datetime="@answer.CreatedAt.ToString("O")">@answer.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy HH:mm") UTC</time>
+            </header>
+            <p>@answer.Message</p>
+        </article>
+    }
+</section>

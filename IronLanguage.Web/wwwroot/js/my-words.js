@@ -72,6 +72,7 @@
     try {
       const [counts,data]=await Promise.all([AdamApi('/word-review/summary',{signal}),AdamApi(`/word-review/words?${params}`,{signal})]);
       if(request!==sequence)return;
+      AdamReviewPlan.show(counts);
       renderTabs(counts,state);
       results.replaceChildren(...data.items.map(wordRow));
       document.querySelector('.words-table-head').hidden=!data.items.length;

@@ -6,7 +6,9 @@ const path = require("node:path");
 const base = process.env.AVATAR_TEST_URL;
 assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set AVATAR_TEST_URL to the local preview.");
 (async () => {
-  const browser = await chromium.launch({ channel: "msedge", headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH, headless: true }
+    : { channel: "msedge", headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   let checks = 0;
   const check = (ok, message) => { assert(ok, message); checks++; };
@@ -39,8 +41,71 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       return JSON.stringify(before) === JSON.stringify(after);
     }, { markup, layers, points, alternateBackground });
   }
+  // Render the actual mouth by itself on transparent pixels. A translucent white
+  // stroke blended onto skin can be hard to distinguish from the skin on light looks.
+  async function mouthInk(markup) {
+    return page.evaluate(async markup => {
+      const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+      const layer = doc.querySelector('[data-avatar-layer="mouth"]');
+      const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 163 60 40">' +
+        new XMLSerializer().serializeToString(layer) + "</svg>";
+      const image = new Image();
+      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 180; canvas.height = 120;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let painted = 0, bright = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 24) continue;
+        painted++;
+        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 200) bright++;
+      }
+      return { painted, bright };
+    }, markup);
+  }
   try {
+    check(await svg({ Hair: "bob" }) === await svg({ Hair: "bob", Gender: "neutral", Age: "classic" }), "Old query URLs keep their original defaults.");
+    const looks = new Set();
+    for (const Gender of ["neutral", "female", "male"]) {
+      for (const Age of ["classic", "child", "adult", "senior"]) {
+        const markup = await svg({ Gender, Age });
+        check(!markup.includes("<style>"), "Catalog entries have no animation timelines.");
+        looks.add(markup);
+      }
+    }
+    check(looks.size === 12, "All twelve looks have different artwork.");
+    check(!(await svg({ portrait: true, animate: true })).includes("<style>"), "Even an explicit request cannot animate a portrait.");
+    // Seek genuine SVG animations instead of taking a timing-sensitive screenshot.
+    const reaction = await browser.newPage();
+    await reaction.emulateMedia({ reducedMotion: "no-preference" });
+    await reaction.goto(base + "/avatars/render?Gender=female&Age=child&Accessory=roundglasses&animate=true");
+    const motion = await reaction.evaluate(() => {
+      const timeline = document.getAnimations();
+      timeline.forEach(animation => animation.pause());
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      // The head now tilts. Check the glasses in the moving face's local coordinate space.
+      const face = document.querySelector('[data-avatar-layer="face"]');
+      const glasses = document.querySelector('[data-avatar-layer="glasses"]');
+      function frame(at) {
+        timeline.forEach(animation => { animation.currentTime = at; });
+        return [rect(".blink").height, rect('[data-avatar-layer="mouth"]').width,
+          rect('[data-avatar-layer="brows"]').top, face.getCTM().toString() === glasses.getCTM().toString()];
+      }
+      return { initial: frame(0), mid: frame(500), end: frame(1800) };
+    });
+    check(motion.mid[0] < motion.initial[0] / 4 && motion.mid[1] > motion.initial[1] && motion.mid[2] < motion.initial[2], "Eyelid, smile and brows move in the SVG.");
+    check(motion.mid[3] && motion.initial[3] && motion.initial.every((v, i) => v === motion.end[i]), "The glasses stay anchored and the gesture ends in the original pose.");
+    await reaction.emulateMedia({ reducedMotion: "reduce" });
+    check(await reaction.evaluate(() => document.getAnimations().length === 0), "The SVG itself respects reduced motion.");
+    await reaction.close();
     for (const skin of ["light", "warm", "golden", "tan", "brown", "deep"]) {
+      for (const emotion of ["Neutral", "Happy", "Talking"]) {
+        const { painted, bright } = await mouthInk(await svg({ Skin: skin, emotion }));
+        check(painted > 100 && !bright, "No pale stripe on the lips: " + skin + "/" + emotion);
+      }
       for (const face of ["oval", "round", "angular"]) {
         const markup = await svg({ Skin: skin, Face: face, Hair: "ponytail", HairColor: "silver" });
         check(await occlusion(markup, ["neck", "ears"], [[160, 201], [113, 140], [204, 140]]), "Ears and neck do not affect pixels inside face: " + skin + "/" + face);
@@ -121,4 +186,4 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     }
     console.log("Avatar artwork checks passed: " + checks);
   } finally { await browser.close(); }
-})().catch(error => { console.error(error.message); process.exitCode = 1; });
+})().catch(error => { console.error(error.stack); process.exitCode = 1; });

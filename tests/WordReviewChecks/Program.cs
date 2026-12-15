@@ -28,6 +28,19 @@ Check(choice.ChoiceDays == 1 && !choice.Mastered, "Multiple choices same UTC day
 WordReviewRules.Apply(choice, true, true, now.AddDays(1)); WordReviewRules.Apply(choice, true, true, now.AddDays(2));
 Check(choice.ChoiceDays == 3 && !choice.Mastered, "Three distinct choice days");
 WordReviewRules.Apply(choice, false, true, now.AddDays(3)); Check(choice.ChoiceDays == 0, "Choice failure resets consecutive success days");
+var utcChoice = new WordReviewState();
+var localMidnight = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.FromHours(3));
+WordReviewRules.Apply(utcChoice, true, true, localMidnight.AddHours(-4));
+WordReviewRules.Apply(utcChoice, true, true, localMidnight);
+Check(utcChoice.ChoiceDays == 1 && utcChoice.LastChoiceDay == new DateOnly(2026, 10, 31), "Local midnight still belongs to the previous UTC day");
+WordReviewRules.Apply(utcChoice, true, true, localMidnight.AddHours(12));
+WordReviewRules.Apply(utcChoice, true, true, localMidnight.AddDays(9));
+Check(utcChoice is { Stage: 3, ChoiceDays: 3 } && utcChoice.DueAt == localMidnight.AddDays(15), "Missed days neither reset recognition nor advance extra stages");
+WordReviewRules.Apply(utcChoice, false, false, utcChoice.DueAt!.Value);
+Check(utcChoice is { Stage: 2, ChoiceDays: 3, Errors: 1 }, "Input failure preserves successful recognition days");
+var monthEnd = new WordReviewState { Stage = 6 };
+WordReviewRules.Apply(monthEnd, true, false, new DateTimeOffset(2027, 8, 31, 12, 0, 0, TimeSpan.Zero));
+Check(monthEnd.DueAt == new DateTimeOffset(2028, 2, 29, 12, 0, 0, TimeSpan.Zero), "Six months respects leap-day month end");
 Check(WordReviewRules.Normalize("  ФÆЛǼ   ") == WordReviewRules.Normalize("фӕлӕ"), "Unicode, stress, case and whitespace");
 Check(WordReviewRules.Normalize("тӕмǽн") == WordReviewRules.Normalize("тӕмӕн"), "Precomposed acute ligature is normalized");
 Check(WordReviewRules.Normalize("Ё Й") == "ё й", "Stress removal preserves diaeresis and breve");
@@ -119,6 +132,8 @@ for (var i = 0; i < 3; i++)
     single=(await memoryService.Command(memoryOwner,single.Id,new(single.Index,"next"),default))!;
 }
 Check(single.Card is { Kind: "choice" or "input" } && single.Card.WordId == unfamiliarId, "First checked task returns after three other tasks");
+Check((await memoryService.Current(memoryOwner, default))?.Card is { Reason: "initial-practice", Translation: null },
+    "Delayed practice explains why it returned without exposing the translation, even on reload");
 var expectedTranslation = memory.Words.Single(x => x.Saved.WordId == unfamiliarId).Saved.Word.Russian;
 single = (await memoryService.Command(memoryOwner, single.Id, new(single.Index, "answer", Answer: expectedTranslation), default))!;
 Check(single.Result!.NextDue == memoryClock.Now.AddHours(4), "First checked success schedules four hours after diagnosis");
@@ -168,6 +183,31 @@ Check(round.Result?.Correct==true && round.Points==mapping.Length,"Matching chec
 var retry=(await matchingService.Command(memoryOwner,round.Id,new(round.Index,"answer",PairIndices:mapping),default))!;
 Check(retry.Points==round.Points && retry.Correct==round.Correct,"Matching retry idempotent");
 await Fails<InvalidOperationException>(()=>matchingService.Command(memoryOwner,round.Id,new(round.Index,"answer",PairIndices:mapping.Reverse().ToArray()),default));
+
+// Earlier input A, then three other tasks, then an opposite-direction match containing A and other words.
+foreach (var keep in new[] { 1, 2 })
+{
+    var group = matchingMemory.Words.Take(keep + 1).Select(x => new ReviewCardSnapshot(x.Saved.WordId, true,
+        x.Saved.Word.Russian, [x.Saved.Word.Ossetian], "choice",
+        [x.Saved.Word.Ossetian, matchingMemory.Words[^1].Saved.Word.Ossetian], 0, memoryClock.Now, false)).ToArray();
+    var later = group[0] with { Kind = "pairs", Options = WordReviewRules.PairOptions(group.Select(x => x.Answers[0]).ToArray()), Pairs = group };
+    var input = group[0] with { Kind = "input", Options = [], Prompt = group[0].Answers[0], Answers = [group[0].Prompt], Reverse = false };
+    var sequence = new[] { input, Card(ids[1], false, false), Card(ids[2], false, false), Card(ids[3], false, false), later };
+    var stored = new WordReviewSession { UserId = memoryOwner, StartedAt = memoryClock.Now, ItemsJson = JsonSerializer.Serialize(sequence) };
+    await matchingMemory.Start(stored, default);
+    var after = (await matchingService.Command(memoryOwner, stored.Id, new(0, "skip"), default))!;
+    for (var i = 1; i <= 3; i++)
+        after = (await matchingService.Command(memoryOwner, stored.Id, new(i, "skip"), default))!;
+    Check(after.TotalWords == keep + 4 && after.Card is { Translation: null } && after.Card.WordId == group[1].WordId,
+        "Skipping one word does not discard other words in a later matching round");
+    Check(keep == 1 ? after.Card is { Kind: "choice", Pairs: null } && after.Card.Options.SequenceEqual(group[1].Options)
+        : after.Card is { Kind: "pairs", Pairs.Length: 2 } && after.Card.Pairs.All(x => x.WordId != input.WordId && x.Expected is null),
+        "The remaining round keeps valid options and exposes no expected answers");
+    stored.Index = 4;
+    stored.ItemsJson = JsonSerializer.Serialize(new[] { later, sequence[1], sequence[2], sequence[3], input });
+    Check((await matchingService.Current(memoryOwner, default))?.Card is { Reason: "opposite", Translation: null },
+        "Opposite direction is recognized after an earlier matching task");
+}
 Console.WriteLine($"Rules and service: {passed} checks passed.");
 if (!args.Contains("--database")) return;
 var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Adam") ?? throw new Exception("Load .run-local/connection.ps1");
@@ -191,6 +231,7 @@ if (browserPassword is not null)
 }
 var owners = accounts.Select(x => x.Id).ToArray();
 using var source = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "IronLanguage.Web/Data/wordle/words.json")));
+await ReviewScheduleChecks.Run(options, source.RootElement.GetProperty("answers"), Check);
 // Fixture copies confirmed project vocabulary, never creates invented translations.
 var entries = source.RootElement.GetProperty("answers").EnumerateArray().Take(35).Select(x => new WordEntry { Ossetian = x.GetProperty("word").GetString()!, Russian = x.GetProperty("russian").GetString()!, Published = true }).ToArray();
 var wordIds = entries.Select(x => x.Id).ToArray();

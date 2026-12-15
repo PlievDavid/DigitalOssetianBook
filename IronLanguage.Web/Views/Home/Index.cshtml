@@ -52,6 +52,7 @@
                     <span class="format-icon" aria-hidden="true">@await Html.PartialAsync("_NavIcon", "matching")</span>
                     <h3 ui-text="Подбор пар"></h3><p ui-text="Соедините слова с переводами"></p>
                 </a>
+                @await Html.PartialAsync("_WordConnectCard", false)
             </div>
         </section>
         <section class="home-reading reading-flow home-motion-section" aria-labelledby="reading-title">
