@@ -191,6 +191,23 @@
 .cs-text-link { color:var(--theme-green); text-decoration:underline; }
 .cs-form-error { color:var(--theme-error); line-height:1.5; }
 .cs-form-error:empty { display:none; }
+.cs-phrase-batch .letter-field { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.cs-phrase-batch .letter-keys { justify-self:end; }
+.cs-phrase-batch .cs-help { margin-block:12px; }
+.cs-phrase-batch .cv-field { margin-bottom:8px; }
+.cs-batch-status { white-space:pre-line; overflow-wrap:anywhere; }
+.cs-batch-status.cs-form-error { background:#fff1ef; border-radius:12px; padding:10px 12px; font-size:14px; }
+.cs-batch-status:empty,.cs-batch-preview:empty { display:none; }
+.cs-batch-preview { padding-left:28px; overflow-wrap:anywhere; line-height:1.5; }
+.cs-batch-preview li + li { margin-top:12px; }
+.cs-batch-preview span { display:block; font-size:14px; color:var(--theme-muted); }
+.cs-phrase-batch .cv-actions { justify-content:flex-end; margin-bottom:0; }
+@media(max-width:520px) {
+  .cs-phrase-batch { padding:16px; max-height:calc(100dvh - 28px); }
+  .cs-phrase-batch textarea { min-height:116px; }
+  .cs-phrase-batch .cv-actions button { width:100%; min-height:44px; }
+  .cs-phrase-batch .cs-dialog-head { gap:8px; margin-bottom:12px; }
+}
 @media(max-width:1000px) { .cs-header { align-items:flex-start; } .cs-header > .cv-actions { max-width:320px; justify-content:flex-end; } .cs-workspace { grid-template-columns:220px minmax(0,1fr); } .cs-canvas { padding:24px; } .cs-course-title { font-size:24px; } }
 @media(max-width:700px) {
   .course-studio { padding-top:4px; }
