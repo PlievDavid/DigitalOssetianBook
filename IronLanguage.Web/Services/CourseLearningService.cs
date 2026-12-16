@@ -36,7 +36,7 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         b.Kind, Text = b.Kind == "theory" ? b.Text : null, RichText = b.Kind == "theory" ? b.RichText : null, b.MaterialId,
         theoryFiles = b.Attachments().Select(media => media.File).Order(StringComparer.Ordinal),
         exercise = b.PublishedExercise is not { } e ? null : new { e.RussianPrompt, e.OssetianAnswer, e.TokensJson,
-            e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath },
+            e.AlternativesJson, e.DistractorsJson, e.OptionsJson, e.CorrectOption, e.Transcript, e.WordIdsJson, e.Explanation, e.AudioPath, e.IllustrationsJson },
         activity = b.PublishedActivity?.PayloadJson
     }, CourseAuthoringService.JsonOptions);
     private async Task<Dictionary<Guid, (bool Done, Guid? Attempt)>> Credits(Guid course, CourseVersion version, Guid? user, Guid owner, CancellationToken ct) =>
@@ -497,6 +497,29 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         finally { entry.Gate.Release(); }
     }
 
+    public async Task<CourseDiscussion?> Discussion(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct)
+    {
+        if (await Find(id, user, owner, ct) is not { } found) return null;
+        // Previews (including historical publications) also use the guest store but never take part.
+        if (found.Temporary && guests.Find<GuestCourseSession>(owner, id)?.Value.Preview != false) return null;
+        var viewer = found.Temporary ? null : user;
+        var session = found.Session;
+        if ((await repository.Version(session.CourseId, viewer, ct))?.Id != session.VersionId) return null;
+        var block = Lesson(found.Version, session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
+        if (block is null || await Blocked(block, ct)) return null;
+        return new(session.CourseId, session.VersionId, blockId, block.MaterialId, viewer);
+    }
+
+    public async Task<Guid?> ResumeDiscussion(Guid guestId, Guid blockId, Guid user, Guid owner, CancellationToken ct)
+    {
+        if (guests.Find<GuestCourseSession>(owner, guestId)?.Value is not { Preview: false } guest ||
+            await Discussion(guestId, blockId, null, owner, ct) is not { } target) return null;
+        // A guest session identifies only the destination. Start checks this account's prerequisites
+        // and reuses its own attempts, never the guest's answers or completed steps.
+        var session = await Start(target.CourseId, guest.Session.LessonId, user, owner, ct);
+        return session?.VersionId == target.VersionId ? session.Id : null;
+    }
+
     public async Task<bool> ViewBlock(Guid id, Guid blockId, Guid user, Guid owner, CancellationToken ct)
     {
         if (await Find(id, user, owner, ct) is not { Temporary: false } found) return false;
@@ -517,6 +540,24 @@ public sealed class CourseLearningService(ICourseRepository courses, ICourseLear
         if (block.Kind == "picture" && block.PublishedActivity is { } picture)
             return JsonSerializer.Deserialize<PictureMaterial>(picture.PayloadJson, CourseAuthoringService.JsonOptions)?.PicturePath;
         return null;
+    }
+
+    public async Task<Guid?> IllustrationOwner(Guid id, Guid blockId, string file, Guid? user, Guid owner, CancellationToken ct)
+    {
+        if (materials is null || !CourseTheoryMediaStore.ValidName(file) || CourseTheoryMediaStore.IsVideo(file) ||
+            await Find(id, user, owner, ct) is not { } found) return null;
+        var block = Lesson(found.Version, found.Session.LessonId)?.Blocks.FirstOrDefault(b => b.Id == blockId);
+        if (block?.MaterialId is not Guid materialId ||
+            !await CanUse(found.Session.CourseId, block, found.Temporary && guests.Find<GuestCourseSession>(owner, id)!.Value.Preview, ct))
+            return null;
+
+        // Only this published snapshot, even after the exercise or its catalog visibility changes.
+        var images = block.PublishedExercise is { } exercise && exercise.Id == materialId
+            ? IllustrationMedia.Parse(exercise.IllustrationsJson)
+            : block.PublishedActivity is { } activity && activity.Id == materialId
+                ? IllustrationMedia.FromPayload(activity.PayloadJson) : [];
+        return images.Any(image => image?.File == file) &&
+            await materials.Access(block.Kind, materialId, ct) is { Blocked: false } access ? access.OwnerId : null;
     }
 
     public async Task<(Guid Owner, string File)?> TheoryMedia(Guid id, Guid blockId, Guid? user, Guid owner, CancellationToken ct, int index = 0)

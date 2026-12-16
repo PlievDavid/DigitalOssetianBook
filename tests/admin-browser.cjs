@@ -25,7 +25,11 @@ const fixture = JSON.parse(process.env.ADAM_ADMIN_FIXTURE);
     async function change(action, reason = 'Проверка браузером') {
         await page.goto(base + '/admin/users/' + fixture.learnerId);
         await page.locator('#action').selectOption(action);
-        await page.locator('#reason').fill(reason);
+        const reasonField = page.locator('#reason');
+        const needsReason = ['block', 'revoke-admin', 'revoke-editor'].includes(action);
+        check(await reasonField.isVisible() === needsReason && await reasonField.isEnabled() === needsReason,
+            'Unexpected reason field state for ' + action);
+        if (needsReason) await reasonField.fill(reason);
         await page.getByRole('button', { name: 'Проверить и подтвердить' }).click();
         await page.locator('dialog[open] [data-confirm]').click();
         await page.waitForLoadState('domcontentloaded');
@@ -160,6 +164,7 @@ const fixture = JSON.parse(process.env.ADAM_ADMIN_FIXTURE);
         await change('signout');
         response = await editorLearner.request.get(base + '/profile', { maxRedirects: 0 }); check(response.status() === 302, 'Signout failed');
         await page.goto(base + '/admin/users/' + fixture.learnerId);
+        await page.locator('#action').selectOption('block');
         await page.locator('#reason').fill('x'); await page.getByRole('button', { name: 'Проверить и подтвердить' }).click();
         check(await page.locator('[data-cancel]').evaluate(el => document.activeElement === el), 'Confirmation focus');
         await page.keyboard.press('Escape'); check(!(await page.locator('dialog').evaluate(el => el.open)), 'Escape confirmation');
@@ -180,9 +185,31 @@ const fixture = JSON.parse(process.env.ADAM_ADMIN_FIXTURE);
         await page.keyboard.press('Escape');
         check(await menu.getAttribute('aria-expanded') === 'false' && await menu.evaluate(el => el === document.activeElement), 'Escape did not close mobile navigation or restore focus');
         await page.setViewportSize({ width: 320, height: 720 });
-        for (const route of ['/admin?days=90', '/admin/users', '/admin/courses', '/admin/materials', '/admin/audit']) {
+        for (const route of ['/admin?days=90', '/admin/users', '/admin/courses', '/admin/materials', '/admin/course-materials', '/admin/audit']) {
             await page.goto(base + route);
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile overflow: ' + route);
+            if (route === '/admin/users') {
+                check(await page.locator('.status-options span').evaluateAll(labels => labels.length === 3 && labels.every(label => {
+                    const range = document.createRange();
+                    range.selectNodeContents(label);
+                    return range.getClientRects().length === 1 && label.offsetWidth >= 44;
+                })), 'Mobile user statuses must fit, including «Заблокированные»');
+            }
+            if (route === '/admin/materials') {
+                const cells = page.locator('.materials-table tbody tr:first-child td');
+                const baselines = await cells.evaluateAll(items => items.map(el => {
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    return range.getBoundingClientRect().top;
+                }));
+                check(baselines.length === 3 && Math.max(...baselines) - Math.min(...baselines) < 1,
+                    'Mobile material counts must share a baseline');
+            }
+            if (route === '/admin/course-materials') {
+                const table = page.locator('.table-wrap');
+                check(await table.count() ? await table.evaluate(t => t.scrollWidth <= t.clientWidth) : await page.locator('.empty').isVisible(),
+                    'Exercise access must show all columns without side scrolling or a clear empty state');
+            }
         }
         await page.keyboard.press('Tab'); check(await page.evaluate(() => document.activeElement !== document.body), 'Keyboard focus');
         await page.emulateMedia({ reducedMotion: 'reduce' });

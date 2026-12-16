@@ -61,6 +61,18 @@ html { scrollbar-gutter: stable; }
     --theme-bottom-height: 64px;
 }
 :where(button, input, select, textarea, summary) { font-family: inherit; }
+/* Подсветка браузера закрашивает и текст, и углы за скруглением кнопки. */
+:where(
+    a[href], button, summary, select, [role="button"], [role="link"], [role="tab"], [role="menuitem"],
+    input:is([type="button"], [type="submit"], [type="reset"], [type="image"], [type="checkbox"], [type="radio"], [type="file"]),
+    label:has(input:is([type="checkbox"], [type="radio"], [type="file"])), .editor-file-button, [data-admin-linked-row]
+) { -webkit-tap-highlight-color: transparent; }
+/* Тень следует скруглению и не перекрывает текст. Только на время касания
+   она заменяет тень компонента, включая явный box-shadow: none в уроке. */
+[data-touch-pressed]:not(:focus-visible):not(:disabled),
+:where(.cv-level-option, .status-options label) input[data-touch-pressed]:not(:focus-visible) + span {
+    box-shadow: inset 0 0 0 100vmax rgb(13 45 34 / 14%) !important;
+}
 .green-theme { background: var(--theme-bg); color: var(--theme-ink); padding: var(--space-5) var(--space-6); }
 .green-theme [hidden] { display: none !important; }
 .site-frame { display: flex; flex-direction: column; max-width: var(--theme-frame-width); margin: auto; background: var(--theme-surface); border-radius: var(--theme-radius-shell); box-shadow: var(--theme-shadow); min-height: calc(100dvh - 40px); }
@@ -301,7 +313,7 @@ html { scrollbar-gutter: stable; }
 .editor-page .editor-tabs button.is-active { color: var(--theme-green); background: white; box-shadow: 0 1px 4px #173f3112; border-radius: 8px; }
 .editor-page .editor-filter { margin: 0; color: var(--theme-muted); }
 .editor-page .editor-filter > span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.editor-page .editor-filter select { appearance: none; min-height: 44px; min-width: 200px; padding: 10px 40px 10px 16px; border: 1px solid #e2e8df; border-radius: 8px; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23173f31' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right 14px center / 16px no-repeat; color: var(--theme-green); font-size: 14px; font-weight: 500; cursor: pointer; }
+.editor-page .editor-filter select { min-height: 44px; min-width: 200px; padding: 10px 40px 10px 16px; border: 1px solid var(--theme-border); border-radius: 8px; background-color: var(--theme-surface); color: var(--theme-green); font-size: 14px; font-weight: 500; cursor: pointer; }
 .editor-page .editor-filter select:hover { border-color: #cbd7c5; }
 .editor-page .editor-filter select:focus-visible { outline: 2px solid var(--theme-green); outline-offset: 3px; }
 .editor-page .editor-item { background: #fcfdfb; border-color: var(--theme-border); border-radius: var(--theme-radius-card); }

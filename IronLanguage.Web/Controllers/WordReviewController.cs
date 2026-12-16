@@ -19,6 +19,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
     [HttpGet("topics")]
     public async Task<IActionResult> Topics(CancellationToken ct) => Ok(await topics.Topics(User.UserId(), ct));
 
+    [TrackAchievements(AchievementSource.Words)]
     [HttpPost("topics/{id:int}/words")]
     public async Task<IActionResult> AddTopicWords(int id, TopicSaveInput input, CancellationToken ct)
     {
@@ -29,6 +30,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
     [HttpGet("summary")]
     public async Task<IActionResult> Summary(CancellationToken ct) => Ok(await repository.Counts(Owner, clock.GetUtcNow(), ct));
 
+    [TrackAchievements(AchievementSource.Words | AchievementSource.Reviews)]
     [HttpPost("topics/{id:int}/words/{senseId:guid}/rating")]
     public async Task<IActionResult> RateTopicWord(int id, Guid senseId, TopicRatingInput input, CancellationToken ct)
     {
@@ -41,6 +43,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Words)]
     [HttpPost("words")]
     public async Task<IActionResult> AddPersonalWord(PersonalWordInput input, CancellationToken ct)
     {
@@ -97,6 +100,7 @@ public sealed class WordReviewController(IWordReviewRepository repository, WordR
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Reviews | AchievementSource.Activity)]
     [HttpPost("sessions/{id:guid}")]
     public async Task<IActionResult> Command(Guid id, ReviewCommand input, CancellationToken ct)
     {

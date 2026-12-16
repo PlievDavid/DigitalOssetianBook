@@ -13,8 +13,13 @@ public sealed class MatchingApiController(ICatalogRepository catalog, MatchingSe
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var items = await catalog.Matchings(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Version, Author = authors.GetValueOrDefault(("matching", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var credit = credits.GetValueOrDefault(("matching", x.Id));
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect,
+                ExerciseHeading.Read("matching", x.ScriptJson).Detail };
+        }));
     }
 
     [HttpPost("matching/{id:guid}/sessions")]

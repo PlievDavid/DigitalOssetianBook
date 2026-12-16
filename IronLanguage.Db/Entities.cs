@@ -66,6 +66,7 @@ public sealed class Exercise
     public string WordIdsJson { get; set; } = "[]";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; } // Для video — только имя файла в закрытом каталоге автора.
+    public string IllustrationsJson { get; set; } = "[]"; // необязательные иллюстрации перед заданием
     public bool Published { get; set; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
@@ -129,6 +130,7 @@ public sealed class ExerciseAttempt
     public string RussianPrompt { get; set; } = "";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; }
+    public string IllustrationsJson { get; set; } = "[]";
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
     public string DraftIndicesJson { get; set; } = "[]";
     public DateTimeOffset? CompletedAt { get; set; }
@@ -144,6 +146,7 @@ public sealed class ContentRevision
     public Guid ContentId { get; set; }
     public int Version { get; set; }
     public int BaseVersion { get; set; }
+    public string? Dialect { get; set; }
     public string PayloadJson { get; set; } = "{}";
     public bool Published { get; set; }
     public Guid EditorId { get; set; }
@@ -179,6 +182,16 @@ public sealed class Achievement
     public Guid UserId { get; set; }
     public string Code { get; set; } = "";
     public DateTimeOffset AwardedAt { get; set; } = DateTimeOffset.UtcNow;
+    // The award is the inbox event. Existing and silently imported awards have no notice.
+    public long? NoticeId { get; set; }
+    public DateTimeOffset? ReadAt { get; set; }
+}
+
+public sealed class AchievementState
+{
+    public Guid UserId { get; set; }
+    public string CountersJson { get; set; } = "{}";
+    public int Pending { get; set; }
 }
 
 public sealed class Dialogue

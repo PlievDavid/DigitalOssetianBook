@@ -20,7 +20,6 @@
 
   async function load() {
     window.AdamExerciseUx.catalogLoading(status);
-    list.replaceChildren();
     try {
       const exercises = await AdamApi(apiPath);
       list.replaceChildren();
@@ -46,6 +45,7 @@
       card = data.card; attemptId = data.attemptId; selected.clear();
       chosenIndex = null; answer = null; submitted = false; audioReady = !audio;
       question.textContent = card.question;
+      ux.illustration($("listening-illustration"), card.illustrations, card.question, embedded, "attempt", attemptId);
       list.hidden = true; play.hidden = false;
       status.textContent = ""; result.textContent = ""; result.className = "";
       transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";
@@ -168,12 +168,12 @@
     generation++;
     if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
     audioReady = !audio;
-    play.hidden = true; list.hidden = false; card = null; attemptId = null;
+    play.hidden = true; card = null; attemptId = null;
     chosenIndex = null; answer = null; submitted = false; checking = false;
     result.textContent = ""; result.className = "";
     transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";
     options.replaceChildren();
-    load();
+    ux.returnToList(list, load);
   }
 
   $("listening-audio-retry")?.addEventListener("click", () => {

@@ -1,29 +1,10 @@
 /* Only built-in illustrations. Keep the original day palette, author media and avatars intact. */
 :root:is([data-mode="dark"], [data-palette="blue"], [data-palette="terracotta"]) {
-  /* Place the same responsive watercolour on tinted paper. The multiply layer
-     cannot brighten the copy, the browser still selects just one WebP. */
+  /* Day and night have their own paintings. Fade the edge into the matching
+     surface, not a bright gradient or a multiply filter over the scenery. */
   & .green-theme .home-shell .home-hero {
-    --art-paper: var(--md-sys-color-surface-container);
-    --art-light: color-mix(in srgb, var(--md-sys-color-primary-container) 55%, white);
-    isolation: isolate;
-    background: linear-gradient(90deg, var(--art-paper) calc(100% - min(42%, 420px)), var(--art-light) 94%);
+    background: var(--md-sys-color-surface-container);
     border-color: var(--md-sys-color-outline-variant);
-  }
-
-  & .home-hero-art { mix-blend-mode: multiply; }
-
-  /* At tablet widths the picture is above, not behind, the text. */
-  @media (600px <= width <= 700px) {
-    & .green-theme .home-shell .home-hero {
-      background: linear-gradient(var(--art-light) 100px, var(--art-paper) clamp(130px, 33vw, 215px));
-    }
-  }
-
-  @media (max-width: 599px) {
-    & .green-theme .home-shell .home-hero {
-      background: linear-gradient(90deg, var(--art-paper) 54%,
-        color-mix(in srgb, var(--art-paper) 82%, var(--art-light)) 77%, var(--art-light) 92%);
-    }
   }
 
   /* In the editor the mountains are a background, not a second foreground image. */
@@ -68,10 +49,6 @@
 }
 
 :root[data-mode="dark"] {
-  & .green-theme .home-shell .home-hero {
-    --art-light: color-mix(in srgb, var(--md-sys-color-primary) 46%, #8997aa);
-  }
-
   /* Light behind transparent pixels, never a filter over the drawing. */
   & :is(.cw-card-art, .words-topic-art) {
     background: radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent) 15%, transparent);

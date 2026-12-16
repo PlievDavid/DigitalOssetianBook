@@ -92,6 +92,7 @@
       play.removeAttribute("aria-busy");
       eyebrow.hidden = !puzzle; if (puzzle) eyebrow.textContent = "ПЕРЕВОД";
       $("exercise-prompt").textContent = card.russianPrompt;
+      ux.illustration($("exercise-illustration"), card.illustrations, card.russianPrompt, embedded, "attempt", attemptId);
       tilesBlock.hidden = puzzle; stepsBlock.hidden = !puzzle;
       wrongWords.clear();
       hint.hidden = true;

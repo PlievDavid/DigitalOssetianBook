@@ -41,9 +41,13 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         assert(await page.locator('.wl-back').isVisible(), `Back visible at ${width}/${mode}`);
         assert.equal(await page.locator('.wl-back').getAttribute('href'), '/games');
         assert.equal(await page.locator('#wordle-app').evaluate(el => getComputedStyle(el).paddingTop), width < 600 ? '0px' : expectedPadding);
-        assert.equal(await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display), expectedFooter, `Shared footer at ${width}`);
+        assert.equal(await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display), width < 600 ? 'none' : expectedFooter, `One-screen phone game or shared desktop footer at ${width}`);
         assert.equal(await page.locator('#wl-heading-action').innerText(), 'Статистика');
         assert.equal(await page.locator('#wl-keyboard').evaluate(element => getComputedStyle(element).borderTopWidth), '0px');
+        assert.equal(await page.locator('.wl-game').evaluate(element => getComputedStyle(element).borderWidth), '0px');
+        assert.deepEqual(await page.locator('.wl-key-row').evaluateAll(rows => rows.map(row =>
+          [...row.children].map(key => key.dataset.letter || key.textContent).join(''))),
+          ['йцукенгшщзхъ', 'фывапролджэ', 'Вводӕячсмитьбю⌫']);
         if (width >= 850) {
           assert((await page.locator('.wl-game').boundingBox()).height >= 540, `Larger playing field at ${width}`);
           if (width === 1242) assert((await page.locator('#wl-board').boundingBox()).width >= 320);
@@ -66,6 +70,18 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         if (mode === 'active') {
           await page.locator('[data-letter="ӕ"]').click();
           assert.equal(await page.locator('#wl-input').inputValue(), 'ӕ');
+          if (width === 320) {
+            const letter = page.locator('[data-letter="х"]');
+            await letter.focus();
+            for (const nextWidth of [414, 320]) {
+              await page.setViewportSize({ width: nextWidth, height });
+              assert.equal(await page.locator('.wl-key-row').count(), 3);
+              assert(await letter.evaluate(button => button === document.activeElement));
+              assert.equal(await page.locator('#wl-input').inputValue(), 'ӕ');
+            }
+            await page.keyboard.press('Tab');
+            assert.equal(await page.locator(':focus').getAttribute('data-letter'), 'ъ');
+          }
           await page.locator('#wl-input').focus(); await page.keyboard.press('Backspace');
           assert.equal(await page.locator('#wl-input').inputValue(), '');
         }

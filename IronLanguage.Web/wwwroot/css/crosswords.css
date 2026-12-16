@@ -1,8 +1,7 @@
-.green-theme #crosswords-app { max-width: 1120px; }
 #crosswords-app [hidden] { display: none !important; }
 .cw-card-top { display: block; color: #37634e; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
 .cw-note { color: #526454; line-height: 1.6; }
-.cw-heading-art { display: grid; grid-template-columns: repeat(2, 42px); gap: 4px; transform: rotate(8deg); padding: 12px; }
+.cw-heading-art { display: grid; grid-template-columns: repeat(2, 42px); gap: 4px; transform: rotate(8deg); padding: 12px; margin-right: var(--space-2); }
 .cw-heading-art span { display: grid; place-items: center; height: 42px; background: #eaf2dd; border: 1px solid #bdd0ad; border-radius: 9px; font-weight: 700; color: #244e39; }
 .cw-heading-art span:nth-child(even) { background: #fff0cd; border-color: #dfcca7; }
 .cw-note { font-size: 14px; max-width: 780px; }
@@ -21,12 +20,14 @@
 .cw-star { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .cw-star.is-earned { fill: currentColor; }
 .green-theme .cw-card:hover { background: #eaf2e6; border-color: #8ba57d; }
-.green-theme #crosswords-app .cw-play { padding: 24px; }
+/* In a puzzle the heading and actions follow the page gutter, not another inset card. */
+#crosswords-app:has(#cw-play:not([hidden])) :is(.cw-heading-art, .cw-heading p) { display: none; }
+.cw-play { border-top: 1px solid var(--theme-border); padding-top: var(--space-4); }
 .cw-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 #cw-progress { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #805a22; font-weight: 600; }
 #cw-progress .cw-stars { font-size: 20px; }
-#cw-title { margin: 24px 0; }
-.cw-workspace { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); gap: 32px; }
+#cw-title { margin: var(--space-4) 0 var(--space-2); }
+.cw-workspace { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); gap: var(--space-8); }
 .cw-puzzle { min-width: 0; }
 .cw-grid-scroll { max-width: 100%; overflow: auto; padding: 5px; border-radius: 12px; }
 .cw-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(28px, 1fr)); gap: 3px; width: 100%; min-width: calc(var(--columns) * 31px - 3px); max-width: calc(var(--columns) * 46px); margin: auto; }
@@ -57,5 +58,5 @@
 #crosswords-app :is(button,input,a,[tabindex]):focus-visible { outline: 3px solid #286aab; outline-offset: 3px; }
 #crosswords-app button:disabled, #cw-check[aria-disabled="true"] { cursor: default; opacity: .7; }
 #crosswords-app .button { width: auto; min-height: 42px; font-size: 14px; }
-@media (max-width: 850px) { .cw-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cw-workspace { grid-template-columns: 1fr; gap: 24px; } }
-@media (max-width: 599px) { .cw-heading-art { display: none; } .cw-levels { grid-template-columns: 1fr; gap: 12px; } .green-theme .cw-card { min-height: 190px; padding: 18px; } .cw-card strong { font-size: 21px; } .cw-card-top { font-size: 10px; letter-spacing: .06em; } .green-theme #crosswords-app .cw-play { padding: 16px 10px; } .cw-stars { font-size: 24px; } }
+@media (max-width: 850px) { .cw-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cw-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); } }
+@media (max-width: 599px) { .cw-heading-art { display: none; } .cw-levels { grid-template-columns: 1fr; gap: 12px; } .green-theme .cw-card { min-height: 190px; padding: 18px; } .cw-card strong { font-size: 21px; } .cw-card-top { font-size: 10px; letter-spacing: .06em; } .cw-stars { font-size: 24px; } }
