@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using IronLanguage.Db;
 
 namespace IronLanguage.Web.Services;
 
@@ -42,6 +43,10 @@ public sealed partial class CourseTheoryMediaStore(IWebHostEnvironment environme
             : [];
 
     public bool Exists(Guid owner, string file) => ValidName(file) && File.Exists(Path.Combine(Folder(owner), file));
+
+    public bool ImagesAvailable(Guid? owner, IllustrationMedia[] images) =>
+        images.All(image => owner.HasValue && image is not null && ValidName(image.File) &&
+            !IsVideo(image.File) && Exists(owner.Value, image.File));
 
     public FileStream? Open(Guid owner, string file)
     {

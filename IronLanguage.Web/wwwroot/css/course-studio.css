@@ -1,6 +1,6 @@
 .course-studio { --cs-canvas:var(--theme-sage); --cs-line:var(--theme-border); padding-top:12px; }
 .green-theme .courses-v2.course-studio { padding-bottom:0; }
-.course-studio svg,.cs-dialog svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.course-studio svg,.cs-dialog svg,.cs-theory-media svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 .cs-context { display:flex; justify-content:space-between; gap:20px; align-items:center; padding:6px 0 22px; }
 .cs-back { color:var(--theme-muted); font-size:14px; }
 .cs-save-state { display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 8px; border-radius:999px; font-size:12px; font-weight:600; line-height:1.4; color:var(--theme-success); background:color-mix(in srgb,var(--theme-success) 11%,transparent); }

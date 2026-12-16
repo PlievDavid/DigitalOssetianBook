@@ -301,6 +301,8 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                 CheckFile(picture?.PicturePath, $"Изображение блока «{block.Title}»", required: true);
             }
             if (block.Kind == "word") CheckFile(JsonSerializer.Deserialize<WordMaterial>(activity.PayloadJson, JsonOptions)?.AudioPath, $"Запись блока «{block.Title}»", required: false);
+            if (block.Kind is not ("picture" or "word"))
+                await CheckIllustrations(block, materialId, IllustrationMedia.FromPayload(activity.PayloadJson), ct);
             return block with { PublishedActivity = activity };
         }
         var exercise = materials is null ? null : await materials.Exercise(owner, block.Kind, materialId, ct);
@@ -317,7 +319,16 @@ public sealed class CourseAuthoringService(ICourseRepository courses, ICourseMat
                 throw new ArgumentException($"Видеопазл «{block.Title}»: {problem}");
         }
         else CheckFile(exercise.AudioPath, $"Запись блока «{block.Title}»", required: exercise.Kind is "audio" or "listening");
+        await CheckIllustrations(block, materialId, IllustrationMedia.Parse(exercise.IllustrationsJson), ct);
         return block with { PublishedExercise = exercise };
+    }
+
+    private async Task CheckIllustrations(CourseDraftBlock block, Guid id, IllustrationMedia[] images, CancellationToken ct)
+    {
+        if (images.Length == 0 || theoryMedia is null) return;
+        if (materials is null || await materials.Access(block.Kind, id, ct) is not { OwnerId: Guid owner, Blocked: false } ||
+            !theoryMedia.ImagesAvailable(owner, images))
+            throw new ArgumentException($"Иллюстрация к заданию «{block.Title}» недоступна. Проверьте вложения.");
     }
 
     private void CheckTheoryFiles(CourseDraft draft, Guid owner)

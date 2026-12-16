@@ -8,6 +8,7 @@
             {
                 <a id="listening-back" class="back-link" href="@(choice ? "/choice" : "/listening")">@(choice ? "← К выбору ответа" : "← К аудированию")</a>
             }
+            <div id="listening-illustration" class="exercise-illustration" hidden></div>
             <h2 id="listening-question"></h2>
             @if (!choice)
             {

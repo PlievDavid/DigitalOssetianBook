@@ -127,6 +127,7 @@
       hideSyncActions();
       list.hidden = true; if ($("dialog-history-block")) $("dialog-history-block").hidden = true; play.hidden = false;
       $("dialog-title").textContent = session.title;
+      window.AdamExerciseUx.illustration($("dialog-illustration"), session.illustrations, session.title, embedded, "dialogue", session.sessionId);
       feed.replaceChildren(); result.textContent = ""; summaryBox.hidden = true;
       closeWord();
       meanings.clear();

@@ -375,3 +375,23 @@
 .editor-reading-illustration img, .editor-interior-preview { display: block; width: 100%; max-width: 640px; max-height: 320px; object-fit: contain; border-radius: 12px; margin: 12px 0; }
 .editor-reading-art [hidden] { display: none; }
 .editor-reading-preview-line { min-height: 1.65em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+
+/* Редактор иллюстраций использует поля из блока «Объяснение», а не синие поля формы. */
+.editor-form .cs-theory-media .cv-actions { display: flex; align-items: center; gap: 10px; }
+.editor-form .cs-theory-media .cs-theory-media-item .cv-actions { gap: 4px; }
+.editor-form .cs-theory-media .cs-theory-media-item + .cs-theory-media-item { border-top: 1px solid var(--theme-border); }
+.editor-form .cs-theory-media .cs-action { padding-inline: 8px; }
+.editor-form .cs-theory-media .cs-icon { min-width: 44px; min-height: 44px; padding: 8px; }
+.editor-form .cs-theory-media .cs-icon:last-child { margin-inline-start: auto; color: var(--theme-error); }
+.editor-form .cs-theory-media [hidden] { display: none; }
+.editor-form .cs-theory-media .cv-field { display: grid; gap: 7px; min-width: 0; margin: 0; color: var(--theme-ink); }
+.editor-form .cs-theory-media .cv-field input,
+.editor-form .cs-theory-media .cv-field textarea,
+.editor-form .cs-theory-media .cv-field select {
+  width: 100%; min-height: 44px; padding: 10px 13px; border: 1px solid var(--theme-border);
+  border-radius: 10px; background: var(--theme-surface); color: var(--theme-ink);
+  font: 400 16px/1.5 var(--theme-font);
+}
+.editor-form .cs-theory-media .cv-field input:focus,
+.editor-form .cs-theory-media .cv-field textarea:focus,
+.editor-form .cs-theory-media .cv-field select:focus { outline: 2px solid var(--theme-green); outline-offset: 1px; }

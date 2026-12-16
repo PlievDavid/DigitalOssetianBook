@@ -786,6 +786,7 @@
         }));
       }
       const embedded = {
+        illustrationBase: `/api/v1${sessionPath}/illustrations/${block.id}/`,
         preview: state.preview,
         load: () => block.practice ? practiceData(block.practice) : {
           card: block.card, attemptId: block.attemptId, draftIndices: block.draftIndices,

@@ -299,6 +299,16 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
         return StreamTheoryMedia(media.Owner, media.File);
     }
 
+    [HttpGet("api/v1/course-sessions/{id:guid}/illustrations/{block:guid}/{file}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> LessonIllustration(Guid id, Guid block, string file, CancellationToken ct)
+    {
+        if (!CanAccessSession(id) ||
+            await learning.IllustrationOwner(id, block, file, User.UserId(), guests.Owner(HttpContext), ct) is not Guid owner)
+            return NotFound();
+        return StreamTheoryMedia(owner, file);
+    }
+
     private IActionResult StreamTheoryMedia(Guid owner, string file)
     {
         if (theoryMedia.Open(owner, file) is not { } stream) return NotFound();

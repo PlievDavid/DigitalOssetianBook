@@ -269,6 +269,12 @@ app.Use(async (context, next) =>
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value;
+    // Never serve uploads left behind by a pre-release build of the exercise editor.
+    if (context.Request.Path.StartsWithSegments("/media/illustrations"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
     var extension = Path.GetExtension(path)?.ToLowerInvariant();
     if (path is not null && (path.StartsWith("/media/pictures/", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWith("/media/", StringComparison.OrdinalIgnoreCase) && extension is ".mp3" or ".ogg" or ".wav"))
