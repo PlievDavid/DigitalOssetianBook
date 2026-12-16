@@ -1,0 +1,25 @@
+.green-theme .mcp-connection { width: min(100%, 760px); margin-inline: auto; display: grid; gap: 24px; }
+.mcp-connection :is(header, .mcp-panel, .mcp-guide) { display: grid; gap: 12px; min-width: 0; }
+.mcp-connection :is(h1, h2, p), .mcp-review :is(h2, p) { margin: 0; }
+.mcp-connection h2, .mcp-review h2 { font-size: 20px; }
+.mcp-connection p, .mcp-review p { line-height: 1.5; color: var(--theme-muted); }
+.mcp-panel, .mcp-guide { padding: clamp(16px, 4vw, 28px); border-radius: 16px; }
+.mcp-panel { border: 1px solid var(--theme-border); background: var(--theme-surface); }
+.mcp-guide, .mcp-review { background: var(--theme-sage); }
+.mcp-panel label { font-size: 14px; font-weight: 700; }
+.mcp-panel form { margin: 0; }
+.mcp-value, .mcp-active { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.mcp-value input { min-width: 0; flex: 1 1 240px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--theme-border); border-radius: 10px; font-size: 16px; }
+.mcp-active { justify-content: space-between; }
+.mcp-copy-status:empty { display: none; }
+.mcp-review { width: 100%; max-width: 760px; margin: 0 auto; padding: 18px 20px; border-radius: 16px; overflow-wrap: anywhere; }
+.mcp-review h2 { margin-bottom: 6px; }
+.mcp-review details { margin-top: 6px; }
+.mcp-review summary { cursor: pointer; font-weight: 600; padding-block: 12px; color: var(--theme-green); }
+.mcp-review details p + p { margin-top: 6px; }
+.editor-publish-form.mcp-confirmation input[type=checkbox] { flex: 0 0 20px; height: 20px; accent-color: var(--theme-green); }
+@media (max-width: 540px) {
+    .mcp-connection .button, .mcp-active form, .mcp-confirmation .editor-publish-buttons, .editor-page .mcp-confirmation .button { width: 100%; }
+    .mcp-review, .mcp-confirmation { padding: 16px; }
+    .mcp-confirmation .editor-publish-buttons { flex-direction: column; }
+}

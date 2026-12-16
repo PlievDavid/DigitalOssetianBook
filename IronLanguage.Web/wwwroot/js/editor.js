@@ -126,7 +126,7 @@
     const syncOptions = () => {
       [...rows.children].forEach((row, index) => {
         const position = index + 1;
-        const input = row.querySelector('input:not([type=radio]):not([type=checkbox])');
+        const input = row.querySelector('[data-ossetian]');
         const label = row.firstElementChild;
         const radio = row.querySelector('input[type=radio], input[type=checkbox]');
         const remove = row.querySelector('.listening-remove');
@@ -149,7 +149,7 @@
       const row = template.content.firstElementChild.cloneNode(true);
       rows.append(row);
       syncOptions();
-      row.querySelector('input').focus();
+      row.querySelector('[data-ossetian]').focus();
     });
     rows.addEventListener('click', event => {
       const button = event.target.closest('.listening-remove');
@@ -158,7 +158,7 @@
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
       syncOptions();
-      next?.querySelector('input')?.focus();
+      next?.querySelector('[data-ossetian]')?.focus();
     });
     syncOptions();
   }

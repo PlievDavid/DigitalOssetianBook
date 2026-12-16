@@ -80,6 +80,9 @@ public sealed class EditorFormModel
     public IFormFile? Audio { get; set; }
     public string? VideoFile { get; set; }
 
+    // A single-line HTML input drops CR/LF without telling the author.
+    public static bool HasLineBreak(string? value) => value.AsSpan().IndexOfAny("\r\n\v\f\u0085\u2028\u2029") >= 0;
+
     public static EditorFormModel FromPayload(string kind, string json, Guid? contentId = null, Guid? revisionId = null, string? dialect = null)
     {
         var model = new EditorFormModel { Kind = kind, ContentId = contentId, RevisionId = revisionId, Dialect = dialect };

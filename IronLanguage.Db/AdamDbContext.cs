@@ -9,6 +9,7 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     public DbSet<WordEntry> Words => Set<WordEntry>();
     public DbSet<DictionarySense> DictionarySenses => Set<DictionarySense>();
     public DbSet<DictionaryForm> DictionaryForms => Set<DictionaryForm>();
+    public DbSet<McpEditorKey> McpEditorKeys => Set<McpEditorKey>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<Book> Books => Set<Book>();
     public DbSet<BookChapter> Chapters => Set<BookChapter>();
@@ -58,6 +59,19 @@ public sealed class AdamDbContext(DbContextOptions<AdamDbContext> options) : Ide
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<McpEditorKey>().HasKey(x => x.EditorId);
+        model.Entity<McpEditorKey>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.EditorId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<McpEditorKey>().HasIndex(x => x.Digest).IsUnique();
+        model.Entity<McpEditorKey>().Property(x => x.Digest).HasMaxLength(64);
+        model.Entity<Exercise>().Property(x => x.McpReviewNonce).IsConcurrencyToken();
+        model.Entity<ContentRevision>().Property(x => x.McpReviewNonce).IsConcurrencyToken();
+        model.Entity<Exercise>().ToTable(t => t.HasCheckConstraint("CK_Exercises_McpReview", """
+            ("McpCreatorId" IS NULL AND "McpReviewNonce" IS NULL AND "McpReviewedAt" IS NULL) OR
+            ("McpCreatorId" IS NOT NULL AND "Kind" IN ('translation', 'choice') AND
+                ((NOT "Published" AND "McpReviewNonce" IS NOT NULL AND "McpReviewedAt" IS NULL)
+                 OR ("Published" AND "McpReviewNonce" IS NULL AND "McpReviewedAt" IS NOT NULL)))
+            """));
+
         model.Entity<SupportReport>().HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<SupportReport>().HasIndex(x => new { x.UserId, x.RequestId }).IsUnique();
         model.Entity<SupportReport>().HasIndex(x => new { x.UserId, x.CreatedAt, x.Id });

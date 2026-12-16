@@ -137,7 +137,7 @@
     .editor-listening-option > label:first-child { order: -1; flex: 1; font-weight: 600; }
     .editor-listening-option > .listening-remove { order: -1; }
     .editor-listening-option > .letter-field:not([hidden]) { display: contents; }
-    .editor-listening-option > input, .editor-listening-option > .letter-field > input { flex: 0 0 100%; }
+    .editor-listening-option > :is(input, textarea), .editor-listening-option > .letter-field > :is(input, textarea) { flex: 0 0 100%; }
     .editor-listening-option .letter-key { min-width: 44px; min-height: 44px; }
     .editor-listening-option .editor-correct-option { margin-inline-start: auto; }
 }

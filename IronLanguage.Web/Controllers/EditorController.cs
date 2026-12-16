@@ -1,6 +1,7 @@
 using System.Text.Json;
 using IronLanguage.Db;
 using IronLanguage.Web.Services;
+using IronLanguage.Web.Services.Mcp;
 using IronLanguage.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,10 +12,13 @@ namespace IronLanguage.Web.Controllers;
 public sealed class EditorController(ICatalogRepository catalog, IEditorRepository editor, IWebHostEnvironment environment, ICourseMaterialRepository materials, CourseTheoryMediaStore media) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index([FromServices] McpEndpoint mcp, [FromServices] IMcpEditorKeyRepository keys,
+        [FromServices] TimeProvider time, CancellationToken ct)
     {
+        var user = User.UserId()!.Value;
+        ViewData["CanConnectMcp"] = mcp.Origin is not null && await keys.CanIssue(user, time.GetUtcNow(), ct);
         var items = await editor.Items(ct);
-        var owned = await materials.Editable(User.UserId()!.Value, ct);
+        var owned = await materials.Editable(user, ct);
         return View(new EditorIndexModel(items.Where(x => !EfCourseMaterialRepository.Supports(x.Kind) || owned.Contains(x.Id)).ToList()));
     }
 
@@ -73,7 +77,7 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
     }
 
     [HttpPost("publish/{kind}/{id:guid}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Publish(string kind, Guid id, bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null)
+    public async Task<IActionResult> Publish(string kind, Guid id, [FromForm] bool confirmReviewed, Guid? courseId, Guid? lessonId, CancellationToken ct, Guid? blockId = null, [FromForm] Guid? mcpReviewNonce = null)
     {
         if (!confirmReviewed) return BadRequest("Подтвердите проверку материала и прав на публикацию.");
         if (kind == "exercise") kind = (await catalog.Exercise(id, true, ct))?.Kind ?? kind;
@@ -127,7 +131,8 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
                 return BadRequest(DialogueScript.UpgradeMessage);
         }
         else return NotFound();
-        if (!await editor.PublishDraft(kind, id, User.UserId()!.Value, ct)) return Conflict();
+        if (!await editor.PublishDraft(kind, id, User.UserId()!.Value, ct, mcpReviewNonce))
+            return Conflict("Откройте актуальный предпросмотр и проверьте задание перед публикацией.");
         return Redirect($"/editor/{kind}/{id}/preview{CourseEditorReturn.Query(courseId, lessonId, blockId)}");
     }
 

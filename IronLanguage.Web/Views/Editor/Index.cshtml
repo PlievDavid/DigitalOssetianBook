@@ -24,6 +24,10 @@
         <span class="editor-eyebrow">Конструктор заданий</span>
         <h1>Что вы хотите добавить?</h1>
         <p>Выберите материал. Проверить и опубликовать его можно после сохранения черновика.</p>
+        @if (ViewData["CanConnectMcp"] is true)
+        {
+            <a class="button secondary" href="/editor/mcp">Подключение ИИ</a>
+        }
     </header>
     <div class="editor-choices">
         <a href="/editor/new/word"><span aria-hidden="true">Ӕ</span><strong>Слово</strong><small>Перевод, пример и запись</small></a>
@@ -62,7 +66,7 @@
         {
             <article class="editor-item" data-kind="@item.Kind" data-dialect="@DialectKey(item.Kind, item.Dialect)">
                 <div>
-                    <span class="editor-item-type">@TypeName(item.Kind) · черновик</span>
+                    <span class="editor-item-type">@TypeName(item.Kind) · @(item.FromMcp ? "ИИ · нужна проверка" : "черновик")</span>
                     @if (ExerciseDialectLabels.Name(item.Dialect) is { } dialect)
                     {
                         <span class="exercise-dialect">@dialect</span>
@@ -83,7 +87,7 @@
         {
             <article class="editor-item" data-kind="@item.Kind" data-dialect="@DialectKey(item.Kind, item.PendingDialect)">
                 <div>
-                    <span class="editor-item-type">@TypeName(item.Kind) · новая версия</span>
+                    <span class="editor-item-type">@TypeName(item.Kind) · новая версия@(item.FromMcp ? " · ИИ · нужна проверка" : "")</span>
                     @if (ExerciseDialectLabels.Name(item.PendingDialect) is { } dialect)
                     {
                         <span class="exercise-dialect">@dialect</span>
