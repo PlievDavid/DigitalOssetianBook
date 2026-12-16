@@ -1090,6 +1090,7 @@ try
             .GetCustomAttributes(typeof(System.Reflection.AssemblyConfigurationAttribute), false)
             .OfType<System.Reflection.AssemblyConfigurationAttribute>().Single().Configuration;
         start.ArgumentList.Add(Path.Combine(webRoot, "bin", configuration, "net10.0", "IronLanguage.Web.dll"));
+        await VideoProbeChecks.Run(webRoot, start.ArgumentList[0], Check);
         start.Environment["ConnectionStrings__Adam"] = isolated; start.Environment["ASPNETCORE_URLS"] = url; start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         // This fixture already migrated its own schema. Do not inherit a developer's approval for another Search Path.
         start.Environment["Database__AutoMigrate"] = "false";

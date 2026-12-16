@@ -300,11 +300,14 @@
 .cs-crop-handle::after { content:""; position:absolute; right:5px; bottom:5px; width:14px; height:14px; background:white; border-radius:3px; box-shadow:0 1px 5px #10241c99; }
 .cs-material-picker .cv-field { margin:0; gap:5px; font-size:13px; }
 .cs-material-picker .cv-field :is(select,input) { padding:9px 10px; min-height:44px; }
-.cs-material-picker > .cs-primary { margin-top:10px; }
-.cs-material-picker .cs-material-scopes { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--theme-sage); padding:3px; border-radius:12px; margin:12px 0; }
+.cs-material-create { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; margin-top:10px; }
+.cs-material-create .cs-primary { padding:8px; min-height:46px; border-radius:12px; font-weight:600; overflow-wrap:anywhere; }
+.cs-material-picker .cs-material-scopes { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--theme-sage); padding:3px; border-radius:12px; margin:12px 0 0; }
 .cs-material-picker .cs-material-scopes .cs-action { min-height:44px; padding:4px 3px; font-size:.8125rem; }
-.cs-material-picker .cs-material-scopes .cs-action[aria-pressed="true"] { background:white; box-shadow:0 1px 5px #173f3121; color:var(--theme-green); font-weight:600; }
-.cs-material-search { position:relative; }
+.cs-material-picker .cs-material-scopes .cs-action[aria-pressed="true"] { background:var(--theme-surface); box-shadow:0 1px 5px #173f3121; color:var(--theme-green); font-weight:600; }
+.cs-material-picker .cs-material-search { position:relative; margin-bottom:12px; }
+.cs-material-picker .cs-material-search input:focus { outline:2px solid var(--theme-green); outline-offset:-2px; box-shadow:none; }
+@media (forced-colors:active) { .cs-material-picker .cs-material-search input:focus { outline-color:Highlight; } }
 .cs-material-search .cs-icon { position:absolute; bottom:0; right:0; }
 .cs-material-search:has(button:not([hidden])) input { padding-right:44px; }
 .cs-material-picker .cs-help { margin:6px 0; font-size:13px; line-height:1.45; }

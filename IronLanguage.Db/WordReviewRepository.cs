@@ -17,6 +17,7 @@ public sealed class VocabularyItem
     public DateTimeOffset? DueAt { get; init; }
     [JsonIgnore] public bool Fresh { get; init; }
 }
+public sealed record SavedTopicReference(Guid WordId, Guid? SenseId);
 public sealed record VocabularyPage(VocabularyItem[] Items, int Total, int Page, int Pages);
 public sealed record ReviewCounts(int Total, int New, int Learning, int Mastered, int Due, int PointsToday, DateTimeOffset? NextDue, DateTimeOffset ServerNow);
 public sealed record MasteryDay(DateOnly Day, int Count);
@@ -44,6 +45,7 @@ public interface IWordReviewRepository
     Task<WordReviewSession?> MutateBatch(Guid userId, Guid id, (Guid WordId, bool Reverse)[] words, DateTimeOffset now,
         Func<WordReviewSession, (WordReviewState? State, SavedWord? Saved)[], bool[]> action, CancellationToken ct);
     Task<DictionarySense[]> TopicSenses(int[] rows, CancellationToken ct);
+    Task<SavedTopicReference[]> SavedTopicWords(Guid userId, Guid[] wordIds, Guid[] senseIds, CancellationToken ct);
     Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct);
     Task<Guid[]> SavedWordIds(Guid userId, CancellationToken ct);
     Task<Guid> EnsureTopicWord(WordEntry word, CancellationToken ct);
@@ -311,6 +313,11 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
 
     public Task<DictionarySense[]> TopicSenses(int[] rows, CancellationToken ct) =>
         db.DictionarySenses.AsNoTracking().Where(x => x.Active && rows.Contains(x.SourceRow)).ToArrayAsync(ct);
+
+    public Task<SavedTopicReference[]> SavedTopicWords(Guid userId, Guid[] wordIds, Guid[] senseIds, CancellationToken ct) =>
+        db.SavedWords.Where(x => x.UserId == userId && x.Word.Published && !x.Word.Archived &&
+                (wordIds.Contains(x.WordId) || x.Word.DictionarySenseId != null && senseIds.Contains(x.Word.DictionarySenseId.Value)))
+            .Select(x => new SavedTopicReference(x.WordId, x.Word.DictionarySenseId)).ToArrayAsync(ct);
 
     public Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct) =>
         db.SavedWords.Where(x => x.UserId == userId && x.Word.DictionarySenseId != null)

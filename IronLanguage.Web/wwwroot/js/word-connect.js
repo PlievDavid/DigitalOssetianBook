@@ -48,11 +48,89 @@
     const sep = node('span', ' — ', 'wc-term-sep');
     button.replaceChildren(term, sep, translation);
   }
+  const pendingSaves = new Map();
   function showWords(words) {
-    const list = node('dl', '', 'wc-definitions');
-    for (const word of words) list.append(node('dt', word.answer), node('dd', word.translation));
-    openDialog(words.length === 1 ? 'Значение слова' : 'Найденные слова',
-      words.length ? list : node('p', 'Соберите первое слово, и здесь появится его перевод.'));
+    if (!words.length) {
+      openDialog('Найденные слова', node('p', 'Соберите первое слово, и здесь появится его перевод.'));
+      return;
+    }
+    const list = node('div', '', 'wc-definitions');
+    const login = node('a', '', 'wc-login');
+    window.AdamExerciseUx.label('Войти, чтобы сохранять слова', login);
+    login.href = '/account/login?ReturnUrl=' + encodeURIComponent('/games/word-connect#' + level.id);
+    // One status request for the entire dialog, including words found at a crossing.
+    const path = '/word-connect/' + level.id + '/' + level.version + '/vocabulary';
+    const rows = words.map(word => {
+      const row = node('div', '', 'wc-definition-row');
+      const pair = node('dl');
+      const term = node('dt', word.answer);
+      term.lang = 'os';
+      const definition = node('dd', word.translation);
+      definition.lang = 'ru';
+      pair.append(term, definition);
+      row.append(pair);
+      list.append(row);
+      return { id: level.words.indexOf(word) + 1, row, word };
+    });
+    openDialog(words.length === 1 ? 'Значение слова' : 'Найденные слова', list);
+    if (!window.AdamAuthenticated) { list.append(login); return; }
+
+    const status = node('div', '', 'wc-save-status');
+    status.setAttribute('role', 'status');
+    list.append(status);
+    const signIn = () => {
+      for (const { button } of rows) button.remove();
+      status.replaceChildren(login);
+    };
+    function state(item, key, disabled) {
+      const { button, word } = item;
+      window.AdamExerciseUx.label(key, button);
+      button.setAttribute('aria-label', button.textContent + ': ' + word.answer);
+      button.disabled = disabled;
+      button.classList.toggle('wc-saved', key === 'В словаре');
+    }
+    async function save(item) {
+      status.replaceChildren();
+      state(item, 'Сохраняем…', true);
+      const url = path + '/' + item.id;
+      try {
+        const request = window.AdamApi(url, { method: 'POST' });
+        pendingSaves.set(url, request);
+        await request;
+        state(item, 'В словаре', true);
+      } catch (error) {
+        if (error.status === 401) return signIn();
+        status.textContent = item.word.answer + ': ' + (error.status === 409 ? error.message : 'не удалось сохранить. Попробуйте ещё раз.');
+        state(item, 'Повторить', false);
+      } finally { pendingSaves.delete(url); }
+    }
+    async function check() {
+      status.replaceChildren();
+      for (const item of rows) state(item, 'Проверяем…', true);
+      try {
+        // Reopening the dialog during a save must not race the write.
+        await Promise.allSettled(rows.map(item => pendingSaves.get(path + '/' + item.id)));
+        if (!list.isConnected) return;
+        const saved = new Set(await window.AdamApi(path));
+        for (const item of rows) {
+          const has = saved.has(item.id);
+          state(item, has ? 'В словаре' : 'В мой словарь', has);
+          item.button.onclick = () => save(item);
+        }
+      } catch (error) {
+        if (error.status === 401) return signIn();
+        status.textContent = 'Не удалось проверить словарь.';
+        for (const item of rows) {
+          state(item, 'Повторить проверку', false);
+          item.button.onclick = check;
+        }
+      }
+    }
+    for (const item of rows) {
+      item.button = node('button', '', 'wc-save');
+      item.row.append(item.button);
+    }
+    check();
   }
   $('words').onclick = () => showWords(solved(level));
   $('levels').onclick = () => {

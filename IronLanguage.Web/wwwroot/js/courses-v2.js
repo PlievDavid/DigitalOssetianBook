@@ -668,6 +668,26 @@
     const entry = new URLSearchParams(location.search);
     let state, disposePlayer, refreshing = false, pendingExerciseRequests = 0;
     shell(); root.classList.add('cv-lesson-page'); const area = node('div', null, 'cv-player'); root.append(area);
+    const narrowScreen = matchMedia('(max-width: 500px)');
+    const focusStepControl = () => area.querySelector('.cv-step-picker > summary, .cv-step[aria-current="step"]')?.focus();
+    function layoutSteps(header, steps) {
+      const restoreFocus = header.contains(document.activeElement);
+      const compact = state.steps.length > (narrowScreen.matches ? 4 : 8);
+      const stepLabel = state.block ? `${ui('Шаг')} ${state.viewStep + 1}${ui(' из ')}${state.count}` : ui('Урок завершён');
+      const top = append(node('div', null, 'cv-player-top'), heading(state.title, compact ? null : stepLabel));
+      if (compact) {
+        const summary = append(node('summary'), node('span', stepLabel),
+          append(labelNode('Все шаги'), icon('m6 9 6 6 6-6')));
+        header.replaceChildren(top, append(node('details', null, 'cv-step-picker'), summary, steps));
+      } else header.replaceChildren(top, steps);
+      if (restoreFocus) focusStepControl();
+    }
+    // Rotate a phone without reloading the exercise, losing answers or rebuilding its controls.
+    narrowScreen.addEventListener('change', () => {
+      const header = area.querySelector('.cv-player-header');
+      if (header && state.steps.length > 4 && state.steps.length <= 8)
+        layoutSteps(header, header.querySelector('.cv-steps'));
+    });
     async function refresh(blockId = null, showCompletion = false, entryStep = null, openDiscussion = false) {
       refreshing = true;
       try {
@@ -856,10 +876,6 @@
       if (state.preview) area.append(node('p', 'Предпросмотр. Прогресс и очки не сохраняются.', 'cv-notice'));
       else if (!window.AdamAuthenticated) area.append(labelNode('Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice', 'p'));
       const header = node('section', null, 'cv-player-header');
-      const stepLabel = state.block ? `${ui('Шаг')} ${state.viewStep + 1}${ui(' из ')}${state.count}` : ui('Урок завершён');
-      // Eight targets still fit in two rows on a 320px phone.
-      const longLesson = state.steps.length > 8;
-      const top = append(node('div', null, 'cv-player-top'), heading(state.title, longLesson ? null : stepLabel));
       if (!state.preview) {
         const drawer = node('dialog', null, 'cv-course-drawer');
         drawer.setAttribute('aria-label', ui('Программа курса'));
@@ -923,17 +939,12 @@
       state.steps.forEach((step, index) => {
         const b = button(String(index + 1), e => run(e.currentTarget, async () => {
           await refresh(step.id);
-          if (longLesson) area.querySelector('.cv-step-picker > summary')?.focus();
+          focusStepControl();
         }), 'cv-step' + (step.completed ? ' is-complete' : ''));
         b.disabled = !step.available; b.title = `${step.title}${step.completed ? ' — пройден' : step.available ? '' : ' — сначала завершите предыдущие шаги'}`;
         b.setAttribute('aria-label', `${ui('Шаг')} ${index + 1}: ${step.title}${step.completed ? ', пройден' : ''}`); if (index === state.viewStep) b.setAttribute('aria-current', 'step'); steps.append(b);
       });
-      header.append(top);
-      if (longLesson) {
-        const summary = append(node('summary'), node('span', stepLabel),
-          append(labelNode('Все шаги'), icon('m6 9 6 6 6-6')));
-        header.append(append(node('details', null, 'cv-step-picker'), summary, steps));
-      } else header.append(steps);
+      layoutSteps(header, steps);
       area.append(header);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);

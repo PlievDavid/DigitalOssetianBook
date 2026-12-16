@@ -130,9 +130,11 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
   longLesson.blocks = Array.from({ length: 32 }, (_, i) => ({
     id: uuid(), title: 'Пример ' + (i + 1), kind: 'theory', text: 'Прочитайте пример.'
   }));
+  const eightSteps = lesson('У двери магазина');
+  eightSteps.blocks = longLesson.blocks.slice(0, 8).map(block => ({ ...block, id: uuid() }));
   const created = await api(page, '/author/courses', 'POST', {
     title: 'Первые фразы', description: 'Проверка длинного урока',
-    modules: [{ id: uuid(), title: 'Начинаем разговор', lessons: [longLesson, lesson('У двери магазина')] }]
+    modules: [{ id: uuid(), title: 'Начинаем разговор', lessons: [longLesson, eightSteps] }]
   });
   check(created.status === 201, 'Не создан курс с длинным уроком');
   const path = '/courses/' + created.data.id;
@@ -176,5 +178,26 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
     await close.tap();
     await phone.locator('.cv-course-drawer').waitFor({ state: 'hidden' });
     check(await focused(contents), 'Закрытие содержания не вернуло фокус');
+
+    const medium = await api(page, path + '/lessons/' + eightSteps.id + '/sessions', 'POST', {});
+    await phone.goto(base + '/courses/sessions/' + medium.data.id);
+    await picker.waitFor();
+    const header = phone.locator('.cv-player-header');
+    check(await header.evaluate(el => el.offsetHeight < 120) && await reachable(button(phone, 'Продолжить')),
+      'Восемь шагов вытесняют урок на телефоне');
+    await picker.press('Enter');
+    check(await phone.locator('.cv-step:visible').count() === 8, 'Скрыты шаги короткого урока');
+    await phone.locator('.cv-step').last().press('Enter');
+    await phone.getByRole('heading', { name: 'Пример 8', exact: true }).waitFor();
+    check(await focused(picker), 'После выбора потерян фокус на списке');
+    await phone.setViewportSize({ width: 1440, height: 900 });
+    const current = phone.locator('.cv-step[aria-current="step"]');
+    await current.waitFor();
+    check(await focused(current) && await current.textContent() === '8' &&
+      await header.evaluate(el => el.offsetHeight < 90) && await phone.locator('.cv-step:visible').count() === 8,
+      'На широком экране кнопки не помещаются в строку или потерялся текущий шаг');
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await picker.waitFor();
+    check(await focused(picker), 'При повороте телефона потерян фокус');
   } finally { await phone.close(); }
 };

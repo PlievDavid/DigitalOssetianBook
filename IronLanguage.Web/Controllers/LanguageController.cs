@@ -22,7 +22,7 @@ public sealed class LanguageController : Controller
         [FromForm] string? returnUrl, [FromForm] string? tooltips)
     {
         if (language is not ("ru" or "os") || variant is null || !UiText.IsSupported(variant)
-            || tooltips is not (null or "on"))
+            || tooltips is not (null or "off" or "on" or "inline"))
             return BadRequest();
         Remember(UiText.Cookie, language);
         Remember(UiText.VariantCookie, variant);

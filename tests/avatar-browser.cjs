@@ -20,6 +20,35 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
   const check = (condition, message) => { assert(condition, message); checks++; };
   const out = path.resolve(".run-avatar");
   fs.mkdirSync(out, { recursive: true });
+  async function checkReactions(page, touch = false) {
+    await page.evaluate(() => document.fonts.ready);
+    const viewport = page.viewportSize();
+    const screen = viewport.width + "×" + viewport.height;
+    const visible = () => page.evaluate(() => {
+      const buttons = [...document.querySelectorAll(".avatar-play")];
+      return buttons.length === 4 && document.getElementById("avatar-preview-image").getBoundingClientRect().top >= 0 &&
+        buttons.every(button => {
+          const r = button.getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
+            button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+    });
+    check(await visible(), "Avatar and all four reactions fit the first screen at " + screen);
+    const scroll = await page.evaluate(() => scrollY);
+    for (const [index, emotion] of ["Happy", "Talking", "Surprised", "Sad"].entries()) {
+      const button = page.locator(".avatar-play").nth(index);
+      if (touch) await button.tap();
+      else if (index % 2) await button.press("Enter");
+      else await button.click();
+      check(await page.locator("#avatar-preview-image").evaluate((img, expected) =>
+        img.src.includes("emotion=" + expected) && img.src.includes("animate=true"), emotion),
+        "Plays " + emotion + " at " + screen);
+      check(await visible() && await page.evaluate(() => scrollY) === scroll, "No jump on " + emotion + " at " + screen);
+      check(await button.evaluate(b => b.classList.contains("is-playing") &&
+        document.querySelectorAll("#avatar-editor .is-playing").length === 1), "Only the last gesture is active.");
+      if (!touch && index % 2) check(await button.evaluate(b => document.activeElement === b), "Keyboard replay keeps focus.");
+    }
+  }
   async function register(context) {
     const p = await context.newPage();
     await p.goto(base + "/account/register");
@@ -186,6 +215,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       const look = mobile.locator("#avatar-panel-look");
       const figure = mobile.locator("#avatar-preview-image");
       check(await look.isVisible(), "Look controls are visible on mobile.");
+      await checkReactions(mobile, true);
       for (const [gender, age] of [["male", "child"], ["female", "senior"]]) {
         await mobile.locator('label[for="avatar-Gender-' + gender + '"]').tap();
         await mobile.locator('label[for="avatar-Age-' + age + '"]').tap();
@@ -203,6 +233,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
         await mobile.screenshot({ path: path.join(out, "avatar-choices-320.png") });
       }
       const save = mobile.getByRole("button", { name: "Сохранить аватар", exact: true });
+      await save.evaluate(el => el.scrollIntoView({ block: "end", behavior: "instant" }));
       check(await save.evaluate(el => {
         const rect = el.getBoundingClientRect();
         return rect.height >= 44 && [rect.top + 2, rect.bottom - 2].every(y => el.contains(document.elementFromPoint(rect.x + rect.width / 2, y)));
@@ -227,11 +258,20 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
       await mobile.locator("#avatar-wink").waitFor({ state: "hidden" });
       check(await wave.isHidden() && await mobile.locator("#avatar-random").isVisible() && await look.isVisible(), "Reduced motion leaves all customization controls available at " + width);
       await mobile.emulateMedia({ reducedMotion: "no-preference" });
-      await mobile.locator(".avatar-emotions").evaluate(el => el.scrollIntoView({ block: "end" }));
+      // The compact look panel may no longer scroll beyond the preview. Exercise the longer wardrobe.
+      await mobile.getByRole("button", { name: "Одежда", exact: true }).tap();
+      await mobile.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      check(await figure.evaluate(img => img.getBoundingClientRect().bottom <= 0), "Preview is outside viewport at " + width);
       await mobile.waitForTimeout(4500);
       check(await mobile.locator("img[src*='idle=true']").count() === 0, "Offscreen preview stays inactive at " + width);
     }
     await phone.close();
+    for (const [width, height] of [[1280, 720], [1630, 830]]) {
+      await p.setViewportSize({ width, height });
+      await p.goto(base + "/profile/avatar");
+      await checkReactions(p);
+    }
+    await p.setViewportSize({ width: 1440, height: 1100 });
     await p.getByRole("button", { name: "Фон", exact: true }).click();
     await p.screenshot({ path: path.join(out, "avatar-desktop.png"), fullPage: true });
     for (const width of [320, 360, 390, 600, 768, 1024, 1280, 1440, 1920]) {
@@ -300,6 +340,7 @@ assert(base && ["127.0.0.1", "localhost"].includes(new URL(base).hostname), "Set
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.locator("#avatar-wink").waitFor({ state: "hidden" });
     await p.waitForFunction(() => !document.querySelector('img[src*="animate=true"]'));
+    check(await p.locator("#avatar-editor .is-playing").count() === 0, "Reduced motion removes active playback state.");
     check(await play.isHidden() && await happy.isVisible(), "Reduced motion removes playback controls but keeps the static reactions.");
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await play.waitFor({ state: "visible" });

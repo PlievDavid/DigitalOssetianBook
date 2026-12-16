@@ -6,6 +6,7 @@
     choice: ['Прочитай и выбери ответ', 'Выбор варианта ответа'],
     listening: ['Ответь по записи', 'Аудирование'],
     dialogue: ['Диалоги', 'Диалог'],
+    comic: ['Комикс', 'Диалог', 'Диалоги'],
     translation: ['Переведи и собери фразу', 'Собери фразу'],
     grammar: ['Вставь форму слова', 'Форма слова'],
     matching: ['Найди соответствия', 'Соотнесение'],
@@ -41,14 +42,19 @@
 
   window.AdamBlockIcon = blockIcon;
 
-  function heading(block, level = 'h2') {
+  function heading(block, level = 'h2', material) {
+    // Authors see material summaries, learners see the version frozen in their attempt.
+    const comic = block.kind === 'dialogue' && (material?.comic || block.practice?.board?.comicCast?.length);
+    const labels = names[comic ? 'comic' : block.kind];
     const element = document.createElement('div');
     element.className = 'course-exercise-heading';
     const title = document.createElement(level);
-    title.append(blockIcon(block.kind), document.createTextNode(names[block.kind] ? ui(names[block.kind][0]) : block.kind));
+    // The studio already labels the type in its toolbar. Lead with the actual comic title.
+    if (comic && material?.title) title.textContent = material.title;
+    else title.append(blockIcon(block.kind), document.createTextNode(labels ? ui(labels[0]) : block.kind));
     element.append(title);
     const authorTitle = (block.title || '').trim();
-    if (authorTitle && !names[block.kind]?.includes(authorTitle)) {
+    if (authorTitle && !labels?.includes(authorTitle) && (!comic || authorTitle !== material?.title)) {
       const line = document.createElement('p');
       line.className = 'course-exercise-author-title';
       line.textContent = block.title;

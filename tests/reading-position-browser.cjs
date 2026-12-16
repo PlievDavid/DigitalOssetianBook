@@ -58,6 +58,7 @@ const html = `<!doctype html><meta charset="utf-8"><section id="reading-app" cla
     }
     for (const width of [320, 390]) await checkScroll(browser, width, true);
     await checkScroll(browser, 320, false);
+    await checkSuggestions(browser);
     console.log('Reading position passed: legacy tokens, scroll, reflow, dictionary, immediate return, chapters and guest.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });
@@ -143,5 +144,41 @@ async function checkScroll(browser, width, signedIn) {
     assert(await onScreen(118));
   } else assert.deepEqual(await writes(), [], 'Гостевой читатель обратился к личной позиции');
   assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function checkSuggestions(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  await page.setContent(html);
+  await page.evaluate(() => {
+    window.AdamAuthenticated = false;
+    window.AdamBookCover = { create: () => document.createElement('div') };
+    // Two exact senses, then several near matches including accent and alphabet variants.
+    const dictionary = ['фӕзына', 'фӕзына', 'фæзы́нд', 'фӕзынд', 'фæзы́нын', 'фæзы́нын']
+      .map((ossetian, id) => ({ id, ossetian, russianHeadword: 'значение ' + id }));
+    const matches = dictionary.map(({ id }) => ({ senseId: id, approximate: id >= 2 }));
+    const tokens = [{ text: 'фӕзына', matches }, { text: ' ' }, { text: 'фӕзына', matches: matches.slice(0, 2) }];
+    const book = { id: 'book', title: 'Проверка', dictionary,
+      chapters: [{ id: 'chapter', title: 'Глава', tokens, translation: '' }] };
+    window.AdamApi = async url => url === '/books' ? [book] : url === '/words' ? [] : book;
+  });
+  await page.addScriptTag({ path: path.join(__dirname, '../IronLanguage.Web/wwwroot/js/exercise-ux.js') });
+  await page.addScriptTag({ content: script });
+  await page.locator('.reading-card').click();
+  await page.locator('.reading-word').first().click();
+  const visible = page.locator('#reading-word-definition details:visible summary');
+  const more = page.locator('#reading-word-definition .dictionary-more');
+  const first = ['значение 0', 'значение 1', 'Возможно: фæзы́нд — значение 2', 'Возможно: фæзы́нын — значение 4'];
+  assert.deepEqual(await visible.allTextContents(), first);
+  await more.press('Enter');
+  assert.equal(await more.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(await visible.allTextContents(), [...first, 'Возможно: фӕзынд — значение 3', 'Возможно: фæзы́нын — значение 5']);
+  await more.click();
+  assert.equal(await more.getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(await visible.allTextContents(), first);
+  await page.locator('.reading-word').last().click();
+  assert.equal(await more.count(), 0);
+  assert.deepEqual(await visible.allTextContents(), first.slice(0, 2));
   await page.close();
 }

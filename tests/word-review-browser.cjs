@@ -154,10 +154,15 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert(Math.abs(await checkTop()-choiceTop)<1);
   assert(await page.locator('#review-feedback').isVisible());
   assert.match(await page.locator('#review-feedback').innerText(),/Ошибка.*Повтори перевод на русский.*\d\d:\d\d/);
+  const schedule = page.locator('#review-schedule');
+  await schedule.locator('summary').press('Enter');
+  assert.match(await schedule.innerText(),/4 часа.*12 часов/);
+  assert(await page.locator('#review-pairs-schedule').isHidden());
   assert.equal(await wrongTile.getAttribute('data-outcome'),'incorrect');
   assert.equal(normalize((await page.locator('#review-options [data-outcome=correct] span').first().textContent())),normalize(correct));
   await page.reload();await idle();await page.locator('#review-resume').click();await idle();
   assert.equal(await wrongTile.getAttribute('data-outcome'),'incorrect');
+  assert(await schedule.isVisible() && !await schedule.evaluate(el=>el.open));
   await page.screenshot({path:path.join(out,'choice-feedback.png'),fullPage:true});
   await page.locator('#review-settings-open').click();await idle();assert.equal(await page.locator('input[name=format]').count(),0);await page.keyboard.press('Escape');
   const round=await api('/word-review/sessions',{mode:'due'});assert.equal(round.card.kind,'pairs');assert(round.card.pairs.every(x=>x.expected===null));
@@ -170,6 +175,7 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   await page.reload();await idle();await page.locator('#review-resume').click();await idle();assert(await page.locator('#review-pairs').isVisible());
   await page.setViewportSize({width:320,height:568});
   await page.evaluate(()=>scrollTo(0,0));
+  assert(await schedule.isHidden());
   const buttons = await page.locator('#review-pairs-check, #review-skip').evaluateAll(nodes=>nodes.map(x=>x.getBoundingClientRect().bottom));
   const nav = await page.locator('.mobile-bottom-nav').boundingBox();
   assert(buttons.every(bottom=>bottom<=nav.y), 'Both matching actions fit a short phone before scrolling');
@@ -275,6 +281,19 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert.equal(await page.locator('#topic-position').textContent(),`1 из ${topic.words.length-previous}`);
   assert.equal(await page.locator('#topic-translation').textContent(),'');
   const topicFlip = page.locator('#topic-flip');
+  await topicFlip.evaluate(button => {
+    const inner = button.querySelector('.topic-card-inner');
+    const card = button.getBoundingClientRect();
+    const turn = inner.animate([{transform:'rotateY(0)'},{transform:'rotateY(180deg)'}], {duration:100,fill:'both'});
+    turn.pause();
+    for (const t of [20, 40, 60, 80]) {
+      turn.currentTime = t;
+      const frame = inner.getBoundingClientRect();
+      if (frame.top < card.top - 1 || frame.bottom > card.bottom + 1)
+        throw new Error('Переворот карточки перекрывает соседние элементы');
+    }
+    turn.cancel();
+  });
   await topicFlip.press('Space');
   assert.equal(await topicFlip.getAttribute('aria-pressed'), 'true');
   if (!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {

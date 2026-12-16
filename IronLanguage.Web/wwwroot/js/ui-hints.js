@@ -24,7 +24,40 @@
     });
   }
 
+  // Reuse the same verified labels and interaction rules as the tooltip.
+  // Change a text node only, never the control (focus, events) or its siblings.
+  let replacements = [];
+  function replaceLabels(items) {
+    for (const el of items) {
+      const node = el.firstChild;
+      if (node?.nodeType !== Node.TEXT_NODE || node.nextSibling) continue;
+      const key = el.dataset.uiKey;
+      const translation = ui.hint(key);
+      const { width, height } = el.getBoundingClientRect();
+      const inline = getComputedStyle(el).display === 'inline';
+      replacements.push({ el, node, key, translation, lang: el.lang });
+      el.style.setProperty('--ui-original-width', width + 'px');
+      if (!inline) el.style.setProperty('--ui-original-height', height + 'px');
+      el.classList.add(inline ? 'ui-swapped-inline' : 'ui-swapped');
+      el.lang = tip.lang;
+      node.data = translation;
+      if (el.matches('.nav-inner > a, .nav-menu-trigger') && el.scrollWidth > el.clientWidth)
+        el.classList.add('ui-swapped-tight');
+    }
+  }
+
   function hide() {
+    for (const { el, node, key, translation, lang } of replacements) {
+      el.classList.remove('ui-swapped', 'ui-swapped-inline', 'ui-swapped-tight');
+      el.style.removeProperty('--ui-original-width');
+      el.style.removeProperty('--ui-original-height');
+      // A player may already have rendered another label or a learner's answer.
+      if (el.firstChild !== node || el.dataset.uiKey !== key || node.data !== translation) continue;
+      if (lang) el.lang = lang;
+      else el.removeAttribute('lang');
+      node.data = ui(key);
+    }
+    replacements = [];
     clearTimeout(leaveTimer);
     tip.hidden = true;
     if (!described) return;
@@ -43,6 +76,7 @@
     const rect = anchor.getBoundingClientRect();
     const container = target.closest('dialog[open]') ?? document.body;
     if (tip.parentNode !== container) container.append(tip);
+    if (tip.dataset.inline) return replaceLabels(items);
     tip.textContent = items.map(el => ui.hint(el.dataset.uiKey)).join('\n');
     const trigger = anchor.matches('.nav-menu-trigger');
     tip.classList.toggle('is-trigger', trigger);
@@ -79,13 +113,16 @@
   let hoverTarget;
   document.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !prompt.hidden) return;
+    if (replacements.length && event.target === hoverTarget) return;
     if (tip.contains(event.target)) { clearTimeout(leaveTimer); return; }
     if (event.target === hoverTarget && !tip.hidden) { clearTimeout(leaveTimer); return; }
     hoverTarget = event.target;
     if (event.target.closest(keySelector + ', ' + action)) show(event.target);
   });
   document.addEventListener('pointerout', event => {
-    if (event.pointerType !== 'mouse' || tip.hidden) return;
+    if (event.pointerType !== 'mouse') return;
+    if (replacements.length) return hide();
+    if (tip.hidden) return;
     clearTimeout(leaveTimer);
     leaveTimer = setTimeout(hide, 180); // Allow moving across the gap onto the hint.
   });
@@ -113,6 +150,7 @@
   }
   document.addEventListener('click', event => {
     const target = event.target;
+    if (replacements.length) hide();
     if (!prompt.hidden) {
       pick(false);
       if (prompt.contains(target) || labels(target).length) {
@@ -123,7 +161,7 @@
     } else if (event.pointerType === 'touch' && !target.closest(action)) show(target);
   }, true);
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || (tip.hidden && prompt.hidden)) return;
+    if (event.key !== 'Escape' || (tip.hidden && prompt.hidden && !replacements.length)) return;
     event.preventDefault();
     event.stopPropagation();
     pick(false);

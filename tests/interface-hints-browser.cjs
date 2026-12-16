@@ -23,24 +23,28 @@ const checkContrast = async (page, selector) => {
 };
 
 async function configure(page, { language = 'ru', variant = 'iron', on = true } = {}) {
+  await chooseMode(page, on ? 'on' : 'off', language, variant);
+}
+
+async function chooseMode(page, mode, language = 'ru', variant = 'iron') {
   const url = page.url();
   await page.locator(menu).click();
   await page.locator('.ui-language a:visible').click();
   const form = page.locator('.language-settings form');
   await form.locator('[name=language][value=' + language + ']').check();
   await form.locator('[name=variant][value=' + variant + ']').check();
-  const toggle = form.getByRole('switch', { name: 'Перевод в подсказках' });
-  assert.equal(await toggle.isChecked(), !!(await page.context().cookies())
-    .find(c => c.name === 'Adam.UiTooltips' && c.value === 'on'));
-  await toggle.setChecked(on);
+  const selected = (await page.context().cookies()).find(c => c.name === 'Adam.UiTooltips');
+  assert.equal(await form.locator('[name=tooltips]:checked').inputValue(), selected?.value ?? 'off');
+  await form.locator('[name=tooltips][value=' + mode + ']').check();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await checkContrast(page, '.language-pair label:first-child');
   await checkContrast(page, '.language-pair label:last-child');
   await form.locator('[type=submit]').click();
   await page.waitForURL(url);
   const preference = (await page.context().cookies()).find(c => c.name === 'Adam.UiTooltips');
-  assert.equal(preference.value, on ? 'on' : 'off');
+  assert.equal(preference.value, mode);
   assert(preference.httpOnly && preference.sameSite === 'Lax' && preference.expires > Date.now() / 1000);
-  assert.equal(await page.locator('html').getAttribute('data-ui-hints') || null, on ? language === 'os' ? 'ru' : 'os' : null);
+  assert.equal(await page.locator('html').getAttribute('data-ui-hints') || null, mode !== 'off' ? language === 'os' ? 'ru' : 'os' : null);
 }
 
 async function desktop(browser, errors) {
@@ -124,6 +128,91 @@ async function desktop(browser, errors) {
   await page.close();
 }
 
+async function inlineMode(browser, errors) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(base + '/');
+  await chooseMode(page, 'inline');
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  const button = page.locator(primary);
+  const original = 'Начать заниматься', translated = 'Ахуыр райдайын';
+  const bounds = await button.boundingBox();
+  await button.hover();
+  await hidden(page);
+  assert.equal(await button.innerText(), translated);
+  assert.equal(await button.getAttribute('lang'), 'os');
+  assert.deepEqual(await button.boundingBox(), bounds);
+  assert.equal(await button.getAttribute('aria-describedby'), null);
+  await page.mouse.move(2, 2);
+  assert.equal(await button.innerText(), original);
+  assert.equal(await button.getAttribute('lang'), 'ru');
+  await page.locator('.hero-copy > p').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await button.innerText(), translated);
+  await page.keyboard.press('Escape');
+  assert.equal(await button.innerText(), original);
+  assert(await button.evaluate(el => el === document.activeElement));
+  const link = page.locator('.nav-inner [href="/courses"].nav-menu-trigger');
+  const nav = await link.boundingBox();
+  await link.hover();
+  assert.equal(await link.innerText(), 'Курстӕ');
+  assert.deepEqual(await link.boundingBox(), nav);
+  await page.locator('#courses-menu a').first().hover();
+  assert.equal(await link.innerText(), 'Курсы');
+  for (const [selector, expected] of [['.nav-inner > [href="/exercises"]', 'Хӕслӕвӕрдтӕ'],
+    ['.nav-inner .nav-menu-games .nav-menu-trigger', 'Хъӕзтытӕ']]) {
+    const item = page.locator(selector);
+    await item.hover();
+    assert.equal(await item.innerText(), expected);
+    assert(await item.evaluate(el => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 46),
+      'A longer translation must fit the navigation row');
+  }
+
+  // A quick language switch keeps the mode but reverses the translation.
+  await page.locator(menu).click();
+  await page.locator('.ui-language button[value=os]:visible').click();
+  await button.hover();
+  assert.equal(await button.innerText(), original);
+  assert.equal(await button.getAttribute('lang'), 'ru');
+  await button.click();
+  await page.waitForURL(base + '/exercises');
+  const card = page.locator('.exercise-catalog-link[href="/choice"]');
+  const title = card.locator('.exercise-catalog-title');
+  const detail = card.locator('.exercise-catalog-description');
+  const description = await detail.innerText();
+  await title.hover();
+  assert.equal(await title.innerText(), 'Прочитай и выбери ответ');
+  assert.equal(await detail.innerText(), description);
+  await title.evaluate(el => { el.textContent = 'Ответ ученика'; el.lang = 'os'; });
+  await page.mouse.move(2, 2);
+  assert.equal(await title.innerText(), 'Ответ ученика', 'Do not restore over a new value');
+  assert.equal(await title.getAttribute('lang'), 'os');
+  await chooseMode(page, 'inline', 'ru', 'kudar');
+  await page.locator('.exercise-find button').hover();
+  assert.equal(await page.locator('.exercise-find button').innerText(), 'Уарын');
+  await title.hover();
+  assert.equal(await title.innerText(), 'Прочитай и выбери ответ', 'No translation from a different catalog');
+  await configure(page, { on: false });
+  assert.equal(await page.locator('[data-ui-key], #ui-hint').count(), 0);
+  await page.close();
+
+  const mobile = await browser.newPage({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  mobile.on('pageerror', e => errors.push(e.message));
+  await mobile.goto(base + '/');
+  await chooseMode(mobile, 'inline');
+  await mobile.locator(menu).tap();
+  await mobile.locator(picker).tap();
+  await mobile.locator(primary).tap();
+  assert.equal(new URL(mobile.url()).pathname, '/');
+  assert.equal(await mobile.locator(primary).innerText(), translated);
+  await hidden(mobile);
+  assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobile.locator(primary).tap();
+  await mobile.waitForURL(base + '/exercises');
+  await mobile.close();
+}
+
 async function touch(browser, errors, width, palette, mode) {
   const page = await browser.newPage({ viewport: { width, height: width === 320 ? 568 : 844 },
     isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
@@ -167,10 +256,11 @@ async function touch(browser, errors, width, palette, mode) {
   const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'msedge' });
   const errors = [];
   try {
+    await inlineMode(browser, errors);
     await desktop(browser, errors);
     for (const palette of ['green', 'blue', 'terracotta'])
       for (const mode of ['light', 'dark']) await touch(browser, errors, mode === 'dark' ? 390 : 320, palette, mode);
     assert.deepEqual(errors, []);
-    console.log('Translation hints: opt-in, both languages, keyboard, mouse, one-tap mode, 6 themes, dynamic labels, content boundaries, fallback, POST guards and disabling passed.');
+    console.log('Translation hints: tooltip and inline opt-in, both languages, keyboard, mouse, one-tap mode, 6 themes, dynamic labels, content boundaries, fallback, POST guards and disabling passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

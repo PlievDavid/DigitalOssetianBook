@@ -59,6 +59,7 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   await page.locator('#Dialect').selectOption('Iron');
   await page.locator('#DialogueTitle').fill(title);
   await page.locator('#DialogueFormat').selectOption('comic');
+  check((await page.locator('.editor-page-heading h1').innerText()).includes('комикс'), 'Заголовок не переключился в режим комикса');
   await page.getByRole('button', { name: 'Настроить персонажа Алан' }).click();
   await page.waitForFunction(() => [...document.querySelectorAll('#character-portraits img')].every(x => x.naturalWidth));
   await page.locator('#character-dialog').screenshot({ path: out + '/comic-portraits.png' });
@@ -88,6 +89,7 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   const cast = await page.locator('#CharactersText').inputValue();
   const turns = await page.locator('#TurnsText').inputValue();
   await page.locator('#DialogueFormat').selectOption('chat');
+  check((await page.locator('.editor-page-heading h1').innerText()).includes('диалог'), 'Заголовок не вернулся в режим чата');
   check(!(await page.locator('#CharactersText').inputValue()).includes('bob'), 'Чат содержит образы');
   await page.locator('#DialogueFormat').selectOption('comic');
   check(await page.locator('#CharactersText').inputValue() === cast && await page.locator('#TurnsText').inputValue() === turns,
