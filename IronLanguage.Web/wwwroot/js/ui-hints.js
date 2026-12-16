@@ -6,7 +6,7 @@
   const prompt = document.querySelector('.ui-hint-prompt');
   const keySelector = '[data-ui-key]';
   const action = 'a, button, summary, label, input, select, textarea, [role=button]';
-  let described, leaveTimer;
+  let described, leaveTimer, hoverTarget;
 
   // A hint belongs to a renderer-supplied key, not to any text that happens
   // to look like it. A player can replace a label with an answer in place.
@@ -26,6 +26,7 @@
 
   function hide() {
     clearTimeout(leaveTimer);
+    hoverTarget = null;
     tip.hidden = true;
     if (!described) return;
     const remaining = (described.getAttribute('aria-describedby') || '').split(/\s+/)
@@ -35,30 +36,59 @@
     described = null;
   }
 
-  function show(target) {
+  // ui-text is often on a full-width heading or a flex link. Its element
+  // box can be hundreds of pixels wider than the caption itself.
+  function position(items, control) {
+    const anchor = items[0];
+    const range = document.createRange();
+    range.selectNodeContents(anchor);
+    const text = range.getBoundingClientRect();
+    const center = text.left + text.width / 2;
+    const nav = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+    const inBar = anchor.closest('.mobile-bottom-nav');
+    const inMenu = anchor.closest('.nav-menu');
+    const menuLink = anchor.matches('.nav-menu-panel a');
+    // Keep the arrow below a padded button, not on its background. A heading
+    // inside a whole clickable card still belongs to the heading, not the card.
+    const isButton = control?.matches('button, summary, .theme-button');
+    const nested = control && anchor !== control && !isButton && items.length === 1;
+    let box = text;
+    if (inBar) box = nav;
+    else if (control && !inMenu && !nested) box = control.getBoundingClientRect();
+    tip.classList.toggle('is-inline', menuLink || !!nested);
+    const view = window.visualViewport;
+    const x = view?.offsetLeft ?? 0, y = view?.offsetTop ?? 0;
+    const right = Math.min(document.documentElement.clientWidth, x + (view?.width ?? innerWidth));
+    const bottom = Math.min(y + (view?.height ?? innerHeight), nav?.height && !inBar ? nav.top : innerHeight);
+    const margin = 12, gap = inMenu ? 1 : 8;
+    tip.style.maxWidth = Math.min(320, right - x - margin * 2) + 'px';
+    const { width, height } = tip.getBoundingClientRect();
+    const start = menuLink ? text.left - 6 : center - width / 2;
+    const left = Math.max(x + margin, Math.min(start, right - width - margin));
+    const under = bottom - box.bottom - gap;
+    const above = box.top - y - gap;
+    const flip = under < height && above > under;
+    const top = flip ? box.top - gap - height : box.bottom + gap;
+    tip.classList.toggle('is-above', flip);
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.max(y, Math.min(Math.round(top), bottom - height)) + 'px';
+    tip.style.setProperty('--tip-x', Math.min(width - 13, Math.max(13, center - left)) + 'px');
+  }
+
+  function show(target, hover = false) {
     hide();
     const items = labels(target);
-    if (!items.length) return;
+    // On a card, hover translates the chosen line. Do not combine unrelated
+    // captions when the pointer crosses the space between them.
+    if (!items.length || (hover && items.length > 1)) return;
     const anchor = items[0];
-    const rect = anchor.getBoundingClientRect();
-    const container = target.closest('dialog[open]') ?? document.body;
+    const control = target.closest(action);
+    // Keep a dropdown open while the pointer crosses its translation.
+    const container = anchor.closest('dialog[open], .nav-menu') ?? document.body;
     if (tip.parentNode !== container) container.append(tip);
     tip.textContent = items.map(el => ui.hint(el.dataset.uiKey)).join('\n');
-    const trigger = anchor.matches('.nav-menu-trigger');
-    tip.classList.toggle('is-trigger', trigger);
     tip.hidden = false;
-    const { width, height } = tip.getBoundingClientRect();
-    const center = rect.left + rect.width / 2;
-    const left = Math.max(12, Math.min(center - width / 2, document.documentElement.clientWidth - width - 12));
-    // A desktop menu opens immediately below its trigger. Leave its links free.
-    const gap = trigger ? 7 : 10;
-    const below = rect.top < height + gap;
-    tip.classList.toggle('is-below', below);
-    tip.style.left = Math.round(left) + 'px';
-    const top = below ? rect.bottom + gap : rect.top - height - gap;
-    tip.style.top = Math.max(0, Math.min(Math.round(top), innerHeight - height)) + 'px';
-    tip.style.setProperty('--tip-x', Math.min(width - 13, Math.max(13, center - left)) + 'px');
-    const control = target.closest(action);
+    position(items, control);
     described = control?.control ?? control ?? anchor;
     const ids = described.getAttribute('aria-describedby');
     described.setAttribute('aria-describedby', ids ? ids + ' ' + tip.id : tip.id);
@@ -76,13 +106,14 @@
   document.addEventListener('focusout', hide);
   // A dismissed bubble may uncover a different label directly under a stationary
   // cursor. Wait for actual movement instead of reopening it on pointerover.
-  let hoverTarget;
   document.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !prompt.hidden) return;
     if (tip.contains(event.target)) { clearTimeout(leaveTimer); return; }
     if (event.target === hoverTarget && !tip.hidden) { clearTimeout(leaveTimer); return; }
-    hoverTarget = event.target;
-    if (event.target.closest(keySelector + ', ' + action)) show(event.target);
+    if (event.target.closest(keySelector + ', ' + action)) {
+      show(event.target, true);
+      hoverTarget = event.target;
+    }
   });
   document.addEventListener('pointerout', event => {
     if (event.pointerType !== 'mouse' || tip.hidden) return;
@@ -130,5 +161,7 @@
   }, true);
   document.addEventListener('scroll', hide, true);
   window.addEventListener('resize', hide);
+  window.visualViewport?.addEventListener('resize', hide);
+  window.visualViewport?.addEventListener('scroll', hide);
   window.addEventListener('pagehide', () => pick(false));
 })();

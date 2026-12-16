@@ -22,6 +22,22 @@ const checkContrast = async (page, selector) => {
   assert(ratio >= 4.5, 'Insufficient contrast: ' + selector + ' ' + ratio);
 };
 
+// Measure the rendered caption, not the box of a full-width heading or card.
+async function below(label) {
+  const { gap, offset } = await label.evaluate(el => {
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const caption = text.getBoundingClientRect();
+    const hint = document.getElementById('ui-hint').getBoundingClientRect();
+    return {
+      gap: hint.top - caption.bottom,
+      offset: hint.left + hint.width / 2 - caption.left - caption.width / 2
+    };
+  });
+  assert(gap >= 0 && gap <= 26, 'Expected translation just below caption, gap: ' + gap);
+  assert(Math.abs(offset) <= 1, 'Expected translation centred on text, offset: ' + offset);
+}
+
 async function configure(page, { language = 'ru', variant = 'iron', on = true } = {}) {
   const url = page.url();
   await page.locator(menu).click();
@@ -58,6 +74,7 @@ async function desktop(browser, errors) {
   assert.equal(await page.getByRole('tooltip').innerText(), 'Ахуыр райдайын');
   assert.equal(await page.locator(tip).getAttribute('lang'), 'os');
   assert.deepEqual(await button.boundingBox(), bounds);
+  await below(button);
   await page.locator(tip).hover();
   await page.waitForTimeout(260);
   assert(await page.locator(tip).isVisible(), 'Can move onto tooltip');
@@ -69,14 +86,32 @@ async function desktop(browser, errors) {
   assert(await button.evaluate(el => el === document.activeElement));
   await shown(page);
   assert.equal(await button.getAttribute('aria-describedby'), 'ui-hint');
+  await below(button);
   await page.keyboard.press('Escape');
   assert.equal(await button.getAttribute('aria-describedby'), null);
   assert(await button.evaluate(el => el === document.activeElement));
-  await page.locator('.nav-inner [href="/courses"].nav-menu-trigger').hover();
+  const title = page.locator('#formats-title');
+  const before = await title.boundingBox();
+  await title.hover({ position: { x: 32, y: 12 } });
   await shown(page);
+  await below(title);
+  assert.deepEqual(await title.boundingBox(), before);
+  const trigger = page.locator('.nav-inner [href="/courses"].nav-menu-trigger');
+  await trigger.hover();
+  await shown(page);
+  await below(trigger);
   const dropdown = page.locator('#courses-menu a').first();
   await dropdown.waitFor();
-  assert((await page.locator(tip).boundingBox()).y < (await dropdown.boundingBox()).y);
+  const link = await dropdown.boundingBox();
+  const hint = await page.locator(tip).boundingBox();
+  assert(hint.y + hint.height <= link.y, 'Translation must not cover the first menu link');
+  await page.mouse.move(link.x + 28, link.y + 12, { steps: 10 });
+  assert.equal(await dropdown.getAttribute('aria-describedby'), 'ui-hint');
+  assert.deepEqual(await dropdown.boundingBox(), link);
+  const subtitle = await page.locator(tip).boundingBox();
+  assert(subtitle.x >= link.x && subtitle.x + subtitle.width <= link.x + link.width);
+  assert(subtitle.y > link.y && subtitle.y + subtitle.height <= link.y + link.height);
+  await dropdown.click({ trial: true });
   await page.locator(menu).click();
   await page.locator('.ui-language button[value=os]:visible').click();
   await button.hover();
@@ -90,6 +125,7 @@ async function desktop(browser, errors) {
   await shown(page);
   assert.equal(await page.locator(tip).innerText(), 'Прочитай и выбери ответ');
   assert.equal(await card.getAttribute('aria-describedby'), original + ' ui-hint');
+  await below(card.locator('.exercise-catalog-title'));
   await page.keyboard.press('Escape');
   assert.equal(await card.getAttribute('aria-describedby'), original);
 
@@ -146,6 +182,9 @@ async function touch(browser, errors, width, palette, mode) {
   assert.equal(new URL(page.url()).pathname, '/');
   assert.equal(await page.locator(tip).innerText(), mode === 'dark' ? 'Начать заниматься' : 'Ахуыр райдайын');
   await checkContrast(page, tip);
+  await below(page.locator(primary));
+  const background = await page.locator(tip).evaluate(el => getComputedStyle(el).backgroundColor);
+  assert.equal(background, await page.locator(prompt).evaluate(el => getComputedStyle(el).backgroundColor));
   assert(await page.locator(tip).evaluate(el => {
     const { left, right, top, bottom } = el.getBoundingClientRect();
     return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
@@ -156,10 +195,14 @@ async function touch(browser, errors, width, palette, mode) {
   await page.locator('.mobile-bottom-nav [href="/courses"]').tap();
   await shown(page);
   assert.equal(await page.locator(tip).innerText(), mode === 'dark' ? 'Курсы' : 'Курстӕ');
+  const bar = await page.locator('.mobile-bottom-nav').boundingBox();
+  const hint = await page.locator(tip).boundingBox();
+  assert(hint.y >= 0 && hint.y + hint.height <= bar.y, 'Keep the bottom navigation visible');
   await page.locator(primary).tap();
   await page.waitForURL(base + '/exercises');
   assert(await page.locator(tip).isHidden());
   await page.close();
+  return background;
 }
 
 (async () => {
@@ -168,8 +211,10 @@ async function touch(browser, errors, width, palette, mode) {
   const errors = [];
   try {
     await desktop(browser, errors);
+    const backgrounds = new Set();
     for (const palette of ['green', 'blue', 'terracotta'])
-      for (const mode of ['light', 'dark']) await touch(browser, errors, mode === 'dark' ? 390 : 320, palette, mode);
+      for (const mode of ['light', 'dark']) backgrounds.add(await touch(browser, errors, mode === 'dark' ? 390 : 320, palette, mode));
+    assert.equal(backgrounds.size, 6, 'Each light/dark palette needs its own hint colour');
     assert.deepEqual(errors, []);
     console.log('Translation hints: opt-in, both languages, keyboard, mouse, one-tap mode, 6 themes, dynamic labels, content boundaries, fallback, POST guards and disabling passed.');
   } finally { await browser.close(); }
