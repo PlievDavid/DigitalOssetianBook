@@ -92,6 +92,6 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     await page.locator('.wl-back').focus(); await page.keyboard.press('Enter');
     await page.waitForURL(base + '/games');
     assert.deepEqual(errors, []);
-    console.log(`${checks} Wordle layout checks passed: automatic modal result after returning, no result button/divider, eleven viewports, large stable field, shared back/footer, keyboard and ӕ.`);
+    console.log(`${checks} Wordle layout checks passed: automatic modal result after returning, no result button/divider, eleven viewports, large stable field, shared back and viewport-specific footer, keyboard and ӕ.`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

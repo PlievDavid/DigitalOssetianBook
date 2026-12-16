@@ -1,6 +1,6 @@
 @model AvatarOptions
 @{
-    ViewData["Title"] = "Профиль";
+    ViewData["UiTitle"] = "Профиль";
     var publicName = ViewData["PublicName"] as string;
     var email = User.Identity?.Name;
     var hasPublicName = !string.IsNullOrWhiteSpace(publicName);
@@ -10,22 +10,22 @@
 <div class="account-layout profile-page">
     @await Html.PartialAsync("_AccountNavigation")
     <section class="profile-content" aria-labelledby="profile-title">
-        <h1 id="profile-title">Профиль</h1>
+        <h1 id="profile-title" ui-text="Профиль"></h1>
         <div class="profile-summary">
             <span class="profile-portrait" aria-hidden="true">@await Html.PartialAsync("_Avatar", new AvatarDisplayModel(Model, true))</span>
             <div class="profile-person">
                 <p class="profile-person-name">@(hasPublicName ? publicName : email)</p>
                 @if (hasPublicName) { <p>@email</p> }
-                @if (User.IsInRole("Editor")) { <p class="profile-role">Редактор материалов</p> }
+                @if (User.IsInRole("Editor")) { <p class="profile-role" ui-text="Редактор материалов"></p> }
             </div>
         </div>
-        @if (TempData["AvatarSaved"] is true) { <p class="profile-notice" role="status">Аватар сохранён.</p> }
-        @if (TempData["PublicNameSaved"] is true) { <p class="profile-notice" role="status">Имя сохранено.</p> }
+        @if (TempData["AvatarSaved"] is true) { <p class="profile-notice" role="status" ui-text="Аватар сохранён."></p> }
+        @if (TempData["PublicNameSaved"] is true) { <p class="profile-notice" role="status" ui-text="Имя сохранено."></p> }
 
         <section class="profile-results" id="progress-app" aria-labelledby="profile-results-title">
             <div class="profile-results-heading">
-                <h2 id="profile-results-title">Мои результаты</h2>
-                <a href="/progress">Все результаты</a>
+                <h2 id="profile-results-title" ui-text="Мои результаты"></h2>
+                <a href="/progress" ui-text="Все результаты"></a>
             </div>
             <p id="progress-status" role="status"></p>
             @await Html.PartialAsync("_ProgressStats")
@@ -37,11 +37,11 @@
         </section>
 
         <section class="profile-settings" aria-labelledby="profile-settings-title">
-            <h2 id="profile-settings-title">Настройки</h2>
+            <h2 id="profile-settings-title" ui-text="Настройки"></h2>
             <div class="profile-settings-list">
                 <button class="profile-row" id="profile-name-trigger" type="button" hidden aria-haspopup="dialog" aria-controls="profile-name-dialog">
                     @await Html.PartialAsync("_NavIcon", "edit")
-                    <span><strong>Публичное имя</strong><small>Имя, которое увидят другие</small></span>
+                    <span><strong ui-text="Публичное имя"></strong><small ui-text="Имя, которое увидят другие"></small></span>
                 </button>
                 <a class="profile-row" href="/settings/appearance">
                     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -49,44 +49,48 @@
                     </svg>
                     <span><strong>Оформление</strong><small>Палитра и светлый или тёмный режим</small></span>
                 </a>
+                <a class="profile-row" asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@Url.Content("~/profile")" lang="ru">
+                    @await Html.PartialAsync("_NavIcon", "language")
+                    <span><strong>Настройки языка</strong><small>Язык интерфейса и вариант осетинского</small></span>
+                </a>
                 <a class="profile-row" href="/profile/avatar">
                     @await Html.PartialAsync("_NavIcon", "profile")
-                    <span><strong>Мой аватар</strong><small>Внешность персонажа</small></span>
+                    <span><strong ui-text="Мой аватар"></strong><small ui-text="Внешность персонажа"></small></span>
                 </a>
                 @if (User.IsInRole("Editor"))
                 {
                     <a class="profile-row" href="/courses/teaching">
                         @await Html.PartialAsync("_NavIcon", "materials")
-                        <span><strong>Преподавание</strong><small>Курсы и учебные материалы</small></span>
+                        <span><strong ui-text="Преподавание"></strong><small ui-text="Курсы и учебные материалы"></small></span>
                     </a>
                 }
                 @if (User.IsInRole("Admin"))
                 {
                     <a class="profile-row profile-admin-mobile" href="/admin">
                         @await Html.PartialAsync("_NavIcon", "admin")
-                        <span><strong>Панель администратора</strong></span>
+                        <span><strong ui-text="Панель администратора"></strong></span>
                     </a>
                 }
             </div>
             <form action="/profile/name" method="post" class="profile-public-name" id="profile-name-form" novalidate>
                 @Html.AntiForgeryToken()
-                <h2 id="profile-name-title">Публичное имя</h2>
+                <h2 id="profile-name-title" ui-text="Публичное имя"></h2>
                 <div class="profile-name-field">
-                    <label for="public-name">Имя</label>
+                    <label for="public-name" ui-text="Имя"></label>
                     <input id="public-name" name="publicName" required maxlength="100" autocomplete="nickname"
                            value="@(attemptedName ?? publicName)" aria-invalid="@(nameError is null ? null : "true")"
                            aria-describedby="@(nameError is null ? null : "public-name-error")" />
                     @if (nameError is not null) { <p id="public-name-error" role="alert">@nameError</p> }
                 </div>
                 <div class="profile-dialog-actions">
-                    <button type="button" id="profile-name-cancel" hidden>Отмена</button>
-                    <button type="submit" class="profile-name-save">Сохранить</button>
+                    <button type="button" id="profile-name-cancel" hidden ui-text="Отмена"></button>
+                    <button type="submit" class="profile-name-save" ui-text="Сохранить"></button>
                 </div>
             </form>
             <dialog class="profile-name-dialog" id="profile-name-dialog" aria-labelledby="profile-name-title"></dialog>
             <form action="/account/logout" method="post" class="profile-sign-out">
                 @Html.AntiForgeryToken()
-                <button type="submit">Выйти из аккаунта</button>
+                <button type="submit" ui-text="Выйти из аккаунта"></button>
             </form>
         </section>
     </section>

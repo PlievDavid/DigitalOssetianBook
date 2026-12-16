@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const el = id => document.getElementById(id);
   const status = el('words-status');
   const art = ['family', 'home', 'nature', 'weather', 'table', 'garden', 'pets', 'wildlife', 'person', 'clothing'];
@@ -18,7 +19,7 @@
     document.querySelector('#word-topics .topics-heading').hidden = !!card;
     el('topic-complete').hidden = !!card;
     if (!card) {
-      el('topic-complete-title').textContent = cards.length ? 'Тема пройдена!' : 'Все слова темы уже в словаре';
+      el('topic-complete-title').textContent = cards.length ? ui('Тема пройдена!') : ui('Все слова темы уже в словаре');
       el('topic-complete-copy').textContent = signedIn ? 'Продолжай с другой темой или открой занятие.' : 'Войди, чтобы сохранить слова и свой прогресс.';
       if (focus) el('topic-complete-title').focus();
       return;
@@ -106,7 +107,7 @@
     title.textContent = item.title;
     const action = document.createElement('span');
     action.className = 'words-topic-action';
-    action.textContent = item.words.every(word => word.saved) ? 'Пройдено' : 'Карточки →';
+    action.textContent = item.words.every(word => word.saved) ? ui('Пройдено') : ui('Карточки →');
     link.append(image, title, action);
     return link;
   }
@@ -117,13 +118,14 @@
     topic = data.find(item => String(item.id) === selected);
     if (!topic) {
       el('words-topics').replaceChildren(...data.map(tile));
-      if (!data.length) status.textContent = 'Темы ещё готовятся.';
+      if (!data.length) status.textContent = ui('Темы ещё готовятся.');
       return;
     }
     cards = topic.words.filter(word => !word.saved);
     el('topics-back').href = '/vocabulary/available';
-    el('topics-back').textContent = '← Все темы';
+    window.AdamExerciseUx.label('← Все темы', el('topics-back'));
     el('topics-title').textContent = el('topic-name').textContent = topic.title;
+    delete el('topics-title').dataset.uiKey;
     setTopicArt(el('topic-art'), topic);
     el('topics-subtitle').hidden = true;
     el('topic-login-note').hidden = signedIn;

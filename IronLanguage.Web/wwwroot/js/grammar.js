@@ -1,4 +1,6 @@
 (window.AdamExercisePlayers ??= {}).grammar = function (root, embedded) {
+  const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("grammar-status");
   const list = $("grammar-list");
@@ -43,10 +45,10 @@
       for (const item of items) {
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id)));
       }
-      window.AdamExerciseUx.catalog(status, items.length ? "" : "Пока нет опубликованных заданий.");
+      window.AdamExerciseUx.catalog(status, items.length ? "" : ui('Пока нет опубликованных заданий.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -91,7 +93,7 @@
     const header = document.createElement("div"); header.className = "reader-popup-header";
     const heading = document.createElement("strong"); heading.textContent = word.text;
     const close = document.createElement("button"); close.type = "button"; close.textContent = "×";
-    close.setAttribute("aria-label", "Закрыть перевод");
+    close.setAttribute("aria-label", ui('Закрыть перевод'));
     close.addEventListener("click", closeWord);
     header.append(heading, close); wordPopup.append(header);
     const entries = (word.matches || []).map(match => ({ match, meaning: meanings.get(match.senseId) }))
@@ -99,13 +101,13 @@
     for (const { match, meaning } of entries) {
       const entry = document.createElement("div"); entry.className = "reader-meaning";
       const title = document.createElement("strong");
-      title.textContent = `${match.approximate ? "Возможно: " : ""}${meaning.ossetian} — ${meaning.russianHeadword || meaning.russian}`;
+      title.textContent = `${match.approximate ? ui('Возможно: ') : ""}${meaning.ossetian} — ${meaning.russianHeadword || meaning.russian}`;
       entry.append(title);
       if (meaning.note) { const note = document.createElement("p"); note.textContent = meaning.note; entry.append(note); }
-      const save = button("В мой словарь", async () => {
+      const save = button(ui('В мой словарь'), async () => {
         try {
           await AdamApi(`/vocabulary/dictionary/${meaning.id}`, { method: "POST" });
-          save.textContent = "Сохранено"; save.disabled = true;
+          save.textContent = ui('Сохранено'); save.disabled = true;
         } catch (error) { status.textContent = error.message; }
       }, "book-text-button");
       AdamSavedWordButton(save, `/vocabulary/dictionary/${meaning.id}`);
@@ -114,7 +116,7 @@
     }
     if (!entries.length) {
       const missing = document.createElement("p");
-      missing.textContent = "Перевод пока не найден в словаре.";
+      missing.textContent = ui('Перевод пока не найден в словаре.');
       wordPopup.append(missing);
     }
     wordPopup.hidden = false; wordPopup.scrollTop = 0;
@@ -195,11 +197,11 @@
     const optionsBox = $("grammar-options");
     optionsBox.replaceChildren();
     if (session.answered) {
-      $("grammar-instructions").textContent = "Ответ уже принят.";
+      $("grammar-instructions").textContent = ui('Ответ уже принят.');
       showResult(session.correct, session.correctForm, session.rule, null);
       return;
     }
-    $("grammar-instructions").textContent = "Выберите форму слова, которая подходит в предложении.";
+    $("grammar-instructions").textContent = ui('Выберите форму слова, которая подходит в предложении.');
     (session.options || []).forEach((text, index) => {
       const choice = button(text, () => submitChoice(index), "word-tile grammar-option");
       choice.disabled = busy;
@@ -258,7 +260,7 @@
         nodes.forEach((node, index) => { node.disabled = index === selectedIndex; });
         result.hidden = false;
         result.className = "exercise-feedback is-incorrect";
-        result.textContent = "Пока неверно.";
+        result.replaceChildren(ux.label('Пока неверно.'));
         if (response.showRule && response.rule) {
           ruleBox.hidden = false;
           ruleBox.textContent = `Подсказка: ${response.rule}`;
@@ -313,13 +315,13 @@
 
     result.hidden = false;
     result.className = correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
-    const message = document.createElement("span");
-    message.textContent = correct ? "Верно!" : `Пока неверно. Правильная форма: «${correctForm}».`;
+    const message = correct ? ux.label('Верно!')
+      : ux.message(ux.label('Пока неверно.'), ' ', ux.label('Правильная форма'), `: «${correctForm}».`);
     const actions = document.createElement("div");
     actions.className = "grammar-result-actions";
     if (!embedded) actions.append(
-      button("Пройти заново", () => start(session.materialId), "button primary"),
-      button("К списку", back, "button secondary")
+      button(ui('Пройти заново'), () => start(session.materialId), "button primary"),
+      button(ui('К списку'), back, "button secondary")
     );
     result.replaceChildren(message);
     if (!embedded) result.append(actions);
@@ -334,7 +336,7 @@
     wordsBox.replaceChildren();
     if (!session.words || !session.words.length) return;
     const heading = document.createElement("h2");
-    heading.textContent = "Связанные слова";
+    heading.textContent = ui('Связанные слова');
     wordsBox.append(heading);
     for (const word of session.words) {
       const card = document.createElement("article"); card.className = "exercise-entry";
@@ -343,10 +345,10 @@
       const translation = document.createElement("p"); translation.textContent = word.russian;
       copy.append(title, translation);
       if (AdamAuthenticated && !embedded?.preview) {
-        const save = button("В мой словарь", async () => {
+        const save = button(ui('В мой словарь'), async () => {
           try {
             await AdamApi(`/vocabulary/${word.id}`, { method: "POST" });
-            save.textContent = "Сохранено"; save.disabled = true;
+            save.textContent = ui('Сохранено'); save.disabled = true;
           } catch (error) { status.textContent = error.message; }
         }, "book-text-button");
       AdamSavedWordButton(save, `/vocabulary/${word.id}`);

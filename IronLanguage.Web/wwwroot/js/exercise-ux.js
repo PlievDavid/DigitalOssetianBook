@@ -1,4 +1,21 @@
 (() => {
+  const ui = window.AdamText ?? String;
+  // Only interface keys go through AdamText. Set the language before changing live text.
+  function label(key, element = document.createElement("span")) {
+    element.lang = ui.lang?.(key) ?? "ru";
+    element.textContent = ui(key);
+    if (ui.hint?.(key)) element.dataset.uiKey = key;
+    else if (element.hasAttribute("data-ui-key")) delete element.dataset.uiKey;
+    return element;
+  }
+
+  // Keep a mixed sentence in one flex item. Plain strings (answers, hints) stay unmarked.
+  function message(...parts) {
+    const line = document.createElement("span");
+    line.append(...parts);
+    return line;
+  }
+
   const dialects = JSON.parse(document.currentScript?.dataset.dialects || "{}");
   const dialectOptions = [{ value: "", label: "Все варианты" },
     ...Object.entries(dialects).map(([value, label]) => ({ value, label })),
@@ -51,7 +68,7 @@
     const reset = document.createElement("button");
     reset.type = "button";
     reset.className = "exercise-dialect-reset";
-    reset.textContent = "Сбросить";
+    label("Сбросить", reset);
     reset.addEventListener("click", () => {
       const focus = search.value || select.hidden ? search : select;
       delete list.dataset.linkedId;
@@ -143,10 +160,10 @@
     if (retry) {
       action.type = "button";
       action.addEventListener("click", retry);
-      action.textContent = "Повторить загрузку";
+      label('Повторить загрузку', action);
     } else {
       action.href = "/exercises";
-      action.textContent = "Все задания";
+      label('Все задания', action);
     }
     const actions = document.createElement("div");
     actions.className = "exercise-catalog-actions";
@@ -210,7 +227,8 @@
     const meta = document.createElement("p");
     meta.className = "exercise-card-meta";
     const author = item.author?.trim();
-    meta.textContent = author ? `Автор: ${author}` : "Автор не указан";
+    if (author) meta.textContent = `Автор: ${author}`;
+    else label('Автор не указан', meta);
     const copyControl = document.createElement("div");
     copyControl.className = "exercise-copy-control";
     const feedback = document.createElement("span");
@@ -220,7 +238,7 @@
     const copyNumber = document.createElement("button");
     copyNumber.className = "exercise-copy-number";
     copyNumber.type = "button";
-    copyNumber.title = "Скопировать номер";
+    copyNumber.title = ui('Скопировать номер');
     copyNumber.setAttribute("aria-label", `Скопировать номер задания «${title}»`);
     copyNumber.append(materialIcon("content_copy"));
     let dismissFeedback;
@@ -229,9 +247,9 @@
       feedback.textContent = "";
       try {
         await navigator.clipboard.writeText(item.id);
-        feedback.textContent = "Скопировано";
+        label('Скопировано', feedback);
       } catch {
-        feedback.textContent = "Не удалось скопировать";
+        label('Не удалось скопировать', feedback);
       }
       dismissFeedback = setTimeout(() => { feedback.textContent = ""; }, 2000);
     });
@@ -303,5 +321,5 @@
   }
 
   const shortNumber = id => "№ " + String(id).slice(0, 8).toUpperCase();
-  window.AdamExerciseUx = { illustration, normalize, shortNumber, reveal, catalogLoading, catalog, card, returnToList, dialects, dialectOptions };
+  window.AdamExerciseUx = { illustration, normalize, shortNumber, reveal, catalogLoading, catalog, card, label, message, returnToList, dialects, dialectOptions };
 })();

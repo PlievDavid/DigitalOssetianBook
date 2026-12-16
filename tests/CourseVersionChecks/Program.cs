@@ -1076,6 +1076,12 @@ try
             var id = await materialEditor.Create(kind, JsonSerializer.Serialize(material, CourseAuthoringService.JsonOptions), ct, owner.Id, code);
             Check(await materialEditor.PublishDraft(kind, id, owner.Id, ct), "Не опубликовано задание для проверки фильтра: " + kind);
         }
+
+        // Author text deliberately matches translated interface keys.
+        var feedback = new ListeningMaterial("Проверка подписи", ["Чтение", "Книга", "Игры"], 2,
+            "Слово", "ПЕРЕВОД", "/media/" + Path.GetFileName(publicRecording));
+        var feedbackId = await materialEditor.Create("listening", JsonSerializer.Serialize(feedback, CourseAuthoringService.JsonOptions), ct, owner.Id);
+        Check(await materialEditor.PublishDraft("listening", feedbackId, owner.Id, ct), "Не опубликовано задание для проверки языка");
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); listener.Start();
         var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
         var url = $"http://127.0.0.1:{port}";

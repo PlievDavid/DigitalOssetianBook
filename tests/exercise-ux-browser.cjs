@@ -152,6 +152,17 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
     assert(centered);
     await empty.getByRole('link', { name: 'Все задания' }).click();
     await page.waitForURL(base + '/exercises');
+
+    // The surrounding player is localized, not the author's prompt or answers.
+    await page.locator('.ui-language summary:visible').click();
+    await Promise.all([page.waitForEvent('load'), page.locator('.ui-language button[value="os"]:visible').click()]);
+    await page.goto(base + '/audio-puzzles');
+    await page.getByRole('button', { name: 'Аудиопазл 7', exact: true }).press('Enter');
+    await page.locator('#exercise-play').waitFor();
+    assert.equal(await page.locator('#exercise-prompt').textContent(), 'Аудиопазл 7');
+    assert.equal(await page.locator('#exercise-options-label').textContent(), 'Дзырд равзар');
+    assert.equal(await page.locator('#exercise-progress').textContent(), 'Дзырд 1 / 1');
+    assert.deepEqual(await page.locator('#exercise-options .word-tile').allTextContents(), ['ӕз', 'ды', 'уыд']);
     assert.deepEqual(errors, []);
     console.log('Exercise UX passed: catalog retry, keyboard focus, answer retry, inline result, grouping, reduced motion and 320 px.');
   } finally {

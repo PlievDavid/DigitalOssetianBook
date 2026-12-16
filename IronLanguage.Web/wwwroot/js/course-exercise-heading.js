@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const names = {
     audio: ['Собери фразу на слух', 'Аудиопазл'],
     video: ['Собери фразу по видео', 'Видеопазл'],
@@ -44,7 +45,7 @@
     const element = document.createElement('div');
     element.className = 'course-exercise-heading';
     const title = document.createElement(level);
-    title.append(blockIcon(block.kind), document.createTextNode(names[block.kind]?.[0] || block.kind));
+    title.append(blockIcon(block.kind), document.createTextNode(names[block.kind] ? ui(names[block.kind][0]) : block.kind));
     element.append(title);
     const authorTitle = (block.title || '').trim();
     if (authorTitle && !names[block.kind]?.includes(authorTitle)) {

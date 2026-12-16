@@ -1,0 +1,37 @@
+.green-theme #main-content > .feature-shell.language-settings { max-width: 580px; margin-inline: auto; padding-block: 20px 36px; }
+.language-settings h1 { margin: 8px 0 24px; font: 700 clamp(26px, 4vw, 36px)/1.1 var(--theme-heading-font); }
+.language-settings form { display: grid; gap: 16px; }
+.language-settings fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.language-settings legend { padding: 0; margin-bottom: 10px; font-size: 17px; font-weight: 600; }
+.language-settings :is(.language-pair, .language-variants) { display: grid; gap: 8px; }
+.language-settings .language-pair { grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); }
+.language-settings label {
+    display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px;
+    background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: 12px;
+    font: 500 15px/1.3 var(--theme-font); color: var(--theme-ink); cursor: pointer;
+}
+.language-settings label:has(input:checked) { background: var(--theme-sage); border-color: var(--theme-green); color: var(--theme-on-selected); }
+.language-settings input[type=radio] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--theme-green); }
+.language-settings p { margin: 0; color: var(--theme-muted); font: 400 14px/1.5 var(--theme-font); }
+.language-settings :is(fieldset p, #hint-note) { margin-top: 10px; }
+.language-settings .theme-button { justify-self: start; }
+@media (max-width: 599px) {
+    .language-settings .theme-button { width: 100%; }
+}
+.language-settings .language-hints { justify-content: space-between; font-weight: 600; }
+.language-hints input[role=switch] {
+    appearance: none; flex: none; margin: 0; width: 44px; height: 26px; min-height: 0; padding: 3px;
+    background: var(--theme-surface); border: 1px solid var(--theme-muted); border-radius: 20px; cursor: pointer;
+}
+.language-hints input[role=switch]::before {
+    content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--theme-muted);
+}
+.language-hints input[role=switch]:checked { background: var(--theme-green); border-color: var(--theme-green); }
+.language-hints input[role=switch]:checked::before { transform: translateX(18px); background: var(--theme-on-accent); }
+@media (prefers-reduced-motion: no-preference) {
+    .language-hints input[role=switch]::before { transition: transform 140ms ease-out; }
+}
+@media (forced-colors: active) {
+    .language-hints input[role=switch] { appearance: auto; }
+    .language-hints input[role=switch]::before { display: none; }
+}

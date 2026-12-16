@@ -1,4 +1,4 @@
-@{ ViewData["Title"] = "Чтение"; }
+@{ ViewData["UiTitle"] = "Чтение"; }
 @section Styles {
     <link rel="stylesheet" href="~/css/reading-preview.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" />
@@ -7,7 +7,7 @@
 <section class="feature-shell reading-preview" id="reading-app">
     <div id="reading-library">
         <header class="reading-library-heading">
-            <h1>Чтение</h1>
+            <h1 ui-text="Чтение"></h1>
         </header>
         <section id="reading-recent" aria-labelledby="reading-recent-title" hidden>
             <h2 id="reading-recent-title">Недавно открытые</h2>
@@ -21,10 +21,10 @@
     </div>
     <article class="reading-story" id="reading-story" hidden aria-labelledby="reading-title">
         <div class="reading-controls">
-            <button class="reading-back" id="reading-back" type="button">← К книгам</button>
-            <div class="reading-text-size" role="group" aria-label="Размер текста">
-                <button type="button" id="reading-smaller" aria-label="Уменьшить текст">А−</button>
-                <button type="button" id="reading-larger" aria-label="Увеличить текст">А+</button>
+            <button class="reading-back" id="reading-back" type="button" ui-text="← К чтению"></button>
+            <div class="reading-text-size" role="group" ui-aria-label="Размер текста">
+                <button type="button" id="reading-smaller" ui-aria-label="Уменьшить текст">А−</button>
+                <button type="button" id="reading-larger" ui-aria-label="Увеличить текст">А+</button>
             </div>
         </div>
         <header class="reading-story-heading">
@@ -33,22 +33,22 @@
         </header>
         <details id="reading-index" hidden>
             <summary id="reading-current"></summary>
-            <nav id="reading-chapters" class="reading-chapters" aria-label="Главы" hidden></nav>
+            <nav id="reading-chapters" class="reading-chapters" ui-aria-label="Части произведения" hidden></nav>
         </details>
         <div class="reading-toolbar">
-            <div class="reading-language" role="group" aria-label="Язык чтения">
-                <button type="button" data-reading-language="both">Оригинал и перевод</button>
-                <button type="button" data-reading-language="os">Осетинский</button>
-                <button type="button" data-reading-language="ru">Перевод</button>
+            <div class="reading-language" role="group" ui-aria-label="Язык чтения">
+                <button type="button" data-reading-language="both" ui-text="Оригинал и перевод"></button>
+                <button type="button" data-reading-language="os" ui-text="Осетинский"></button>
+                <button type="button" data-reading-language="ru" ui-text="Перевод"></button>
             </div>
         </div>
-        <p class="reading-draft-notice" id="reading-draft-notice" hidden>Черновой перевод · виден только редактору до проверки.</p>
-        <div class="reading-column-headings" aria-hidden="true"><span>Осетинский оригинал</span><span>Перевод</span></div>
+        <p class="reading-draft-notice" id="reading-draft-notice" lang="ru" hidden>Черновой перевод · виден только редактору до проверки.</p>
+        <div class="reading-column-headings" aria-hidden="true"><span ui-text="Осетинский оригинал"></span><span ui-text="Перевод"></span></div>
         <div class="reading-flow" id="reading-flow"></div>
         <button type="button" id="reading-next" hidden>Следующая глава <span aria-hidden="true">→</span></button>
     </article>
-    <aside class="reading-word-panel" id="reading-word-panel" hidden aria-label="Словарная подсказка">
-        <div><strong id="reading-word-title"></strong><button type="button" id="reading-word-close" aria-label="Закрыть подсказку">×</button></div>
+    <aside class="reading-word-panel" id="reading-word-panel" hidden ui-aria-label="Словарная подсказка">
+        <div><strong id="reading-word-title"></strong><button type="button" id="reading-word-close" ui-aria-label="Закрыть подсказку">×</button></div>
         <div id="reading-word-definition" class="reading-word-meanings"></div>
     </aside>
     <p class="reading-status" id="reading-status" role="status" aria-live="polite"></p>

@@ -1,4 +1,5 @@
 (window.AdamExercisePlayers ??= {}).translation = function (root, embedded) {
+  const ui = window.AdamText ?? String;
   const ux = window.AdamExerciseUx;
   const kind = root.dataset.kind;
   const lessonUrl = root.dataset.startUrl;
@@ -64,10 +65,10 @@
           start(item.id);
         }));
       }
-      window.AdamExerciseUx.catalog(status, exercises.length ? "" : "Пока нет проверенных материалов для этого раздела.");
+      window.AdamExerciseUx.catalog(status, exercises.length ? "" : ui('Пока нет проверенных материалов для этого раздела.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
   async function start(id) {
@@ -90,13 +91,13 @@
       $("exercise-words").replaceChildren();
       actionsBar.hidden = false;
       play.removeAttribute("aria-busy");
-      eyebrow.hidden = !puzzle; if (puzzle) eyebrow.textContent = "ПЕРЕВОД";
+      eyebrow.hidden = !puzzle; if (puzzle) ux.label('ПЕРЕВОД', eyebrow);
       $("exercise-prompt").textContent = card.russianPrompt;
       ux.illustration($("exercise-illustration"), card.illustrations, card.russianPrompt, embedded, "attempt", attemptId);
       tilesBlock.hidden = puzzle; stepsBlock.hidden = !puzzle;
       wrongWords.clear();
       hint.hidden = true;
-      submit.hidden = puzzle; submit.textContent = "Проверить ответ";
+      submit.hidden = puzzle; ux.label('Проверить ответ', submit);
       media.hidden = !puzzle; $("exercise-audio-error").hidden = true;
       if (puzzle && card.audioPath) { media.src = card.audioPath; media.load(); if (!embedded && !video) media.play().catch(() => {}); }
       else if (puzzle) { media.hidden = true; $("exercise-audio-error").hidden = false; }
@@ -149,7 +150,8 @@
     });
     const step = indices.length;
     progress.hidden = submitted;
-    progress.textContent = step < card.tokens.length ? `Слово ${step + 1} из ${card.tokens.length}` : "Фраза собрана.";
+    if (step < card.tokens.length) progress.replaceChildren(ux.label('Слово'), ` ${step + 1}`, ux.label(' из '), String(card.tokens.length));
+    else progress.replaceChildren(ux.label('Фраза собрана.'));
     $("exercise-options-label").hidden = step >= card.tokens.length;
     options.replaceChildren();
     const ready = readyToPlay();
@@ -224,7 +226,7 @@
     const request = generation, id = attemptId, selection = [...indices];
     const current = () => request === generation && root.isConnected;
     checking = true;
-    result.textContent = "Проверяем…";
+    result.replaceChildren(ux.label('Проверяем…'));
     play.setAttribute("aria-busy", "true");
     render();
     try {
@@ -239,9 +241,9 @@
     } catch (error) {
       if (!current()) return;
       result.classList.remove("exercise-feedback", "is-correct", "is-incorrect");
-      result.textContent = "Не удалось проверить ответ. Попробуйте ещё раз.";
+      result.replaceChildren(ux.label('Не удалось проверить ответ. Попробуйте ещё раз.'));
       if (puzzle && indices.length === card.tokens.length) {
-        submit.hidden = false; submit.disabled = false; submit.textContent = "Отправить ответ";
+        submit.hidden = false; submit.disabled = false; ux.label('Отправить ответ', submit);
       }
     } finally {
       if (current()) {
@@ -266,18 +268,21 @@
       hint.hidden = true; clear.hidden = true;
       render();
       result.classList.add("exercise-feedback", answer.correct ? "is-correct" : "is-incorrect");
-      result.textContent = answer.correct
-        ? `${puzzle ? "Верно!" : "Отлично! Фраза собрана верно."} ${answer.explanation || ""}`.trim()
-        : `Пока неверно. Правильный ответ: ${puzzle ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}. ${answer.explanation || ""}`.trim();
-      if (!inLesson) result.append(button(video ? "К видеопазлам" : puzzle ? "К аудиопазлам" : "К заданиям «Собери фразу»", back));
+      const line = answer.correct
+        ? ux.message(ux.label(puzzle ? 'Верно!' : 'Отлично! Фраза собрана верно.'))
+        : ux.message(ux.label('Пока неверно.'), ' ', ux.label('Правильный ответ'),
+          `: ${puzzle ? lowercaseWord(answer.expectedAnswer) : answer.expectedAnswer}.`);
+      if (answer.explanation?.trim()) line.append(' ', answer.explanation);
+      result.replaceChildren(line);
+      if (!inLesson) result.append(ux.label(video ? 'К видеопазлам' : puzzle ? 'К аудиопазлам' : 'К заданиям «Собери фразу»', button('', back)));
       const words = $("exercise-words"); words.replaceChildren();
       for (const word of card.words) {
         const el = document.createElement("div"); el.className = "feature-card";
         const title = document.createElement("h3"); title.textContent = `${lowercaseWord(word.ossetian)} — ${word.russian}`;
         el.append(title);
         if (AdamAuthenticated) {
-          const save = button("В мой словарь", async () => {
-          try { await AdamApi(`/vocabulary/${word.id}`, { method: "POST" }); status.textContent = "Слово сохранено."; }
+          const save = button(ui('В мой словарь'), async () => {
+          try { await AdamApi(`/vocabulary/${word.id}`, { method: "POST" }); status.replaceChildren(ux.label('Слово сохранено.')); }
           catch (error) { status.textContent = error.message; }
           });
           AdamSavedWordButton(save, `/vocabulary/${word.id}`);

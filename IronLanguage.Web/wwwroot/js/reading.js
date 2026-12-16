@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const root = document.getElementById('reading-app');
   if (!root) return;
   const element = id => document.getElementById(id);
@@ -141,11 +142,11 @@
       if (note) { const text = document.createElement('p'); text.textContent = note; entry.append(text); }
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
       if (AdamAuthenticated) {
-        const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; save.textContent = 'В мой словарь';
+        const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; window.AdamExerciseUx.label('В мой словарь', save);
         AdamSavedWordButton(save, path);
         save.onclick = async () => {
           save.disabled = true;
-          try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; }
+          try { await AdamApi(path, { method: 'POST' }); window.AdamExerciseUx.label('Сохранено', save); }
           catch (error) { status.textContent = error.message; save.disabled = false; }
         };
         entry.append(save);
@@ -160,10 +161,10 @@
       if (!meaning) continue;
       const heading = !match.approximate && key(meaning.ossetian) === key(token.text)
         ? meaning.russianHeadword
-        : `${match.approximate ? 'Возможно: ' : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
+        : `${match.approximate ? ui('Возможно: ') : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
       appendMeaning(heading, meaning.note, `/vocabulary/dictionary/${meaning.id}`);
     }
-    if (!definition.childElementCount) definition.textContent = 'Перевод пока не найден в словаре.';
+    if (!definition.childElementCount) definition.textContent = ui('Перевод пока не найден в словаре.');
     else if (definition.childElementCount > 1) {
       const entries = [...definition.children];
       definition.replaceChildren();
@@ -191,7 +192,7 @@
         const word = document.createElement('span'); word.textContent = part; word.dataset.tokenIndex = index;
         if (/[\p{L}\p{M}]/u.test(part)) {
           word.className = 'reading-word'; word.tabIndex = 0;
-          word.setAttribute('role', 'button'); word.setAttribute('aria-label', 'Словарная подсказка: ' + part);
+          word.setAttribute('role', 'button'); word.setAttribute('aria-label', ui('Словарная подсказка: ') + part);
           word.onclick = () => showWord(token, word);
           word.onkeydown = event => {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); word.click(); }
@@ -260,7 +261,7 @@
 
   async function openBook(item, card) {
     const request = ++generation;
-    status.textContent = 'Открываем произведение…';
+    status.textContent = ui('Открываем произведение…');
     try {
       const loaded = await AdamApi(`/books/${item.id}`);
       if (!loaded.chapters?.length) throw new Error('В этой книге пока нет глав.');
@@ -299,11 +300,15 @@
   }
 
   async function load() {
-    status.textContent = 'Загружаем произведения…';
+    status.textContent = ui('Загружаем произведения…');
     try {
       [catalog, words] = await Promise.all([AdamApi('/books'), AdamApi('/words').catch(() => [])]);
       grid.replaceChildren();
       library?.load(catalog);
+      const countLabel = ui('Произведений:');
+      if (!library || countLabel !== 'Произведений:') {
+        element('reading-count').textContent = catalog.length ? ''.concat(countLabel, ' ', catalog.length) : '';
+      }
       for (const item of catalog) {
         const card = document.createElement('button'); card.type = 'button'; card.className = 'reading-card'; card.dataset.bookId = item.id;
         card.append(library ? library.cover(item) : AdamBookCover.create(item));
@@ -314,7 +319,9 @@
         card.onclick = () => openBook(item, card);
         grid.append(card);
       }
-      status.textContent = catalog.length ? '' : 'Здесь появятся книги, когда их опубликуют.';
+      const emptyKey = 'Произведения пока не опубликованы.';
+      const emptyText = ui(emptyKey);
+      status.textContent = catalog.length ? '' : emptyText === emptyKey ? 'Здесь появятся книги, когда их опубликуют.' : emptyText;
       const initial = catalog.find(item => '#' + item.id === location.hash);
       if (initial) await openBook(initial, [...grid.children].find(card => card.dataset.bookId === initial.id));
     } catch (error) { status.textContent = error.message; }

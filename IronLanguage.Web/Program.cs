@@ -13,6 +13,8 @@ builder.Logging.AddConsole();
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<UiText>();
 var connection = builder.Configuration.GetConnectionString("Adam");
 if (string.IsNullOrWhiteSpace(connection) && !args.Contains("migration-check", StringComparer.OrdinalIgnoreCase)
     && !args.Contains("dictionary-check", StringComparer.OrdinalIgnoreCase))

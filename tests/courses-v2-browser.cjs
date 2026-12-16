@@ -37,6 +37,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     }, { url, method, body });
   }
   try {
+    await require('./exercise-feedback-language.cjs')({ browser, base, check, out });
     const guestPage = await guest.newPage(); await guestPage.goto(base + '/courses');
     await guestPage.getByLabel('Поиск по названию', { exact: true }).waitFor(); check(true, 'Гостевой каталог');
     await login(page, fixture.owner);
@@ -235,6 +236,8 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       check((await page.locator('#audio-edit svg use').getAttribute('href')).endsWith('#content_cut'),
         'У панели обрезки отсутствует значок ножниц');
       await page.locator('#audio-edit').click();
+      // The panel opens after decodeAudioData, not on the click itself.
+      await page.locator('#audio-trim').waitFor({ state: 'visible' });
       check(await page.locator('#audio-trim .editor-icon-button[aria-label][data-tooltip] svg:visible use').count() === 3,
         'Действия обрезки не показывают иконки с подсказками');
       await page.locator('#audio-trim-start').fill('0,04');

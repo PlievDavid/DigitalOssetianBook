@@ -1,7 +1,8 @@
 @using IronLanguage.Web.Services
 @model AvatarEditorModel
 @{
-    ViewData["Title"] = Model.Onboarding ? "Настройте свой аватар" : "Мой аватар";
+    var title = Model.Onboarding ? "Настройте свой аватар" : "Мой аватар";
+    ViewData["UiTitle"] = title;
     var cancel = Model.Onboarding ? "/" : "/profile";
     var figure = Model.Options with { Background = "plain" };
     var previewUrl = AvatarRenderer.Url(figure);
@@ -9,11 +10,11 @@
 <section class="feature-shell avatar-shell" id="avatar-editor" data-avatar-renderer-version="@AvatarRenderer.Version">
     <div class="avatar-heading">
         <div>
-            @if (!Model.Onboarding) { <a class="back-link" href="/profile">← К профилю</a> }
-            <h1>@ViewData["Title"]</h1>
-            <p>Пол и возраст относятся только к персонажу.</p>
+            @if (!Model.Onboarding) { <a class="back-link" href="/profile" ui-text="← К профилю"></a> }
+            <h1 ui-text="@title"></h1>
+            <p ui-text="Пол и возраст относятся только к персонажу."></p>
         </div>
-        @if (Model.Onboarding) { <a class="avatar-skip" href="/">Пропустить →</a> }
+        @if (Model.Onboarding) { <a class="avatar-skip" href="/" ui-text="Пропустить →"></a> }
     </div>
     <form method="post" action="/profile/avatar" id="avatar-form">
         @Html.AntiForgeryToken()
@@ -110,8 +111,8 @@
                     </section>
                 }
                 <div class="avatar-save-actions">
-                    <button type="submit" class="theme-button theme-button-primary">@(Model.Onboarding ? "Сохранить и продолжить" : "Сохранить аватар")</button>
-                    <a class="avatar-cancel" href="@cancel">@(Model.Onboarding ? "Настроить позже" : "Отмена")</a>
+                    <button type="submit" class="theme-button theme-button-primary">@(Model.Onboarding ? Ui["Сохранить и продолжить"] : Ui["Сохранить аватар"])</button>
+                    <a class="avatar-cancel" href="@cancel">@(Model.Onboarding ? Ui["Настроить позже"] : Ui["Отмена"])</a>
                 </div>
                 @if (Model.Onboarding)
                 {
@@ -126,8 +127,8 @@
         <div class="avatar-emotion-grid">
             @foreach (var (emotion, label) in new[]
             {
-                (AvatarEmotion.Happy, "Радость"), (AvatarEmotion.Talking, "Разговор"),
-                (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, "Грусть")
+                (AvatarEmotion.Happy, Ui["Радость"]), (AvatarEmotion.Talking, "Разговор"),
+                (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, Ui["Грусть"])
             })
             {
                 var reactionUrl = AvatarRenderer.Url(figure, emotion);

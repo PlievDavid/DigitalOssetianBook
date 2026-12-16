@@ -30,13 +30,15 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       for (const route of routes) {
         const card = page.locator(`#games-catalog a[href="${route}"]`);
         await card.focus(); await page.keyboard.press('Enter'); await page.waitForURL(base + route);
-        const back = page.locator('#main-content > .feature-shell > a.back-link');
+        const back = page.locator(route === '/games/word-connect'
+          ? '#main-content > .feature-shell > .wc-top > a.back-link'
+          : '#main-content > .feature-shell > a.back-link');
         assert.equal(await back.innerText(), '← К играм');
         assert.equal(await back.getAttribute('href'), '/games');
         assert.deepEqual(await backStyle(back), expectedBack, `Shared return link at ${width}/${route}`);
         assert((await back.boundingBox()).y + (await back.boundingBox()).height <= (await page.locator('h1').boundingBox()).y, 'Return link is above the heading');
         if (width < 600) {
-          assert.equal(await page.locator('.mobile-bottom-nav a').count(), 3);
+          assert.equal(await page.locator('.mobile-bottom-nav > a').count(), 3);
           assert.equal(await page.locator('.mobile-bottom-nav .is-current').getAttribute('href'), '/');
         }
         await overflow();
@@ -62,7 +64,7 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       assert.deepEqual(await page.locator('.tablet-nav-group[aria-label="Задания"] a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/exercises']);
       assert(await page.locator('#main-navigation .nav-inner > a[href="/exercises"]').evaluate(element => element.classList.contains('is-current')));
       if (width < 600) {
-        assert.equal(await page.locator('.mobile-bottom-nav a').count(), 3);
+        assert.equal(await page.locator('.mobile-bottom-nav > a').count(), 3);
         assert.equal(await page.locator('.mobile-bottom-nav .is-current').getAttribute('href'), '/');
       }
       await page.goto(base + '/games');
