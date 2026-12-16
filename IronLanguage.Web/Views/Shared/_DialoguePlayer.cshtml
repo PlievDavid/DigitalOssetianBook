@@ -11,6 +11,7 @@
             <a id="dialog-back-link" class="back-link" href="/dialogs" hidden="@(ViewData["LessonStartUrl"] is not null || ViewData["EmbeddedExercise"] is not null)" ui-text="← К списку"></a>
             <span id="dialog-counters" class="dialog-counters" aria-live="polite"></span>
         </div>
+        <div id="dialog-illustration" class="exercise-illustration" hidden></div>
         <h2 id="dialog-title"></h2>
         <div id="dialog-cast" class="dialog-cast" role="list" aria-label="Персонажи комикса" hidden></div>
         <div id="dialog-feed" class="dialog-feed" ui-aria-label="Лента диалога"

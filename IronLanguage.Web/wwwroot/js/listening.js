@@ -46,6 +46,7 @@
       card = data.card; attemptId = data.attemptId; selected.clear();
       chosenIndex = null; answer = null; submitted = false; audioReady = !audio;
       question.textContent = card.question;
+      ux.illustration($("listening-illustration"), card.illustrations, card.question, embedded, "attempt", attemptId);
       list.hidden = true; play.hidden = false;
       status.textContent = ""; result.removeAttribute("lang"); result.textContent = ""; result.className = "";
       transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";

@@ -381,7 +381,7 @@
     color: var(--md-sys-color-on-error-container);
     background: var(--md-sys-color-error-container);
   }
-  & :is(.green-theme .auth-shell, .green-theme .editor-form, .words-tools, .cv-field, .review-page, .profile-name-field)
+  & :is(.green-theme .auth-shell, .green-theme .editor-form, .exercise-dialect-filter, .words-tools, .cv-field, .review-page, .profile-name-field)
     :is(input:not([type="radio"], [type="checkbox"], [type="file"], [type="hidden"]), select, textarea):not([aria-invalid="true"]) {
     color: var(--theme-ink);
     background-color: var(--theme-surface);
@@ -609,4 +609,20 @@
 :root .cs-save-state[data-state="pending"] {
   color: var(--md-sys-color-on-tertiary-container);
   background: var(--md-sys-color-tertiary-container);
+}
+
+/* Keep the native picker, keyboard and forced-colour indicator. Listboxes have no chevron. */
+@media (forced-colors: none) {
+  body.green-theme select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-inline-end: var(--space-10);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' fill='none' stroke='%23526273' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right var(--space-3) center;
+    background-repeat: no-repeat;
+    background-size: var(--space-4);
+  }
+  :root[data-mode="dark"] body.green-theme select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' fill='none' stroke='%23c0d0ca' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }

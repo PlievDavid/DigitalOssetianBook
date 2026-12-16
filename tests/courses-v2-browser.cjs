@@ -62,6 +62,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         getComputedStyle(grid).display === 'grid' && grid.scrollWidth <= grid.clientWidth
         && getComputedStyle(grid.querySelector('a')).display === 'grid'), 'Карточки редактора потеряли сетку');
     }
+    await require('./exercise-illustrations-browser.cjs')({ browser, base, login, fixture, check });
     await require('./course-notifications-browser.cjs')({ browser, base, login, api, fixture, check, out });
     await require('./course-discussion-browser.cjs')({ browser, base, login, api, fixture, check, out });
     const choiceContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -81,6 +82,13 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await choicePage.locator('#listening-result.is-incorrect').waitFor();
       check(await checkboxes.nth(0).isChecked() && await checkboxes.nth(1).isChecked() && !await checkboxes.nth(2).isChecked(),
         'После перезагрузки урока не восстановились галочки ответа');
+      await choicePage.waitForFunction(() => document.querySelector('#listening-illustration img')?.naturalWidth > 0);
+      check(await choicePage.locator('#listening-illustration img').getAttribute('alt') === 'Первый вид', 'Не восстановилась карточка с фото');
+      await choicePage.locator('#listening-illustration .is-next').click();
+      await choicePage.waitForFunction(() => document.querySelector('#listening-illustration img')?.naturalWidth > 0);
+      const image = choicePage.locator('#listening-illustration img');
+      check(await image.getAttribute('alt') === 'Второй вид', 'Второе фото потеряно после перезагрузки');
+      check((await guest.request.get(base + await image.getAttribute('src'))).status() === 404, 'Ссылка урока открылась вне сессии');
       check(await choicePage.locator('#listening-options .is-wrong').getByText('Первый', { exact: true }).isVisible(),
         'После перезагрузки урока не восстановилась подсветка неверного варианта');
     } finally { await choiceContext.close(); }
@@ -452,9 +460,13 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       await page.unroute(checkRoute);
       await page.goto(base + '/editor/grouping/' + fixture.previewGroupingId + '/preview');
       const groupingPreview = page.locator('#grouping-play');
+      await groupingPreview.locator('.cv-theory-gallery-arrow.is-next').click();
+      await page.waitForFunction(() => document.querySelector('#grouping-illustration img')?.naturalWidth > 0);
       await groupingPreview.getByRole('button', { name: 'один', exact: true }).click();
       await groupingPreview.getByRole('button', { name: 'Положить выбранное слово в группу «А»' }).click();
       await groupingPreview.getByText('Разложено: 1 из 4', { exact: true }).waitFor();
+      check(await groupingPreview.locator('.exercise-illustration img').getAttribute('alt') === 'Второй вид',
+        'После распределения слова карусель вернулась к первому фото');
       await page.goto(base + '/editor/new/book');
       await page.getByRole('button', { name: 'Добавить главу' }).click();
       check(await page.locator('#editor-chapters label').filter({ hasText: 'Название главы' })

@@ -77,15 +77,19 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
     {
         if (!confirmReviewed) return BadRequest("Подтвердите проверку материала и прав на публикацию.");
         if (kind == "exercise") kind = (await catalog.Exercise(id, true, ct))?.Kind ?? kind;
+        Guid? owner = null;
         if (EfCourseMaterialRepository.Supports(kind))
         {
             var access = await materials.Access(kind, id, ct);
+            owner = access?.OwnerId;
             if (access?.OwnerId != User.UserId() && !(access?.OwnerId is null && User.IsInRole("Admin"))) return NotFound();
         }
         if (kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await catalog.Exercise(id, true, ct);
             if (exercise is null || exercise.Kind != kind || (kind is "audio" or "listening" && string.IsNullOrEmpty(exercise.AudioPath))) return BadRequest();
+            if (!media.ImagesAvailable(owner, IllustrationMedia.Parse(exercise.IllustrationsJson)))
+                return BadRequest("Одна из иллюстраций недоступна. Замените её или удалите.");
             if (kind == "video" && await media.PuzzleVideoError(User.UserId()!.Value, exercise.AudioPath, ct) is { } error)
                 return BadRequest(error);
             if (kind is "listening" or "choice")
@@ -116,6 +120,8 @@ public sealed class EditorController(ICatalogRepository catalog, IEditorReposito
         else if (kind is "word" or "dialogue" or "matching" or "picture" or "grammar" or "grouping")
         {
             if (await editor.Material(kind, id, ct) is not { Published: false } draft) return NotFound();
+            if (kind is not ("word" or "picture") && !media.ImagesAvailable(owner, IllustrationMedia.FromPayload(draft.PayloadJson)))
+                return BadRequest("Одна из иллюстраций недоступна. Замените её или удалите.");
             if (kind == "dialogue" && DialogueScript.NeedsChoices(
                 JsonSerializer.Deserialize<DialogueMaterial>(draft.PayloadJson, CourseAuthoringService.JsonOptions)))
                 return BadRequest(DialogueScript.UpgradeMessage);

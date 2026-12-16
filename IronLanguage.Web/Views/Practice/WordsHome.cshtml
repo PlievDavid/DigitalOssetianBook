@@ -19,11 +19,11 @@
         <nav class="words-home-links" ui-aria-label="Разделы словаря">
             <a class="words-home-tile" href="/vocabulary/available">
                 <span class="words-home-icon">@await Html.PartialAsync("_MaterialNavigationIcon", "menu_book")</span>
-                <strong ui-text="Новые слова"></strong>
+                <span><strong ui-text="Новые слова"></strong><small lang="ru">Карточки по темам</small></span>
             </a>
             <a class="words-home-tile" href="/vocabulary/all">
                 <span class="words-home-icon">@await Html.PartialAsync("_MaterialNavigationIcon", "library_books")</span>
-                <strong ui-text="Мои слова"></strong>
+                <span><strong ui-text="Мои слова"></strong><small lang="ru" id="words-summary">Словарь и поиск</small></span>
             </a>
         </nav>
         <section class="words-week" aria-labelledby="words-week-title">

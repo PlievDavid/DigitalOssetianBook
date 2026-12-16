@@ -28,9 +28,12 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         const expected = route === '/games/wordle' && width < 600 ? [commonBounds[0], width - commonBounds[0]] : commonBounds;
         assert.deepEqual(await bounds('#main-content'), expected, `${route} main at ${width}`); checks++;
         if (width >= 600) { assert.deepEqual(await bounds('.header-inner'), expected, `${route} header at ${width}`); checks++; }
-        const selector = route === '/' ? '.home-content' : route.startsWith('/account/') && route !== '/account/access-denied' ? '.auth-scene' : '#main-content > .feature-shell';
+        const path = new URL(page.url()).pathname;
+        // Guest visits to the dictionary and practice go through sign-in.
+        if (route === '/vocabulary' || route === '/word-practice') assert.equal(path, '/account/login');
+        const selector = route === '/' ? '.home-content' : path.startsWith('/account/') && path !== '/account/access-denied' ? '.auth-scene' : '#main-content > .feature-shell';
         assert.deepEqual(await bounds(selector), expected, `${route} shell at ${width}`); checks++;
-        if (route === '/account/login' || route === '/account/register') {
+        if (path === '/account/login' || path === '/account/register') {
           const card = await page.locator('.auth-shell').boundingBox();
           assert(Math.abs(card.width - Math.min(width < 600 ? 440 : 480, expected[1] - expected[0])) < 1, `${route} compact card at ${width}`); checks++;
           assert(Math.abs(card.x + card.width / 2 - (expected[0] + expected[1]) / 2) < 1, `${route} centered card at ${width}`); checks++;
@@ -45,12 +48,17 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
           assert(Math.abs(box.x + box.width / 2 - (expected[0] + expected[1]) / 2) < 1, route + ' lesson center at ' + width); checks++;
           await play.evaluate((el, hidden) => { el.hidden = hidden; }, wasHidden);
         }
+        if (route === '/games/crosswords') {
+          assert.deepEqual(await bounds('#cw-levels'), expected);
+          assert(await page.locator('#crosswords-app').evaluate(el => el.scrollWidth <= el.clientWidth));
+          checks += 2;
+        }
         if (route === '/reading') {
           assert.deepEqual(await bounds('#reading-library'), expected, `Reading library at ${width}`); checks++;
           const story = page.locator('#reading-story');
           await story.evaluate(el => { el.hidden = false; });
           const [left, right] = await bounds('#reading-story');
-          assert(Math.abs(right - left - Math.min(980, expected[1] - expected[0])) < 1, `Reading width at ${width}`); checks++;
+          assert.deepEqual([left, right], expected, `Reading width at ${width}`); checks++;
           assert(Math.abs((left + right) / 2 - (expected[0] + expected[1]) / 2) < 1, `Reading center at ${width}`); checks++;
           await story.evaluate(el => { el.hidden = true; });
         }
@@ -75,6 +83,32 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       const profileBounds = await bounds('.profile-content');
       assert(profileBounds[0] >= commonBounds[0] && profileBounds[1] === commonBounds[1], `Profile content at ${width}`); checks++;
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Profile overflow at ${width}`); checks++;
+    }
+    await page.goto(base + '/exercises');
+    const select = page.locator('.exercise-find select');
+    for (const mode of ['light', 'dark']) {
+      await page.evaluate(mode => document.documentElement.dataset.mode = mode, mode);
+      assert(await select.evaluate(el => {
+        const css = getComputedStyle(el);
+        return css.appearance === 'none' && css.backgroundImage !== 'none'
+          && css.backgroundPositionX.includes('12px') && parseFloat(css.paddingInlineEnd) >= 36;
+      }), 'Consistent inset for the catalog chevron in ' + mode);
+      checks++;
+    }
+    await select.focus();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await select.inputValue(), 'Iron');
+    await page.emulateMedia({ forcedColors: 'active' });
+    assert(await select.evaluate(el => getComputedStyle(el).appearance !== 'none' && getComputedStyle(el).backgroundImage === 'none'));
+    await page.emulateMedia({ forcedColors: 'none' });
+    for (const attribute of ['multiple', 'size']) {
+      assert(await select.evaluate((el, name) => {
+        el.setAttribute(name, '3');
+        const native = getComputedStyle(el).appearance !== 'none' && getComputedStyle(el).backgroundImage === 'none';
+        el.removeAttribute(name);
+        return native;
+      }, attribute));
+      checks++;
     }
     await page.goto(base + '/dialogs');
     await page.keyboard.press('Tab');

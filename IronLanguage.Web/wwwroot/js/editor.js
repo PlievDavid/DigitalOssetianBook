@@ -529,4 +529,37 @@
     formRoot.querySelector('form').addEventListener('submit', sync);
     render();
   }
+
+  const illustrationRoot = document.getElementById('editor-illustration-media');
+  if (illustrationRoot) {
+    const form = formRoot.querySelector('form');
+    const hidden = document.getElementById('ExerciseIllustrationsJson');
+    if (!form || !hidden) return;
+    let initial = [];
+    try {
+      const parsed = JSON.parse(hidden.value || '[]');
+      if (Array.isArray(parsed)) initial = parsed.filter(item => item?.file);
+    } catch { /* Leave server validation messages visible; the editor can replace the invalid value. */ }
+    let uploading = false;
+    form.addEventListener('submit', event => {
+      if (!uploading) return;
+      event.preventDefault();
+      form.setAttribute('aria-busy', 'true');
+    });
+    import('/js/course-theory-media.js').then(({ editExerciseMedia }) => {
+      const editor = editExerciseMedia(initial, items => {
+        hidden.value = JSON.stringify(items);
+      }, busy => {
+        uploading = busy;
+        form.toggleAttribute('data-busy', busy);
+        const save = form.querySelector('.editor-form-actions button[type=submit]');
+        if (save) save.disabled = busy;
+        if (busy) form.setAttribute('aria-busy', 'true');
+        else form.removeAttribute('aria-busy');
+      });
+      illustrationRoot.append(editor.section);
+    }).catch(() => {
+      illustrationRoot.textContent = 'Не удалось открыть редактор изображений. Обновите страницу.';
+    });
+  }
 })();

@@ -14,6 +14,7 @@
 
   function closeWord(restoreFocus = false) {
     panel.hidden = true;
+    panel.classList.remove('is-above');
     activeWord?.classList.remove('is-current');
     if (restoreFocus && activeWord?.isConnected) activeWord.focus({ preventScroll: true });
     activeWord = null;
@@ -111,6 +112,23 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushPosition(); });
   window.addEventListener('pagehide', flushPosition);
 
+  // Keep the selected line and its neighbours visible without moving the bookmark.
+  function placeWordPanel() {
+    if (!activeWord || panel.hidden) return;
+    const word = activeWord.getBoundingClientRect();
+    const bottom = bottomNav?.getBoundingClientRect().top || window.innerHeight;
+    const above = word.top > bottom - word.bottom && word.top < bottom;
+    if (above) {
+      const line = parseFloat(getComputedStyle(activeWord).lineHeight);
+      panel.style.setProperty('--reading-hint-y', Math.floor(word.top - line - panel.offsetHeight) + 'px');
+    }
+    panel.classList.toggle('is-above', above);
+  }
+
+  window.addEventListener('scroll', placeWordPanel, { passive: true });
+  window.addEventListener('resize', placeWordPanel);
+  new ResizeObserver(placeWordPanel).observe(panel);
+
   function showWord(token, target) {
     closeWord();
     activeWord = target;
@@ -162,6 +180,7 @@
     }
     panel.hidden = false;
     panel.scrollTop = 0;
+    placeWordPanel();
   }
 
   function makeLines() {

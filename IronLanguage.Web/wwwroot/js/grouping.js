@@ -46,6 +46,7 @@
       busy = false;
       selectedWord = null;
       session = next;
+      window.AdamExerciseUx.illustration($("grouping-illustration"), session.illustrations, session.title, embedded, "grouping", session.sessionId);
       list.hidden = true; play.hidden = false;
       result.textContent = "";
       render();
