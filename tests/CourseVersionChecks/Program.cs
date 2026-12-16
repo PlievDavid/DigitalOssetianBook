@@ -1085,6 +1085,8 @@ try
             .OfType<System.Reflection.AssemblyConfigurationAttribute>().Single().Configuration;
         start.ArgumentList.Add(Path.Combine(webRoot, "bin", configuration, "net10.0", "IronLanguage.Web.dll"));
         start.Environment["ConnectionStrings__Adam"] = isolated; start.Environment["ASPNETCORE_URLS"] = url; start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+        // This fixture already migrated its own schema. Do not inherit a developer's approval for another Search Path.
+        start.Environment["Database__AutoMigrate"] = "false";
         start.Environment["DataProtection__KeysDirectory"] = Path.GetFullPath(".run-local/course-v2-checks/keys");
         browserTheoryMedia = Directory.CreateTempSubdirectory("adam-course-theory-");
         start.Environment["CourseTheoryMedia__Root"] = browserTheoryMedia.FullName;
