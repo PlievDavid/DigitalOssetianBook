@@ -67,6 +67,24 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     assert(await page.locator('#reading-word-panel').isHidden());
     assert.equal(await page.locator('.reading-word.is-current').count(), 0);
 
+    // An entry near the mobile navigation must stay readable without moving the bookmark.
+    await page.setViewportSize({ width: 320, height: 568 }); await settle();
+    const lastWord = page.locator('#reading-flow .reading-word').last();
+    await lastWord.evaluate(word => {
+      const bottom = document.querySelector('.mobile-bottom-nav').getBoundingClientRect().top;
+      window.scrollBy({ top: word.getBoundingClientRect().bottom - bottom + 32, behavior: 'instant' });
+      word.focus({ preventScroll: true });
+    });
+    const beforeHint = await page.evaluate(() => scrollY);
+    await page.keyboard.press('Enter'); await settle();
+    const hint = await page.locator('#reading-word-panel').boundingBox();
+    const selected = await lastWord.boundingBox();
+    assert(hint && Math.max(selected.y - hint.y - hint.height, hint.y - selected.y - selected.height) >= 8,
+      'Dictionary card obscures the selected word');
+    assert.equal(await page.evaluate(() => scrollY), beforeHint);
+    await page.keyboard.press('Escape');
+    assert(await lastWord.evaluate(word => word === document.activeElement));
+
     // Native grid stretches the paired translation without a JS scan of the chapter.
     await page.setViewportSize({ width: 1280, height: 800 }); await settle();
     await page.evaluate(() => {

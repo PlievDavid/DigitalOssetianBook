@@ -232,8 +232,28 @@
 .green-theme .auth-shell .form-error { font-size: 13px; overflow-wrap: anywhere; }
 .green-theme .auth-shell .form-error ul { margin: 0; padding-left: 20px; }
 .green-theme .auth-shell .stack-form > .button { min-height: 50px; }
-.green-theme .auth-shell .auth-switch { margin: 24px 0 0; }
-.green-theme .auth-shell .auth-switch a { text-decoration: underline; }
+.green-theme .auth-shell .auth-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 var(--space-3);
+    margin: var(--space-3) 0 0;
+}
+.green-theme .auth-shell .auth-switch + .auth-switch { margin-top: var(--space-1); }
+.green-theme .auth-shell .auth-switch a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--theme-touch-size);
+    padding-inline: var(--space-1);
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+}
+@media (max-width: 599px) {
+    .auth-panel :is(input, button, a) {
+        scroll-margin-block: var(--space-4) calc(var(--theme-bottom-height) + var(--space-5) + env(safe-area-inset-bottom));
+    }
+}
 .auth-scene:has(> .auth-panel) { padding-block: clamp(24px, 4vw, 48px) clamp(28px, 4vw, 56px); }
 .green-theme .feature-shell.narrow.auth-shell.auth-panel {
     --auth-panel-surface: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-surface));
@@ -345,6 +365,10 @@
 .footer-links a:hover { color: var(--theme-green); text-decoration: underline; }
 .green-theme .footer-inner p { border-left: 0; padding-left: 0; }
 .privacy-shell { min-height: 55vh; }
+.privacy-shell h1 { overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+    .privacy-shell h1 { font-size: clamp(1.625rem, 8vw, 1.875rem); }
+}
 .illustration-credits-page { border-top: 0; padding-top: 0; margin-top: 0; }
 @media (max-width: 700px) { .green-theme .footer-inner { margin-inline: 18px; gap: 14px; } .footer-links { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; } }
 .green-theme .books-catalog-heading { background: var(--theme-sage); }

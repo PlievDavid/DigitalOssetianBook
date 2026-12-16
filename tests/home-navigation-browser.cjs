@@ -126,6 +126,18 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         await page.keyboard.press('Tab');
         assert(await form.locator('input').nth(1).evaluate(el => el === document.activeElement));
         assert.equal(await label.evaluate(el => getComputedStyle(el).fontSize), '12px');
+        if (width < 600) {
+          const controls = form.locator('input:not([type=hidden]), button, a');
+          const nav = await page.locator('.mobile-bottom-nav').boundingBox();
+          for (let i = 2; i < await controls.count(); i++) {
+            await page.keyboard.press('Tab');
+            const target = controls.nth(i);
+            assert(await target.evaluate(el => el === document.activeElement));
+            const rect = await target.boundingBox();
+            assert(rect.height >= 44 && rect.y >= 0 && rect.y + rect.height <= nav.y - 6,
+              `Focused control ${i} in ${route} must clear bottom navigation at ${width}px`);
+          }
+        }
         await noOverflow();
       }
       console.log(`${width}px @${dpr}x: layout, account forms and keyboard navigation passed`);
