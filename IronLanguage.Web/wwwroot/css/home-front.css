@@ -1,5 +1,10 @@
 adam-home-art { display: contents; }
 
+.home-hero .hero-copy h1 {
+    max-inline-size: 9em;
+    text-wrap: balance;
+}
+
 .home-hero-art,
 .home-hero-winter::after {
     position: absolute;
@@ -14,7 +19,8 @@ adam-home-art { display: contents; }
 
 .home-hero-winter::after {
     content: "";
-    background: url("../images/green/home-snow.svg") right top;
+    --snow-tile: 376px;
+    background: url("../images/green/home-snow.svg") right top / auto var(--snow-tile) repeat;
     opacity: .6;
 }
 
@@ -34,7 +40,7 @@ adam-home-art { display: contents; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .home-hero-winter::after { animation: home-snowfall 4s ease-out; }
+    .home-hero-winter::after { animation: home-snowfall 24s linear infinite; }
     .home-hero .hero-actions { animation: home-arrive 360ms cubic-bezier(.2, .65, .3, 1) both; }
     .home-motion-section.home-arrived { animation: home-arrive 420ms cubic-bezier(.2, .65, .3, 1) both; }
 
@@ -43,9 +49,9 @@ adam-home-art { display: contents; }
 .home-shell .format-card p { padding-inline-end: 0; }
 
 @keyframes home-snowfall {
-    from { transform: translate(6px, -36px); opacity: 0; }
-    25% { opacity: 1; }
-    to { transform: none; }
+    /* One complete repeat keeps the first and last frame aligned. */
+    from { background-position-y: 0px; }
+    to { background-position-y: var(--snow-tile); }
 }
 
 @keyframes home-arrive {
@@ -90,7 +96,6 @@ adam-home-art { display: contents; }
         line-height: 1.06;
         overflow-wrap: normal;
     }
-    .home-hero-winter::after { background-size: cover; }
     .green-theme .home-hero .hero-copy > p {
         max-width: min(100%, 24ch);
         text-wrap: balance;

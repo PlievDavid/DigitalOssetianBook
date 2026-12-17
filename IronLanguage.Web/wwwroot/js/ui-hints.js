@@ -73,20 +73,31 @@
     const items = labels(target);
     if (!items.length) return;
     const anchor = items[0];
-    const rect = anchor.getBoundingClientRect();
     const container = target.closest('dialog[open]') ?? document.body;
     if (tip.parentNode !== container) container.append(tip);
     if (tip.dataset.inline) return replaceLabels(items);
-    tip.textContent = items.map(el => ui.hint(el.dataset.uiKey)).join('\n');
+    // A card can have a title and a description. Translate the hovered label
+    // or just its first visible label when the whole control receives focus.
+    tip.textContent = ui.hint(anchor.dataset.uiKey);
+    const range = document.createRange();
+    range.selectNodeContents(anchor);
+    const text = range.getBoundingClientRect();
+    const rect = anchor.getBoundingClientRect();
     const trigger = anchor.matches('.nav-menu-trigger');
     tip.classList.toggle('is-trigger', trigger);
+    const bounds = text.width ? text : rect;
+    const center = bounds.left + bounds.width / 2;
+    const viewport = document.documentElement.clientWidth;
+    // Wrap near the edge before shifting the bubble away from its phrase.
+    tip.style.setProperty('--tip-space', (2 * Math.min(center, viewport - center) - 24) + 'px');
     tip.hidden = false;
     const { width, height } = tip.getBoundingClientRect();
-    const center = rect.left + rect.width / 2;
-    const left = Math.max(12, Math.min(center - width / 2, document.documentElement.clientWidth - width - 12));
+    const left = Math.max(12, Math.min(center - width / 2, viewport - width - 12));
     // A desktop menu opens immediately below its trigger. Leave its links free.
     const gap = trigger ? 7 : 10;
-    const below = rect.top < height + gap;
+    const spaceBelow = innerHeight - rect.bottom;
+    const below = trigger ? rect.top < height + gap :
+      spaceBelow >= height + gap + 4 || spaceBelow > rect.top;
     tip.classList.toggle('is-below', below);
     tip.style.left = Math.round(left) + 'px';
     const top = below ? rect.bottom + gap : rect.top - height - gap;
@@ -114,10 +125,20 @@
   document.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !prompt.hidden) return;
     if (replacements.length && event.target === hoverTarget) return;
-    if (tip.contains(event.target)) { clearTimeout(leaveTimer); return; }
     if (event.target === hoverTarget && !tip.hidden) { clearTimeout(leaveTimer); return; }
-    hoverTarget = event.target;
-    if (event.target.closest(keySelector + ', ' + action)) show(event.target);
+    if (event.target.closest(keySelector + ', ' + action)) {
+      hoverTarget = event.target;
+      return show(event.target);
+    }
+    // Let the pointer cross the bubble onto another label or control beneath it.
+    if (!tip.hidden) {
+      const box = tip.getBoundingClientRect();
+      if (event.clientX >= box.left && event.clientX <= box.right &&
+          event.clientY >= box.top && event.clientY <= box.bottom) {
+        clearTimeout(leaveTimer);
+        leaveTimer = null;
+      } else if (!leaveTimer) leaveTimer = setTimeout(hide, 180);
+    }
   });
   document.addEventListener('pointerout', event => {
     if (event.pointerType !== 'mouse') return;

@@ -10,6 +10,21 @@ const tip = '#ui-hint';
 const prompt = '.ui-hint-prompt';
 const shown = page => page.locator(tip).waitFor({ state: 'visible', timeout: 3000 });
 const hidden = page => page.locator(tip).waitFor({ state: 'hidden', timeout: 1500 });
+async function checkHint(page, selector, expected) {
+  await shown(page);
+  assert.equal(await page.getByRole('tooltip').innerText(), expected);
+  const { offset, gap } = await page.locator(selector).evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    const bubble = document.getElementById('ui-hint').getBoundingClientRect();
+    const center = (text.left + text.right) / 2;
+    const x = Math.max(12, Math.min(center - bubble.width / 2, document.documentElement.clientWidth - 12 - bubble.width));
+    return { offset: bubble.left - x, gap: bubble.top - el.getBoundingClientRect().bottom };
+  });
+  assert(Math.abs(offset) <= 1, selector + ' horizontal offset: ' + offset);
+  assert(gap >= 6 && gap <= 12, selector + ' gap below: ' + gap);
+}
 const checkContrast = async (page, selector) => {
   const ratio = await page.locator(selector).evaluate(el => {
     const luminosity = colour => colour.match(/[\d.]+/g).slice(0, 3).map(n => n / 255)
@@ -54,6 +69,16 @@ async function desktop(browser, errors) {
   assert.equal(await page.locator('[data-ui-key], [data-pick-translation], #ui-hint, script[src*="language/os/"]').count(), 0);
   await configure(page);
   await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [selector, expected] of [['#home-title', 'Ирон ӕвзаг хӕстӕгдӕр'],
+    ['#practice-formats h2', 'Куыд ахуыр кӕндзыстӕм'], ['.format-dialogs h3', 'Курстӕ']]) {
+    await page.locator(selector).hover();
+    await checkHint(page, selector, expected);
+    await page.keyboard.press('Escape');
+  }
+  await page.locator('.format-dialogs').focus();
+  await checkHint(page, '.format-dialogs h3', 'Курстӕ');
+  await page.keyboard.press('Escape');
   const button = page.locator(primary);
   assert.equal(await button.innerText(), 'Начать заниматься');
   const bounds = await button.boundingBox();
@@ -62,7 +87,8 @@ async function desktop(browser, errors) {
   assert.equal(await page.getByRole('tooltip').innerText(), 'Ахуыр райдайын');
   assert.equal(await page.locator(tip).getAttribute('lang'), 'os');
   assert.deepEqual(await button.boundingBox(), bounds);
-  await page.locator(tip).hover();
+  const bubble = await page.locator(tip).boundingBox();
+  await page.mouse.move(bubble.x + bubble.width / 2, bubble.y + bubble.height / 2);
   await page.waitForTimeout(260);
   assert(await page.locator(tip).isVisible(), 'Can move onto tooltip');
   await page.keyboard.press('Escape');
@@ -83,6 +109,9 @@ async function desktop(browser, errors) {
   assert((await page.locator(tip).boundingBox()).y < (await dropdown.boundingBox()).y);
   await page.locator(menu).click();
   await page.locator('.ui-language button[value=os]:visible').click();
+  await page.locator('#home-title').hover();
+  await checkHint(page, '#home-title', 'Осетинский становится ближе');
+  await page.keyboard.press('Escape');
   await button.hover();
   await shown(page);
   assert.equal(await page.locator(tip).innerText(), 'Начать заниматься');
@@ -220,6 +249,11 @@ async function touch(browser, errors, width, palette, mode) {
   await page.addInitScript(settings => localStorage.setItem('adam.appearance', JSON.stringify(settings)), { palette, mode });
   await page.goto(base + '/');
   await configure(page, { language: mode === 'dark' ? 'os' : 'ru' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('#home-title').tap();
+  await checkHint(page, '#home-title', mode === 'dark' ? 'Осетинский становится ближе' : 'Ирон ӕвзаг хӕстӕгдӕр');
+  await page.touchscreen.tap(4, 4);
+  await hidden(page);
   const choose = async () => {
     await page.locator(menu).tap();
     await page.locator(picker).tap();

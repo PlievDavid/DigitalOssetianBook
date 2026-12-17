@@ -34,7 +34,20 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       assert(winter.fitsArt);
       assert.equal(winter.pointerEvents, 'none');
       assert.equal(winter.animationName, 'home-snowfall');
-      assert.equal(winter.animationIterationCount, '1');
+      assert.equal(winter.animationIterationCount, 'infinite');
+      const positions = await hero.evaluate(el => {
+        const animation = el.getAnimations({ subtree: true }).find(a => a.animationName === 'home-snowfall');
+        animation.pause();
+        const duration = animation.effect.getTiming().duration;
+        const style = getComputedStyle(el, '::after');
+        const tile = parseFloat(style.backgroundSize.split(' ')[1]);
+        return [0, .25, .75, .99, 1, 1.01].map(fraction => {
+          animation.currentTime = duration * fraction;
+          return parseFloat(style.backgroundPositionY) / tile;
+        });
+      });
+      for (const [i, expected] of [0, .25, .75, .99, 0, .01].entries())
+        assert(Math.abs(positions[i] - expected) < .001, 'Snowfall must move evenly across the loop');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
       const start = hero.locator('.theme-button-primary');
