@@ -63,6 +63,8 @@ public sealed class DictionaryService(AdamDbContext db)
     {
         var sense = await db.DictionarySenses.AsNoTracking().SingleOrDefaultAsync(x => x.Id == senseId && x.Active, ct);
         if (sense is null) return null;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await SharedVocabularyWriteLock.Take(db, [senseId], ct);
         var existing = await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.DictionarySenseId == senseId, ct);
         if (existing is not null) return existing.Id;
         var word = new WordEntry
@@ -71,12 +73,9 @@ public sealed class DictionaryService(AdamDbContext db)
             DictionarySenseId = sense.Id, Published = true
         };
         db.Words.Add(word);
-        try { await db.SaveChangesAsync(ct); return word.Id; }
-        catch (DbUpdateException)
-        {
-            db.Entry(word).State = EntityState.Detached;
-            return (await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.DictionarySenseId == senseId, ct))?.Id;
-        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return word.Id;
     }
 
     public static string Key(string text)

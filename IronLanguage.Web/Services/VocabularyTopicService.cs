@@ -69,12 +69,20 @@ public sealed class VocabularyTopicService(VocabularyTopicCatalog catalog, IWord
         return await AddSelection(userId, topic.Words.Where(x => ids.Contains(x.Key)).ToArray(), ct);
     }
 
-    internal async Task<int> AddSelection(Guid userId, VocabularyTopicSourceWord[] selected, CancellationToken ct)
+    internal async Task<int> AddSelection(Guid userId, VocabularyTopicSourceWord[] selected, CancellationToken ct, Guid? requiredSense = null)
     {
         var senses = await repository.TopicSenses(selected.Select(x => x.SourceRow).Distinct().ToArray(), ct);
         var words = selected.Select(source => {
             var sense = FindSense(senses, source);
-            return new WordEntry { Id = source.Key, Ossetian = source.Answer, Russian = source.Clue, Published = true, DictionarySenseId = sense?.Id };
+            if (requiredSense is not null && sense?.Id != requiredSense)
+                throw new ArgumentException("Исходное значение слова изменилось.");
+            return new WordEntry
+            {
+                Id = source.Key,
+                Ossetian = requiredSense is null ? source.Answer : sense!.Ossetian,
+                Russian = requiredSense is null ? source.Clue : sense!.Russian,
+                Published = true, DictionarySenseId = sense?.Id, DictionaryNote = sense?.Note ?? ""
+            };
         }).ToArray();
         return await repository.AddTopicWords(userId, words, ct);
     }
