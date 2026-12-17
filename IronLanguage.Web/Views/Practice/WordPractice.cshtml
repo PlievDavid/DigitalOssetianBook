@@ -63,6 +63,16 @@
                 <button type="button" class="button primary" id="review-next" aria-describedby="review-feedback" hidden ui-text="Далее"></button>
                 <button type="button" class="review-link" id="review-skip" title="Срок повторения не изменится" ui-text="Пропустить"></button>
                 <p id="review-feedback" role="status" hidden></p>
+                <details id="review-schedule" lang="ru" hidden>
+                    <summary>Почему в это время?</summary>
+                    <div>
+                        <p id="review-pairs-schedule" hidden>У каждого слова свой срок. Здесь указан ближайший повтор среди этих пар.</p>
+                        <p>Считаем от момента ответа. Верные ответы увеличивают паузу, ошибка возвращает на шаг назад. Минимум — 4 часа.</p>
+                        <p>4 часа → 12 часов → 1 день → 6, 12, 48 и 96 дней → 6 месяцев.</p>
+                        <p id="review-choice-schedule" hidden>Выбор и пары: до суток, после верных ответов в три разных дня — до 6 дней.</p>
+                        <p>Срок храним в аккаунте отдельно для каждого направления перевода. Время местное, округлено вверх до минуты.</p>
+                    </div>
+                </details>
             </div>
         </div>
     </section>

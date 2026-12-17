@@ -4,7 +4,7 @@ using IronLanguage.Db;
 
 namespace IronLanguage.Web.Services;
 
-public sealed record CircleWord(string Word, string Translation, int Row, int Col, string Direction)
+public sealed record CircleWord(string Word, string Translation, int Row, int Col, string Direction, int SourceRow, int SourceColumn)
 {
     public (int Row, int Col) Cell(int index) => Direction == "down" ? (Row + index, Col) : (Row, Col + index);
 }
@@ -43,6 +43,20 @@ public sealed class WordConnectService(WordConnectCatalog catalog, ICrosswordRep
             return (await repository.Solved(uid, ct)).Where(s => s.LevelId < 0)
                 .Select(s => (-s.LevelId, s.Version, s.WordId)).ToHashSet();
         return guests.Find<GuestProgress>(guest, Guid.Empty)?.Value.Keys.ToHashSet() ?? [];
+    }
+
+    public async Task<Dictionary<int, VocabularyTopicSourceWord>?> FoundVocabulary(Guid userId, int id, int version, CancellationToken ct)
+    {
+        if (catalog.Find(id, version) is not { } level) return null;
+        var solved = await Solved(userId, Guid.Empty, ct);
+        var result = new Dictionary<int, VocabularyTopicSourceWord>();
+        for (var index = 0; index < level.Words.Length; index++)
+        {
+            if (!solved.Contains((id, version, index + 1))) continue;
+            var word = level.Words[index];
+            result[index + 1] = new(DictionaryService.Key(word.Word), word.Translation, word.SourceRow, word.SourceColumn);
+        }
+        return result;
     }
 
     public async Task<object[]> Levels(Guid? user, Guid guest, CancellationToken ct)

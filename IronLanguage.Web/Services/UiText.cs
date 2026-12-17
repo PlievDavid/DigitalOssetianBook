@@ -26,11 +26,14 @@ public sealed class UiText
         var variant = cookies?[VariantCookie];
         Variant = variant is not null && IsSupported(variant) ? variant : DefaultVariant;
         IsOssetian = cookies?[Cookie] == "os";
-        ShowTooltips = cookies?[TooltipCookie] == "on";
+        var mode = cookies?[TooltipCookie];
+        ShowTooltips = mode is "on" or "inline";
+        InlineTranslation = mode == "inline";
     }
 
     public bool IsOssetian { get; }
     public bool ShowTooltips { get; }
+    public bool InlineTranslation { get; }
     public string? HintLanguage => ShowTooltips ? (IsOssetian ? "ru" : "os") : null;
     public bool HasHint(string key) => ShowTooltips && Catalogs[Variant].Labels.TryGetValue(key, out var translation)
         && !string.IsNullOrWhiteSpace(translation) && translation != key;

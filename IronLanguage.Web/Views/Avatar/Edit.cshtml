@@ -24,7 +24,7 @@
             <div class="avatar-preview-column">
                 <div class="avatar-preview" aria-label="Предпросмотр вашего персонажа">
                     <img class="avatar-preview-scene" src="@AvatarRenderer.SceneUrl(Model.Options.Background)" alt="" />
-                    <img id="avatar-preview-image" tabindex="-1" class="adam-avatar" src="@previewUrl" data-avatar-url="@previewUrl" width="320" height="520" alt="Ваш персонаж во весь рост" />
+                    <img id="avatar-preview-image" class="adam-avatar" src="@previewUrl" data-avatar-url="@previewUrl" width="320" height="520" alt="Ваш персонаж во весь рост" />
                 </div>
                 <div class="avatar-tools" hidden>
                     <button type="button" id="avatar-random" aria-label="Случайный образ" title="Поменять детали, сохранив пол и возраст аватара">
@@ -40,6 +40,25 @@
                         Помахать
                     </button>
                 </div>
+                <section class="avatar-emotions" aria-label="Эмоции аватара">
+                    <div class="avatar-emotion-grid">
+                        @foreach (var (emotion, label) in new[]
+                        {
+                            (AvatarEmotion.Happy, Ui["Радость"]), (AvatarEmotion.Talking, "Разговор"),
+                            (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, Ui["Грусть"])
+                        })
+                        {
+                            var reactionUrl = AvatarRenderer.Url(figure, emotion, portrait: true);
+                            <figure>
+                                <img src="@reactionUrl" data-avatar-url="@reactionUrl" alt="" width="44" height="44" loading="lazy" data-avatar-preview-emotion="@emotion" />
+                                <figcaption>@label</figcaption>
+                                <button type="button" class="avatar-play" aria-controls="avatar-preview-image" data-avatar-duration="@AvatarRig.Duration(emotion)" aria-label="Оживить: @label" hidden>
+                                    <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#play_arrow" /></svg>
+                                </button>
+                            </figure>
+                        }
+                    </div>
+                </section>
                 <p id="avatar-preview-status" class="avatar-note" role="status"></p>
             </div>
             <div class="avatar-options">
@@ -121,26 +140,5 @@
             </div>
         </div>
     </form>
-    <section class="avatar-emotions" aria-labelledby="avatar-emotions-title">
-        <h2 id="avatar-emotions-title">Эмоции аватара</h2>
-        <p id="avatar-reaction-hint" hidden>Выберите эмоцию, чтобы увидеть её на большом аватаре.</p>
-        <div class="avatar-emotion-grid">
-            @foreach (var (emotion, label) in new[]
-            {
-                (AvatarEmotion.Happy, Ui["Радость"]), (AvatarEmotion.Talking, "Разговор"),
-                (AvatarEmotion.Surprised, "Удивление"), (AvatarEmotion.Sad, Ui["Грусть"])
-            })
-            {
-                var reactionUrl = AvatarRenderer.Url(figure, emotion);
-                <figure>
-                    <img src="@reactionUrl" data-avatar-url="@reactionUrl" alt="" width="160" height="260" loading="lazy" data-avatar-preview-emotion="@emotion" />
-                    <figcaption>@label</figcaption>
-                    <button type="button" class="avatar-play" data-avatar-duration="@AvatarRig.Duration(emotion)" aria-label="Оживить: @label" hidden>
-                        <svg aria-hidden="true"><use href="/images/material-icons/avatar-rounded.svg#play_arrow" /></svg>
-                    </button>
-                </figure>
-            }
-        </div>
-    </section>
 </section>
 @section Scripts { <script src="~/js/avatar-editor.js" asp-append-version="true" defer></script> }

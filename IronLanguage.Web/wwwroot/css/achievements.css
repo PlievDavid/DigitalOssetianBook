@@ -26,6 +26,7 @@
     color: #fff;
     background: var(--theme-green);
 }
+:root[data-mode="dark"] .achievement-header { background: var(--theme-sage); color: var(--theme-on-selected); }
 .achievement-header h1 { font-size: clamp(24px, 6.8vw, 42px); line-height: 1.15; font-weight: 670; color: inherit; }
 .achievement-header p { margin-top: 10px; font-size: clamp(14px, 2.8vw, 17px); line-height: 1.4; }
 .achievement-header strong { font-weight: 650; color: #ffe4a3; }
@@ -88,8 +89,8 @@
     font: 560 14px/1.3 var(--theme-font);
     color: var(--theme-green);
 }
-.achievement-tools label:hover span { background: #e2e9dc; }
-.achievement-tools input:checked + span { background: var(--theme-green); color: #fff; font-weight: 700; }
+.achievement-tools label:hover span { background: var(--theme-high); }
+.achievement-tools input:checked + span { background: var(--theme-green); color: var(--theme-on-accent); font-weight: 700; }
 .achievement-tools input:focus-visible + span { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
 .achievement-tools select {
     flex: 1 1 164px;
@@ -123,6 +124,8 @@
     background: var(--theme-surface);
 }
 .achievement-card[data-state=open] { border-color: #dbd3bc; background: var(--theme-sand); }
+:root[data-mode="dark"] .achievement-card[data-state=open] { border-color: var(--theme-border); }
+:root[data-mode="dark"] .achievement-card[data-state=open] p { color: var(--md-sys-color-on-tertiary-container); }
 .achievement-card:target { outline: 3px solid var(--theme-green); outline-offset: 2px; }
 .achievement-name { display: flex; align-items: center; gap: 12px; }
 .achievement-name > div { min-width: 0; }
@@ -215,7 +218,7 @@
 .achievement-pages span { min-width: 62px; font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; }
 .achievement-pages button { padding-inline: 16px; background: var(--theme-sage); border: 0; }
 .achievement-pages button:disabled { color: var(--theme-muted); background: transparent; }
-.achievement-pages button:enabled:hover { background: var(--theme-green); color: white; }
+.achievement-pages button:enabled:hover { background: var(--theme-green); color: var(--theme-on-accent); }
 
 @media (max-width: 360px) {
     .achievement-tools label span { font-size: 13px; padding-inline: 6px; }

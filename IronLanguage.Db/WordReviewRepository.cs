@@ -17,6 +17,17 @@ public sealed class VocabularyItem
     public DateTimeOffset? DueAt { get; init; }
     [JsonIgnore] public bool Fresh { get; init; }
 }
+public sealed record SavedTopicReference(Guid WordId, Guid? SenseId);
+public static class SharedVocabularyWriteLock
+{
+    // Use a common key space and one deterministic acquisition order for every writer.
+    public static async Task Take(AdamDbContext db, IEnumerable<Guid> identities, CancellationToken ct)
+    {
+        foreach (var identity in identities.Distinct().Order())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({"shared-vocabulary:" + identity}, 0))", ct);
+    }
+}
 public sealed record VocabularyPage(VocabularyItem[] Items, int Total, int Page, int Pages);
 public sealed record ReviewCounts(int Total, int New, int Learning, int Mastered, int Due, int PointsToday, DateTimeOffset? NextDue, DateTimeOffset ServerNow);
 public sealed record MasteryDay(DateOnly Day, int Count);
@@ -44,6 +55,7 @@ public interface IWordReviewRepository
     Task<WordReviewSession?> MutateBatch(Guid userId, Guid id, (Guid WordId, bool Reverse)[] words, DateTimeOffset now,
         Func<WordReviewSession, (WordReviewState? State, SavedWord? Saved)[], bool[]> action, CancellationToken ct);
     Task<DictionarySense[]> TopicSenses(int[] rows, CancellationToken ct);
+    Task<SavedTopicReference[]> SavedTopicWords(Guid userId, Guid[] wordIds, Guid[] senseIds, CancellationToken ct);
     Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct);
     Task<Guid[]> SavedWordIds(Guid userId, CancellationToken ct);
     Task<Guid> EnsureTopicWord(WordEntry word, CancellationToken ct);
@@ -312,6 +324,11 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
     public Task<DictionarySense[]> TopicSenses(int[] rows, CancellationToken ct) =>
         db.DictionarySenses.AsNoTracking().Where(x => x.Active && rows.Contains(x.SourceRow)).ToArrayAsync(ct);
 
+    public Task<SavedTopicReference[]> SavedTopicWords(Guid userId, Guid[] wordIds, Guid[] senseIds, CancellationToken ct) =>
+        db.SavedWords.Where(x => x.UserId == userId && x.Word.Published && !x.Word.Archived &&
+                (wordIds.Contains(x.WordId) || x.Word.DictionarySenseId != null && senseIds.Contains(x.Word.DictionarySenseId.Value)))
+            .Select(x => new SavedTopicReference(x.WordId, x.Word.DictionarySenseId)).ToArrayAsync(ct);
+
     public Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct) =>
         db.SavedWords.Where(x => x.UserId == userId && x.Word.DictionarySenseId != null)
             .Select(x => x.Word.DictionarySenseId!.Value).ToArrayAsync(ct);
@@ -319,48 +336,84 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
     public Task<Guid[]> SavedWordIds(Guid userId, CancellationToken ct) =>
         db.SavedWords.Where(x => x.UserId == userId).Select(x => x.WordId).ToArrayAsync(ct);
 
+    private static IEnumerable<Guid> Identities(WordEntry word)
+    {
+        yield return word.Id;
+        if (word.DictionarySenseId is Guid sense) yield return sense;
+    }
+
+    private static bool MatchesSource(WordEntry existing, WordEntry word) =>
+        existing.DictionarySenseId == word.DictionarySenseId && word.DictionarySenseId is not null ||
+        existing.Id == word.Id && (existing.DictionarySenseId is null || word.DictionarySenseId is null);
+
+    private WordEntry ResolveSharedWord(WordEntry word, IEnumerable<WordEntry> matches)
+    {
+        // Keep an already-linked dictionary card, including older records with a different WordId.
+        var found = matches.FirstOrDefault(x => x.DictionarySenseId is not null) ?? matches.FirstOrDefault();
+        if (found is null)
+        {
+            // A CSV coordinate previously linked to a different value is not the same sense.
+            if (db.Words.Local.Any(x => x.Id == word.Id))
+                throw new ArgumentException("Исходное значение слова изменилось.");
+            db.Words.Add(word);
+            return word;
+        }
+        if (!found.Published || found.Archived) throw new ArgumentException("Слово из этой темы сейчас недоступно.");
+        if (found.DictionarySenseId is null && word.DictionarySenseId is not null)
+        {
+            // Bind the old pre-import card in place; its ID, saved links and reviews are unchanged.
+            found.DictionarySenseId = word.DictionarySenseId;
+            found.DictionaryNote = word.DictionaryNote;
+        }
+        return found;
+    }
+
+    private Task<WordEntry[]> SharedCandidates(WordEntry[] words, CancellationToken ct)
+    {
+        var ids = words.Select(x => x.Id).ToArray();
+        var senses = words.Where(x => x.DictionarySenseId is not null).Select(x => x.DictionarySenseId!.Value).ToArray();
+        return db.Words.Where(x => ids.Contains(x.Id) || x.DictionarySenseId != null && senses.Contains(x.DictionarySenseId.Value)).ToArrayAsync(ct);
+    }
+
     public async Task<int> AddTopicWords(Guid userId, WordEntry[] words, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Lock(userId, ct);
-        var ids = words.Select(x => x.Id).ToArray();
-        var senses = words.Where(x => x.DictionarySenseId != null).Select(x => x.DictionarySenseId!.Value).ToArray();
-        var existing = await db.Words.Where(x => ids.Contains(x.Id) || x.DictionarySenseId != null && senses.Contains(x.DictionarySenseId.Value)).ToArrayAsync(ct);
-        var resolved = new List<WordEntry>();
+        await SharedVocabularyWriteLock.Take(db, words.SelectMany(Identities), ct);
+        var existing = (await SharedCandidates(words, ct)).ToList();
+        var ids = existing.Select(x => x.Id).ToArray();
+        var savedIds = (await db.SavedWords.Where(x => x.UserId == userId && ids.Contains(x.WordId))
+            .Select(x => x.WordId).ToArrayAsync(ct)).ToHashSet();
+        var toSave = new HashSet<Guid>();
         foreach (var word in words)
         {
-            var found = existing.Concat(resolved).FirstOrDefault(x => x.Id == word.Id || word.DictionarySenseId != null && x.DictionarySenseId == word.DictionarySenseId);
-            if (found is not null && (!found.Published || found.Archived)) throw new ArgumentException("Слово из этой темы сейчас недоступно.");
-            if (found is null) { found = word; db.Words.Add(found); }
-            resolved.Add(found);
+            var matches = existing.Where(x => MatchesSource(x, word)).ToArray();
+            var resolved = ResolveSharedWord(word, matches);
+            if (!existing.Contains(resolved)) existing.Add(resolved);
+            // If both historical IDs already exist, do not generate a second card for this user.
+            if (!matches.Any(x => x.Published && !x.Archived && savedIds.Contains(x.Id)))
+                toSave.Add(resolved.Id);
         }
-        var wordIds = resolved.Select(x => x.Id).Distinct().ToArray();
-        var alreadySaved = (await db.SavedWords.Where(x => x.UserId == userId && wordIds.Contains(x.WordId)).Select(x => x.WordId).ToArrayAsync(ct)).ToHashSet();
-        var added = 0;
-        foreach (var wordId in wordIds)
-            if (alreadySaved.Add(wordId)) { db.SavedWords.Add(new SavedWord { UserId = userId, WordId = wordId }); added++; }
         await db.SaveChangesAsync(ct);
+        var added = 0;
+        foreach (var wordId in toSave)
+            added += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "SavedWords" ("UserId", "WordId", "AddedAt", "Errors")
+                VALUES ({userId}, {wordId}, {DateTimeOffset.UtcNow}, 0)
+                ON CONFLICT ("UserId", "WordId") DO NOTHING
+                """, ct);
         await tx.CommitAsync(ct);
         return added;
     }
 
     public async Task<Guid> EnsureTopicWord(WordEntry word, CancellationToken ct)
     {
-        var existing = await db.Words.AsNoTracking().FirstOrDefaultAsync(x => x.Id == word.Id || word.DictionarySenseId != null && x.DictionarySenseId == word.DictionarySenseId, ct);
-        if (existing is not null)
-        {
-            if (!existing.Published || existing.Archived) throw new ArgumentException("Слово из этой темы сейчас недоступно.");
-            return existing.Id;
-        }
-        db.Words.Add(word);
-        try { await db.SaveChangesAsync(ct); return word.Id; }
-        catch (DbUpdateException)
-        {
-            db.Entry(word).State = EntityState.Detached;
-            var concurrent = await db.Words.AsNoTracking().FirstOrDefaultAsync(x => x.Id == word.Id || word.DictionarySenseId != null && x.DictionarySenseId == word.DictionarySenseId, ct);
-            if (concurrent is null) throw;
-            if (!concurrent.Published || concurrent.Archived) throw new ArgumentException("Слово из этой темы сейчас недоступно.");
-            return concurrent.Id;
-        }
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await SharedVocabularyWriteLock.Take(db, Identities(word), ct);
+        var existing = await SharedCandidates([word], ct);
+        var resolved = ResolveSharedWord(word, existing.Where(x => MatchesSource(x, word)).ToArray());
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return resolved.Id;
     }
 }

@@ -136,8 +136,9 @@
     element('reading-word-title').textContent = token.text;
     const definition = element('reading-word-definition');
     definition.replaceChildren();
-    const appendMeaning = (heading, note, path, audioPath) => {
+    const appendMeaning = (heading, note, path, audioPath, suggestion) => {
       const entry = document.createElement('section');
+      if (suggestion) entry.dataset.suggestion = suggestion;
       const title = document.createElement('strong'); title.textContent = heading; entry.append(title);
       if (note) { const text = document.createElement('p'); text.textContent = note; entry.append(text); }
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
@@ -162,7 +163,7 @@
       const heading = !match.approximate && key(meaning.ossetian) === key(token.text)
         ? meaning.russianHeadword
         : `${match.approximate ? ui('Возможно: ') : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
-      appendMeaning(heading, meaning.note, `/vocabulary/dictionary/${meaning.id}`);
+      appendMeaning(heading, meaning.note, `/vocabulary/dictionary/${meaning.id}`, null, match.approximate ? meaning.ossetian : null);
     }
     if (!definition.childElementCount) definition.textContent = ui('Перевод пока не найден в словаре.');
     else if (definition.childElementCount > 1) {
@@ -170,13 +171,15 @@
       definition.replaceChildren();
       entries.forEach((entry, index) => {
         const details = document.createElement('details'); details.className = 'reading-meaning'; details.open = index === 0;
+        if (entry.dataset.suggestion) details.dataset.suggestion = entry.dataset.suggestion;
         const summary = document.createElement('summary'); summary.append(entry.firstElementChild);
         details.append(summary, ...entry.childNodes);
         details.addEventListener('toggle', () => {
-          if (details.open) [...definition.children].forEach(other => { if (other !== details) other.open = false; });
+          if (details.open) definition.querySelectorAll('details[open]').forEach(other => { if (other !== details) other.open = false; });
         });
         definition.append(details);
       });
+      window.AdamExerciseUx.compactSuggestions(definition);
     }
     panel.hidden = false;
     panel.scrollTop = 0;

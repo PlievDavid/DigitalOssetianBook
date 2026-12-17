@@ -118,7 +118,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
       const delayedProgress = new Promise(resolve => { finishProgressRequest = resolve; });
       await page.route('**/api/v1/progress', async route => {
         await delayedProgress;
-        await route.fulfill({ json: { points: 318, streak: 1, achievements: ['first'] } });
+        await route.fulfill({ json: { points: 318, streak: 1, achievements: ['legacy-fixture'] } });
       });
       try {
         await page.goto(base + path);
@@ -128,7 +128,11 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
         finishProgressRequest();
       }
       await page.waitForFunction(() => document.querySelector('#progress-points')?.textContent === '318');
-      if (path === '/progress') await page.getByText('Первое занятие', { exact: true }).waitFor();
+      if (path === '/progress') {
+        check(await page.locator('#progress-awards a[href="/achievements"]').isVisible(), 'Нет перехода к коллекции');
+        check(!await page.locator('#progress-awards').getByText('legacy-fixture', { exact: true }).count(),
+          'Показана устаревшая награда из API статистики');
+      }
       check(await page.locator('.profile-stats[aria-busy]').count() === 0, path + ' после загрузки не сбросил aria-busy');
       await page.unroute('**/api/v1/progress');
     }
@@ -137,8 +141,13 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByText('Не удалось загрузить результаты.', { exact: true }).waitFor();
     await page.unroute('**/api/v1/progress');
     await page.getByRole('button', { name: 'Повторить' }).press('Enter');
-    await page.locator('#progress-awards').waitFor();
+    await page.locator('#progress-retry').waitFor({ state: 'hidden' });
     check(await page.locator('#progress-status').textContent() === '', 'Ошибка загрузки осталась после успешного повтора');
+    const collection = await page.locator('#progress-awards progress').evaluate(el => [el.value, el.max]);
+    await page.locator('#progress-awards a[href="/achievements"]').click();
+    check(await page.locator('.achievement-header progress').evaluate((el, [opened, total]) =>
+      el.value === opened && el.max === total, collection), 'Счётчик достижений расходится с коллекцией');
+    await page.goBack();
     console.log('Archive deletion, native chart tooltip and delayed results passed.');
     await require('./editor-option-touch.cjs')({ browser, author, base, check });
     {
@@ -676,7 +685,7 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await materialDialog.locator('.cs-material-item strong').filter({ hasText: 'Проверка записи' }).waitFor();
     await materialDialog.getByLabel('Тип упражнения').selectOption('translation');
     await materialDialog.getByPlaceholder('Название, автор или номер').fill(fixture.phraseId);
-    await materialDialog.getByText('Найдено по номеру в ваших и доступных материалах.').waitFor();
+    await materialDialog.getByText('По номеру ищем сразу в обоих разделах.').waitFor();
     const phrase = materialDialog.locator('.cs-material-item').filter({ hasText: fixture.phraseTitle });
     await phrase.getByText('Предпросмотр', { exact: true }).click();
     check(await phrase.getByText('Тип задания: Собери фразу', { exact: true }).isVisible(), 'Предпросмотр не показывает тип');
@@ -1170,8 +1179,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.getByRole('link', { name: 'Материалы упражнений', exact: true }).click();
     await page.waitForURL(url => url.pathname === '/editor');
     await page.getByRole('heading', { name: 'Что вы хотите добавить?' }).waitFor();
-    check(await page.locator('.editor-choices > a').count() === 13 &&
-      await page.locator('.editor-choices a[href="/editor/new/dialogue?format=comic"]').isVisible() &&
+    const dialogueEntry = page.locator('.editor-choices a[href^="/editor/new/dialogue"]');
+    check(await page.locator('.editor-choices > a').count() === 12 &&
+      await dialogueEntry.count() === 1 && await dialogueEntry.isVisible() && (await dialogueEntry.innerText()).includes('комикс') &&
       await page.locator('.editor-choices a[href="/editor/new/video"]').isVisible() &&
       await page.locator('.editor-choices a[href="/editor/new/grouping"]').isVisible(), 'При объединении потерялись типы материалов');
     await page.screenshot({ path: path.join(out, 'materials-wide.png'), fullPage: true });

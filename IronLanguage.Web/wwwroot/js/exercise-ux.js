@@ -320,6 +320,39 @@
     });
   }
 
+  // Older book snapshots can contain several translations of the same near match.
+  // Show different forms first. Exact meanings stay visible and in their original order.
+  function compactSuggestions(container) {
+    const suggestions = [...container.children].filter(entry => entry.dataset.suggestion);
+    if (suggestions.length < 2) return;
+    const forms = new Set(), extra = [];
+    for (const entry of suggestions) {
+      const key = normalize(entry.dataset.suggestion);
+      if (forms.size < 2 && !forms.has(key)) forms.add(key);
+      else extra.push(entry);
+    }
+    if (!extra.length) return;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'dictionary-more';
+    toggle.textContent = ui('Варианты слова') + ' (+' + extra.length + ')';
+    const expand = open => {
+      toggle.setAttribute('aria-expanded', String(open));
+      for (const entry of extra) entry.hidden = !open;
+    };
+    toggle.onclick = () => {
+      const open = toggle.getAttribute('aria-expanded') !== 'true';
+      expand(open);
+      // Scroll the popup, never the book. On small screens more results start below its fold.
+      const panel = container.closest('.reading-word-panel, .reader-popup');
+      if (!panel) return;
+      if (!open) panel.scrollTop = 0;
+      else panel.scrollTop += Math.max(0, toggle.getBoundingClientRect().top - panel.firstElementChild.getBoundingClientRect().bottom);
+    };
+    expand(false);
+    container.append(toggle, ...extra);
+  }
+
   const shortNumber = id => "№ " + String(id).slice(0, 8).toUpperCase();
-  window.AdamExerciseUx = { illustration, normalize, shortNumber, reveal, catalogLoading, catalog, card, label, message, returnToList, dialects, dialectOptions };
+  window.AdamExerciseUx = { illustration, compactSuggestions, normalize, shortNumber, reveal, catalogLoading, catalog, card, label, message, returnToList, dialects, dialectOptions };
 })();
