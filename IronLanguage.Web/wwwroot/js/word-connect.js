@@ -2,6 +2,25 @@
   'use strict';
   const $ = name => document.getElementById('wc-' + name);
   const wheel = $('wheel'), dialog = $('dialog');
+  const fullscreen = $('fullscreen');
+  if (document.fullscreenEnabled) {
+    fullscreen.hidden = false;
+    fullscreen.onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        // Embedded browsers can disallow native fullscreen. Keep the viewport layout.
+        fullscreen.hidden = true;
+      }
+    };
+    document.addEventListener('fullscreenchange', () => {
+      const active = Boolean(document.fullscreenElement);
+      fullscreen.setAttribute('aria-pressed', String(active));
+      fullscreen.title = active ? 'Выйти из полноэкранного режима' : 'На весь экран';
+      fullscreen.setAttribute('aria-label', fullscreen.title);
+    });
+  }
   const node = (tag, text, cls) => {
     const element = document.createElement(tag);
     if (text) element.textContent = text;

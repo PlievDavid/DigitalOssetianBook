@@ -92,7 +92,17 @@
     .green-theme[data-authenticated="true"] .nav-inner { gap: 0; }
     .green-theme[data-authenticated="true"] :is(.nav-menu-trigger, .nav-inner > a) { padding-inline: 8px; }
 }
+/* Reserve space for the editor links, notification bell and avatar together. */
+@media (min-width: 1024px) and (max-width: 1479px) {
+    .green-theme[data-authenticated="true"] .site-header .language-wide { display: none; }
+    .green-theme[data-authenticated="true"] .site-header .ui-language summary { min-width: 44px; }
+    .green-theme[data-authenticated="true"] .site-header .header-actions { gap: 4px; }
+    .green-theme[data-authenticated="true"] .header-streak-slot { width: 72px; }
+    .green-theme[data-authenticated="true"] .header-streak { padding-inline: 5px; }
+}
 @media (min-width: 1024px) and (max-width: 1151px) {
+    .green-theme[data-authenticated="true"] .site-header .header-inner { padding-inline: 20px; }
+    .green-theme[data-authenticated="true"] .site-header :is(.nav-menu-trigger, .nav-inner > a) { padding-inline: 6px; }
     .green-theme[data-authenticated="false"]:lang(os) .header-inner { gap: 8px; }
     .green-theme[data-authenticated="false"]:lang(os) :is(.nav-menu-trigger, .nav-inner > a) { padding-inline: 8px; }
     .green-theme[data-authenticated="true"] .brand-copy small { display: none; }

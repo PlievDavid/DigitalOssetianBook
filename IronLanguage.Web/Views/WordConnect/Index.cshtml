@@ -1,4 +1,7 @@
-@{ ViewData["Title"] = "Словесный круг"; }
+@{
+    ViewData["Title"] = "Словесный круг";
+    ViewData["PageClass"] = "wc-page";
+}
 <section class="feature-shell game-shell wc-shell" id="wc-app">
     <div class="wc-top">
         <a class="back-link" href="/games" ui-text="← К играм"></a>
@@ -8,6 +11,9 @@
     </div>
     <div class="game-page-heading">
         <h1>Словесный круг</h1>
+        <button id="wc-fullscreen" class="wc-icon" hidden aria-label="На весь экран" title="На весь экран" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg>
+        </button>
         <button id="wc-help" class="wc-icon" aria-label="Как играть" aria-haspopup="dialog" aria-description="Здесь можно включить звуки и музыку" title="Как играть · Звуки и музыка">?</button>
     </div>
     <p id="wc-status" role="status">Загружаем уровни…</p>

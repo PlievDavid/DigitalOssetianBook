@@ -110,6 +110,12 @@
 .cv-create-dialog .cv-field input,.cv-create-dialog .cr-editor .ql-container { background:var(--theme-surface); border-color:#8a9789; border-radius:8px; }
 .cv-create-dialog .cr-editor .ql-container { height:auto; }
 .cv-create-dialog .cv-field input { min-height:52px; }
+.cv-create-dialog .cv-field input:focus, .cv-create-dialog .cr-editor .ql-container:focus-within {
+  border-color:var(--theme-green);
+  outline:2px solid var(--theme-green);
+  outline-offset:1px;
+}
+.cv-create-dialog .cr-editor .ql-editor:focus { outline:none; }
 .cv-create-dialog .cr-editor .ql-editor { min-height:100px; padding:12px 14px; }
 .cv-create-dialog .cv-notice { margin:0; }
 .cv-create-dialog .cv-actions { justify-content:flex-end; gap:8px; padding-top:6px; }

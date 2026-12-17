@@ -1,6 +1,7 @@
 // Local preview only. POSTs change interface preferences for this browser context.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const base = process.env.ADAM_TEST_URL;
 assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Set ADAM_TEST_URL to a local preview.');
 
@@ -115,6 +116,13 @@ async function checkWordleLanguage(browser) {
     assert.equal(await page.locator('#formats-title').innerText(), 'Как будем учиться');
     await switchTo('os', true);
     assert.equal(await variant(), 'iron', 'Default for existing Ossetian language preference');
+    const script = new URL(await page.locator('script[src*="/language/os/"]').getAttribute('src'), base);
+    const labels = await page.request.get(script.href);
+    const version = createHash('sha256').update(await labels.body()).digest('hex').slice(0, 16).toUpperCase();
+    assert.equal(script.searchParams.get('v'), version, 'Dictionary updates must invalidate cached labels');
+    assert.deepEqual(await page.evaluate(() =>
+      ['Электронная почта', 'Публичное имя', 'Преподавание', 'Политика конфиденциальности'].map(window.AdamText)),
+    ['Электронон почта', 'Ном', 'Преподавание', 'Политика конфиденциальности']);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       assert(await page.locator('.home-formats .format-card').evaluateAll(cards =>

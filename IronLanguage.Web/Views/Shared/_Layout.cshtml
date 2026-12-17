@@ -143,7 +143,7 @@
         <partial name="_LanguageSwitch" />
     </nav>
     </div>
-    @if (Ui.IsOssetian || Ui.ShowTooltips) { <script src="~/language/os/@(Ui.Variant).js?v=2"></script> }
+    @if (Ui.IsOssetian || Ui.ShowTooltips) { <script src="~/language/os/@(Ui.Variant).js?v=@Ui.ScriptVersion"></script> }
     @if (Ui.ShowTooltips)
     {
         <div class="ui-hint" id="ui-hint" role="tooltip" lang="@Ui.HintLanguage" data-inline="@(Ui.InlineTranslation ? "true" : null)" hidden></div>

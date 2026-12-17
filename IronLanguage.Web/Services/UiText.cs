@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
@@ -12,7 +14,10 @@ public sealed class UiText
     public const string TooltipCookie = "Adam.UiTooltips";
     public const string DefaultVariant = "iron";
 
-    private sealed record Catalog(Dictionary<string, string> Labels, string ClientScript);
+    private sealed record Catalog(Dictionary<string, string> Labels, string ClientScript)
+    {
+        public string Version { get; } = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ClientScript)))[..16];
+    }
     private static readonly Dictionary<string, Catalog> Catalogs = new()
     {
         [DefaultVariant] = Load("os"),
@@ -38,6 +43,7 @@ public sealed class UiText
     public bool HasHint(string key) => ShowTooltips && Catalogs[Variant].Labels.TryGetValue(key, out var translation)
         && !string.IsNullOrWhiteSpace(translation) && translation != key;
     public string Variant { get; }
+    public string ScriptVersion => Catalogs[Variant].Version;
 
     // Most text in the partial catalogs is Russian. Mark exceptions at the label,
     // not by guessing a language from the rendered text (which may belong to a learner).

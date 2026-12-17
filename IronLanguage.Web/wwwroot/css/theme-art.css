@@ -53,13 +53,19 @@
   & .game-heading-art circle { fill: var(--md-sys-color-primary); }
 }
 
+:root[data-palette="blue"][data-mode="light"] { --reading-art: url('../images/home-reading/blue-light.png'); }
+:root[data-palette="terracotta"][data-mode="light"] { --reading-art: url('../images/home-reading/terracotta-light.png'); }
+:root[data-mode="dark"] { --reading-art: url('../images/home-reading/green-dark.png'); }
+:root[data-palette="blue"][data-mode="dark"] { --reading-art: url('../images/home-reading/blue-dark.png'); }
+:root[data-palette="terracotta"][data-mode="dark"] { --reading-art: url('../images/home-reading/terracotta-dark.png'); }
+
 :root[data-mode="dark"] {
   /* Light behind transparent pixels, never a filter over the drawing. */
   & :is(.cw-card-art, .words-topic-art) {
     background: radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent) 15%, transparent);
   }
   & .green-theme .reading-flow .home-learning-grid::before {
-    background-image: url('../images/green/book.png'),
+    background-image: var(--reading-art),
       radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-tertiary) 26%, transparent), transparent);
   }
 }

@@ -239,22 +239,53 @@
     #wc-app { padding-top: 0; }
 }
 
-/* Give the grid and the wheel the same vertical space on wide screens. */
+#wc-fullscreen { display: none; }
+/* The window is the game surface. Keep navigation in a single compact row. */
 @media (min-width: 900px) {
-    #wc-stage:not([hidden]) {
-        --field: clamp(320px, 100svh - 344px, 424px);
-        --wheel: min(clamp(204px, 34svh, 264px), 50vw - 202px);
+    html:has(.wc-page) { scrollbar-gutter: auto; }
+    body.green-theme.wc-page { padding: 0; }
+    .wc-page .site-frame { max-width: none; border-radius: 0; box-shadow: none; }
+    .wc-page :is(.site-header, .site-footer) { display: none; }
+    .green-theme.wc-page #main-content, .green-theme.wc-page #wc-app { margin: 0; padding: 0; }
+    #wc-app {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+        grid-template-rows: minmax(60px, auto) 1fr;
         align-items: center;
-        gap: 12px;
+        column-gap: 14px;
+        min-height: 100dvh;
     }
-    #wc-stage > .wc-bar { grid-column: 1 / -1; }
-    .wc-field { container-type: inline-size; margin: 0; min-width: 0; }
+    #wc-app .wc-top, #wc-app .game-page-heading { display: contents; }
+    #wc-app .back-link { grid-area: 1 / 1; margin: 0 0 0 24px; }
+    #wc-app h1 { grid-area: 1 / 2; font-size: 22px; }
+    #wc-app .wc-guest { grid-area: 1 / 3; justify-self: end; font-size: 13px; }
+    #wc-fullscreen { display: grid; grid-area: 1 / 4; background: var(--theme-sage); }
+    #wc-help { grid-area: 1 / 5; margin-right: 24px; }
+    #wc-status, #wc-retry { grid-column: 1 / -1; justify-self: center; }
+    #wc-stage:not([hidden]) {
+        --wheel: clamp(184px, 31dvh, 286px);
+        --wc-action-gap: 4px;
+        position: relative;
+        grid-column: 1 / -1;
+        align-self: stretch;
+        max-width: none;
+        margin: 0;
+        padding: 16px 24px 20px;
+        border-radius: 0;
+        display: grid;
+        grid-template-rows: minmax(240px, 1fr) auto;
+        gap: 6px;
+    }
+    #wc-stage > .wc-bar { position: absolute; inset: 20px 24px auto; }
+    .wc-field {
+        container-type: size;
+        margin: 0 clamp(184px, 14vw, 220px);
+        height: auto;
+    }
     #wc-grid {
-        --size: min(64px, (var(--field) + 3px) / var(--rows) - 3px, (100cqw + 3px) / var(--cols) - 3px);
+        --size: min(72px, (100cqh + 3px) / var(--rows) - 3px, (100cqw + 3px) / var(--cols) - 3px);
     }
-    #wc-controls { gap: clamp(6px, 8vw - 66px, 24px); }
+    .wc-action-area { width: min(100%, 660px); justify-self: center; }
 }
 
 :root[data-mode="dark"] .wc-shell {
