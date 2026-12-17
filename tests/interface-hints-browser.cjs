@@ -121,13 +121,47 @@ async function desktop(browser, errors) {
   await button.click();
   const card = page.locator('.exercise-catalog-link[href="/choice"]');
   const original = await card.getAttribute('aria-describedby');
-  await card.locator('.exercise-catalog-title').hover();
+  const cardTitle = card.locator('.exercise-catalog-title');
+  const captionPoint = await cardTitle.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { x: text.x + text.width / 2 - box.x, y: text.y + text.height / 2 - box.y };
+  });
+  const hoverTitle = () => cardTitle.hover({ position: captionPoint });
+  await hoverTitle();
   await shown(page);
   assert.equal(await page.locator(tip).innerText(), 'Прочитай и выбери ответ');
   assert.equal(await card.getAttribute('aria-describedby'), original + ' ui-hint');
-  await below(card.locator('.exercise-catalog-title'));
-  await page.keyboard.press('Escape');
+  await below(cardTitle);
+  const inlineTip = await page.locator(tip).boundingBox();
+  const x = inlineTip.x + inlineTip.width / 2;
+  const y = inlineTip.y + inlineTip.height / 2;
+  assert(await card.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x, y }),
+    'Inline tooltip must leave the underlying card clickable');
+  await page.mouse.move(x, y, { steps: 12 });
+  await page.waitForTimeout(260);
+  assert.equal(await page.locator(tip).textContent(), 'Прочитай и выбери ответ',
+    'Moving onto a transparent inline tooltip must retain the title translation');
+  assert(await page.locator(tip).isVisible(), 'The retained translation must stay visible');
+  assert.equal(await card.getAttribute('aria-describedby'), original + ' ui-hint');
+  await page.mouse.move(2, 2);
+  await hidden(page);
   assert.equal(await card.getAttribute('aria-describedby'), original);
+  await hoverTitle();
+  await shown(page);
+  await page.mouse.move(x, y);
+  await page.keyboard.press('Escape');
+  await hidden(page);
+  assert.equal(await card.getAttribute('aria-describedby'), original);
+  await page.waitForTimeout(260);
+  assert(await page.locator(tip).isHidden(), 'Escape must not reactivate the hint at a stationary pointer');
+  await hoverTitle();
+  await shown(page);
+  await page.mouse.move(x, y);
+  await page.mouse.click(x, y);
+  await page.waitForURL(base + '/choice');
 
   await page.route('**/api/v1/courses', route => route.fulfill({ json: [
     { id: 'sample', title: 'Курсы', description: 'Слова', author: 'Игры', level: 'Начальный', lessons: 1 }
@@ -136,6 +170,10 @@ async function desktop(browser, errors) {
   await page.locator('.cm-catalog-level').hover();
   await shown(page);
   assert.equal(await page.locator(tip).innerText(), 'Начальный');
+  // Leave the level hint first: it may visually overlap the author-supplied
+  // content below it, which must never open its own translation.
+  await page.mouse.move(2, 2);
+  await hidden(page);
   for (const selector of ['.cm-catalog-card h3', '.cm-catalog-description', '.cm-catalog-author']) {
     await page.locator(selector).hover();
     await hidden(page);

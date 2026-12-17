@@ -6,7 +6,7 @@
   const prompt = document.querySelector('.ui-hint-prompt');
   const keySelector = '[data-ui-key]';
   const action = 'a, button, summary, label, input, select, textarea, [role=button]';
-  let described, leaveTimer, hoverTarget;
+  let described, leaveTimer, hoverTarget, inlineHoverArea;
 
   // A hint belongs to a renderer-supplied key, not to any text that happens
   // to look like it. A player can replace a label with an answer in place.
@@ -24,9 +24,15 @@
     });
   }
 
-  function hide() {
+  function cancelHide() {
     clearTimeout(leaveTimer);
+    leaveTimer = undefined;
+  }
+
+  function hide() {
+    cancelHide();
     hoverTarget = null;
+    inlineHoverArea = null;
     tip.hidden = true;
     if (!described) return;
     const remaining = (described.getAttribute('aria-describedby') || '').split(/\s+/)
@@ -73,6 +79,7 @@
     tip.style.left = Math.round(left) + 'px';
     tip.style.top = Math.max(y, Math.min(Math.round(top), bottom - height)) + 'px';
     tip.style.setProperty('--tip-x', Math.min(width - 13, Math.max(13, center - left)) + 'px');
+    return text;
   }
 
   function show(target, hover = false) {
@@ -88,7 +95,17 @@
     if (tip.parentNode !== container) container.append(tip);
     tip.textContent = items.map(el => ui.hint(el.dataset.uiKey)).join('\n');
     tip.hidden = false;
-    position(items, control);
+    const caption = position(items, control);
+    if (hover && tip.classList.contains('is-inline')) {
+      // The inline bubble is pointer-transparent so links underneath still
+      // work. Keep its visual area and the gap from the caption hoverable.
+      const bubble = tip.getBoundingClientRect();
+      inlineHoverArea = {
+        left: bubble.left, right: bubble.right,
+        top: Math.min(bubble.top, caption.bottom),
+        bottom: Math.max(bubble.bottom, caption.top)
+      };
+    }
     described = control?.control ?? control ?? anchor;
     const ids = described.getAttribute('aria-describedby');
     described.setAttribute('aria-describedby', ids ? ids + ' ' + tip.id : tip.id);
@@ -108,17 +125,28 @@
   // cursor. Wait for actual movement instead of reopening it on pointerover.
   document.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !prompt.hidden) return;
-    if (tip.contains(event.target)) { clearTimeout(leaveTimer); return; }
-    if (event.target === hoverTarget && !tip.hidden) { clearTimeout(leaveTimer); return; }
+    const area = inlineHoverArea;
+    if (tip.contains(event.target) || (area &&
+        event.clientX >= area.left && event.clientX <= area.right &&
+        event.clientY >= area.top && event.clientY <= area.bottom)) {
+      cancelHide();
+      return;
+    }
+    if (event.target === hoverTarget && !tip.hidden) { cancelHide(); return; }
     if (event.target.closest(keySelector + ', ' + action)) {
       show(event.target, true);
       hoverTarget = event.target;
+    } else if (!tip.hidden && area) {
+      // Leaving a transparent bubble need not cause a DOM pointerout.
+      scheduleHide();
     }
   });
+  function scheduleHide() {
+    leaveTimer ??= setTimeout(hide, 180);
+  }
   document.addEventListener('pointerout', event => {
     if (event.pointerType !== 'mouse' || tip.hidden) return;
-    clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(hide, 180); // Allow moving across the gap onto the hint.
+    scheduleHide(); // Allow moving across the gap onto the hint.
   });
   document.addEventListener('pointerdown', event => {
     if (!tip.contains(event.target)) hide();
