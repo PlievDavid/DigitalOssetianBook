@@ -93,6 +93,8 @@
     .green-theme[data-authenticated="true"] :is(.nav-menu-trigger, .nav-inner > a) { padding-inline: 8px; }
 }
 @media (min-width: 1024px) and (max-width: 1151px) {
+    .green-theme[data-authenticated="false"]:lang(os) .header-inner { gap: 8px; }
+    .green-theme[data-authenticated="false"]:lang(os) :is(.nav-menu-trigger, .nav-inner > a) { padding-inline: 8px; }
     .green-theme[data-authenticated="true"] .brand-copy small { display: none; }
     .green-theme[data-authenticated="true"] .brand { gap: 8px; }
     .green-theme[data-authenticated="true"] .brand-mark { width: 42px; }

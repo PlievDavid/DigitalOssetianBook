@@ -36,6 +36,11 @@
     color: var(--md-sys-color-on-tertiary-container);
   }
 
+  &[data-mode="dark"] :is(.home-shell, .games-catalog) .format-word-connect .format-icon {
+    background-color: #70495b;
+    color: #ffdeea;
+  }
+
   @media (max-width: 599px) {
     & .green-theme.editor-page .editor-page-heading { --art-veil: 82%; }
     /* On phones icons share the label row. Keep their original transparent backdrop. */
