@@ -12,8 +12,8 @@ module.exports = async function choiceExit({ browser, author, base, check, out }
       const errors = [], nativeDialogs = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('dialog', dialog => nativeDialogs.push({ type: dialog.type(), dismissed: dialog.dismiss() }));
-      const exit = page.locator(mobile ? '.mobile-bottom-nav a[href="/courses"]'
-        : '#main-navigation .nav-menu-trigger[href="/courses"]');
+      const menu = page.locator('.compact-site-menu');
+      const exit = menu.locator('a[href="/courses"]');
       const dialog = page.getByRole('dialog', { name: 'Выйти из редактора?' });
       const stay = dialog.getByRole('button', { name: 'Остаться' });
       const open = page.locator('main a[href="/editor/new/choice"]');
@@ -26,7 +26,13 @@ module.exports = async function choiceExit({ browser, author, base, check, out }
         return JSON.stringify([...data]);
       });
       const shoot = name => page.screenshot({ path: path.join(out, 'choice-exit-' + name + '-' + width + '.png') });
-      const tryExit = () => mobile ? exit.tap() : exit.click();
+      const tryExit = async () => {
+        if (await menu.getAttribute('open') === null) {
+          const trigger = menu.locator('summary');
+          if (mobile) await trigger.tap(); else await trigger.click();
+        }
+        if (mobile) await exit.tap(); else await exit.click();
+      };
 
       await page.goto(base + '/editor');
       await open.click();
@@ -51,6 +57,7 @@ module.exports = async function choiceExit({ browser, author, base, check, out }
       check(await exit.evaluate(link => link === document.activeElement), 'Выход не вернул фокус на исходную ссылку');
       await page.locator('#listening-options-editor').evaluate(el => el.scrollIntoView({ block: 'center' }));
       await shoot('kept');
+      if (await menu.getAttribute('open') !== null) await page.keyboard.press('Escape');
 
       await page.locator('main a.back-link').click();
       await dialog.waitFor();

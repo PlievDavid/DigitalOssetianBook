@@ -930,3 +930,66 @@ details[open] > .cv-program-module-summary::after { transform: rotate(90deg); }
 .course-exercise-author-title { font-weight:600; }
 .course-exercise-description { color:var(--theme-muted); }
 .green-theme .cv-lesson-page .course-exercise-heading h2 { font-size:24px; line-height:1.4; }
+
+/* Lesson explanations use the same rails and spacing as exercise steps. */
+.green-theme .cv-player[data-compact-lesson] {
+  max-inline-size: 70rem;
+  margin-inline: auto;
+  min-inline-size: 0;
+}
+.cv-player[data-compact-lesson] > .cv-player-guest {
+  margin-block: 0 var(--density-gap, 12px);
+  padding-block: .375rem;
+}
+.green-theme .cv-lesson-page .cv-player[data-compact-lesson] > .cv-theory-card {
+  margin-block-end: var(--density-gap, 12px);
+  gap: var(--density-gap, 12px);
+}
+.cv-theory-card > h2,
+.cv-theory-card .cr-text,
+.cv-theory-card :is(th, td, figcaption) {
+  overflow-wrap: anywhere;
+}
+.cv-theory-card .cr-text { max-inline-size: 68ch; line-height: 1.6; }
+.cv-theory-card .cr-block-content { min-inline-size: 0; }
+.cv-theory-card .cr-block-content > :is(.cv-theory-media, .cv-theory-gallery) {
+  margin-block-start: var(--density-gap, 12px);
+}
+.cv-theory-card .cr-block-content :is(img, video) {
+  max-inline-size: 100%;
+  max-block-size: min(52dvh, 34rem);
+}
+.cv-theory-card .cr-block-content audio { max-inline-size: 100%; }
+.cv-theory-card .cr-block-content table {
+  max-inline-size: 100%;
+  width: 100%;
+  table-layout: fixed;
+}
+.cv-theory-card .cv-theory-gallery-frame {
+  max-block-size: min(44dvh, 24rem);
+}
+.cv-theory-card .cv-theory-gallery-frame video {
+  height: 100%;
+  object-fit: contain;
+}
+.green-theme .cv-lesson-page .cv-theory-card > .cv-theory-actions {
+  padding-block-start: 0;
+  margin-block-start: 0;
+  gap: var(--density-item, 8px);
+}
+.cv-theory-actions > .button {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+}
+@media (min-width: 900px) {
+  .cv-theory-card .cv-theory-split {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+    gap: var(--density-panel, 20px);
+    align-items: start;
+  }
+  .cv-theory-card .cv-theory-split > :is(.cv-theory-media, .cv-theory-gallery) {
+    margin-block-start: 0;
+    inline-size: 100%;
+  }
+}

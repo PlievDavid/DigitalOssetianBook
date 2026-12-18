@@ -299,6 +299,7 @@
     status.textContent = "";
     play.hidden = true;
     list.hidden = false;
+    document.dispatchEvent(new Event("adam:restore-practice-layout"));
     listTrigger?.focus({ preventScroll: true });
     window.scrollTo({ top: listScroll, behavior: "instant" });
   }

@@ -1,0 +1,174 @@
+/* One author density system for the shared exercise form and material preview.
+   Existing controls stay in their real forms, with their original IDs and handlers. */
+.green-theme.editor-page [data-compact-author] {
+  --author-surface: var(--theme-surface, #fff);
+  --author-panel: max(12px, var(--density-panel, 16px));
+  --author-gap: max(8px, var(--density-gap, 12px));
+  padding-block: var(--author-gap) var(--author-panel);
+}
+
+.green-theme.editor-page [data-compact-author] > .editor-page-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-rows: auto;
+  align-items: center;
+  gap: 2px var(--author-gap);
+  padding: 4px var(--author-panel) 8px;
+  margin-block-end: var(--author-gap);
+  overflow-wrap: anywhere;
+}
+.green-theme.editor-page [data-compact-author] .editor-page-heading > :not([data-compact-author-controls]) {
+  grid-column: 1;
+}
+.green-theme.editor-page [data-compact-author] [data-compact-author-controls] {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-inline-size: min(52vw, 13rem);
+}
+.green-theme.editor-page [data-compact-author] [data-compact-author-controls] .button {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.green-theme.editor-page [data-compact-author] [data-compact-author-controls]:empty {
+  display: none;
+}
+.green-theme.editor-page [data-compact-author] .editor-page-heading .back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  margin: 0;
+}
+.green-theme.editor-page [data-compact-author] .editor-page-heading h1 {
+  margin: 0;
+  font-size: clamp(1.25rem, calc(1rem + 1vw), 1.75rem);
+  line-height: 1.25;
+}
+.green-theme.editor-page [data-compact-author] .editor-page-heading :is(p, .editor-status, .exercise-dialect) {
+  margin-block: 4px 0;
+  justify-self: start;
+}
+.green-theme.editor-page [data-compact-author] > .editor-form {
+  max-width: 76rem;
+  gap: var(--author-gap);
+  padding: var(--author-panel);
+  background: var(--author-surface);
+  overflow-wrap: anywhere;
+}
+.green-theme.editor-page [data-compact-author] > .editor-form > label,
+.green-theme.editor-page [data-compact-author] > .editor-form .editor-field {
+  align-content: start;
+  gap: 4px;
+}
+.green-theme.editor-page [data-compact-author] > .editor-form label input:not([type]),
+.green-theme.editor-page [data-compact-author] > .editor-form label input[type="text"],
+.green-theme.editor-page [data-compact-author] > .editor-form label select {
+  min-height: 44px;
+  padding-block: 7px;
+}
+.green-theme.editor-page [data-compact-author] .editor-form :is(.editor-chapter, .editor-listening-options, .editor-word-picker, .editor-audio-field, .editor-image-field) {
+  padding: var(--author-panel);
+}
+.green-theme.editor-page [data-compact-author] .editor-form :is(#editor-steps, #listening-option-rows, .editor-listening-options, .editor-grammar-fields) {
+  gap: calc(var(--author-gap) * .65);
+}
+.green-theme.editor-page [data-compact-author] .editor-form .editor-step-row {
+  padding: 8px;
+}
+.green-theme.editor-page [data-compact-author] .editor-form :is(audio, video, .editor-interior-preview) {
+  max-inline-size: 100%;
+}
+.green-theme.editor-page [data-compact-author] .editor-form :is(#editor-video-preview, .editor-interior-preview) {
+  max-block-size: min(42dvh, 29rem);
+  object-fit: contain;
+}
+
+/* Pair adjacent short fields only, preserving tab and reading order;
+   builders, error summaries, uploads and lists still get the full line. */
+@media (min-width: 56rem) {
+  .green-theme.editor-page [data-compact-author] > .editor-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: max(16px, var(--author-gap));
+  }
+  .green-theme.editor-page [data-compact-author] > .editor-form > * {
+    grid-column: 1 / -1;
+  }
+  .green-theme.editor-page [data-compact-author][data-kind="word"] > .editor-form > label:has(> :is(#Ossetian, #Russian, #Example, #ExampleRussian)),
+  .green-theme.editor-page [data-compact-author][data-kind="book"] > .editor-form > label:has(> :is(#Russian, #Authors)),
+  .green-theme.editor-page [data-compact-author][data-kind="translation"] > .editor-form > label:has(> :is(#RussianPrompt, #OssetianAnswer)),
+  .green-theme.editor-page [data-compact-author]:is([data-kind="audio"], [data-kind="video"]) > .editor-form > label:has(> :is(#RussianPrompt, #TokensText)) {
+    grid-column: auto;
+  }
+  .green-theme.editor-page [data-compact-author] .editor-form label:has(> #Dialect) {
+    max-inline-size: 26rem;
+  }
+}
+
+.green-theme.editor-page [data-compact-author] .editor-form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin: 0 calc(-1 * var(--author-panel)) calc(-1 * var(--author-panel));
+  padding: 6px var(--author-panel) max(6px, env(safe-area-inset-bottom));
+  background: var(--author-surface);
+  border-radius: 0 0 var(--theme-radius-card) var(--theme-radius-card);
+}
+.green-theme.editor-page [data-compact-author] .editor-form-actions .button {
+  inline-size: auto;
+  max-inline-size: 100%;
+  min-height: 44px;
+  padding-inline: 12px;
+  white-space: normal;
+  text-align: center;
+}
+.green-theme.editor-page [data-compact-author] :is(.editor-learner-preview, .editor-preview-actions, .editor-history) {
+  max-inline-size: 76rem;
+  margin-inline: auto;
+}
+.green-theme.editor-page [data-compact-author] .editor-preview-actions {
+  gap: var(--author-gap);
+  margin-block: var(--author-gap);
+}
+.green-theme.editor-page [data-compact-author] .editor-publish-form {
+  gap: 8px;
+  padding: var(--author-panel);
+}
+@media (max-width: 599px) {
+  .green-theme.editor-page [data-compact-author] .editor-form-actions {
+    bottom: var(--compact-mobile-nav-offset, 0px);
+  }
+  .green-theme.editor-page [data-compact-author] > .editor-form:has(:is(input, textarea, select, [contenteditable="true"]):focus) .editor-form-actions {
+    position: static;
+  }
+}
+@media (max-height: 500px) {
+  .green-theme.editor-page [data-compact-author] .editor-form-actions {
+    position: static;
+  }
+}
+html:has(body.editor-page [data-compact-author] .editor-form-actions) {
+  scroll-padding-block-end: 5rem;
+}
+
+
+.green-theme.editor-page [data-compact-author] #editor-preview-management {
+  scroll-margin-block-start: 12px;
+}
+
+.green-theme.editor-page [data-compact-author] #picture-editor { gap: var(--author-gap); }
+@media (max-width: 599px) {
+  .green-theme.editor-page #editor-form-app > .editor-page-heading > :is(h1, p) {
+    grid-column: 1 / -1;
+  }
+  .green-theme.editor-page #editor-form-app > .editor-page-heading > [data-compact-author-controls] {
+    grid-area: 1 / 2;
+  }
+}

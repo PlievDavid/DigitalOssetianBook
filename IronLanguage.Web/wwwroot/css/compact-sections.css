@@ -1,0 +1,207 @@
+/* Page-specific density. Exercise players and authoring workspaces keep their own layout. */
+.green-theme .home-content {
+    gap: var(--density-gap);
+    padding-block: var(--density-gap) var(--density-panel);
+}
+.green-theme .home-content > section > h2 {
+    margin-block-end: calc(var(--density-gap) * .6);
+}
+.green-theme .home-hero .hero-copy h1,
+.green-theme .home-content .format-card h3 {
+    overflow-wrap: anywhere;
+}
+@media (min-width: 701px) {
+    .green-theme .home-hero {
+        min-height: 0;
+    }
+    .green-theme .home-hero .hero-copy {
+        max-inline-size: min(72%, 55rem);
+        padding: calc(var(--density-panel) + .75rem) clamp(1.25rem, 3vw, 2.5rem);
+    }
+    .green-theme .home-hero .hero-copy h1 {
+        font-size: clamp(2.25rem, calc(2rem + 2vh), 3.625rem);
+        margin-block-end: .45rem;
+    }
+    .green-theme .home-hero .hero-copy > p {
+        margin-block-end: var(--density-gap);
+    }
+    .green-theme .home-hero .hero-note { margin-block-start: .5rem; }
+    .green-theme .home-content .format-card {
+        min-height: 0;
+        padding: var(--density-panel);
+    }
+    .green-theme .home-content .format-icon {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    .green-theme .home-content .format-icon svg { width: 1.75rem; height: 1.75rem; }
+}
+@media (min-width: 600px) and (max-width: 700px) {
+    .home-hero .home-hero-art { height: clamp(6rem, 23vw, 10rem); }
+}
+@media (max-width: 599px) {
+    .green-theme .home-hero .hero-copy {
+        padding-block: .75rem .875rem;
+        gap: .5rem;
+    }
+    .green-theme .home-hero .hero-copy h1 { max-inline-size: 72%; }
+    .green-theme .home-hero .hero-copy > p { margin-block-end: .25rem; }
+}
+
+/* Published catalog and theory only; do not change studio forms or embedded exercises. */
+.green-theme #courses-workspace :is(.cm-home, .cm-catalog) .cm-intro,
+.green-theme #courses-workspace .cv-material-catalog .cv-heading {
+    margin-block: var(--density-gap);
+}
+.green-theme #courses-workspace :is(.cm-home, .cm-catalog) .cm-library {
+    margin-block-start: var(--density-gap);
+}
+.green-theme #courses-workspace :is(.cm-home, .cm-catalog) .cm-library-heading {
+    padding-block: calc(var(--density-gap) * .6);
+}
+.green-theme #courses-workspace .cm-home :is(.cm-feature, .cm-welcome) {
+    padding: var(--density-panel);
+}
+.green-theme #courses-workspace .cm-home .cm-feature-copy {
+    gap: calc(var(--density-gap) * .66);
+}
+.green-theme #courses-workspace .cm-catalog-card {
+    gap: calc(var(--density-gap) * .7);
+    padding: calc(var(--density-panel) * .72);
+}
+.green-theme #courses-workspace .cm-catalog-description {
+    /* Long summaries must wrap at narrow widths and at browser zoom. */
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.green-theme #courses-workspace .cv-lesson-page .cv-player-card:not(.cv-exercise-block) {
+    min-height: 0;
+    margin-block-end: var(--density-gap);
+    gap: var(--density-gap);
+    padding: var(--density-panel);
+}
+
+.green-theme .exercises-shell {
+    padding-block: var(--density-panel);
+    --exercise-row-gap: calc(var(--density-gap) * .62);
+}
+.green-theme .exercises-shell .exercises-heading {
+    margin-block-end: var(--density-gap);
+}
+.green-theme .exercises-shell .exercise-catalog-link {
+    padding-block: clamp(.375rem, calc(var(--density-panel) * .4), .625rem);
+}
+.green-theme .exercises-shell .exercise-category-heading {
+    padding-block: calc(var(--density-panel) * .52);
+}
+.green-theme .exercises-shell :is(.exercise-category-heading h2, .exercise-found-heading h2) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.green-theme .exercises-shell .exercise-found-heading { flex-wrap: wrap; }
+.green-theme #grammar-app #grammar-list { gap: var(--density-gap); }
+.green-theme #grammar-app > .section-heading-banner {
+    padding-block: var(--density-panel);
+    margin-block-end: var(--density-gap);
+}
+.green-theme #grammar-app > #grammar-status { margin-block: calc(var(--density-gap) * .66); }
+
+.green-theme #reading-app :is(.reading-library-heading, .reading-library-meta) {
+    margin-block-end: var(--density-gap);
+}
+.green-theme #reading-app .reading-story-heading {
+    margin-block: var(--density-gap);
+    flex-wrap: wrap;
+}
+.green-theme #reading-app .reading-story-heading h1 {
+    margin-block-end: .25rem;
+    overflow-wrap: anywhere;
+}
+.green-theme #reading-app :is(.reading-toolbar, .reading-column-headings, .reading-chapters) {
+    margin-block-end: calc(var(--density-gap) * .72);
+}
+.green-theme #reading-app :is(.reading-language, .reading-text-size) { flex-wrap: wrap; }
+.green-theme #reading-app :is(.reading-language, .reading-text-size) button {
+    min-height: 44px;
+    min-width: 44px;
+    padding-block: .25rem;
+}
+.green-theme #reading-app .reading-back { padding-block: .375rem; }
+.green-theme #reading-app .reading-library-grid { gap: var(--density-gap); }
+@media (max-width: 700px) {
+    .green-theme #reading-app .reading-story-heading {
+        align-items: start;
+        gap: .375rem;
+    }
+}
+
+.green-theme :is(#my-words-list, #word-topics) { padding-block: var(--density-panel); }
+.green-theme :is(#my-words-list, #word-topics) .words-heading {
+    gap: var(--density-gap);
+    margin-block-end: var(--density-gap);
+}
+.green-theme :is(#my-words-list, #word-topics) .words-heading h1 { overflow-wrap: anywhere; }
+.green-theme #my-words-list .words-tabs {
+    flex-wrap: wrap;
+    gap: 0 var(--density-gap);
+    overflow: visible;
+    margin-block-end: calc(var(--density-gap) * .66);
+}
+.green-theme #my-words-list .words-tab {
+    min-height: 44px;
+    max-width: 100%;
+    padding-block: .375rem;
+    overflow-wrap: anywhere;
+}
+.green-theme #my-words-list .words-tools { margin-block-end: calc(var(--density-gap) * .66); }
+.green-theme #my-words-list .words-row { padding-block: .375rem; }
+.green-theme #my-words-list .words-more { min-width: 44px; min-height: 44px; }
+@media (min-width: 701px) {
+    .green-theme #my-words-list .words-row {
+        min-height: 52px;
+        gap: var(--density-gap);
+    }
+    .green-theme #my-words-list .words-table-head {
+        padding-block: .5rem;
+        gap: var(--density-gap);
+    }
+}
+
+.green-theme .profile-page .profile-content > h1 {
+    margin-block-end: var(--density-gap);
+}
+.green-theme .profile-page .profile-summary {
+    gap: var(--density-gap);
+    padding-block-end: var(--density-gap);
+}
+.green-theme .profile-page :is(.profile-results, .profile-settings) {
+    margin-block-start: var(--density-gap);
+}
+.green-theme .profile-page .profile-stats {
+    gap: calc(var(--density-gap) * .66);
+}
+.green-theme .profile-page .profile-stats > div {
+    min-height: 0;
+    padding: calc(var(--density-panel) * .72);
+}
+@media (min-width: 1200px) {
+    .green-theme .profile-page .profile-content:not(#progress-app) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        column-gap: var(--density-panel);
+    }
+    .green-theme .profile-page .profile-content:not(#progress-app) > :not(.profile-results, .profile-settings) {
+        grid-column: 1 / -1;
+    }
+}
+
+
+@media (max-width: 599px) {
+    .green-theme .exercises-shell { padding-block-start: min(var(--density-panel), .875rem); }
+}
+.green-theme .profile-page #progress-app :is(.progress-summary, .progress-awards) {
+    margin-block-start: var(--density-gap);
+}

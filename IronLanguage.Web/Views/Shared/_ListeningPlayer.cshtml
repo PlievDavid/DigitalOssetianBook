@@ -8,11 +8,18 @@
             {
                 <a id="listening-back" class="back-link" href="@(choice ? "/choice" : "/listening")">@(choice ? Ui["← К выбору ответа"] : Ui["← К аудированию"])</a>
             }
+            <div class="practice-composition">
+            <div class="practice-media">
             <div id="listening-illustration" class="exercise-illustration" hidden></div>
-            <h2 id="listening-question"></h2>
             @if (!choice)
             {
             <audio id="listening-audio" controls preload="metadata" ui-aria-label="Запись для аудирования"></audio>
+            }
+            </div>
+            <div class="practice-response">
+            <h2 id="listening-question"></h2>
+            @if (!choice)
+            {
             <div id="listening-audio-error" class="form-error" hidden><span ui-text="Запись недоступна."></span> <button id="listening-audio-retry" class="button secondary" type="button" ui-text="Загрузить запись снова"></button></div>
             <p class="field-help">Запись можно прослушивать сколько угодно раз. Когда запись загрузится, выберите ответ.</p>
             }
@@ -27,6 +34,8 @@
                 <p id="listening-transcript"></p>
             </section>
             <p id="listening-explanation" class="listening-explanation" hidden></p>
+            </div>
+            </div>
         </div>
     </div>
 </div>

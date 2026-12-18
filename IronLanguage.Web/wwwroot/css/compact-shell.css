@@ -1,0 +1,401 @@
+/* Height selects density; width selects composition. Never scale text or
+   put an active player into an artificial scroll container. */
+:root {
+  --density-gap: 18px;
+  --density-panel: 20px;
+  --density-item: 9px;
+}
+@media (max-height: 768px) {
+  :root { --density-gap: 12px; --density-panel: 14px; --density-item: 7px; }
+}
+@media (min-height: 901px) {
+  :root { --density-gap: 24px; --density-panel: 26px; --density-item: 12px; }
+}
+
+@media (min-width: 600px) and (max-height: 900px) {
+  .green-theme .site-header .header-inner {
+    min-height: 60px;
+    padding-block: 7px;
+  }
+}
+
+body.green-theme.compact-practice { padding-block: 0; }
+.green-theme.compact-practice :is(.mobile-bottom-nav, .menu-backdrop) { display: none; }
+.green-theme.compact-practice .site-frame {
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.green-theme.compact-practice #main-content {
+  min-width: 0;
+  padding-block: var(--density-item) var(--density-gap);
+}
+.green-theme.compact-practice #main-content > .guest-notice {
+  margin-block: 0 var(--density-item);
+  padding-block: 4px;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.green-theme.compact-practice .site-footer { display: none; }
+.green-theme.compact-practice #main-content > .feature-shell {
+  padding-block: 0;
+}
+.compact-in-play > .compact-catalog-heading,
+.compact-in-play.compact-active-player > :is(.back-link, .section-heading-banner),
+.compact-in-play .dialog-play-head:empty,
+.compact-in-play .dialog-play-head:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.green-theme .compact-play-bar, .green-theme .compact-game-head {
+  display: flex;
+  gap: 4px var(--density-item);
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block: 0 var(--density-item);
+  margin-block: 0 var(--density-item);
+  border-bottom: 1px solid var(--theme-border);
+}
+.green-theme .compact-play-bar .compact-play-title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.green-theme .compact-play-bar > .back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.green-theme .compact-play-bar > p { margin: 0; }
+.green-theme .compact-play-bar :is(.dialog-counters, #exercise-progress, #cw-progress) {
+  color: var(--theme-muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.green-theme .compact-fullscreen.button {
+  flex: none;
+  inline-size: 44px;
+  min-block-size: 44px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.green-theme .compact-game-head > :is(h1, .game-heading-copy) { margin-block: 0; }
+.green-theme .compact-game-head :is(.game-heading-copy p, .game-heading-copy h1) { margin-block: 0; }
+.green-theme .compact-game-head h1 { font-size: clamp(1.2rem, 3vw, 1.6rem); }
+.green-theme .compact-game-head :is(.cw-heading-art, .game-heading-art) { display: none; }
+
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.exercise-play, .game-play-area, #dialog-play) {
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.green-theme.compact-practice .compact-in-play :is(.exercise-play, .game-play-area, #dialog-play) {
+  max-width: 68rem;
+  margin-inline: auto;
+  padding: var(--density-panel);
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.exercise-play-body, .listening-play-body) {
+  padding: 0;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(h2, h3, .field-help, .exercise-progress, .exercise-tiles-label, .exercise-feedback) {
+  overflow-wrap: anywhere;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.exercise-play-body, .game-play-area, #dialog-play) h2 {
+  margin-block: var(--density-item);
+  font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+  line-height: 1.35;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.field-help, #exercise-instruction) {
+  margin-block: 4px var(--density-item);
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.word-tiles, .listening-options, .picture-options, .grammar-options, .dialog-options, .grouping-groups) {
+  gap: var(--density-item);
+  margin-block: var(--density-item);
+  min-width: 0;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) .word-tiles {
+  min-height: 48px;
+  padding-block: 3px;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.word-tiles, .listening-options, .grammar-options, .picture-options, .dialog-options) button {
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(audio, video) { max-width: 100%; }
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.puzzle-video, .picture-figure img, .exercise-illustration img) {
+  max-block-size: min(38dvh, 27rem);
+  max-inline-size: 100%;
+  object-fit: contain;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.puzzle-video, .picture-figure, .exercise-illustration) {
+  margin-block: var(--density-item);
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.exercise-actions, .cv-exercise-actions) {
+  margin-block: var(--density-item) 0;
+  gap: var(--density-item);
+  flex-wrap: wrap;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.exercise-actions, .cv-exercise-actions, .picture-free-form) button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) .practice-media > [hidden] {
+  display: none;
+}
+.practice-response, .practice-media { min-width: 0; }
+.practice-media:not(:has(> :not([hidden]))) { display: none; }
+.green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) .practice-composition {
+  display: grid;
+  gap: var(--density-gap);
+  min-width: 0;
+}
+@media (min-width: 890px) {
+  .green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) .practice-composition:has(> .practice-media > :not([hidden])) {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    align-items: start;
+  }
+}
+.green-theme.compact-practice .cv-lesson-page .cv-player { max-width: 70rem; margin-inline: auto; }
+.green-theme.compact-practice .cv-lesson-page .cv-player-header,
+.green-theme.compact-practice .cv-lesson-page .cv-lesson-nav {
+  padding-block: var(--density-item);
+  margin-block: 0 var(--density-item);
+  gap: var(--density-item);
+}
+.green-theme.compact-practice .cv-lesson-page .cv-lesson-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.green-theme.compact-practice .cv-lesson-page .cv-player-card.cv-exercise-block {
+  min-height: 0;
+  padding: var(--density-panel);
+  gap: var(--density-item);
+  margin-block: 0 var(--density-gap);
+  scroll-margin-top: var(--density-item);
+}
+.green-theme.compact-practice .cv-exercise-block > .cv-exercise-actions { padding-block: var(--density-item); }
+
+@media (min-height: 510px) and (min-width: 600px) {
+  /* A sticky row keeps its place in normal flow. Reserve space when a focused
+     control is scrolled into view and never pin over the mobile keyboard. */
+  html:has(body.compact-practice:not(.compact-short-viewport)) { scroll-padding-bottom: 74px; }
+  .green-theme.compact-practice:not(.compact-short-viewport) :is(.compact-in-play .exercise-actions, .cv-exercise-block > .cv-exercise-actions) {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--theme-surface);
+    padding-block: var(--density-item);
+  }
+  .green-theme.compact-practice .cv-exercise-block:not(:has(.cv-exercise-actions > :not([hidden]))) .exercise-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--theme-surface);
+  }
+}
+@media (max-width: 599px) {
+  .green-theme.compact-practice #main-content { padding-inline: min(4vw, 16px); }
+  .green-theme .compact-play-bar .compact-play-title { flex-basis: 6rem; }
+  .green-theme.compact-practice :is(.compact-in-play, .cv-exercise-block) :is(.puzzle-video, .picture-figure img, .exercise-illustration img) {
+    max-block-size: min(33dvh, 20rem);
+  }
+}
+
+.green-theme.compact-practice .practice-response > #exercise-instruction { color: var(--theme-muted); }
+.green-theme.compact-practice .cv-lesson-page .cv-player-header.has-compact-nav > .cv-lesson-nav {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 1024px) {
+  .green-theme.compact-practice .cv-player-header.has-compact-nav:not(:has(.cv-step-picker[open])) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .green-theme.compact-practice .cv-lesson-page .cv-player-header.has-compact-nav:not(:has(.cv-step-picker[open])) > .cv-lesson-nav {
+    grid-column: auto;
+  }
+}
+.cv-compact-steps { display: contents; }
+
+@media (min-height: 610px) and (max-width: 599px) {
+  html:has(body.compact-practice:not(.compact-short-viewport)) { scroll-padding-bottom: 116px; }
+  .green-theme.compact-practice:not(.compact-short-viewport):not(:has(:is(input, textarea, [contenteditable]):focus))
+    :is(.compact-in-play .exercise-actions, .cv-exercise-block > .cv-exercise-actions) {
+    position: sticky;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 2;
+    background: var(--theme-surface);
+    padding-block: var(--density-item);
+  }
+}
+.green-theme.compact-practice .compact-in-play :is(.exercise-play-body, .game-play-area, #dialog-play) h2.compact-play-title {
+  margin-block: 0;
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  line-height: 1.3;
+}
+.green-theme.compact-practice .compact-in-play #cw-play .cw-toolbar:not(:has(> :not([hidden]))) { display: none; }
+
+@media (max-width: 599px) {
+  .green-theme .compact-play-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .green-theme .compact-play-bar .compact-play-title { grid-column: 2; grid-row: 1; }
+  .green-theme .compact-play-bar .compact-fullscreen { grid-column: 3; grid-row: 1; }
+  .green-theme .compact-play-bar :is(.dialog-counters, #exercise-progress, #cw-progress) {
+    grid-column: 2 / -1;
+  }
+  .green-theme .compact-play-bar :is(.dialog-counters, #exercise-progress, #cw-progress):empty { display: none; }
+
+  /* When a short clip is the task, its accompanying illustration stays visible
+     but should not push the actual prompt and tiles below the first screen. */
+  .green-theme.compact-practice .practice-media:has(.puzzle-video:not([hidden])) .cv-theory-gallery-frame {
+    max-block-size: min(18dvh, 10rem);
+  }
+  .green-theme.compact-practice .practice-media:has(.puzzle-video:not([hidden])) .cv-theory-gallery-frame > img {
+    max-block-size: 100%;
+  }
+}
+@media (min-height: 610px) {
+  .green-theme.compact-practice:not(.compact-short-viewport):not(:has(:is(input, textarea, [contenteditable]):focus))
+    :is(.compact-in-play, .cv-exercise-block) #choice-submit:not([hidden]) {
+    position: sticky;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 2;
+  }
+}
+
+@media (max-width: 599px) {
+  .green-theme.compact-practice .practice-media:has(.puzzle-video:not([hidden])) .cv-theory-media > img {
+    max-block-size: min(18dvh, 10rem);
+  }
+}
+@media (max-height: 768px) {
+  .green-theme.compact-practice :is(#matching-play, #grouping-play, #grammar-play) .exercise-illustration :is(.cv-theory-gallery-frame, .cv-theory-media > img) {
+    max-block-size: min(23dvh, 11rem);
+  }
+}
+
+
+/* Keep permanent navigation above the local context/return row, without
+   duplicating either panel's controls or pinning both to the viewport. */
+.compact-site-menu { display: none; }
+body.green-theme.compact-workspace { --compact-header-size: 52px; padding-block-start: 0; }
+.green-theme.compact-workspace .site-header {
+  display: block;
+  background: var(--theme-surface);
+  border-block-end: 1px solid var(--theme-border);
+}
+.green-theme.compact-workspace .site-header .header-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .35rem;
+  min-height: calc(var(--compact-header-size) - 1px);
+  padding: 0 var(--page-gutter);
+}
+.green-theme.compact-workspace :is(.site-header .main-nav, .site-header .mobile-menu-toggle, .site-header .header-inner > .ui-language, .site-header .header-streak-slot, .site-header .notification-menu, .mobile-bottom-nav) {
+  display: none;
+}
+.green-theme.compact-workspace .site-header .header-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  align-items: center;
+  justify-content: end;
+  min-width: 0;
+  gap: 0;
+  padding: 0;
+}
+.green-theme.compact-workspace .site-header .header-actions > :not(.profile-action, .account-action) { display: none; }
+.green-theme.compact-workspace .site-header .brand {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  margin: 0;
+  min-height: 44px;
+  gap: .4rem;
+}
+.green-theme.compact-workspace .site-header .brand-mark { width: 34px; height: 30px; flex: none; }
+.green-theme.compact-workspace .site-header .brand-copy small { display: none; }
+.green-theme.compact-workspace .site-header .brand-copy strong { font-size: 1.125rem; }
+.green-theme.compact-workspace .site-header :is(.profile-action, .account-action) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: 8rem;
+  padding: 0 .4rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.green-theme.compact-workspace .site-header .profile-action-label { display: none; }
+.green-theme.compact-workspace .site-header .profile-avatar { width: 34px; height: 34px; }
+.green-theme.compact-workspace .compact-site-menu {
+  display: block;
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+}
+.compact-site-menu summary {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--theme-radius-sm);
+  color: var(--theme-ink);
+}
+.compact-site-menu summary::-webkit-details-marker { display: none; }
+.compact-site-menu[open] summary,
+.compact-site-menu summary:hover,
+.compact-site-links a:hover { background: var(--theme-selected); }
+.compact-site-links {
+  position: absolute;
+  inset: calc(100% + 3px) 0 auto auto;
+  z-index: 1;
+  inline-size: min(16rem, calc(100vw - 7rem));
+  max-block-size: calc(100dvh - var(--compact-header-size) - 1rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .25rem;
+  border: 1px solid var(--theme-border);
+  border-radius: .75rem;
+  background: var(--theme-surface);
+  box-shadow: var(--theme-menu-shadow);
+}
+.compact-site-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .375rem .65rem;
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  color: var(--theme-ink);
+}
+.compact-site-links a[aria-current] { font-weight: 650; color: var(--theme-green); }
+.compact-site-menu :is(summary, a):focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: -2px;
+}
+
+:root:fullscreen .green-theme.compact-workspace .site-header { display: none; }
+.green-theme.compact-workspace .site-frame { padding-block-end: env(safe-area-inset-bottom, 0px); }
+@media (max-width: 599px) {
+  body.green-theme.compact-workspace { --compact-header-size: 48px; }
+}

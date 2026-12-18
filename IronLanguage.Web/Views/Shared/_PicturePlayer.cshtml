@@ -11,12 +11,16 @@
             <a id="picture-back-link" class="back-link" href="/picture" hidden="@(ViewData["EmbeddedExercise"] is not null)" ui-text="← К списку"></a>
         </div>
         <h2 id="picture-title"></h2>
-        <p id="picture-instructions" class="field-help"></p>
+        <div class="practice-composition">
+        <div class="practice-media">
         <figure id="picture-figure" class="picture-figure">
             <img id="picture-image" alt="" />
             <figcaption id="picture-caption" class="picture-caption" hidden></figcaption>
             <p id="picture-image-error" class="picture-image-error" hidden ui-text="Не удалось загрузить картинку."></p>
         </figure>
+        </div>
+        <div class="practice-response">
+        <p id="picture-instructions" class="field-help"></p>
         <div id="picture-options" class="picture-options" role="group" ui-aria-label="Варианты ответа"></div>
         <form id="picture-free-form" class="picture-free-form" hidden>
             <label for="picture-answer" ui-text="Осетинское слово"></label>
@@ -26,5 +30,7 @@
         <p id="picture-answer-word" class="picture-answer-word" hidden></p>
         <p id="picture-result" tabindex="-1" class="exercise-feedback" role="status" hidden></p>
         <div id="picture-words" class="feature-grid"></div>
+        </div>
+        </div>
     </div>
 </section>
