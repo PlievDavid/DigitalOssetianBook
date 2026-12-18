@@ -86,7 +86,7 @@
     }
     samples(state);
     for (const img of reactions) {
-      img.dataset.avatarUrl = url(figure, img.dataset.avatarPreviewEmotion);
+      img.dataset.avatarUrl = url(figure, img.dataset.avatarPreviewEmotion, true);
       setSource(img, img.dataset.avatarUrl);
     }
     status.textContent = "";
@@ -101,7 +101,7 @@
   }
   // A single visible, large preview may breathe. A new choice or an explicit gesture
   // always wins over a pending idle timer. Never keep a moving image in a hidden tab.
-  let visible = false, resting = false, playing = false, idleDelay, sceneDelay, returnToRest, bridge;
+  let visible = false, resting = false, playing, idleDelay, sceneDelay, returnToRest, bridge;
   function setIdleFigure(active) {
     setSource(preview, preview.dataset.avatarUrl + (active ? "&idle=true" : ""));
   }
@@ -144,7 +144,8 @@
   }
   function resetPlayback() {
     clearTimeout(returnToRest);
-    playing = false;
+    playing?.classList.remove("is-playing");
+    playing = null;
     scheduleIdle();
   }
   if ("IntersectionObserver" in window) {
@@ -183,7 +184,6 @@
   });
   function syncMotion() {
     wink.hidden = wave.hidden = reduced.matches;
-    document.getElementById("avatar-reaction-hint").hidden = reduced.matches;
     root.querySelectorAll(".avatar-play").forEach(button => { button.hidden = reduced.matches; });
     if (reduced.matches) [preview, ...reactions].forEach(img => setSource(img, img.dataset.avatarUrl));
     resetPlayback();
@@ -208,12 +208,15 @@
     button.addEventListener("click", async () => {
       if (reduced.matches) return;
       clearTimeout(returnToRest);
-      playing = true;
+      playing?.classList.remove("is-playing");
+      playing = button;
+      playing.classList.add("is-playing");
       stopIdle(true);
       const rect = preview.getBoundingClientRect();
       if (rect.top < 0 || rect.bottom > innerHeight) {
-        preview.scrollIntoView({ block: "center", behavior: "instant" });
-        preview.focus({ preventScroll: true });
+        // If the user manually scrolled past the figure, reveal only the clipped
+        // part. Keep focus on the trigger for replay and keyboard navigation.
+        preview.scrollIntoView({ block: "nearest", behavior: "instant" });
       }
       AdamAvatar.setEmotion(preview.parentElement, emotion);
       const source = preview.src;

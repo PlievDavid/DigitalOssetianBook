@@ -10,35 +10,10 @@
     // В обзоре чередуем направления, в каждом сохраняем учебный порядок.
     var cards = groups.SelectMany(group => group.Select((item, index) => (item, index)))
                       .OrderBy(entry => entry.index).Select(entry => entry.item);
-    var closest = Model.Items.Where(item => !item.IsSecret && !item.IsUnlocked && item.Current > 0)
-                             .MaxBy(item => (double)item.Current / item.Target);
 }
 <section class="feature-shell achievements" aria-labelledby="achievement-title">
     <a class="back-link" href="/profile">← К профилю</a>
-    @await Html.PartialAsync("_AchievementArt")
-    <header class="achievement-header">
-        <div>
-            <h1 id="achievement-title">Достижения</h1>
-            @if (Model.TotalCount > 0)
-            {
-                <p>Открыто <strong>@Model.UnlockedCount из @Model.TotalCount</strong></p>
-                <progress value="@Model.UnlockedCount" max="@Model.TotalCount" aria-label="Открыто достижений"></progress>
-            }
-        </div>
-        <svg class="achievement-crest" viewBox="0 0 160 128" aria-hidden="true"><use href="#award-crest"/></svg>
-        @if (closest is not null)
-        {
-            <a class="achievement-tip" href="#achievement-@closest.Id">Ближе всего: «@closest.Title» ↓</a>
-        }
-        else if (Model.TotalCount > 0 && Model.UnlockedCount == 0)
-        {
-            <a class="achievement-tip" href="/exercises">Начать с задания →</a>
-        }
-        else if (Model.TotalCount > 0 && Model.UnlockedCount == Model.TotalCount)
-        {
-            <p class="achievement-complete">Вся коллекция собрана!</p>
-        }
-    </header>
+    @await Html.PartialAsync("_Overview", (Model, false))
 
     @if (Model.TotalCount == 0)
     {

@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../tests/video-clips.json" LogicalName="Adam.VideoProbeSamples" />
     <Content Remove="Resources\Achievements\catalog.json" />
     <EmbeddedResource Include="Resources\Achievements\catalog.json" />
     <Content Update="Data\word-connect\levels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

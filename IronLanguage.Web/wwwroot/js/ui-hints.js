@@ -93,6 +93,7 @@
     // Keep a dropdown open while the pointer crosses its translation.
     const container = anchor.closest('dialog[open], .nav-menu') ?? document.body;
     if (tip.parentNode !== container) container.append(tip);
+    if (tip.dataset.inline) return replaceLabels(items);
     tip.textContent = items.map(el => ui.hint(el.dataset.uiKey)).join('\n');
     tip.hidden = false;
     const caption = position(items, control);
@@ -172,6 +173,7 @@
   }
   document.addEventListener('click', event => {
     const target = event.target;
+    if (replacements.length) hide();
     if (!prompt.hidden) {
       pick(false);
       if (prompt.contains(target) || labels(target).length) {
@@ -182,7 +184,7 @@
     } else if (event.pointerType === 'touch' && !target.closest(action)) show(target);
   }, true);
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || (tip.hidden && prompt.hidden)) return;
+    if (event.key !== 'Escape' || (tip.hidden && prompt.hidden && !replacements.length)) return;
     event.preventDefault();
     event.stopPropagation();
     pick(false);

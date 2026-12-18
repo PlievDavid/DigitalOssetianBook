@@ -122,7 +122,9 @@
 #topic-progress::-moz-progress-bar { background:var(--theme-green); }
 .topic-study-card {
     display:block;width:100%;padding:0;border:0;border-radius:12px;background:none;
-    color:var(--theme-ink);text-align:center;perspective:1200px;cursor:pointer;font:inherit;
+    color:var(--theme-ink);text-align:center;cursor:pointer;font:inherit;
+    /* Orthographic rotation keeps both faces inside the card at every angle. */
+    overflow:clip;
 }
 .topic-study-card:focus-visible { outline:2px solid var(--theme-focus);outline-offset:-4px; }
 .topic-card-inner { display:grid;grid-template-columns:minmax(0,1fr);transform-style:preserve-3d;transition:transform 280ms ease-in-out; }
@@ -131,7 +133,7 @@
 .topic-card-face {
     grid-area:1 / 1;display:grid;align-content:center;justify-items:center;gap:var(--space-3);
     min-width:0;min-height:clamp(186px,29dvh,248px);padding:var(--card-inset);
-    background:var(--theme-surface);backface-visibility:hidden;overflow-wrap:anywhere;
+    backface-visibility:hidden;overflow-wrap:anywhere;
 }
 .topic-card-face span { color:var(--theme-muted);font-size:14px; }
 .topic-card-face strong { font:700 clamp(36px,10vw,52px)/1.13 var(--theme-heading-font);letter-spacing:-.025em; }
@@ -461,6 +463,15 @@
     grid-area:2/1; margin:6px 0 0; align-self:start; max-width:32em;
     text-align:center; font-size:14px; line-height:1.4; color:var(--theme-ink); text-wrap:balance;
 }
+#review-schedule { grid-area:3/1; max-width:32rem; font-size:14px; line-height:1.5; color:var(--theme-ink); }
+#review-schedule summary {
+    width:fit-content; margin-inline:auto; padding-block:11px; min-height:var(--theme-touch-size);
+    cursor:pointer; font-weight:600; color:var(--theme-green); text-decoration:underline; text-underline-offset:3px;
+}
+#review-schedule summary:focus-visible { outline:2px solid var(--theme-focus); outline-offset:2px; }
+#review-schedule > div { background:var(--theme-sage); border-radius:var(--theme-radius-card); padding:var(--space-4); text-align:left; }
+#review-schedule p { margin:0; }
+#review-schedule p:not([hidden]) ~ p { margin-top:var(--space-2); }
 #review-finish-note, #review-finish-plan { line-height:1.5; margin:14px auto; }
 #review-replace .words-dialog-actions { flex-wrap:wrap; }
 @media (max-width:599px) {

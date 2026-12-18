@@ -14,6 +14,11 @@ var directory = new DirectoryInfo(AppContext.BaseDirectory);
 while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "IronLanguage.slnx"))) directory = directory.Parent;
 var root = directory!.FullName;
 var catalog = new WordleCatalog(new TestEnvironment { ContentRootPath = Path.Combine(root, "IronLanguage.Web") });
+if (args.Contains("--cross-game-vocabulary"))
+{
+    await CrossGameVocabularyChecks.Run(root, catalog);
+    return;
+}
 var clock = new TestClock(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
 using var guests = new GuestLearningStore();
 var memory = new MemoryRepository();

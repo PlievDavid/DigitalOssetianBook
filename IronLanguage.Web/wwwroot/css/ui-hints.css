@@ -22,6 +22,29 @@
     bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
     width: max-content; max-width: calc(100vw - 24px); pointer-events: none;
 }
+/* Keep the original hit area; a longer label may use its parent's spare room. */
+.ui-swapped-inline {
+    display: inline-block; max-inline-size: 100%; overflow-wrap: anywhere;
+}
+.green-theme :is(.ui-swapped-inline, .ui-swapped) {
+    min-inline-size: min(100%, var(--ui-original-width));
+}
+.green-theme .ui-swapped {
+    min-block-size: var(--ui-original-height); overflow-wrap: anywhere;
+}
+.green-theme [data-ui-key]:is(.theme-button, .button).ui-swapped {
+    justify-content: center; padding-inline: 5px; white-space: normal;
+}
+@media (min-width: 1024px) {
+    .green-theme .nav-inner a.ui-swapped:not(.nav-menu-item) {
+        inline-size: var(--ui-original-width); justify-content: center;
+        white-space: nowrap; padding-inline: 4px;
+    }
+    .green-theme .nav-inner a.ui-swapped.ui-swapped-tight {
+        inline-size: calc(var(--ui-original-width) + 8px); min-inline-size: max-content;
+        margin-inline: -4px; font-size: .75rem; letter-spacing: -.025em;
+    }
+}
 .ui-hint-prompt button {
     pointer-events: auto; padding: 8px 12px; min-height: var(--theme-touch-size); margin: 0;
     background: transparent; color: inherit; border: 0; font: inherit; text-decoration: underline; cursor: pointer;

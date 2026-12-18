@@ -146,7 +146,7 @@
     @if (Ui.IsOssetian || Ui.ShowTooltips) { <script src="~/language/os/@(Ui.Variant).js?v=2"></script> }
     @if (Ui.ShowTooltips)
     {
-        <div class="ui-hint" id="ui-hint" role="tooltip" lang="@Ui.HintLanguage" hidden></div>
+        <div class="ui-hint" id="ui-hint" role="tooltip" lang="@Ui.HintLanguage" data-inline="@(Ui.InlineTranslation ? "true" : null)" hidden></div>
         <div class="ui-hint-prompt" lang="ru" hidden>
             <span id="ui-hint-instruction">Коснитесь подписи</span>
             <button type="button" aria-describedby="ui-hint-instruction">Отмена</button>

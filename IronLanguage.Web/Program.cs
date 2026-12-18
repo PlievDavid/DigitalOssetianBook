@@ -12,6 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 
+if (args is ["--video-probe-check"])
+{
+    Environment.ExitCode = await VideoPuzzleProbe.CheckAsync(builder.Environment, builder.Configuration);
+    return;
+}
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();

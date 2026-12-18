@@ -126,10 +126,15 @@
   function feedback(card, result, correction) {
     const line = el('review-feedback');
     line.replaceChildren();
+    const schedule = el('review-schedule');
     line.hidden = !result || card.kind === 'cards';
+    const next = line.hidden ? '' : when(result.nextDue);
+    schedule.open = false;
+    schedule.hidden = !next;
     if (line.hidden) return;
-    const next = when(result.nextDue);
     const pairs = card.kind === 'pairs';
+    el('review-pairs-schedule').hidden = !pairs;
+    el('review-choice-schedule').hidden = !pairs && card.kind !== 'choice';
     const outcome = pairs ? `Верно: ${card.pairs.filter(p => p.correct).length} из ${card.pairs.length}.`
       : result.correct ? 'Верно!' : 'Ошибка.';
     const target = card.direction.startsWith('Русский') ? 'осетинский' : 'русский';

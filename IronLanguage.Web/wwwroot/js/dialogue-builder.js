@@ -235,6 +235,8 @@
     initCast();
     sync();
     root.dataset.format = comic() ? 'comic' : 'chat';
+    const formatTitle = el('dialogue-format-title');
+    if (formatTitle) formatTitle.textContent = comic() ? 'комикс' : 'диалог';
     const title = el('dialogue-title-label');
     if (title) title.textContent = comic() ? 'Название комикса' : 'Название диалога';
     (comic() ? el('builder-lines').parentElement : el('lines-heading').parentElement).append(el('builder-add'));
@@ -310,6 +312,7 @@
     render(); el('character-dialog').close(); el('add-character').focus();
   });
 
+  const missingCorrect = 'Отметьте верный вариант кружком слева.';
   let choiceAnswers = [], freeAnswers = [], correct = 0;
   const choice = () => comic() || el('line-kind').value === 'choice';
   const renderAnswers = () => {
@@ -324,7 +327,11 @@
         const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'builder-correct'; radio.checked = i === correct;
         radio.setAttribute('form', 'dialogue-modal-fields');
         radio.setAttribute('aria-label', `Вариант ${i + 1} правильный`);
-        radio.addEventListener('change', () => { correct = i; }); row.append(radio);
+        radio.addEventListener('change', () => {
+          correct = i;
+          if (el('line-error').textContent === missingCorrect) el('line-error').textContent = '';
+        });
+        row.append(radio);
       }
       const label = element('label', choice() ? `Вариант ${i + 1}` : `Допустимый ответ ${i + 1}`);
       if (comic()) label.append(element('span', ' · Верный', 'comic-correct'));
@@ -415,7 +422,7 @@
         error = 'Сократите вариант до 200 символов.';
         errorField = el('line-answers').querySelectorAll('label input')[answers.findIndex(answer => answer.length > 200)];
       } else if (comic() && correct < 0) {
-        error = 'Отметьте верный вариант кружком слева.';
+        error = missingCorrect;
         errorField = el('line-answers').querySelector('input[type=radio]');
       } else if (!Number.isInteger(threshold) || threshold < 1 || threshold > 2147483647) {
         error = 'Укажите номер попытки от 1.'; errorField = el('line-threshold');

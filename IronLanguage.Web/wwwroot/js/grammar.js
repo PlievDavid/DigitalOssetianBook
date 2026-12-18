@@ -101,6 +101,7 @@
     for (const { match, meaning } of entries) {
       const entry = document.createElement("div"); entry.className = "reader-meaning";
       const title = document.createElement("strong");
+      if (match.approximate) entry.dataset.suggestion = meaning.ossetian;
       title.textContent = `${match.approximate ? ui('Возможно: ') : ""}${meaning.ossetian} — ${meaning.russianHeadword || meaning.russian}`;
       entry.append(title);
       if (meaning.note) { const note = document.createElement("p"); note.textContent = meaning.note; entry.append(note); }
@@ -119,6 +120,7 @@
       missing.textContent = ui('Перевод пока не найден в словаре.');
       wordPopup.append(missing);
     }
+    window.AdamExerciseUx.compactSuggestions(wordPopup);
     wordPopup.hidden = false; wordPopup.scrollTop = 0;
   }
 

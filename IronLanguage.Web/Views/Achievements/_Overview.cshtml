@@ -1,0 +1,33 @@
+@model (AchievementPage Page, bool Compact)
+@{
+    var closest = Model.Page.Items.Where(item => !item.IsSecret && !item.IsUnlocked && item.Current > 0)
+        .MaxBy(item => (double)item.Current / item.Target);
+    var collection = Model.Compact ? "/achievements" : "";
+}
+@await Html.PartialAsync("~/Views/Achievements/_AchievementArt.cshtml")
+<header class="achievement-header">
+    <div>
+        @if (!Model.Compact)
+        {
+            <h1 id="achievement-title">Достижения</h1>
+        }
+        @if (Model.Page.TotalCount > 0)
+        {
+            <p>Открыто <strong>@Model.Page.UnlockedCount из @Model.Page.TotalCount</strong></p>
+            <progress value="@Model.Page.UnlockedCount" max="@Model.Page.TotalCount" aria-label="Открыто достижений"></progress>
+        }
+    </div>
+    <svg class="achievement-crest" viewBox="0 0 160 128" aria-hidden="true"><use href="#award-crest"/></svg>
+    @if (closest is not null)
+    {
+        <a class="achievement-tip" href="@(collection)#achievement-@closest.Id">Ближе всего: «@closest.Title» @(Model.Compact ? "→" : "↓")</a>
+    }
+    else if (Model.Page.TotalCount > 0 && Model.Page.UnlockedCount == 0)
+    {
+        <a class="achievement-tip" href="/exercises">Начать с задания →</a>
+    }
+    else if (Model.Page.TotalCount > 0 && Model.Page.UnlockedCount == Model.Page.TotalCount)
+    {
+        <p class="achievement-complete">Вся коллекция собрана!</p>
+    }
+</header>

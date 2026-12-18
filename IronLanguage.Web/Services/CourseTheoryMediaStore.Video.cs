@@ -5,10 +5,12 @@ namespace IronLanguage.Web.Services;
 
 public sealed partial class CourseTheoryMediaStore
 {
-    internal const string ProbeUnavailable = "Сервер не может проверить звук. Обратитесь к администратору.";
+    internal const string ProbeUnavailable = "Загрузка видео недоступна. Попросите администратора проверить FFmpeg на сервере.";
     private const string ProbeBusy = "Не удалось проверить видео вовремя. Повторите попытку.";
     private readonly SemaphoreSlim probeSlots = new(2, 2);
-    private readonly string ffprobePath = configuration["VideoPuzzles:FfprobePath"] ?? "ffprobe";
+    private readonly string webRoot = environment.WebRootPath;
+    internal string? ProbePath => VideoPuzzleProbe.Find(configuration["VideoPuzzles:FfprobePath"], webRoot, root);
+    public bool CanCheckPuzzleVideo => ProbePath is not null;
 
     // Only authoring uses ffprobe. Playback and ordinary videos in theory blocks do not require it.
     public async Task<string?> PuzzleVideoError(Guid owner, string? file, CancellationToken ct)
@@ -18,15 +20,20 @@ public sealed partial class CourseTheoryMediaStore
         var source = new FileInfo(Path.Combine(Folder(owner), file!));
         if (!source.Exists || source.Length is <= 0 or > VideoLimit || source.LinkTarget is not null) return missing;
 
+        if (ProbePath is not { } executable)
+        {
+            logger?.LogError("Cannot find ffprobe. Check VideoPuzzles:FfprobePath or run --video-probe-check.");
+            return ProbeUnavailable;
+        }
         if (!await probeSlots.WaitAsync(TimeSpan.FromSeconds(3), ct)) return ProbeBusy;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(10));
             // Count decoded frames, not metadata, packets or loudness. Encoded silence is valid audio.
-            if (!await Decodes(source, audio: true, timeout.Token))
+            if (!await Decodes(executable, source, audio: true, timeout.Token))
                 return "Нужна звуковая дорожка. Выберите видео, где слышна фраза.";
-            if (!await Decodes(source, audio: false, timeout.Token))
+            if (!await Decodes(executable, source, audio: false, timeout.Token))
                 return "Не удалось прочитать изображение. Выберите другую видеозапись.";
             return null;
         }
@@ -39,7 +46,7 @@ public sealed partial class CourseTheoryMediaStore
         finally { probeSlots.Release(); }
     }
 
-    private async Task<bool> Decodes(FileInfo source, bool audio, CancellationToken ct)
+    private static async Task<bool> Decodes(string ffprobePath, FileInfo source, bool audio, CancellationToken ct)
     {
         var webm = source.Extension == ".webm";
         var start = new ProcessStartInfo(ffprobePath)
