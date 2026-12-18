@@ -22,3 +22,7 @@ jobs:
         run: dotnet test IronLanguage.Tests/IronLanguage.Tests.csproj --no-build -v:quiet
       - name: Spellcheck smoke checks
         run: dotnet run --project tests/SpellcheckChecks --no-build
+      - name: Publish web app
+        run: dotnet publish IronLanguage.Web/IronLanguage.Web.csproj -c Debug --no-build --no-restore -o artifacts/spellcheck-ci
+      - name: Check published Firefox dictionary and real texts
+        run: dotnet run --project tests/SpellcheckChecks --no-build -- --published artifacts/spellcheck-ci

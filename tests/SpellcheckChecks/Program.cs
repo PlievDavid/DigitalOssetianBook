@@ -1,7 +1,68 @@
+using IronLanguage.Spellcheck;
+using System.Security.Cryptography;
+using System.Text.Json;
 using IronLanguage.Web.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
+
+if (args is ["--published", var published])
+{
+    var directory = Path.GetFullPath(published);
+    var spelling = Path.Combine(directory, "Data", "spelling");
+    foreach (var entry in new[]
+    {
+        (Name: "os.aff", Expected: PinnedSpellcheckDictionary.AffSha256),
+        (Name: "os.dic", Expected: PinnedSpellcheckDictionary.DicSha256),
+    })
+    {
+        using var file = File.OpenRead(Path.Combine(spelling, entry.Name));
+        var hash = Convert.ToHexString(SHA256.HashData(file));
+        Require(string.Equals(hash, entry.Expected, StringComparison.OrdinalIgnoreCase),
+            $"Неверный SHA-256 опубликованного файла {entry.Name}: {hash}.");
+    }
+    Require(File.Exists(Path.Combine(spelling, "MPL-2.0.txt")), "Лицензия не попала в publish.");
+    Require(File.Exists(Path.Combine(spelling, "README.md")), "Атрибуция не попала в publish.");
+    Require(File.Exists(Path.Combine(spelling, "project-words.txt")), "Список проекта не попал в publish.");
+
+    var publishedChecker = new OssetianSpellChecker(
+        new TestEnvironment(directory), NullLogger<OssetianSpellChecker>.Instance);
+    publishedChecker.EnsureDictionaryReady();
+    foreach (var correct in new[]
+    {
+        "фӕндыр", "Фӕндыр", "фæндыр", "ФÆНДЫР", "къӕбиц", "рӕсугъд",
+        "ӕвзаг", "хӕдзар", "лӕппу", "чызг", "дон", "сывӕллон", "адӕм",
+    })
+        Require(publishedChecker.Check([correct]).Marks.Count == 0, $"Ложная отметка: {correct}.");
+    foreach (var (typo, correction) in new[]
+    {
+        ("фӕндырр", "фӕндыр"), ("фæндырр", "фӕндыр"), ("хӕдзарр", "хӕдзар"),
+        ("ӕвзааг", "ӕвзаг"), ("лӕпппу", "лӕппу"), ("адӕмм", "адӕм"),
+    })
+    {
+        var report = publishedChecker.Check([typo]);
+        Require(report.Marks.Count == 1 && report.Marks[0] is { Start: 0 } mark && mark.Length == typo.Length,
+            $"Неверная позиция для {typo}.");
+        Require(report.Issues.Single().Suggestions.FirstOrDefault() == correction,
+            $"Неожиданная первая подсказка для {typo}.");
+    }
+
+    using var drafts = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "Data", "reading", "drafts.json")));
+    var checkedDrafts = 0;
+    foreach (var draft in drafts.RootElement.EnumerateArray())
+    {
+        var text = draft.GetProperty("original").GetString();
+        if (string.IsNullOrWhiteSpace(text)) continue;
+        var report = publishedChecker.Check([text]);
+        Require(report.Marks.Count == 0,
+            $"Неожиданные отметки в {draft.GetProperty("slug").GetString()}: {string.Join(", ", report.Issues.Select(item => item.Word))}.");
+        checkedDrafts++;
+    }
+    Require(checkedDrafts >= 8, "Недостаточно реальных текстов для проверки.");
+    Console.WriteLine($"Published Firefox dictionary checks passed ({checkedDrafts} real texts).");
+    return;
+}
+if (args.Length != 0) throw new ArgumentException("Usage: SpellcheckChecks [--published <directory>]");
 
 var checker = new OssetianSpellChecker(
     new TestEnvironment(Path.Combine(AppContext.BaseDirectory, "fixtures")),

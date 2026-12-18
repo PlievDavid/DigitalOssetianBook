@@ -1,5 +1,7 @@
-﻿using System.Globalization;
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
+using IronLanguage.Spellcheck;
 using WeCantSpell.Hunspell;
 
 namespace IronLanguage.Web.Services;
@@ -23,11 +25,18 @@ public sealed class OssetianSpellChecker
     private readonly Lazy<HashSet<string>> _projectWords;
     private readonly ILogger<OssetianSpellChecker> _logger;
 
-    public OssetianSpellChecker(IWebHostEnvironment environment, ILogger<OssetianSpellChecker> logger)
+    public OssetianSpellChecker(IWebHostEnvironment environment, ILogger<OssetianSpellChecker> logger, bool requireVerifiedDictionary = false)
     {
         _logger = logger;
-        _words = new Lazy<WordList?>(() => Load(environment), LazyThreadSafetyMode.ExecutionAndPublication);
-        _projectWords = new Lazy<HashSet<string>>(() => LoadProjectWords(environment), LazyThreadSafetyMode.ExecutionAndPublication);
+        _words = new Lazy<WordList?>(() => Load(environment, requireVerifiedDictionary), LazyThreadSafetyMode.ExecutionAndPublication);
+        _projectWords = new Lazy<HashSet<string>>(() => LoadProjectWords(requireVerifiedDictionary ? AppContext.BaseDirectory : environment.ContentRootPath), LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    public void EnsureDictionaryReady()
+    {
+        if (_words.Value is null)
+            throw new InvalidOperationException(
+                "Словарь проверки орфографии не загружен. Проверьте Data/spelling в опубликованном приложении и заново выполните dotnet publish.");
     }
 
     /// <summary>
@@ -73,9 +82,9 @@ public sealed class OssetianSpellChecker
         || words.Check(word)
         || words.Check(word.ToLowerInvariant());
 
-    private HashSet<string> LoadProjectWords(IWebHostEnvironment environment)
+    private HashSet<string> LoadProjectWords(string root)
     {
-        var path = Path.Combine(environment.ContentRootPath, "Data", "spelling", "project-words.txt");
+        var path = Path.Combine(root, "Data", "spelling", "project-words.txt");
         if (!File.Exists(path)) return new HashSet<string>(StringComparer.Ordinal);
 
         try
@@ -108,10 +117,11 @@ public sealed class OssetianSpellChecker
             .ToArray();
     }
 
-    private WordList? Load(IWebHostEnvironment environment)
+    private WordList? Load(IWebHostEnvironment environment, bool requireVerifiedDictionary)
     {
-        var dictionary = Path.Combine(environment.ContentRootPath, "Data", "spelling", "os.dic");
-        var affix = Path.Combine(environment.ContentRootPath, "Data", "spelling", "os.aff");
+        var root = requireVerifiedDictionary ? AppContext.BaseDirectory : environment.ContentRootPath;
+        var dictionary = Path.Combine(root, "Data", "spelling", "os.dic");
+        var affix = Path.Combine(root, "Data", "spelling", "os.aff");
         if (!File.Exists(dictionary) || !File.Exists(affix))
         {
             _logger.LogWarning("Словарь осетинской орфографии не найден: {Dictionary}", dictionary);
@@ -120,6 +130,11 @@ public sealed class OssetianSpellChecker
 
         try
         {
+            if (requireVerifiedDictionary)
+            {
+                VerifyHash(dictionary, PinnedSpellcheckDictionary.DicSha256);
+                VerifyHash(affix, PinnedSpellcheckDictionary.AffSha256);
+            }
             var words = WordList.CreateFromFiles(dictionary);
             foreach (var warning in words.Affix.Warnings)
                 _logger.LogWarning("Осетинский словарь: {Warning}", warning);
@@ -130,6 +145,14 @@ public sealed class OssetianSpellChecker
             _logger.LogError(error, "Не удалось загрузить словарь осетинской орфографии: {Dictionary}", dictionary);
             return null;
         }
+    }
+
+    private static void VerifyHash(string path, string expected)
+    {
+        using var file = File.OpenRead(path);
+        var actual = Convert.ToHexString(SHA256.HashData(file));
+        if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Неверный SHA-256 словаря: {path}; получен {actual}.");
     }
 
     private static IEnumerable<Token> Tokenize(string? text)
