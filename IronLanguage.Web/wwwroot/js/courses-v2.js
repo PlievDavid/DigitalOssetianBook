@@ -670,16 +670,18 @@
     shell(); root.classList.add('cv-lesson-page'); const area = node('div', null, 'cv-player'); root.append(area);
     const narrowScreen = matchMedia('(max-width: 500px)');
     const focusStepControl = () => area.querySelector('.cv-step-picker > summary, .cv-step[aria-current="step"]')?.focus();
-    function layoutSteps(header, steps) {
-      const restoreFocus = header.contains(document.activeElement);
+    function layoutSteps(header, steps, navigation = header.querySelector(".cv-lesson-nav")) {
+      const layout = navigation ? header.querySelector(".cv-compact-steps") ?? node("div", null, "cv-compact-steps") : header;
+      const restoreFocus = layout.contains(document.activeElement);
       const compact = state.steps.length > (narrowScreen.matches ? 4 : 8);
       const stepLabel = state.block ? `${ui('Шаг')} ${state.viewStep + 1}${ui(' из ')}${state.count}` : ui('Урок завершён');
       const top = append(node('div', null, 'cv-player-top'), heading(state.title, compact ? null : stepLabel));
       if (compact) {
         const summary = append(node('summary'), node('span', stepLabel),
           append(labelNode('Все шаги'), icon('m6 9 6 6 6-6')));
-        header.replaceChildren(top, append(node('details', null, 'cv-step-picker'), summary, steps));
-      } else header.replaceChildren(top, steps);
+        layout.replaceChildren(top, append(node('details', null, 'cv-step-picker'), summary, steps));
+      } else layout.replaceChildren(top, steps);
+      if (navigation && !layout.isConnected) header.replaceChildren(navigation, layout);
       if (restoreFocus) focusStepControl();
     }
     // Rotate a phone without reloading the exercise, losing answers or rebuilding its controls.
@@ -944,7 +946,9 @@
         b.disabled = !step.available; b.title = `${step.title}${step.completed ? ' — пройден' : step.available ? '' : ' — сначала завершите предыдущие шаги'}`;
         b.setAttribute('aria-label', `${ui('Шаг')} ${index + 1}: ${step.title}${step.completed ? ', пройден' : ''}`); if (index === state.viewStep) b.setAttribute('aria-current', 'step'); steps.append(b);
       });
-      layoutSteps(header, steps);
+      const focused = !state.preview && state.block && !state.block.unavailable && state.block.kind !== "theory";
+      header.classList.toggle("has-compact-nav", Boolean(focused));
+      layoutSteps(header, steps, focused ? navigation : null);
       area.append(header);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);

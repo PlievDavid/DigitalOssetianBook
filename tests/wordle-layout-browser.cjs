@@ -22,8 +22,6 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     for (const [width, height] of [[1242, 668], [1280, 720], [1366, 768], [1920, 1080], [920, 668], [1024, 600], [768, 1024], [600, 800], [320, 568], [360, 640], [390, 844]]) {
       await page.setViewportSize({ width, height });
       await page.goto(base + '/dialogs');
-      const expectedPadding = await page.locator('#main-content > .feature-shell').evaluate(el => getComputedStyle(el).paddingTop);
-      const expectedFooter = await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display);
       for (mode of ['active', 'won', 'lost']) {
         await page.goto(base + '/games/wordle');
         await page.waitForFunction(() => document.querySelector('#wl-board').getAttribute('aria-busy') === 'false');
@@ -40,8 +38,8 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
         }
         assert(await page.locator('.wl-back').isVisible(), `Back visible at ${width}/${mode}`);
         assert.equal(await page.locator('.wl-back').getAttribute('href'), '/games');
-        assert.equal(await page.locator('#wordle-app').evaluate(el => getComputedStyle(el).paddingTop), width < 600 ? '0px' : expectedPadding);
-        assert.equal(await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display), width < 600 ? 'none' : expectedFooter, `One-screen phone game or shared desktop footer at ${width}`);
+        assert.equal(await page.locator('#wordle-app').evaluate(el => getComputedStyle(el).paddingTop), '0px');
+        assert.equal(await page.locator('.site-footer').evaluate(el => getComputedStyle(el).display), 'none', `Second-level chrome hidden during the game at ${width}`);
         assert.equal(await page.locator('#wl-heading-action').innerText(), 'Статистика');
         assert.equal(await page.locator('#wl-keyboard').evaluate(element => getComputedStyle(element).borderTopWidth), '0px');
         assert.equal(await page.locator('.wl-game').evaluate(element => getComputedStyle(element).borderWidth), '0px');
@@ -92,6 +90,6 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     await page.locator('.wl-back').focus(); await page.keyboard.press('Enter');
     await page.waitForURL(base + '/games');
     assert.deepEqual(errors, []);
-    console.log(`${checks} Wordle layout checks passed: automatic modal result after returning, no result button/divider, eleven viewports, large stable field, shared back and viewport-specific footer, keyboard and ӕ.`);
+    console.log(`${checks} Wordle layout checks passed: automatic modal result after returning, no result button/divider, eleven viewports, large stable field, return link and compact chrome, keyboard and ӕ.`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

@@ -31,6 +31,8 @@
     }
     <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme-art.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/compact-shell.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/compact-sections.css" asp-append-version="true" />
     @if (Ui.ShowTooltips)
     {
         <link rel="stylesheet" href="~/css/ui-hints.css" asp-append-version="true" />
@@ -159,6 +161,7 @@
     <script src="~/js/avatar.js" asp-append-version="true"></script>
     @if (User.Identity?.IsAuthenticated == true) { <script src="~/js/streak.js" asp-append-version="true" defer></script> }
     <script src="~/js/exercise-ux.js" data-dialects="@System.Text.Json.JsonSerializer.Serialize(ExerciseDialectLabels.Names)" asp-append-version="true" defer></script>
+    <script src="~/js/compact-shell.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
