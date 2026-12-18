@@ -1,6 +1,6 @@
 (() => {
     // На сенсорном экране :active может сработать только в момент отпускания.
-    const controls = 'a[href], button, summary, select, input, label, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [data-admin-linked-row]';
+    const controls = 'a[href], button, summary, select, input, label, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], [data-admin-linked-row]';
     let pressed;
     function release() {
         pressed?.removeAttribute('data-touch-pressed');

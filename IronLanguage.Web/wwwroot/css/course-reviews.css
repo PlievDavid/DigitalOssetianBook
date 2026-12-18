@@ -86,7 +86,7 @@ body:has(.rv-dialog[open]) { overflow:hidden; }
 }
 .rv-choice:hover { background:var(--theme-sage); }
 .rv-bar .rv-launch:focus-visible, .rv-dialog :is(a,button,textarea):focus-visible, .rv-choice:has(input:focus-visible) {
-    outline:3px solid var(--theme-green); outline-offset:2px;
+    outline:3px solid var(--theme-focus); outline-offset:2px;
 }
 .rv-field { font-weight:600; }
 .rv-dialog .rv-text {

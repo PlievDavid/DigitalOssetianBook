@@ -126,7 +126,7 @@
 }
 #reading-app .reading-continue > span:last-child::after { content:' →'; }
 #reading-app :is(.reading-card,.reading-continue):focus-visible {
-    outline:2px solid var(--theme-green);
+    outline:2px solid var(--theme-focus);
     outline-offset:3px;
 }
 @media (hover:hover) {
