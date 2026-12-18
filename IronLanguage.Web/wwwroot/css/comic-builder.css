@@ -15,7 +15,7 @@
 .comic-role span { color:var(--theme-muted,#526273); font-size:13px; }
 .comic-role:first-child, .comic-frame.is-student { background:var(--theme-sage,#eff2e8); }
 .comic-role:hover, .comic-frame:hover { border-color:var(--theme-green,#173f31); }
-.comic-role:focus-visible, .comic-frame-edit:focus-visible, .comic-more summary:focus-visible { outline:3px solid var(--theme-green,#173f31); outline-offset:2px; }
+.comic-role:focus-visible, .comic-frame-edit:focus-visible, .comic-more summary:focus-visible { outline:3px solid var(--theme-focus); outline-offset:2px; }
 .comic-frame { position:relative; min-width:0; }
 .comic-frame-edit { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:8px; border:0; border-radius:inherit; background:transparent; padding:10px 14px 14px; }
 .comic-frame-name { display:flex; align-items:center; gap:8px; font-weight:650; font-size:14px; }

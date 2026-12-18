@@ -12,7 +12,6 @@ button:disabled{cursor:wait;opacity:.65}
 .tonal{background:var(--admin-surface);border-color:transparent}
 .danger{background:#8c3028;color:#fff;border-color:#8c3028}
 .danger:hover{background:#70231e}
-:focus-visible{outline:3px solid var(--theme-focus);outline-offset:3px}
 h1,h2,p{margin-top:0}
 h1,h2,.headline-stats strong{font-family:var(--theme-heading-font)}
 h1{font-size:clamp(28px,3vw,39px);line-height:1.12;letter-spacing:-.035em;margin-bottom:0}

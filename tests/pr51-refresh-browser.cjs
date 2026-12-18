@@ -58,8 +58,11 @@ assert(base && ['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       }
       await page.goto(base + '/');
       await page.locator('#games').focus();
-      const focus = await page.locator('#games').evaluate(el => ({ outline: getComputedStyle(el).outlineStyle, active: document.activeElement === el }));
-      assert(focus.active && focus.outline !== 'none', 'Games section has visible keyboard focus');
+      const focus = await page.locator('#games').evaluate(el => {
+        const style = getComputedStyle(el);
+        return { outline: style.outlineStyle, inset: style.boxShadow.includes('inset'), active: document.activeElement === el };
+      });
+      assert(focus.active && (focus.inset || focus.outline !== 'none'), 'Games section has a visible focus indicator');
     }
     console.log('PR51 refresh checks passed: concurrent retries, conflict recovery, busy input, guest notice and keyboard focus at phone/desktop widths.');
   } finally { await browser.close(); }

@@ -24,7 +24,7 @@
   --md-sys-color-on-surface-variant: #526273;
   --md-sys-color-outline: #68766e;
   --md-sys-color-outline-variant: #dfe5e9;
-  --md-sys-color-focus: #286aab;
+  --md-sys-color-focus: #27644b;
   --md-sys-color-primary-hover: #245641;
   --md-sys-color-primary-pressed: #0d2d22;
 }
@@ -82,7 +82,7 @@
   --md-sys-color-on-surface-variant: #6c5045;
   --md-sys-color-outline: #897064;
   --md-sys-color-outline-variant: #e7d7cd;
-  --md-sys-color-focus: #216484;
+  --md-sys-color-focus: #8a3b25;
   --md-sys-color-primary-hover: #a34c32;
   --md-sys-color-primary-pressed: #702c1d;
 }
@@ -111,7 +111,7 @@
   --md-sys-color-on-surface-variant: #b9cbbf;
   --md-sys-color-outline: #82978a;
   --md-sys-color-outline-variant: #3a5145;
-  --md-sys-color-focus: #a6d6ff;
+  --md-sys-color-focus: #aedfbf;
   --md-sys-color-primary-hover: #afe8c3;
   --md-sys-color-primary-pressed: #86c9a0;
 }
@@ -169,7 +169,7 @@
   --md-sys-color-on-surface-variant: #d9bfb3;
   --md-sys-color-outline: #b4978a;
   --md-sys-color-outline-variant: #5a4136;
-  --md-sys-color-focus: #98d5f2;
+  --md-sys-color-focus: #efb89f;
   --md-sys-color-primary-hover: #ffc7b5;
   --md-sys-color-primary-pressed: #f09f82;
 }
@@ -625,4 +625,8 @@
   :root[data-mode="dark"] body.green-theme select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' fill='none' stroke='%23c0d0ca' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
+}
+
+@media (forced-colors: active) {
+    :root { --theme-focus: Highlight; }
 }

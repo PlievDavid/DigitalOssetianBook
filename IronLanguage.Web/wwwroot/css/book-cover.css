@@ -29,7 +29,7 @@
 .cover-builder-presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .cover-builder .cover-builder-presets button { width: 36px; height: 36px; border: 1px solid #b6c7b0; border-radius: 50%; background: var(--preset-background); cursor: pointer; }
 .cover-builder .cover-builder-presets button[aria-pressed="true"] { outline: 2px solid #173f31; outline-offset: 3px; }
-.cover-builder :is(button, input, select):focus-visible { outline: 3px solid #286aab; outline-offset: 4px; }
+.cover-builder :is(button, input, select):focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4px; }
 .cover-builder-status { min-height: 1.5em; font-size: 13px; color: #526273; }
 .cover-builder-controls > .form-error:empty { display: none; }
 .editor-page .editor-form .editor-check { display: flex; align-items: flex-start; gap: 12px; font-weight: 500; }

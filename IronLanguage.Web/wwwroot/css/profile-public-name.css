@@ -176,7 +176,7 @@
 }
 .profile-sign-out button:hover { background: #f9e9e7; }
 .profile-sign-out button:active { background: #f3d9d6; }
-.profile-page :is(a, button, input):focus-visible { outline: 2px solid var(--theme-green); outline-offset: 3px; }
+.profile-page :is(a, button, input):focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 3px; }
 .profile-sign-out button:focus-visible { outline-color: var(--theme-error); }
 
 .profile-public-name { --profile-dialog-surface: #f7faf4; margin-top: 22px; }
