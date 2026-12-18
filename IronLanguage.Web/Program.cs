@@ -67,6 +67,10 @@ builder.Services.AddScoped<ListeningService>();
 builder.Services.AddSingleton<GuestLearningStore>();
 builder.Services.AddKeyedSingleton<GuestLearningStore>("editor-preview", (_, _) => new GuestLearningStore());
 builder.Services.AddScoped<EditorPracticePreviews>();
+builder.Services.AddSingleton(services => new OssetianSpellChecker(
+    services.GetRequiredService<IWebHostEnvironment>(),
+    services.GetRequiredService<ILogger<OssetianSpellChecker>>(),
+    requireVerifiedDictionary: true));
 builder.Services.AddScoped<DialogueService>();
 builder.Services.AddScoped<MatchingService>();
 builder.Services.AddScoped<PictureService>();
@@ -263,7 +267,8 @@ if (args.Contains("exercise-check", StringComparer.OrdinalIgnoreCase)
     return;
 }
 
-// Only the web host reaches this point. Keep checks, imports and admin commands independent.
+// Only the web host reaches this point. Keep CLI imports and admin commands independent.
+app.Services.GetRequiredService<OssetianSpellChecker>().EnsureDictionaryReady();
 await StartupMigrations.RunAsync(app, connection, MigrationMode.Startup);
 
 // Configure the HTTP request pipeline.
