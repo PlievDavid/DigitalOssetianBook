@@ -100,7 +100,8 @@
   };
   el('add-pair').addEventListener('click', () => {
     pairs.push({ left: '', right: '' }); renderPairs();
-    el('builder-pairs').lastElementChild.querySelector('input').focus();
+    // The letter-key observer wraps the new field before focus is restored.
+    queueMicrotask(() => el('builder-pairs').lastElementChild?.querySelector('input')?.focus());
   });
   el('add-distractor').addEventListener('click', () => {
     distractors.push(''); renderDistractors();
