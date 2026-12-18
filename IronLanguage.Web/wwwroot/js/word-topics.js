@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const el = id => document.getElementById(id);
   const status = el('words-status');
   const art = ['family', 'home', 'nature', 'weather', 'table', 'garden', 'pets', 'wildlife', 'person', 'clothing'];
@@ -15,17 +16,18 @@
   function showCard(focus = false) {
     const card = cards[position];
     el('topic-detail').hidden = !card;
+    document.querySelector('#word-topics .topics-heading').hidden = !!card;
     el('topic-complete').hidden = !!card;
     if (!card) {
-      el('topic-complete-title').textContent = cards.length ? 'Тема пройдена!' : 'Все слова темы уже в словаре';
+      el('topic-complete-title').textContent = cards.length ? ui('Тема пройдена!') : ui('Все слова темы уже в словаре');
       el('topic-complete-copy').textContent = signedIn ? 'Продолжай с другой темой или открой занятие.' : 'Войди, чтобы сохранить слова и свой прогресс.';
       if (focus) el('topic-complete-title').focus();
       return;
     }
     el('topic-position').textContent = `${position + 1} из ${cards.length}`;
     el('topic-progress').max = cards.length;
-    el('topic-progress').value = position;
-    el('topic-prompt').textContent = AdamWordText(card.ossetian);
+    el('topic-progress').value = position + 1;
+    el('topic-prompt').textContent = el('topic-original').textContent = AdamWordText(card.ossetian);
     el('topic-translation').textContent = '';
     flip.classList.add('is-resetting');
     setFace(false);
@@ -41,7 +43,7 @@
     front.setAttribute('aria-hidden', String(translated));
     back.setAttribute('aria-hidden', String(!translated));
     flip.setAttribute('aria-pressed', String(translated));
-    flip.setAttribute('aria-describedby', translated ? 'topic-translation' : 'topic-prompt');
+    flip.setAttribute('aria-describedby', translated ? 'topic-original topic-translation' : 'topic-prompt');
   }
 
   function showTranslation(moveFocus) {
@@ -57,8 +59,11 @@
   reveal.onclick = () => showTranslation(true);
   flip.onclick = () => {
     if (busy) return;
-    if (flip.classList.contains('is-flipped')) setFace(false);
-    else showTranslation(false);
+    if (flip.classList.contains('is-flipped')) {
+      setFace(false);
+      reveal.hidden = false;
+      known.hidden = unknown.hidden = next.hidden = true;
+    } else showTranslation(false);
   };
 
   async function rate(isKnown) {
@@ -82,6 +87,13 @@
   unknown.onclick = () => rate(false);
   next.onclick = () => { position++; showCard(true); };
 
+  function setTopicArt(image, item) {
+    const name = art[item.id - 1];
+    if (!name) { image.hidden = true; return; }
+    image.onerror = () => { image.hidden = true; };
+    image.src = '/images/crosswords/' + name + '-v1.webp';
+  }
+
   function tile(item) {
     const link = document.createElement('a');
     link.className = 'words-topic-card';
@@ -90,13 +102,12 @@
     image.className = 'words-topic-art';
     image.alt = '';
     image.width = image.height = 96;
-    image.src = `/images/crosswords/${art[item.id - 1]}-v1.webp`;
-    image.onerror = () => { image.hidden = true; };
+    setTopicArt(image, item);
     const title = document.createElement('strong');
     title.textContent = item.title;
     const action = document.createElement('span');
     action.className = 'words-topic-action';
-    action.textContent = item.words.every(word => word.saved) ? 'Пройдено' : 'Карточки →';
+    action.textContent = item.words.every(word => word.saved) ? ui('Пройдено') : ui('Карточки →');
     link.append(image, title, action);
     return link;
   }
@@ -107,13 +118,15 @@
     topic = data.find(item => String(item.id) === selected);
     if (!topic) {
       el('words-topics').replaceChildren(...data.map(tile));
-      if (!data.length) status.textContent = 'Темы ещё готовятся.';
+      if (!data.length) status.textContent = ui('Темы ещё готовятся.');
       return;
     }
     cards = topic.words.filter(word => !word.saved);
     el('topics-back').href = '/vocabulary/available';
-    el('topics-back').textContent = '← Все темы';
-    el('topics-title').textContent = topic.title;
+    window.AdamExerciseUx.label('← Все темы', el('topics-back'));
+    el('topics-title').textContent = el('topic-name').textContent = topic.title;
+    delete el('topics-title').dataset.uiKey;
+    setTopicArt(el('topic-art'), topic);
     el('topics-subtitle').hidden = true;
     el('topic-login-note').hidden = signedIn;
     el('topic-login').href = `/account/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`;

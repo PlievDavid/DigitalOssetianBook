@@ -56,8 +56,10 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   await guestPage.setViewportSize({ width: 320, height: 568 });
   await page.goto(base + '/editor/new/dialogue');
   check(await page.locator('#DialogueFormat').inputValue() === 'chat', 'Формат новых диалогов изменился');
+  await page.locator('#Dialect').selectOption('Iron');
   await page.locator('#DialogueTitle').fill(title);
   await page.locator('#DialogueFormat').selectOption('comic');
+  check((await page.locator('.editor-page-heading h1').innerText()).includes('комикс'), 'Заголовок не переключился в режим комикса');
   await page.getByRole('button', { name: 'Настроить персонажа Алан' }).click();
   await page.waitForFunction(() => [...document.querySelectorAll('#character-portraits img')].every(x => x.naturalWidth));
   await page.locator('#character-dialog').screenshot({ path: out + '/comic-portraits.png' });
@@ -87,6 +89,7 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   const cast = await page.locator('#CharactersText').inputValue();
   const turns = await page.locator('#TurnsText').inputValue();
   await page.locator('#DialogueFormat').selectOption('chat');
+  check((await page.locator('.editor-page-heading h1').innerText()).includes('диалог'), 'Заголовок не вернулся в режим чата');
   check(!(await page.locator('#CharactersText').inputValue()).includes('bob'), 'Чат содержит образы');
   await page.locator('#DialogueFormat').selectOption('comic');
   check(await page.locator('#CharactersText').inputValue() === cast && await page.locator('#TurnsText').inputValue() === turns,
@@ -113,7 +116,8 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   await page.getByRole('button', { name: 'Создать новую версию' }).waitFor();
 
   const catalog = (await api(guestPage, '/dialogs')).data.find(x => x.id === id);
-  check(catalog?.comic && !('scriptJson' in catalog), 'Нет пометки комикса или опубликованы служебные данные');
+  check(catalog?.comic && catalog.dialect === 'Iron' && catalog.detail.includes('Зарина') &&
+    !JSON.stringify(catalog).includes(reply) && !('scriptJson' in catalog), 'Нет пометки комикса или опубликованы служебные данные');
   const start = await api(guestPage, '/dialogs/' + id + '/sessions', 'POST');
   check(start.status === 200 && !JSON.stringify(start.data).includes('references') &&
     start.data.comicCast.length === 3 && start.data.turn.kind === 'choice', 'Состав комикса или скрытие эталонов');
@@ -124,8 +128,8 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   for (const viewport of [{ width: 320, height: 568 }, { width: 1264, height: 920 }]) {
     await guestPage.setViewportSize(viewport);
     await guestPage.goto(base + '/dialogs');
-    await guestPage.locator('#dialog-list .exercise-entry').filter({ hasText: 'КОМИКС' })
-      .getByRole('button', { name: title, exact: true }).first().click();
+    await guestPage.locator('#exercise-' + id).filter({ hasText: 'КОМИКС' })
+      .getByRole('button', { name: title, exact: true }).click();
     await loaded(guestPage);
     check(await fits(guestPage) && await guestPage.locator('#dialog-input').isHidden(), 'Ошибка вёрстки хода выбора');
     check(await guestPage.locator('#dialog-feed').evaluate(feed => feed.scrollHeight > feed.clientHeight) &&
@@ -188,8 +192,10 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
   await student.getByRole('button', { name: 'Продолжить', exact: true }).click();
   await student.getByRole('heading', { name: 'Урок пройден' }).waitFor();
   await student.goto(base + '/dialogs');
-  const open = student.locator('#dialog-list .exercise-entry').filter({ hasText: 'КОМИКС' })
-    .getByRole('button', { name: title, exact: true }).first();
+  // This learner previously chose another variety. Open this specific comic through the real filter.
+  await student.locator('#dialog-list .exercise-dialect-filter select').selectOption('Iron');
+  const open = student.locator('#exercise-' + id).filter({ hasText: 'КОМИКС' })
+    .getByRole('button', { name: title, exact: true });
   await open.click();
   await loaded(student);
   await student.locator('#dialog-play').screenshot({ path: out + '/comic-choice-mobile.png' });
@@ -228,12 +234,17 @@ module.exports = async function checkDialogueComic({ api, base, page, student, g
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole('button', { name: 'Создать новую версию' }).click();
+  // The native select exists before the deferred cast builder is ready. Wait for the
+  // actual actor controls, then verify the serialized role has switched to chat.
+  await page.getByRole('button', { name: 'Настроить персонажа Батрадз' }).waitFor();
   await page.locator('#DialogueFormat').selectOption('chat');
+  check(await page.locator('#ComicPlayerText').inputValue() === '', 'Смена формата не очистила роль комикса');
   await page.getByRole('button', { name: 'Изменить реплику 10', exact: true }).click();
   await page.locator('#line-kind').selectOption('free');
   await page.locator('#line-answers label input').first().fill(reply);
   await page.locator('#save-line').click();
-  await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+  await page.getByRole('button', { name: 'Сохранить черновик' }).press('Enter');
+  await page.waitForURL('**/editor/revisions/*/preview');
   await option(page, greeting).waitFor();
   check(await page.locator('#dialog-cast').isHidden() && await atEnd(page), 'Чат не открылся на последней реплике');
   await option(page, greeting).click();

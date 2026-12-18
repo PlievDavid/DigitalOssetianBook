@@ -1,4 +1,6 @@
 (window.AdamExercisePlayers ??= {}).grouping = function (root, embedded) {
+  const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("grouping-status");
   const list = $("grouping-list");
@@ -30,10 +32,10 @@
       for (const item of items) {
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id)));
       }
-      window.AdamExerciseUx.catalog(status, items.length ? "" : "Пока нет опубликованных заданий.");
+      window.AdamExerciseUx.catalog(status, items.length ? "" : ui('Пока нет опубликованных заданий.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -44,6 +46,7 @@
       busy = false;
       selectedWord = null;
       session = next;
+      window.AdamExerciseUx.illustration($("grouping-illustration"), session.illustrations, session.title, embedded, "grouping", session.sessionId);
       list.hidden = true; play.hidden = false;
       result.textContent = "";
       render();
@@ -59,7 +62,7 @@
     pool.replaceChildren(...free.map(wordTile));
     if (!free.length) {
       const empty = document.createElement("p");
-      empty.className = "grouping-empty"; empty.textContent = "Все слова разложены.";
+      empty.className = "grouping-empty"; empty.textContent = ui('Все слова разложены.');
       pool.append(empty);
     }
     groupsBox.replaceChildren(...session.groups.map(groupCard));
@@ -95,7 +98,7 @@
     const head = document.createElement("header");
     head.className = "grouping-group-head";
     const heading = document.createElement("h3"); heading.textContent = groupTitle;
-    const place = button("Положить сюда", () => placeSelected(groupIndex), "button secondary grouping-place-button");
+    const place = button(ui('Положить сюда'), () => placeSelected(groupIndex), "button secondary grouping-place-button");
     place.disabled = busy || session.finished || selectedWord === null;
     place.setAttribute("aria-label", `Положить выбранное слово в группу «${groupTitle}»`);
     head.append(heading, place);
@@ -114,7 +117,7 @@
       }
     } else {
       const empty = document.createElement("li");
-      empty.className = "grouping-empty"; empty.textContent = "Пока пусто";
+      empty.className = "grouping-empty"; empty.textContent = ui('Пока пусто');
       words.append(empty);
     }
     section.append(head, words);
@@ -151,7 +154,7 @@
   function placeSelected(groupIndex) {
     if (busy || !session || session.finished) return;
     if (selectedWord === null) {
-      result.textContent = "Сначала выберите слово.";
+      result.replaceChildren(ux.label('Сначала выберите слово.'));
       return;
     }
     check(selectedWord, groupIndex);
@@ -210,7 +213,7 @@
     if (event.key !== "Escape" || busy || !session) return;
     cancelDrag();
     selectedWord = null;
-    result.textContent = "Выбор отменён.";
+    result.replaceChildren(ux.label('Выбор отменён.'));
     updateSelection();
   });
 
@@ -219,7 +222,7 @@
     busy = true;
     selectedWord = null;
     render();
-    result.textContent = "Проверяем…";
+    result.replaceChildren(ux.label('Проверяем…'));
     const gen = generation;
     const sid = session.sessionId;
     let flashKind = null;
@@ -237,7 +240,7 @@
       const word = session.tiles.find(tile => tile.index === wordIndex);
       const groupTitle = session.groups[groupIndex];
       if (response.correct) {
-        result.textContent = `Верно! «${word?.text ?? ""}» — ${groupTitle}.`;
+        result.replaceChildren(ux.label('Верно!'), ` «${word?.text ?? ""}» — ${groupTitle}.`);
         flashKind = "correct";
       } else {
         result.textContent = "Не подходит. Попробуйте другую группу.";
@@ -288,8 +291,8 @@
     text.textContent = `Все слова разложены: ${session.total} из ${session.total}.`;
     summaryBox.append(text);
     if (!embedded) summaryBox.append(
-      button("Пройти заново", () => start(session.materialId), "button primary"),
-      button("К списку", back, "button secondary"));
+      button(ui('Пройти заново'), () => start(session.materialId), "button primary"),
+      button(ui('К списку'), back, "button secondary"));
   }
 
   function renderWords() {
@@ -299,7 +302,7 @@
     wordsBox.replaceChildren();
     if (!session.words || !session.words.length) return;
     const heading = document.createElement("h2");
-    heading.textContent = "Связанные слова";
+    heading.textContent = ui('Связанные слова');
     wordsBox.append(heading);
     for (const word of session.words) {
       const card = document.createElement("article"); card.className = "exercise-entry";
@@ -308,10 +311,10 @@
       const translation = document.createElement("p"); translation.textContent = word.russian;
       copy.append(title, translation);
       if (AdamAuthenticated && !embedded?.preview) {
-        const save = button("В мой словарь", async () => {
+        const save = button(ui('В мой словарь'), async () => {
           try {
             await AdamApi(`/vocabulary/${word.id}`, { method: "POST" });
-            save.textContent = "Сохранено"; save.disabled = true;
+            save.textContent = ui('Сохранено'); save.disabled = true;
           } catch (error) { status.textContent = error.message; }
         }, "book-text-button");
       AdamSavedWordButton(save, `/vocabulary/${word.id}`);

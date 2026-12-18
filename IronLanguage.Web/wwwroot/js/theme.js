@@ -5,9 +5,17 @@
   const palettes = ['green', 'blue', 'terracotta'];
   const modes = ['light', 'dark'];
   let controls;
+
+  function updateArt(image) {
+    const path = `/images/home-hero/${root.dataset.palette}-${root.dataset.mode}`;
+    image.srcset = `${path}-440.webp 440w, ${path}-880.webp 880w`;
+  }
+
   const apply = (palette, mode) => {
     root.dataset.palette = palettes.includes(palette) ? palette : 'green';
     root.dataset.mode = modes.includes(mode) ? mode : 'light';
+    const art = document.querySelector('adam-home-art > img');
+    if (art) updateArt(art);
     if (controls) {
       controls.elements.palette.value = root.dataset.palette;
       controls.elements.mode.value = root.dataset.mode;
@@ -22,6 +30,23 @@
   }
 
   restore();
+
+  // Start loading as soon as the parser reaches the banner, without
+  // speculatively fetching the default picture in a different theme.
+  customElements.define('adam-home-art', class extends HTMLElement {
+    connectedCallback() {
+      if (this.querySelector('img')) return;
+      const art = new Image(880, 1173);
+      art.className = 'home-hero-art';
+      art.alt = '';
+      art.fetchPriority = 'high';
+      art.decoding = 'async';
+      art.sizes = this.dataset.sizes;
+      updateArt(art);
+      this.prepend(art);
+    }
+  });
+
   window.addEventListener('storage', event => {
     if (event.key === key || event.key === null) restore();
   });

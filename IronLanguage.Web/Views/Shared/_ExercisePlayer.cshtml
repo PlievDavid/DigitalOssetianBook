@@ -6,21 +6,22 @@
     var description = video ? "Посмотрите отрывок и соберите услышанную фразу." :
         puzzle ? "Слушайте осетинскую запись и выбирайте слова по одному." : "Соберите осетинский перевод русской фразы.";
     var standalone = ViewData["LessonStartUrl"] is null && ViewData["EmbeddedExercise"] is null;
-    if (standalone) { ViewData["Title"] = title; }
+    if (standalone) { ViewData["UiTitle"] = title; }
 }
 <section class="feature-shell exercise-page @(video ? "video-page" : puzzle ? "audio-page" : "translate-page")" id="exercise-app" data-kind="@Model" data-start-url="@ViewData["LessonStartUrl"]" data-editor-start="@ViewData["EditorExerciseStart"]">
     @if (standalone) {
-    <a class="back-link" href="/exercises">← К заданиям</a>
+    <a class="back-link" href="/exercises" ui-text="← К заданиям"></a>
     @await Html.PartialAsync("_SectionHeading", new SectionHeadingModel(title, description, video ? "play_arrow" : puzzle ? "headphones" : "translate", Material: true))
     }
     <div id="exercise-status" role="status"></div>
     <div id="exercise-list" class="exercise-list"></div>
     <div id="exercise-play" class="exercise-play" hidden>
         <div class="exercise-play-body">
-        <a id="exercise-back" class="back-link" href="@(video ? "/video-puzzles" : puzzle ? "/audio-puzzles" : "/translate")" hidden="@(!standalone)">← К списку</a>
+        <a id="exercise-back" class="back-link" href="@(video ? "/video-puzzles" : puzzle ? "/audio-puzzles" : "/translate")" hidden="@(!standalone)" ui-text="← К списку"></a>
+        <div id="exercise-illustration" class="exercise-illustration" hidden></div>
         <span id="exercise-eyebrow" class="eyebrow" hidden></span>
         <h2 id="exercise-prompt"></h2>
-        <p id="exercise-instruction">@(video ? "Включите видео и выбирайте слова по одному. Отрывок можно пересмотреть." : puzzle ? "Прослушайте запись и выбирайте слова по одному. Неверный вариант можно заменить другим." : "Соберите осетинскую фразу из слов ниже.")</p>
+        <p id="exercise-instruction">@(video ? Ui["Включите видео и выбирайте слова по одному. Отрывок можно пересмотреть."] : puzzle ? Ui["Прослушайте запись и выбирайте слова по одному. Неверный вариант можно заменить другим."] : Ui["Соберите осетинскую фразу из слов ниже."])</p>
         @if (video)
         {
             <video id="exercise-video" class="puzzle-video" controls playsinline preload="metadata" aria-label="Видео с осетинской фразой" hidden></video>
@@ -30,29 +31,29 @@
             <audio id="exercise-audio" controls preload="metadata" hidden></audio>
         }
         <div id="exercise-audio-error" class="form-error" hidden>
-            @(video ? "Не удалось открыть видео. Повторите загрузку или попробуйте другой браузер." : "Запись недоступна.")
-            <button id="exercise-audio-retry" class="button secondary" type="button">@(video ? "Загрузить видео снова" : "Загрузить запись снова")</button>
+            @(video ? Ui["Не удалось открыть видео. Повторите загрузку или попробуйте другой браузер."] : Ui["Запись недоступна."])
+            <button id="exercise-audio-retry" class="button secondary" type="button" ui-text="@(video ? "Загрузить видео снова" : "Загрузить запись снова")"></button>
         </div>
         <div id="exercise-steps" hidden>
-            <span class="exercise-tiles-label">Ваш ответ</span>
-            <div id="exercise-step-slots" class="word-tiles" aria-label="Собранная фраза"></div>
+            <span class="exercise-tiles-label" ui-text="Ваш ответ"></span>
+            <div id="exercise-step-slots" class="word-tiles" ui-aria-label="Собранная фраза"></div>
             @if (puzzle) { <div id="exercise-result" class="exercise-inline-result" role="status" tabindex="-1"></div> }
             <p id="exercise-progress" class="exercise-progress" role="status"></p>
-            <span id="exercise-options-label" class="exercise-tiles-label">Выберите слово</span>
-            <div id="exercise-options" class="word-tiles" aria-label="Варианты слова"></div>
-            <p id="exercise-hint" class="exercise-hint" role="status" hidden>Неверный вариант. Выберите другой.</p>
+            <span id="exercise-options-label" class="exercise-tiles-label" ui-text="Выберите слово"></span>
+            <div id="exercise-options" class="word-tiles" ui-aria-label="Варианты слова"></div>
+            <p id="exercise-hint" class="exercise-hint" role="status" hidden ui-text="Неверный вариант. Выберите другой."></p>
         </div>
         <div id="exercise-tiles-block">
-            <span class="exercise-tiles-label">Ваш ответ</span>
-            <div id="exercise-picked" class="word-tiles" aria-label="Собранная фраза"></div>
+            <span class="exercise-tiles-label" ui-text="Ваш ответ"></span>
+            <div id="exercise-picked" class="word-tiles" ui-aria-label="Собранная фраза"></div>
             @if (!puzzle) { <div id="exercise-result" class="exercise-inline-result" role="status" tabindex="-1"></div> }
             <div id="exercise-tile-bank">
-                <span class="exercise-tiles-label">Выберите слова</span>
-                <div id="exercise-tiles" class="word-tiles" aria-label="Доступные слова"></div>
+                <span class="exercise-tiles-label" ui-text="Выберите слова"></span>
+                <div id="exercise-tiles" class="word-tiles" ui-aria-label="Доступные слова"></div>
             </div>
         </div>
-        <div class="exercise-actions" id="exercise-actions"><button id="exercise-submit" class="button primary" disabled>Проверить ответ</button><button id="exercise-clear" class="button secondary" type="button">Сбросить</button></div>
-        @if (ViewData["EditorExerciseStart"] is not null) { <button id="exercise-preview-retry" class="button secondary" type="button" hidden>Попробовать заново</button> }
+        <div class="exercise-actions" id="exercise-actions"><button id="exercise-submit" class="button primary" disabled ui-text="Проверить ответ"></button><button id="exercise-clear" class="button secondary" type="button" ui-text="Сбросить"></button></div>
+        @if (ViewData["EditorExerciseStart"] is not null) { <button id="exercise-preview-retry" class="button secondary" type="button" hidden ui-text="Попробовать заново"></button> }
         <div id="exercise-words" class="feature-grid"></div>
         </div>
     </div>

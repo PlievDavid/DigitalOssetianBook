@@ -1,4 +1,5 @@
 window.AdamAuthenticated = document.body.dataset.authenticated === 'true';
+const apiText = window.AdamText ?? String;
 const savedIds = { words: null, senses: null };
 let savedIdsRequest = null;
 const forgetSavedIds = () => { savedIds.words = savedIds.senses = null; };
@@ -18,12 +19,14 @@ window.AdamApi = async (path, options = {}) => {
     ...options,
     headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(token ? { RequestVerificationToken: token } : {}), ...options.headers }
   });
-  if (response.status === 401) throw Object.assign(new Error("Войдите в аккаунт, чтобы сохранить результат."), { status: 401 });
+  if (response.status === 401) throw Object.assign(new Error(apiText('Войдите в аккаунт, чтобы сохранить результат.')), { status: 401 });
   if (!response.ok) {
     let detail = "Не удалось выполнить действие.";
     try { detail = (await response.json()).error || detail; } catch { /* empty response */ }
     throw Object.assign(new Error(detail), { status: response.status });
   }
+  if (response.headers?.get?.('X-Adam-Inbox-Changed') === '1')
+    document.dispatchEvent(new CustomEvent('adam-inbox-changed'));
   if (options.method === 'POST' && /^\/vocabulary\/(dictionary\/)?[0-9a-f-]+$/i.test(path)) {
     rememberSavedId(path, true);
     document.dispatchEvent(new CustomEvent('adam-word-saved', { detail: path }));
@@ -51,7 +54,7 @@ window.AdamSavedWordButton = (button, path) => {
   button.dataset.savedLabel = label;
   let checking = false;
   const saved = () => {
-    button.textContent = 'Сохранено';
+    button.textContent = apiText('Сохранено');
     button.disabled = true;
   };
   const onSaved = event => {
@@ -64,7 +67,7 @@ window.AdamSavedWordButton = (button, path) => {
     if (checking) return;
     checking = true;
     button.disabled = true;
-    button.textContent = 'Проверяем…';
+    button.textContent = apiText('Проверяем…');
     document.removeEventListener('adam-word-saved', onSaved);
     document.addEventListener('adam-word-saved', onSaved);
     window.AdamSavedIds().then(ids => {
@@ -77,7 +80,7 @@ window.AdamSavedWordButton = (button, path) => {
     }).catch(() => {
       checking = false;
       if (!button.isConnected) return;
-      button.textContent = 'Повторить проверку';
+      button.textContent = apiText('Повторить проверку');
       button.disabled = false;
       button.addEventListener('click', event => {
         event.preventDefault(); event.stopImmediatePropagation();

@@ -1,27 +1,27 @@
-@{ ViewData["Title"] = "Кроссворды"; }
+@{ ViewData["UiTitle"] = "Кроссворды"; }
 <section class="feature-shell game-shell" id="crosswords-app">
-    <a class="back-link cw-back-to-tasks" href="/games">← К играм</a>
+    <a class="back-link cw-back-to-tasks" href="/games" ui-text="← К играм"></a>
     <div class="cw-heading game-page-heading">
-        <div class="game-heading-copy"><h1>Кроссворды</h1><p>Вспоминайте слова по-осетински, находите пересечения и собирайте звёзды.</p></div>
+        <div class="game-heading-copy"><h1 ui-text="Кроссворды"></h1><p ui-text="Вспоминайте слова по-осетински, находите пересечения и собирайте звёзды."></p></div>
         <div class="cw-heading-art" aria-hidden="true"><span>А</span><span>Д</span><span>Ӕ</span><span>М</span></div>
     </div>
-    <p id="cw-status" role="status" aria-atomic="true">Загружаем кроссворды…</p>
-    <button class="button secondary" id="cw-retry" hidden>Повторить загрузку</button>
-    <div id="cw-levels" class="cw-levels" aria-label="Выберите кроссворд"></div>
-    <div id="cw-play" class="cw-play game-play-area" hidden>
-        <div class="cw-toolbar"><button id="cw-back" class="button secondary">← Все кроссворды</button><span id="cw-progress"></span></div>
+    <p id="cw-status" role="status" aria-live="polite" aria-atomic="true" ui-text="Загружаем кроссворды…"></p>
+    <button class="button secondary" id="cw-retry" hidden ui-text="Повторить загрузку"></button>
+    <div id="cw-levels" class="cw-levels" ui-aria-label="Выберите кроссворд"></div>
+    <div id="cw-play" class="cw-play" hidden>
+        <div class="cw-toolbar"><button id="cw-back" class="button secondary" ui-text="← Все кроссворды"></button><span id="cw-progress"></span></div>
         <h2 id="cw-title" tabindex="-1"></h2>
         <p class="cw-note">Впишите осетинские слова по русским подсказкам. Нажмите «Проверить», когда будете готовы.</p>
         <div class="cw-workspace">
             <div class="cw-puzzle">
                 <div class="cw-grid-scroll" tabindex="0" aria-label="Поле кроссворда, при необходимости прокрутите"><div id="cw-grid" class="cw-grid"></div></div>
-                <div class="cw-input-toolbar"><span id="cw-answer-label"></span><button id="cw-letter" class="button secondary" type="button" aria-label="Вставить букву ӕ">ӕ</button></div>
+                <div class="cw-input-toolbar"><span id="cw-answer-label"></span><button id="cw-letter" class="button secondary" type="button" ui-aria-label="Вставить букву ӕ">ӕ</button></div>
                 <div id="cw-check-row">
-                    <button id="cw-check" type="button" class="button primary">Проверить</button>
-                    <span id="cw-checking" aria-hidden="true">Проверяем…</span>
+                    <button id="cw-check" type="button" class="button primary" ui-text="Проверить"></button>
+                    <span id="cw-checking" aria-hidden="true" ui-text="Проверяем…"></span>
                 </div>
             </div>
-            <div class="cw-clues"><h3>По горизонтали</h3><div id="cw-across"></div><h3>По вертикали</h3><div id="cw-down"></div></div>
+            <div class="cw-clues"><h3 ui-text="По горизонтали"></h3><div id="cw-across"></div><h3 ui-text="По вертикали"></h3><div id="cw-down"></div></div>
         </div>
     </div>
 </section>

@@ -1,4 +1,5 @@
 (window.AdamExercisePlayers ??= {}).listening = function (root, embedded) {
+  const ui = window.AdamText ?? String;
   const $ = id => root.querySelector("#" + id);
   const ux = window.AdamExerciseUx;
   const apiPath = "/" + root.dataset.kind;
@@ -20,7 +21,6 @@
 
   async function load() {
     window.AdamExerciseUx.catalogLoading(status);
-    list.replaceChildren();
     try {
       const exercises = await AdamApi(apiPath);
       list.replaceChildren();
@@ -28,10 +28,10 @@
       for (const item of exercises) {
         list.append(window.AdamExerciseUx.card(item, item.question, () => start(item.id)));
       }
-      window.AdamExerciseUx.catalog(status, exercises.length ? "" : "Пока нет опубликованных заданий.");
+      window.AdamExerciseUx.catalog(status, exercises.length ? "" : ui('Пока нет опубликованных заданий.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -46,8 +46,9 @@
       card = data.card; attemptId = data.attemptId; selected.clear();
       chosenIndex = null; answer = null; submitted = false; audioReady = !audio;
       question.textContent = card.question;
+      ux.illustration($("listening-illustration"), card.illustrations, card.question, embedded, "attempt", attemptId);
       list.hidden = true; play.hidden = false;
-      status.textContent = ""; result.textContent = ""; result.className = "";
+      status.textContent = ""; result.removeAttribute("lang"); result.textContent = ""; result.className = "";
       transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";
       if (audio) {
         audioError.hidden = true;
@@ -123,7 +124,7 @@
     const request = generation;
     const current = () => request === generation && root.isConnected;
     checking = true; chosenIndex = index;
-    result.textContent = "Проверяем…";
+    ux.label('Проверяем…', result);
     renderOptions();
     try {
       const saved = embedded ? await embedded.answer(indices) : await AdamApi(`${apiPath}/attempts/${attemptId}/answer`, { method: "POST", body: JSON.stringify(audio ? { optionIndex: index } : { optionIndices: indices }) });
@@ -137,7 +138,7 @@
       if (!current()) return;
       chosenIndex = null;
       result.className = "";
-      result.textContent = "Не удалось проверить ответ. Выберите вариант ещё раз.";
+      ux.label('Не удалось проверить ответ. Выберите вариант ещё раз.', result);
     } finally {
       if (current()) {
         checking = false;
@@ -153,7 +154,13 @@
     answer = saved;
     submitted = true;
     result.className = answer.correct ? "exercise-feedback is-correct" : "exercise-feedback is-incorrect";
-    result.textContent = answer.correct ? "Верно!" : `Неверно. ${card.multiple ? "Правильные ответы" : "Правильный ответ"}: ${answer.correctAnswer}.`;
+    if (answer.correct) {
+      ux.label('Верно!', result);
+    } else {
+      result.removeAttribute("lang");
+      result.replaceChildren(ux.message(ux.label('Неверно.'), ' ',
+        ux.label(card.multiple ? 'Правильные ответы' : 'Правильный ответ'), `: ${answer.correctAnswer}.`));
+    }
     if (answer.transcript && answer.transcript.trim()) {
       transcript.textContent = answer.transcript;
       transcriptBlock.hidden = false;
@@ -168,12 +175,12 @@
     generation++;
     if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
     audioReady = !audio;
-    play.hidden = true; list.hidden = false; card = null; attemptId = null;
+    play.hidden = true; card = null; attemptId = null;
     chosenIndex = null; answer = null; submitted = false; checking = false;
-    result.textContent = ""; result.className = "";
+    result.removeAttribute("lang"); result.textContent = ""; result.className = "";
     transcriptBlock.hidden = true; transcript.textContent = ""; explanation.hidden = true; explanation.textContent = "";
     options.replaceChildren();
-    load();
+    ux.returnToList(list, load);
   }
 
   $("listening-audio-retry")?.addEventListener("click", () => {

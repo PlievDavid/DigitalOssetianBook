@@ -1,0 +1,51 @@
+@model IronLanguage.Web.Controllers.McpConnectionModel
+@{
+    ViewData["Title"] = "Подключение ИИ";
+    ViewData["PageClass"] = "editor-page";
+}
+<section class="feature-shell mcp-connection" aria-labelledby="mcp-title">
+    <a class="back-link" href="/editor">← К материалам</a>
+    <header>
+        <span class="editor-eyebrow">Конструктор заданий</span>
+        <h1 id="mcp-title">Подключение ИИ</h1>
+        <p>Ваш помощник сможет создавать черновики двух типов: «Собери фразу» и «Выбор варианта ответа». Проверяете и публикуете их только вы.</p>
+    </header>
+    <div class="mcp-panel">
+        <h2>Сервер MCP</h2>
+        <p>В настройках помощника выберите Streamable HTTP. Укажите адрес сервера и добавьте ключ в поле Bearer token.</p>
+        <label for="mcp-endpoint">Адрес сервера</label>
+        <div class="mcp-value">
+            <input id="mcp-endpoint" readonly value="@Model.Endpoint" />
+            <button type="button" class="button secondary" data-copy="mcp-endpoint" hidden>Скопировать адрес</button>
+        </div>
+        @if (Model.NewKey is not null)
+        {
+            <label for="mcp-key">Ваш ключ</label>
+            <div class="mcp-value">
+                <input id="mcp-key" type="password" readonly autocomplete="off" value="@Model.NewKey" aria-describedby="mcp-warning" />
+                <button type="button" class="button primary" data-copy="mcp-key" hidden>Скопировать ключ</button>
+            </div>
+            <p id="mcp-warning">Ключ показан один раз. Вставьте его в настройки подключения, не в переписку с помощником.</p>
+            <noscript><p>Включите JavaScript для копирования ключа. Если он уже недоступен, отзовите его и создайте новый.</p></noscript>
+        }
+        <p class="mcp-copy-status" role="status" aria-live="polite"></p>
+        @if (Model.ExpiresAt is { } expires)
+        {
+            <div class="mcp-active">
+                <p>Ключ действует до <time datetime="@expires.ToString("O")">@expires.UtcDateTime.ToString("dd.MM.yyyy HH:mm") UTC</time>.</p>
+                <form method="post" asp-action="Revoke"><button class="button secondary" type="submit">Отозвать ключ</button></form>
+            </div>
+        }
+        else
+        {
+            <p>Ключ действует 30 дней. Вы можете отозвать его в любой момент.</p>
+            <form method="post" asp-action="Issue"><button class="button primary" type="submit">Создать ключ</button></form>
+        }
+    </div>
+    <aside class="mcp-guide">
+        <h2>Как проверить задание</h2>
+        <p>Дайте помощнику проверенный перевод или вопрос с ответами. Перейдите по ссылке из его ответа или откройте «Черновики» в редакторе и найдите отметку «ИИ».</p>
+    </aside>
+</section>
+@section Styles { <link rel="stylesheet" href="~/css/mcp-drafts.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/mcp-key.js" asp-append-version="true" defer></script> }

@@ -1,0 +1,101 @@
+@model AchievementPage
+@{
+    ViewData["Title"] = "Достижения";
+    var categories = new Dictionary<string, string>
+    {
+        ["rhythm"] = "Мой ритм", ["courses"] = "Курсы", ["practice"] = "Задания", ["dialogue"] = "Диалоги",
+        ["words"] = "Слова", ["reading"] = "Чтение", ["games"] = "Игры", ["paths"] = "Перекрёстки"
+    };
+    var groups = Model.Items.GroupBy(item => item.Category).ToArray();
+    // В обзоре чередуем направления, в каждом сохраняем учебный порядок.
+    var cards = groups.SelectMany(group => group.Select((item, index) => (item, index)))
+                      .OrderBy(entry => entry.index).Select(entry => entry.item);
+}
+<section class="feature-shell achievements" aria-labelledby="achievement-title">
+    <a class="back-link" href="/profile">← К профилю</a>
+    @await Html.PartialAsync("_Overview", (Model, false))
+
+    @if (Model.TotalCount == 0)
+    {
+        <p>В коллекции пока нет достижений.</p>
+    }
+    else
+    {
+        <div class="achievement-tools" hidden>
+            <fieldset>
+                <legend class="achievement-sr">Статус</legend>
+                <label><input type="radio" name="award-status" value="all" checked /><span>Все</span></label>
+                <label><input type="radio" name="award-status" value="open" /><span>Открытые</span></label>
+                <label><input type="radio" name="award-status" value="locked" /><span>Закрытые</span></label>
+            </fieldset>
+            <select id="achievement-category" aria-label="Направление">
+                <option value="">Все направления</option>
+                @foreach (var group in groups)
+                {
+                    <option value="@group.Key">@categories.GetValueOrDefault(group.Key, group.Key)</option>
+                }
+            </select>
+            <span id="achievement-results" tabindex="-1" role="status" aria-atomic="true"></span>
+        </div>
+
+        <p class="achievement-note" data-for="rhythm" hidden>Дни считаются по UTC. Для серии важен лучший результат, а не только текущая серия.</p>
+        <p class="achievement-note" data-for="practice" hidden>Учитываются аудиопазлы, видеопазлы, аудирование, «Собери фразу» и выбор варианта ответа.</p>
+        <p class="achievement-note" data-for="reading" hidden>Чтобы сохранить место, нажмите на слово в осетинском тексте.</p>
+        <p class="achievement-note" data-for="paths" hidden>Выполняйте условия в любом порядке. Нажмите на строку «Условий», чтобы увидеть свой прогресс.</p>
+        <div class="achievement-empty" hidden>
+            <h2>Пока нет открытых достижений</h2>
+            <button type="button" class="button secondary">Сбросить фильтры</button>
+        </div>
+        <ul class="achievement-list" aria-label="Коллекция достижений">
+            @foreach (var item in cards)
+            {
+                var mystery = item.IsSecret && !item.IsUnlocked;
+                var icon = mystery ? "secret" : item.Category;
+                var state = item.IsUnlocked ? "open" : "locked";
+                <li class="achievement-card" id="achievement-@item.Id" tabindex="-1" data-category="@item.Category"
+                    data-state="@state" aria-labelledby="award-name-@item.Id">
+                    <div class="achievement-name">
+                        <svg class="achievement-badge" viewBox="0 0 64 68" aria-hidden="true">
+                            <use href="#award-medal"/>
+                            <use href="#award-@icon" x="17" y="12" width="30" height="30"/>
+                        </svg>
+                        <div>
+                            <span>@categories.GetValueOrDefault(item.Category, item.Category)</span>
+                            <h2 id="award-name-@item.Id">@item.Title</h2>
+                        </div>
+                    </div>
+                    <p>@item.Hint</p>
+                    @if (!item.IsUnlocked && !mystery && item.Steps.Count > 1)
+                    {
+                        @await Html.PartialAsync("_AchievementSteps", item)
+                    }
+                    else
+                    {
+                        <div class="achievement-state">
+                            <span>
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#award-@state"/></svg>
+                                @(item.IsUnlocked ? "Открыто" : "Закрыто")
+                            </span>
+                            @if (item.IsUnlocked && item.UnlockedAt is DateTimeOffset unlocked)
+                            {
+                                <time datetime="@unlocked.ToString("O")">@unlocked.UtcDateTime.ToString("dd.MM.yyyy") UTC</time>
+                            }
+                            else if (!item.IsUnlocked && !mystery)
+                            {
+                                <progress value="@item.Current" max="@item.Target" aria-label="Прогресс: @item.Title"></progress>
+                                <b>@item.Current из @item.Target</b>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+        <nav class="achievement-pages" aria-label="Страницы достижений" hidden>
+            <button type="button" data-step="-1">Назад</button>
+            <span></span>
+            <button type="button" data-step="1">Далее</button>
+        </nav>
+    }
+</section>
+@section Styles { <link rel="stylesheet" href="~/css/achievements.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/achievements.js" asp-append-version="true" defer></script> }

@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const root = document.getElementById('game-app'); if (!root) return;
   const board = document.getElementById('game-board'), status = document.getElementById('game-status');
   const restart = document.getElementById('game-restart'), findWords = document.getElementById('game-find-words');
@@ -58,23 +59,23 @@
   function select(id) {
     if (busy || matched.has(id)) return;
     clearTimeout(wrongTimer); wrong = null; chosen = chosen === id ? null : id;
-    status.textContent = chosen === null ? 'Выберите осетинское слово.' : 'Теперь выберите перевод справа или протяните к нему нитку.';
+    status.textContent = chosen === null ? ui('Выберите осетинское слово.') : ui('Теперь выберите перевод справа или протяните к нему нитку.');
     update();
   }
   async function answer(target) {
     if (busy || [...matched.values()].includes(target.wordId)) return;
-    if (chosen === null) { status.textContent = 'Сначала выберите осетинское слово.'; return; }
+    if (chosen === null) { status.textContent = ui('Сначала выберите осетинское слово.'); return; }
     const id = chosen;
     clearTimeout(wrongTimer); wrong = null; busy = true;
-    status.textContent = 'Проверяем пару…'; update();
+    status.textContent = ui('Проверяем пару…'); update();
     try {
       const result = await AdamApi(`${AdamAuthenticated ? '/vocabulary' : '/words'}/${id}/review`, { method: 'POST', body: JSON.stringify({ translation: target.russian }) });
       if (result.correct) {
         matched.set(id, target.wordId);
-        status.textContent = matched.size === words.length ? 'Все пары найдены!' : 'Верная пара! Соедините следующие слова.';
+        status.textContent = matched.size === words.length ? ui('Все пары найдены!') : ui('Верная пара! Соедините следующие слова.');
       } else {
         wrong = { from: id, to: target.wordId };
-        status.textContent = `Пока неверно. Перевод: ${result.expected}`;
+        status.textContent = `${ui('Пока неверно. Перевод:')} ${result.expected}`;
         wrongTimer = setTimeout(() => { wrong = null; draw(); }, 1200);
       }
       chosen = null;
@@ -98,8 +99,8 @@
     lines.setAttribute('class', 'game-threads'); lines.setAttribute('aria-hidden', 'true');
     const left = document.createElement('div'), right = document.createElement('div');
     left.className = 'game-column game-column-left'; right.className = 'game-column game-column-right';
-    left.setAttribute('role', 'group'); left.setAttribute('aria-label', 'Осетинские слова');
-    right.setAttribute('role', 'group'); right.setAttribute('aria-label', 'Русские переводы');
+    left.setAttribute('role', 'group'); left.setAttribute('aria-label', ui('Осетинские слова'));
+    right.setAttribute('role', 'group'); right.setAttribute('aria-label', ui('Русские переводы'));
     for (const word of words) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'word-tile game-word'; button.textContent = word.ossetian;
@@ -144,7 +145,7 @@
   async function load() {
     if (busy) return;
     cancelDrag(); clearTimeout(wrongTimer); wrong = null;
-    busy = true; chosen = null; matched.clear(); update(); status.textContent = 'Загружаем слова…';
+    busy = true; chosen = null; matched.clear(); update(); status.textContent = ui('Загружаем слова…');
     try {
       const all = await (AdamAuthenticated ? AdamApi('/vocabulary') : AdamApi('/words').then(items => items.map(x => ({ ...x, wordId: x.id }))));
       words = shuffle(all).filter((x, i, a) => a.findIndex(y => y.russian.toLocaleLowerCase() === x.russian.toLocaleLowerCase()) === i).slice(0, 5);
@@ -152,7 +153,7 @@
       const empty = words.length < 2;
       restart.hidden = empty; findWords.hidden = !empty;
       if (empty) {
-        status.textContent = AdamAuthenticated ? 'Игра откроется, когда в вашем словаре появятся два слова с разными переводами.' : 'Для игры нужны хотя бы два опубликованных слова с разными переводами.';
+        status.textContent = AdamAuthenticated ? ui('Игра откроется, когда в вашем словаре появятся два слова с разными переводами.') : 'Для игры нужны хотя бы два опубликованных слова с разными переводами.';
         board.replaceChildren(); lines = null; leftButtons.clear(); rightButtons.clear();
       } else { status.textContent = `Соедините ${words.length} ${pairsLabel(words.length)} нитками.`; render(); }
     } catch (error) {
@@ -164,7 +165,7 @@
   }
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || busy) return;
-    cancelDrag(); chosen = null; wrong = null; update(); status.textContent = 'Выбор отменён. Выберите осетинское слово.';
+    cancelDrag(); chosen = null; wrong = null; update(); status.textContent = ui('Выбор отменён. Выберите осетинское слово.');
   });
   new ResizeObserver(draw).observe(board);
   restart.onclick = load; load();

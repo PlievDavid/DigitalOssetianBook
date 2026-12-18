@@ -188,7 +188,15 @@ Require(repository.Items.Count == 1, "Ошибка, подсказка и гос
 Require((await CircleWords(circle, null, visitor))[0].GetProperty("answer").GetString() == "СЫФ", "Потерян гостевой сеанс");
 Require((await CircleWords(circle, null, Guid.NewGuid()))[0].GetProperty("answer").ValueKind == JsonValueKind.Null,
     "Другой гость видит чужие ответы");
-Console.WriteLine("Словесный круг: пройдены все 100 уровней, проверены цепочки, подсказка и изоляция гостей.");
+Require(await circle.FoundVocabulary(userA, 1, 999, default) is null, "Нельзя сохранять слова чужой версии");
+Require((await circle.FoundVocabulary(userA, 1, 1, default))!.Count == 0, "Подсказка и чужой прогресс не дают права на сохранение");
+await circle.Check(userA, default, 1, 1, firstPath, default);
+var solvedWords = (await circle.FoundVocabulary(userA, 1, 1, default))!;
+var circleSource = startLevel.Words[0];
+Require(solvedWords.Count == 1 && solvedWords[1] == new VocabularyTopicSourceWord("сыф", "лист", circleSource.SourceRow, circleSource.SourceColumn)
+    && circleSource.SourceRow > 0 && circleSource.SourceColumn > 0, "Сохраняем только разгаданную пару из словаря");
+Require((await circle.FoundVocabulary(userB, 1, 1, default))!.Count == 0, "Разгаданное слово принадлежит другому пользователю");
+Console.WriteLine("Словесный круг: пройдены все 100 уровней, проверены цепочки, подсказка, словарь и изоляция гостей.");
 
 if (args.Contains("--database"))
 {

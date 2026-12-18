@@ -9,6 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../tests/video-clips.json" LogicalName="Adam.VideoProbeSamples" />
+    <Content Remove="Resources\Achievements\catalog.json" />
+    <EmbeddedResource Include="Resources\Achievements\catalog.json" />
     <Content Update="Data\word-connect\levels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\crosswords\levels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\vocabulary\topic-additions.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -17,8 +20,10 @@
     <Content Include="Data\spelling\os.dic" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('Data\spelling\os.dic')" />
     <Content Include="Data\spelling\project-words.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="WeCantSpell.Hunspell" Version="7.0.1" />
+    <EmbeddedResource Include="Resources\Interface.os*.json" WithCulture="false" LogicalName="IronLanguage.Web.%(Filename)%(Extension)" />
     <ProjectReference Include="..\IronLanguage.Db\IronLanguage.Db.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" PrivateAssets="all" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <Content Include="Data\ossetian-russian-dictionary.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

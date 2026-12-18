@@ -46,6 +46,7 @@ internal static class CoursePractice
     private static GrammarService.GrammarState Grammar(EditorMaterial material, GrammarMaterial payload) => new()
     {
         MaterialId = material.Id, Version = material.Version, Title = payload.Title,
+        Illustrations = payload.Illustrations,
         Prompt = payload.Prompt, Blank = payload.Blank, CorrectForm = payload.Correct, Rule = payload.Rule, WordIds = payload.WordIds ?? [],
         Options = PictureService.Shuffle([payload.Correct, .. payload.Distractors])
     };
@@ -66,7 +67,7 @@ internal static class CoursePractice
                 var words = await Words(catalog, wordIds, ct);
                 var match = MatchingService.Board(run.Id, matching, [.. words.Select(word => new MatchingWord(word.Id, word.Ossetian, word.Russian))]);
                 board = new { match.SessionId, match.MaterialId, match.Version, match.Title, match.Left, match.Right,
-                    match.Matched, match.Total, match.Finished, match.Words, matching.MatchedByLeft };
+                    match.Matched, match.Total, match.Finished, match.Words, matching.MatchedByLeft, illustrations = match.Illustrations };
                 break;
             case "picture":
                 var picture = Read<PictureService.PictureState>(run.StateJson);
@@ -76,6 +77,7 @@ internal static class CoursePractice
             case "grammar":
                 var grammar = Read<GrammarService.GrammarState>(run.StateJson);
                 board = new { grammar.Title, grammar.Prompt, grammar.Blank, grammar.Options, grammar.Attempts,
+                    illustrations = grammar.Illustrations,
                     answered = run.Complete, correct = run.Complete, showRule = grammar.Attempts > 0,
                     rule = grammar.Attempts > 0 ? grammar.Rule : null, correctForm = run.Complete ? grammar.CorrectForm : null,
                     words = run.Complete ? await Words(catalog, grammar.WordIds, ct) : [],

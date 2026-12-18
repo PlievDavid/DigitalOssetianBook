@@ -63,16 +63,32 @@
 #wc-next { background: var(--ink); color: white; width: 100%; padding: 10px 12px; }
 #wc-dialog {
     width: min(550px, 100vw - 28px); max-width: none; max-height: 86dvh; padding: 18px;
-    color: var(--theme-ink); background: white; border-radius: 22px; border: 0; line-height: 1.5;
+    color: var(--theme-ink); background: var(--theme-surface); border-radius: 22px; border: 0; line-height: 1.5;
 }
 #wc-dialog::backdrop { background: #112d2480; }
 #wc-close { background: var(--theme-sage); font-size: 26px; }
 #wc-body ol { padding-left: 22px; margin: 12px 0 0; }
 #wc-body li + li { margin-top: 12px; }
 #wc-body p { margin: 10px 0 14px; color: var(--theme-muted); }
-.wc-definitions { display: grid; grid-template-columns: auto 1fr; margin: 16px 0 4px; gap: 8px 14px; align-items: baseline; }
-.wc-definitions dt { font-weight: 650; color: var(--ink); }
-.wc-definitions dd { margin: 0; overflow-wrap: anywhere; }
+.wc-definitions { margin-top: 8px; }
+.wc-definition-row { display: flex; align-items: center; gap: 12px; padding-block: 10px; }
+.wc-definition-row + .wc-definition-row { border-top: 1px solid var(--theme-border); }
+.wc-definitions dl { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wc-definitions dt { font-weight: 700; color: var(--ink); }
+.wc-definitions dd { margin: 0; color: var(--theme-muted); }
+.wc-definitions .wc-save, .wc-definitions .wc-login {
+    display: inline-flex; align-items: center; justify-content: center; text-align: center;
+    min-height: 44px; padding: 8px 12px; border-radius: 14px;
+    background: var(--theme-sage); color: var(--ink); font-size: 14px; font-weight: 620;
+}
+.wc-definitions .wc-save { width: min(52%, 154px); overflow-wrap: anywhere; }
+.wc-definitions .wc-save.wc-saved { background: transparent; opacity: 1; }
+.wc-definitions .wc-save.wc-saved::before {
+    content: ""; flex: none; width: 7px; height: 13px; margin: -4px 10px 0 0;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.wc-definitions .wc-login { width: 100%; margin-top: 6px; text-decoration: none; }
+.wc-save-status { color: var(--theme-error); font-size: 14px; }
 .wc-map { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
 .wc-map button { position: relative; background: var(--theme-sage); min-height: 44px; border-radius: 12px; font-size: 16px; }
 .wc-map button[data-state=done] { color: white; background: var(--ink); }

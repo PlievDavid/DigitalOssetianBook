@@ -38,7 +38,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         ] } });
       }
       if (path === '/api/v1/exercises/audio-7/attempts') {
-        return route.fulfill({ json: { attemptId: 'audio-7', card: { russianPrompt: 'Аудиопазл 7', tokens: ['ӕз'], words: [] } } });
+        return route.fulfill({ json: { attemptId: 'audio-7', card: { russianPrompt: 'Аудиопазл 7', tokens: ['ӕз'], steps: [['ӕз', 'ды', 'уыд']], words: [] } } });
       }
       if (path === '/api/v1/exercises/fixture/attempts') {
         return route.fulfill({ json: { attemptId: 'fixture', card: { russianPrompt: 'Я говорю', tokens: ['ӕз', 'дзурын'], words: [] } } });
@@ -139,7 +139,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       finishListening();
     }
     const empty = page.locator('#listening-status .exercise-empty');
-    await empty.getByText('Пока нет опубликованных заданий на аудирование.').waitFor();
+    await empty.getByText('Пока нет опубликованных заданий.').waitFor();
     assert.equal(await page.locator('#listening-status').getAttribute('aria-busy'), null);
     assert.match(await empty.locator('.exercise-empty-icon use').getAttribute('href'), /#assignment$/);
     await page.waitForFunction(() => [...document.querySelectorAll('.section-symbol use, .exercise-empty-icon use')]
@@ -152,6 +152,17 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
     assert(centered);
     await empty.getByRole('link', { name: 'Все задания' }).click();
     await page.waitForURL(base + '/exercises');
+
+    // The surrounding player is localized, not the author's prompt or answers.
+    await page.locator('.ui-language summary:visible').click();
+    await Promise.all([page.waitForEvent('load'), page.locator('.ui-language button[value="os"]:visible').click()]);
+    await page.goto(base + '/audio-puzzles');
+    await page.getByRole('button', { name: 'Аудиопазл 7', exact: true }).press('Enter');
+    await page.locator('#exercise-play').waitFor();
+    assert.equal(await page.locator('#exercise-prompt').textContent(), 'Аудиопазл 7');
+    assert.equal(await page.locator('#exercise-options-label').textContent(), 'Дзырд равзар');
+    assert.equal(await page.locator('#exercise-progress').textContent(), 'Дзырд 1 / 1');
+    assert.deepEqual(await page.locator('#exercise-options .word-tile').allTextContents(), ['ӕз', 'ды', 'уыд']);
     assert.deepEqual(errors, []);
     console.log('Exercise UX passed: catalog retry, keyboard focus, answer retry, inline result, grouping, reduced motion and 320 px.');
   } finally {

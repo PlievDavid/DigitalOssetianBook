@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const ui = window.AdamText ?? String;
   const $ = id => document.getElementById(`cw-${id}`);
   const api = window.AdamApi;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -107,7 +108,7 @@
   function select(word, focus = false) {
     if (busy) return;
     selected = word;
-    $('answer-label').textContent = `${word.number}. ${word.clue} · ${word.down ? 'по вертикали' : 'по горизонтали'} · ${word.length} букв`;
+    $('answer-label').textContent = `${word.number}. ${word.clue} · ${word.down ? ui('по вертикали') : ui('по горизонтали')} · ${word.length} букв`;
     paint();
     if (focus) {
       const fixed = fixedCells();
@@ -163,7 +164,7 @@
       input.readOnly = fixed.has(el.dataset.key);
       el.classList.toggle('is-selected', active.has(el.dataset.key));
       el.classList.toggle('is-solved', fixed.has(el.dataset.key));
-      input.setAttribute('aria-label', `Строка ${Number(el.dataset.key.split(',')[0]) + 1}, столбец ${Number(el.dataset.key.split(',')[1]) + 1}: ${cells[el.dataset.key] || 'пусто'}${fixed.has(el.dataset.key) ? ', верно' : ''}`);
+      input.setAttribute('aria-label', `Строка ${Number(el.dataset.key.split(',')[0]) + 1}, столбец ${Number(el.dataset.key.split(',')[1]) + 1}: ${cells[el.dataset.key] || ui('пусто')}${fixed.has(el.dataset.key) ? ', верно' : ''}`);
     });
     $('play').querySelectorAll('.cw-clue').forEach(el => {
       el.classList.toggle('is-selected', Number(el.dataset.id) === selected?.id);
@@ -236,7 +237,7 @@
   }
   async function open(item) {
     if (busy) return;
-    busy = true; $('levels').setAttribute('aria-busy', 'true'); message('Открываем кроссворд…');
+    busy = true; $('levels').setAttribute('aria-busy', 'true'); message(ui('Открываем кроссворд…'));
     try {
       level = await api(`/crosswords/${item.id}/${item.version}`);
       const draft = drafts.get(`${level.id}/${level.version}`);

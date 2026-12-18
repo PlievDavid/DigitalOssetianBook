@@ -9,7 +9,7 @@ public sealed record WordleInput(DateOnly Day, int Revision, string? Guess);
 public sealed record WordleSaveInput(DateOnly Day);
 
 [AutoValidateAntiforgeryToken]
-public sealed class WordleController(WordleService service, GuestLearningStore guests, DictionaryService dictionary, IDictionarySourceRepository dictionarySource, IProgressRepository progress, IWebHostEnvironment environment) : Controller
+public sealed class WordleController(WordleService service, GuestLearningStore guests, VocabularyTopicService vocabulary, IDictionarySourceRepository dictionarySource, IWebHostEnvironment environment) : Controller
 {
     private Guid GuestOwner() => User.UserId() is null ? guests.Owner(HttpContext) : Guid.Empty;
     [HttpGet("games/wordle")]
@@ -20,6 +20,7 @@ public sealed class WordleController(WordleService service, GuestLearningStore g
         try { return Ok(await service.Open(User.UserId(), GuestOwner(), ct)); }
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
+    [TrackAchievements(AchievementSource.Wordle | AchievementSource.Activity)]
     [HttpPost("api/v1/wordle/guess"), RequestSizeLimit(1024)]
     public async Task<IActionResult> Guess([FromBody] WordleInput? input, CancellationToken ct)
     {
@@ -32,6 +33,7 @@ public sealed class WordleController(WordleService service, GuestLearningStore g
     [Authorize, HttpGet("api/v1/wordle/statistics"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Statistics(CancellationToken ct) => Ok(await service.Statistics(User.UserId()!.Value, ct));
 
+    [TrackAchievements(AchievementSource.Words)]
     [Authorize, HttpPost("api/v1/wordle/vocabulary"), RequestSizeLimit(1024)]
     public async Task<IActionResult> SaveAnswer([FromBody] WordleSaveInput? input, CancellationToken ct)
     {
@@ -45,8 +47,13 @@ public sealed class WordleController(WordleService service, GuestLearningStore g
             var source = DictionaryService.ReadWordleSource(Path.Combine(environment.ContentRootPath, "Data", "ossetian-russian-dictionary.csv"), word);
             if (source is not null) senseId = await dictionarySource.EnsureSense(source, DictionaryService.Key(word.Word), ct);
         }
-        var wordId = senseId is Guid sense ? await dictionary.EnsureSavedWord(sense, ct) : null;
-        return wordId is Guid id && await progress.AddWord(userId, id, ct)
-            ? Ok() : NotFound(new { error = "Не удалось найти исходную словарную запись этого слова." });
+        if (senseId is null) return NotFound(new { error = "Не удалось найти исходную словарную запись этого слова." });
+        try
+        {
+            await vocabulary.AddSelection(userId,
+                [new(word.Word, word.Russian, word.SourceRow, word.SourceColumn)], ct, senseId);
+            return Ok();
+        }
+        catch (ArgumentException) { return Conflict(new { error = "Это слово пока недоступно." }); }
     }
 }

@@ -105,6 +105,7 @@ module.exports = async function checkVideoPuzzle({ api, base, page, student, aut
     } });
     check((await foreign.text()).includes('MP4') && foreign.url().endsWith('/editor/new/video'), 'Чужой файл добавлен в задание по имени');
 
+    await page.locator('#Dialect').selectOption('Kudar');
     await page.locator('#RussianPrompt').fill(title);
     await page.locator('#TokensText').fill('Ӕз дзурын иронау');
     const rows = page.locator('.editor-step-row');
@@ -159,6 +160,9 @@ module.exports = async function checkVideoPuzzle({ api, base, page, student, aut
     await button(page, 'Сохранить доступ').click();
     const shared = await api(colleague, '/author/course-materials?kind=video&own=false&q=' + id);
     const item = shared.data.items[0];
+    const videoItem = (await api(student, '/catalog')).data.exercises.find(x => x.id === id);
+    check(item?.dialect === 'Kudar' && videoItem?.dialect === 'Kudar' && videoItem.audioPath === null,
+      'Список видеопазлов потерял диалект или раскрыл закрытый путь');
     check(item?.id === id && (await other.request.get(base + item.audioPath)).status() === 200,
       'Доступное упражнение не воспроизводится в библиотеке другого автора');
 

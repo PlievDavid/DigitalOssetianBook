@@ -8,9 +8,32 @@ public sealed record DictionaryMatch(Guid SenseId, bool Approximate);
 public sealed record MaterialToken(string Text, Guid? WordId, DictionaryMatch[]? Matches = null);
 public sealed record MaterialChapter(Guid Id, int Number, string Title, MaterialToken[] Tokens, string Translation = "");
 public sealed record ReadingIllustration(Guid ChapterId, int AfterLine, string ImagePath, string Description);
+public sealed record IllustrationMedia(string File, string Caption = "", string Alt = "", string? Alignment = null)
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    public static IllustrationMedia[] Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<IllustrationMedia[]>(json, Options) ?? []; }
+        catch (JsonException) { return []; }
+    }
+    private sealed record Payload(IllustrationMedia[]? Illustrations);
+    public static IllustrationMedia[] FromPayload(string json)
+    {
+        try { return JsonSerializer.Deserialize<Payload>(json, Options)?.Illustrations ?? []; }
+        catch (JsonException) { return []; }
+    }
+    public static string Serialize(IllustrationMedia[] items) => JsonSerializer.Serialize(items, Options);
+}
 public sealed record WordMaterial(string Ossetian, string Russian, string Example, string? AudioPath, string? ExampleRussian = null);
-public sealed record ExerciseMaterial(string Kind, string RussianPrompt, string OssetianAnswer, string[] Tokens, string[] Alternatives, string Explanation, Guid[] WordIds, string? AudioPath, string[][]? Distractors = null);
-public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath, int[]? CorrectOptions = null);
+public sealed record ExerciseMaterial(string Kind, string RussianPrompt, string OssetianAnswer, string[] Tokens, string[] Alternatives, string Explanation, Guid[] WordIds, string? AudioPath, string[][]? Distractors = null)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
+public sealed record ListeningMaterial(string Question, string[] Options, int CorrectOption, string Transcript, string Explanation, string? AudioPath, int[]? CorrectOptions = null)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
 public sealed record BookMaterial(string Title, string Description, MaterialChapter[] Chapters, string LiteraryTranslation = "",
     string Authors = "", string Difficulty = "", string? CoverImagePath = null,
     ReadingIllustration[]? Illustrations = null, bool TranslationReviewed = true, BookCoverDesign? CoverDesign = null);
@@ -19,32 +42,46 @@ public sealed record DialogueCharacter(string Id, string Name, string Color,
 public sealed record DialogueLine(int Number, string CharacterId, string Text, string? AudioPath = null);
 public sealed record DialogueTurn(int LineNumber, string Kind, string[] References, string[] Options, int HintThreshold, bool Skippable);
 public sealed record DialogueMaterial(string Title, string Dialect, int Level, DialogueCharacter[] Characters, DialogueLine[] Lines, DialogueTurn[] Turns,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DialogueCharacter? Player = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DialogueCharacter? Player = null)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
     public sealed record MatchingPair(string Left, string Right);
-    public sealed record MatchingMaterial(string Title, MatchingPair[] Pairs, string[] Distractors, Guid[] WordIds);
+    public sealed record MatchingMaterial(string Title, MatchingPair[] Pairs, string[] Distractors, Guid[] WordIds)
+    {
+        public IllustrationMedia[] Illustrations { get; init; } = [];
+    }
     public sealed record PictureMaterial(string Title, string PicturePath, string Word, string Mode, string[] Distractors, Guid[] WordIds)
     {
         public string? Caption { get; init; }
     }
-    public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds);
+    public sealed record GrammarMaterial(string Title, string Prompt, string Blank, string Correct, string Rule, string[] Distractors, Guid[] WordIds)
+    {
+        public IllustrationMedia[] Illustrations { get; init; } = [];
+    }
 public sealed record GroupingWord(string Text, int Group);
-public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds);
-public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived, DateTimeOffset? PublishedAt = null);
-public sealed record EditorMaterial(string Kind, Guid Id, bool Published, int Version, string PayloadJson);
+public sealed record GroupingMaterial(string Title, string[] Groups, GroupingWord[] Words, Guid[] WordIds)
+{
+    public IllustrationMedia[] Illustrations { get; init; } = [];
+}
+public sealed record EditorItem(string Kind, Guid Id, string Title, bool Published, int Version, Guid? PendingRevisionId, bool Archived, DateTimeOffset? PublishedAt = null, string? Dialect = null, string? PendingDialect = null,
+    string? Detail = null, ExerciseHeading? PendingHeading = null, bool FromMcp = false);
+public sealed record EditorMaterial(string Kind, Guid Id, bool Published, int Version, string PayloadJson,
+    Guid? McpCreatorId = null, [property: System.Text.Json.Serialization.JsonIgnore] Guid? McpReviewNonce = null);
 public enum ArchiveDeletionResult { Deleted, Unavailable, InUse, Forbidden }
 
 public interface IEditorRepository
 {
     Task<List<EditorItem>> Items(CancellationToken ct = default);
     Task<EditorMaterial?> Material(string kind, Guid id, CancellationToken ct = default);
-    Task<Guid> Create(string kind, string payloadJson, CancellationToken ct = default, Guid? owner = null);
-    Task<bool> UpdateDraft(string kind, Guid id, string payloadJson, CancellationToken ct = default);
-    Task<bool> PublishDraft(string kind, Guid id, Guid editorId, CancellationToken ct = default);
+    Task<Guid> Create(string kind, string payloadJson, CancellationToken ct = default, Guid? owner = null, string? dialect = null, bool fromMcp = false);
+    Task<bool> UpdateDraft(string kind, Guid id, string payloadJson, CancellationToken ct = default, string? dialect = null);
+    Task<bool> PublishDraft(string kind, Guid id, Guid editorId, CancellationToken ct = default, Guid? mcpReviewNonce = null);
     Task<ContentRevision?> Revision(Guid id, CancellationToken ct = default);
     Task<List<ContentRevision>> History(string kind, Guid id, CancellationToken ct = default);
     Task<Guid?> StartRevision(string kind, Guid id, Guid editorId, CancellationToken ct = default);
-    Task<bool> UpdateRevision(Guid id, string payloadJson, CancellationToken ct = default);
-    Task<bool> PublishRevision(Guid id, CancellationToken ct = default);
+    Task<bool> UpdateRevision(Guid id, string payloadJson, CancellationToken ct = default, string? dialect = null);
+    Task<bool> PublishRevision(Guid id, CancellationToken ct = default, Guid? editorId = null, Guid? mcpReviewNonce = null);
     Task<bool> DeleteDraft(string kind, Guid id, CancellationToken ct = default);
     Task<ArchiveDeletionResult> DeleteArchived(string kind, Guid id, Guid editorId, bool isAdmin, CancellationToken ct = default);
     Task<bool> DeleteRevision(Guid id, CancellationToken ct = default);
@@ -68,17 +105,33 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         var pending = await db.ContentRevisions.AsNoTracking().Where(x => !x.Published).ToListAsync(ct);
         var publicationDates = await db.ContentRevisions.AsNoTracking().Where(x => x.Published && x.PublishedAt != null)
             .Select(x => new { x.Kind, x.ContentId, x.Version, x.PublishedAt }).ToListAsync(ct);
+        var dialects = (await db.CourseMaterialAccesses.AsNoTracking().Where(x => x.Dialect != null)
+            .Select(x => new { x.Kind, x.MaterialId, x.Dialect }).ToListAsync(ct))
+            .ToDictionary(x => (x.Kind, x.MaterialId), x => x.Dialect);
+        var drafts = pending.ToDictionary(x => x.Id);
+        var pendingByItem = pending.ToLookup(x => (x.Kind, x.ContentId));
         var publishedByVersion = publicationDates.ToLookup(x => (x.Kind, x.ContentId, x.Version));
-        Guid? Pending(string kind, Guid id) => pending.FirstOrDefault(x => x.Kind == kind && x.ContentId == id)?.Id;
+        Guid? Pending(string kind, Guid id) => pendingByItem[(kind, id)].FirstOrDefault()?.Id;
         return words.Select(x => new EditorItem("word", x.Id, x.Ossetian, x.Published, x.Version, Pending("word", x.Id), x.Archived))
-            .Concat(exercises.Select(x => new EditorItem(x.Kind, x.Id, x.RussianPrompt, x.Published, x.Version, Pending(x.Kind, x.Id), x.Archived)))
+            .Concat(exercises.Select(x => new EditorItem(x.Kind, x.Id, x.RussianPrompt, x.Published, x.Version, Pending(x.Kind, x.Id), x.Archived, FromMcp: x.McpCreatorId.HasValue)))
             .Concat(books.Select(x => new EditorItem("book", x.Id, x.Title, x.Published, x.Version, Pending("book", x.Id), x.Archived)))
-            .Concat(dialogues.Select(x => new EditorItem("dialogue", x.Id, x.Title, x.Published, x.Version, Pending("dialogue", x.Id), x.Archived)))
-            .Concat(matchings.Select(x => new EditorItem("matching", x.Id, x.Title, x.Published, x.Version, Pending("matching", x.Id), x.Archived)))
-            .Concat(pictures.Select(x => new EditorItem("picture", x.Id, x.Title, x.Published, x.Version, Pending("picture", x.Id), x.Archived)))
-            .Concat(grammars.Select(x => new EditorItem("grammar", x.Id, x.Title, x.Published, x.Version, Pending("grammar", x.Id), x.Archived)))
-            .Concat(groupings.Select(x => new EditorItem("grouping", x.Id, x.Title, x.Published, x.Version, Pending("grouping", x.Id), x.Archived)))
-            .Select(item => item with { PublishedAt = publishedByVersion[(item.Kind, item.Id, item.Version)].Max(x => x.PublishedAt) })
+            .Concat(dialogues.Select(x => new EditorItem("dialogue", x.Id, x.Title, x.Published, x.Version, Pending("dialogue", x.Id), x.Archived, Dialect: x.Dialect,
+                Detail: ExerciseHeading.Read("dialogue", x.ScriptJson).Detail)))
+            .Concat(matchings.Select(x => new EditorItem("matching", x.Id, x.Title, x.Published, x.Version, Pending("matching", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("matching", x.ScriptJson).Detail)))
+            .Concat(pictures.Select(x => new EditorItem("picture", x.Id, x.Title, x.Published, x.Version, Pending("picture", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("picture", x.ScriptJson).Detail)))
+            .Concat(grammars.Select(x => new EditorItem("grammar", x.Id, x.Title, x.Published, x.Version, Pending("grammar", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("grammar", x.ScriptJson).Detail)))
+            .Concat(groupings.Select(x => new EditorItem("grouping", x.Id, x.Title, x.Published, x.Version, Pending("grouping", x.Id), x.Archived,
+                Detail: ExerciseHeading.Read("grouping", x.ScriptJson).Detail)))
+            .Select(item => item with
+            {
+                PublishedAt = publishedByVersion[(item.Kind, item.Id, item.Version)].Max(x => x.PublishedAt),
+                Dialect = item.Dialect ?? dialects.GetValueOrDefault((item.Kind, item.Id)),
+                PendingDialect = item.PendingRevisionId is Guid revision ? ExerciseDialects.ForRevision(drafts[revision]) : null,
+                PendingHeading = item.PendingRevisionId is Guid draft ? ExerciseHeading.Read(item.Kind, drafts[draft].PayloadJson) : null
+            })
             .OrderBy(x => x.Title).ToList();
     }
 
@@ -92,7 +145,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         if (kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await db.Exercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind, ct);
-            return exercise is null ? null : new(kind, id, exercise.Published, exercise.Version, Capture(exercise));
+            return exercise is null ? null : new(kind, id, exercise.Published, exercise.Version, Capture(exercise), exercise.McpCreatorId, exercise.McpReviewNonce);
         }
         if (kind == "book")
         {
@@ -127,12 +180,19 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         return null;
     }
 
-    public async Task<Guid> Create(string kind, string payloadJson, CancellationToken ct = default, Guid? owner = null)
+    public async Task<Guid> Create(string kind, string payloadJson, CancellationToken ct = default, Guid? owner = null, string? dialect = null, bool fromMcp = false)
     {
+        if (fromMcp && (owner is null || kind is not ("translation" or "choice")))
+            throw new ArgumentException("Для черновика MCP нужен автор и поддерживаемый вид задания.");
+
+        if (fromMcp && !await EfMcpEditorKeyRepository.ActiveEditors(db, DateTimeOffset.UtcNow).AnyAsync(x => x.Id == owner, ct))
+            throw new InvalidOperationException("Для создания черновика нужна действующая роль редактора.");
+
         async Task<Guid> SaveNew(Guid id)
         {
-            if (owner is Guid user)
-                db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = kind, MaterialId = id, OwnerId = user });
+            var code = ExerciseDialects.ForStorage(kind, dialect);
+            if (owner.HasValue || code is not null)
+                db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = kind, MaterialId = id, OwnerId = owner, Dialect = code, InCatalog = !owner.HasValue });
             await db.SaveChangesAsync(ct);
             return id;
         }
@@ -146,17 +206,21 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         if (kind is "audio" or "video" or "translation")
         {
             var p = Parse<ExerciseMaterial>(payloadJson);
-            var exercise = new Exercise { Kind = kind, RussianPrompt = p.RussianPrompt, OssetianAnswer = p.OssetianAnswer,
+            var exercise = new Exercise { Kind = kind, McpCreatorId = fromMcp ? owner : null,
+                McpReviewNonce = fromMcp ? Guid.NewGuid() : null, RussianPrompt = p.RussianPrompt, OssetianAnswer = p.OssetianAnswer,
                 TokensJson = JsonSerializer.Serialize(p.Tokens), AlternativesJson = JsonSerializer.Serialize(p.Alternatives),
                 DistractorsJson = JsonSerializer.Serialize(p.Distractors ?? []),
-                WordIdsJson = JsonSerializer.Serialize(p.WordIds), Explanation = p.Explanation, AudioPath = p.AudioPath };
+                WordIdsJson = JsonSerializer.Serialize(p.WordIds), Explanation = p.Explanation, AudioPath = p.AudioPath,
+                IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions) };
             db.Exercises.Add(exercise); return await SaveNew(exercise.Id);
         }
         if (kind is ("listening" or "choice"))
         {
             var p = Parse<ListeningMaterial>(payloadJson);
-            var exercise = new Exercise { Kind = kind, RussianPrompt = p.Question, OptionsJson = JsonSerializer.Serialize(p.Options),
-                CorrectOption = p.CorrectOption, AlternativesJson = JsonSerializer.Serialize(p.CorrectOptions ?? []), Transcript = p.Transcript, Explanation = p.Explanation, AudioPath = p.AudioPath };
+            var exercise = new Exercise { Kind = kind, McpCreatorId = fromMcp ? owner : null,
+                McpReviewNonce = fromMcp ? Guid.NewGuid() : null, RussianPrompt = p.Question, OptionsJson = JsonSerializer.Serialize(p.Options),
+                CorrectOption = p.CorrectOption, AlternativesJson = JsonSerializer.Serialize(p.CorrectOptions ?? []), Transcript = p.Transcript, Explanation = p.Explanation, AudioPath = p.AudioPath,
+                IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions) };
             db.Exercises.Add(exercise); return await SaveNew(exercise.Id);
         }
         if (kind == "book")
@@ -204,7 +268,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         throw new ArgumentException("Unknown material kind", nameof(kind));
     }
 
-    public async Task<bool> UpdateDraft(string kind, Guid id, string payloadJson, CancellationToken ct = default)
+    public async Task<bool> UpdateDraft(string kind, Guid id, string payloadJson, CancellationToken ct = default, string? dialect = null)
     {
         if (kind == "word")
         {
@@ -216,12 +280,14 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind && !x.Published, ct);
             if (exercise is null) return false;
+            if (exercise.McpCreatorId.HasValue) exercise.McpReviewNonce = Guid.NewGuid();
             Apply(exercise, Parse<ExerciseMaterial>(payloadJson));
         }
         else if (kind is ("listening" or "choice"))
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind && !x.Published, ct);
             if (exercise is null) return false;
+            if (exercise.McpCreatorId.HasValue) exercise.McpReviewNonce = Guid.NewGuid();
             ApplyListening(exercise, Parse<ListeningMaterial>(payloadJson));
         }
         else if (kind == "book")
@@ -261,10 +327,35 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             Apply(grammar, Parse<GrammarMaterial>(payloadJson));
         }
         else return false;
-        await db.SaveChangesAsync(ct); return true;
+        // null means an older caller omitted the field; an explicit empty value clears it.
+        if (dialect is not null) await SetDialect(kind, id, dialect, ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
+        return true;
     }
 
-    public async Task<bool> PublishDraft(string kind, Guid id, Guid editorId, CancellationToken ct = default)
+    private async Task SetDialect(string kind, Guid id, string? dialect, CancellationToken ct)
+    {
+        if (kind is "dialogue" or "book") return;
+        var code = ExerciseDialects.ForStorage(kind, dialect);
+        if (await db.CourseMaterialAccesses.FindAsync([kind, id], ct) is { } access)
+            access.Dialect = code;
+        else if (code is not null)
+            // Legacy materials without an access row are already public on publication, but not shared for reuse.
+            db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = kind, MaterialId = id, InCatalog = true, Dialect = code });
+    }
+
+    // A code generated for a different version or submitted by another editor cannot approve this text.
+    private async Task<bool> CanApproveMcp(Exercise exercise, Guid? editorId, Guid? expected, Guid? submitted, CancellationToken ct)
+    {
+        if (exercise.McpCreatorId is not Guid creator) return true;
+        return editorId == creator && expected is not null && submitted == expected &&
+            await EfMcpEditorKeyRepository.ActiveEditors(db, DateTimeOffset.UtcNow).AnyAsync(x => x.Id == creator, ct) &&
+            await db.CourseMaterialAccesses.AnyAsync(x => x.Kind == exercise.Kind && x.MaterialId == exercise.Id &&
+                x.OwnerId == creator && !x.Blocked, ct);
+    }
+
+    public async Task<bool> PublishDraft(string kind, Guid id, Guid editorId, CancellationToken ct = default, Guid? mcpReviewNonce = null)
     {
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var material = await Material(kind, id, ct);
@@ -284,19 +375,35 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         else if (kind == "picture") (await db.PictureMatchings.SingleAsync(x => x.Id == id, ct)).Published = true;
         else if (kind == "grammar") (await db.Grammars.SingleAsync(x => x.Id == id, ct)).Published = true;
         else if (kind == "grouping") (await db.Groupings.SingleAsync(x => x.Id == id, ct)).Published = true;
-        else (await db.Exercises.SingleAsync(x => x.Id == id, ct)).Published = true;
+        else
+        {
+            var exercise = await db.Exercises.SingleAsync(x => x.Id == id && x.Kind == kind, ct);
+            if (exercise.McpCreatorId.HasValue)
+            {
+                if (material.McpReviewNonce != exercise.McpReviewNonce ||
+                    !await CanApproveMcp(exercise, editorId, exercise.McpReviewNonce, mcpReviewNonce, ct)) return false;
+                exercise.McpReviewedAt = DateTimeOffset.UtcNow;
+                exercise.McpReviewNonce = null;
+            }
+            exercise.Published = true;
+        }
+        string? dialect = null;
         if (EfCourseMaterialRepository.Supports(kind))
         {
-            var access = await db.CourseMaterialAccesses.SingleOrDefaultAsync(x => x.Kind == kind && x.MaterialId == id && x.OwnerId == editorId, ct);
-            if (access is not null)
+            var access = await db.CourseMaterialAccesses.FindAsync([kind, id], ct);
+            dialect = access?.Dialect;
+            if (access?.OwnerId == editorId)
             {
                 access.InCatalog = true;
                 access.Shared = true;
             }
         }
-        db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = 1, BaseVersion = 0,
+        db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = 1, BaseVersion = 0, Dialect = dialect,
             PayloadJson = material.PayloadJson, Published = true, EditorId = editorId, PublishedAt = DateTimeOffset.UtcNow });
-        await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct); return true;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
+        if (tx is not null) await tx.CommitAsync(ct);
+        return true;
     }
 
     public Task<ContentRevision?> Revision(Guid id, CancellationToken ct = default) =>
@@ -309,29 +416,35 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     public async Task<Guid?> StartRevision(string kind, Guid id, Guid editorId, CancellationToken ct = default)
     {
         var material = await Material(kind, id, ct);
-        if (material is null || !material.Published) return null;
+        if (material is null || !material.Published || material.McpCreatorId is Guid creator && creator != editorId) return null;
         var existing = await db.ContentRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.Kind == kind && x.ContentId == id && !x.Published, ct);
         if (existing is not null) return existing.Id;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var dialect = await db.CourseMaterialAccesses.Where(a => a.Kind == kind && a.MaterialId == id)
+            .Select(a => a.Dialect).SingleOrDefaultAsync(ct);
         if (!await db.ContentRevisions.AnyAsync(x => x.Kind == kind && x.ContentId == id && x.Published && x.Version == material.Version, ct))
-            db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = material.Version, BaseVersion = Math.Max(0, material.Version - 1),
+            db.ContentRevisions.Add(new ContentRevision { Kind = kind, ContentId = id, Version = material.Version, BaseVersion = Math.Max(0, material.Version - 1), Dialect = dialect,
                 PayloadJson = material.PayloadJson, Published = true, EditorId = editorId });
-        var revision = new ContentRevision { Kind = kind, ContentId = id, Version = material.Version + 1, BaseVersion = material.Version,
-            PayloadJson = material.PayloadJson, EditorId = editorId };
+        var revision = new ContentRevision { Kind = kind, ContentId = id, Version = material.Version + 1, BaseVersion = material.Version, Dialect = dialect,
+            PayloadJson = material.PayloadJson, EditorId = editorId, McpReviewNonce = material.McpCreatorId.HasValue ? Guid.NewGuid() : null };
         db.ContentRevisions.Add(revision);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return revision.Id;
     }
 
-    public async Task<bool> UpdateRevision(Guid id, string payloadJson, CancellationToken ct = default)
+    public async Task<bool> UpdateRevision(Guid id, string payloadJson, CancellationToken ct = default, string? dialect = null)
     {
         var revision = await db.ContentRevisions.SingleOrDefaultAsync(x => x.Id == id && !x.Published, ct);
         if (revision is null) return false;
         revision.PayloadJson = payloadJson;
-        await db.SaveChangesAsync(ct); return true;
+        if (dialect is not null) revision.Dialect = ExerciseDialects.ForStorage(revision.Kind, dialect);
+        if (revision.McpReviewNonce.HasValue) revision.McpReviewNonce = Guid.NewGuid();
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
+        return true;
     }
 
-    public async Task<bool> PublishRevision(Guid id, CancellationToken ct = default)
+    public async Task<bool> PublishRevision(Guid id, CancellationToken ct = default, Guid? editorId = null, Guid? mcpReviewNonce = null)
     {
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var revision = await db.ContentRevisions.SingleOrDefaultAsync(x => x.Id == id && !x.Published, ct);
@@ -342,19 +455,22 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             if (word is null) return false;
             Apply(word, Parse<WordMaterial>(revision.PayloadJson)); word.Version++;
         }
-        else if (revision.Kind is "audio" or "video" or "translation")
+        else if (revision.Kind is "audio" or "video" or "translation" or "listening" or "choice")
         {
             var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == revision.ContentId && x.Kind == revision.Kind && x.Published && x.Version == revision.BaseVersion, ct);
-            if (exercise is null) return false;
-            // Поле «Другие допустимые ответы» убрано: в старых черновиках ревизий альтернативы ещё лежат в payload.
-            Apply(exercise, Parse<ExerciseMaterial>(revision.PayloadJson) with { Alternatives = [] });
+            if (exercise is null || !await CanApproveMcp(exercise, editorId, revision.McpReviewNonce, mcpReviewNonce, ct)) return false;
+            if (exercise.McpCreatorId.HasValue)
+            {
+                if (revision.EditorId != editorId) return false;
+                exercise.McpReviewedAt = DateTimeOffset.UtcNow;
+                revision.McpReviewNonce = null;
+            }
+            if (revision.Kind is "audio" or "video" or "translation")
+                // Поле «Другие допустимые ответы» убрано: в старых черновиках ревизий альтернативы ещё лежат в payload.
+                Apply(exercise, Parse<ExerciseMaterial>(revision.PayloadJson) with { Alternatives = [] });
+            else
+                ApplyListening(exercise, Parse<ListeningMaterial>(revision.PayloadJson));
             exercise.Version++;
-        }
-        else if (revision.Kind is ("listening" or "choice"))
-        {
-            var exercise = await db.Exercises.SingleOrDefaultAsync(x => x.Id == revision.ContentId && x.Kind == revision.Kind && x.Published && x.Version == revision.BaseVersion, ct);
-            if (exercise is null) return false;
-            ApplyListening(exercise, Parse<ListeningMaterial>(revision.PayloadJson)); exercise.Version++;
         }
         else if (revision.Kind == "book")
         {
@@ -406,8 +522,12 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
             Apply(grammar, Parse<GrammarMaterial>(revision.PayloadJson)); grammar.Version++;
         }
         else return false;
+        await SetDialect(revision.Kind, revision.ContentId, revision.Dialect, ct);
         revision.Published = true; revision.PublishedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct); return true;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
+        if (tx is not null) await tx.CommitAsync(ct);
+        return true;
     }
 
     public async Task<bool> DeleteDraft(string kind, Guid id, CancellationToken ct = default)
@@ -663,10 +783,10 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     private static string Capture(WordEntry x) => JsonSerializer.Serialize(new WordMaterial(x.Ossetian, x.Russian, x.Example, x.AudioPath, x.ExampleRussian), JsonOptions);
     private static string Capture(Exercise x) => x.Kind is ("listening" or "choice")
         ? JsonSerializer.Serialize(new ListeningMaterial(x.RussianPrompt, Parse<string[]>(x.OptionsJson), x.CorrectOption,
-            x.Transcript, x.Explanation, x.AudioPath, x.Kind == "choice" ? Parse<int[]>(x.AlternativesJson) : null), JsonOptions)
+            x.Transcript, x.Explanation, x.AudioPath, x.Kind == "choice" ? Parse<int[]>(x.AlternativesJson) : null) { Illustrations = Parse<IllustrationMedia[]>(x.IllustrationsJson) }, JsonOptions)
         : JsonSerializer.Serialize(new ExerciseMaterial(x.Kind, x.RussianPrompt, x.OssetianAnswer,
             Parse<string[]>(x.TokensJson), Parse<string[]>(x.AlternativesJson), x.Explanation, Parse<Guid[]>(x.WordIdsJson), x.AudioPath,
-            Parse<string[][]>(x.DistractorsJson)), JsonOptions);
+            Parse<string[][]>(x.DistractorsJson)) { Illustrations = Parse<IllustrationMedia[]>(x.IllustrationsJson) }, JsonOptions);
     private static string Capture(Book x) => JsonSerializer.Serialize(new BookMaterial(x.Title, x.Description, x.Chapters.OrderBy(c => c.Number)
         .Select(c => new MaterialChapter(c.Id, c.Number, c.Title, Parse<MaterialToken[]>(c.TokensJson), c.Translation)).ToArray(),
         x.TranslationReviewed ? x.LiteraryTranslation : x.DraftTranslation, x.Authors, x.Difficulty, x.CoverImagePath,
@@ -676,6 +796,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
     private static void Apply(Exercise x, ExerciseMaterial p)
     {
         x.RussianPrompt = p.RussianPrompt; x.OssetianAnswer = p.OssetianAnswer; x.Explanation = p.Explanation; x.AudioPath = p.AudioPath;
+        x.IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions);
         x.TokensJson = JsonSerializer.Serialize(p.Tokens); x.AlternativesJson = JsonSerializer.Serialize(p.Alternatives); x.WordIdsJson = JsonSerializer.Serialize(p.WordIds);
         x.DistractorsJson = JsonSerializer.Serialize(p.Distractors ?? []);
     }
@@ -684,6 +805,7 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         x.RussianPrompt = p.Question; x.OptionsJson = JsonSerializer.Serialize(p.Options); x.CorrectOption = p.CorrectOption;
         if (x.Kind == "choice") x.AlternativesJson = JsonSerializer.Serialize(p.CorrectOptions ?? []);
         x.Transcript = p.Transcript; x.Explanation = p.Explanation; x.AudioPath = p.AudioPath;
+        x.IllustrationsJson = JsonSerializer.Serialize(p.Illustrations, JsonOptions);
     }
     private static string Capture(Dialogue x)
     {

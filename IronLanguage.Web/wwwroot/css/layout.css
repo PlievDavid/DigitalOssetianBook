@@ -59,3 +59,56 @@
     max-width: var(--lesson-width);
     margin-inline: auto;
 }
+
+/* The phone has no top bar. Keep the same language action in the bottom navigation. */
+.ui-language { position: relative; margin: 0; }
+.ui-language summary {
+    list-style: none; display: flex; align-items: center; justify-content: center;
+    gap: 6px; min-height: var(--theme-touch-size); padding: 8px 10px;
+    cursor: pointer; border-radius: var(--theme-radius-sm); color: var(--theme-green);
+    font: 600 14px/1.3 var(--theme-font);
+}
+.ui-language summary::-webkit-details-marker { display: none; }
+.ui-language summary:is(:hover, :focus-visible), .ui-language[open] summary { background: var(--theme-sage); }
+.site-header .ui-language svg { width: 20px; height: 20px; }
+.site-header .language-compact, .mobile-bottom-nav .language-wide { display: none; }
+.language-options {
+    position: absolute; z-index: 1; inset: calc(100% + 6px) 0 auto auto;
+    width: min(212px, calc(100vw - 32px)); padding: 6px; border-radius: 14px;
+    background: var(--theme-surface); border: 1px solid var(--theme-border); box-shadow: var(--theme-menu-shadow);
+}
+.green-theme .ui-language .language-options > :is(button, a) {
+    display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+    width: 100%; min-height: 44px; margin: 0; padding: 10px 12px; border: 0;
+    border-radius: 9px; background: transparent; color: var(--theme-ink); cursor: pointer;
+    font: 500 15px/1.35 var(--theme-font); text-align: left;
+}
+.green-theme .ui-language .language-options > :is(button, a):hover { background: var(--theme-sage); color: var(--theme-on-selected); }
+.green-theme .ui-language .language-options button[aria-pressed=true] { color: var(--theme-green); background: var(--theme-sage); }
+.language-options button[aria-pressed=true]::after { content: "✓"; font-weight: 700; }
+.green-theme .ui-language .language-options > a { color: var(--theme-muted); font-size: 14px; }
+@media (min-width: 1024px) and (max-width: 1365px) {
+    .green-theme[data-authenticated="true"] .header-inner { gap: 8px; }
+    .green-theme[data-authenticated="true"] .nav-inner { gap: 0; }
+    .green-theme[data-authenticated="true"] :is(.nav-menu-trigger, .nav-inner > a) { padding-inline: 8px; }
+}
+@media (min-width: 1024px) and (max-width: 1151px) {
+    .green-theme[data-authenticated="true"] .brand-copy small { display: none; }
+    .green-theme[data-authenticated="true"] .brand { gap: 8px; }
+    .green-theme[data-authenticated="true"] .brand-mark { width: 42px; }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+    .green-theme .site-header .header-inner { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .green-theme .site-header .mobile-menu-toggle { grid-column: 3; }
+}
+@media (max-width: 599px) {
+    /* Leave room for Хӕслӕвӕрдтӕ without shrinking its type on narrow phones. */
+    html:lang(os) .green-theme .home-shell .home-formats .format-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 1fr) minmax(0, 1fr);
+    }
+    .mobile-bottom-nav .ui-language summary {
+        flex-direction: column; min-height: 52px; gap: 3px; padding: 4px;
+        border-radius: 12px; color: var(--theme-muted); font: 400 11px/14px var(--theme-font);
+    }
+    .mobile-bottom-nav .language-options { top: auto; bottom: calc(100% + 10px); }
+}

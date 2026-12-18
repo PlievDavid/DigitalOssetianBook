@@ -1,0 +1,37 @@
+@model string
+@{ ViewData["Title"] = "Настройки языка"; }
+<section class="feature-shell language-settings" lang="ru" aria-labelledby="language-title">
+    <a class="back-link" href="@Model" lang="@Ui.LanguageFor("Назад")">← <span ui-text="Назад"></span></a>
+    <h1 id="language-title">Настройки языка</h1>
+    <form method="post" asp-action="SaveSettings">
+        <input type="hidden" name="returnUrl" value="@Model" />
+        <fieldset>
+            <legend>Язык интерфейса</legend>
+            <div class="language-pair">
+                <label><input type="radio" name="language" value="ru" checked="@(!Ui.IsOssetian)" /> Русский</label>
+                <label><input type="radio" name="language" value="os" checked="@Ui.IsOssetian" /> Осетинский</label>
+            </div>
+        </fieldset>
+        <fieldset aria-describedby="variant-note">
+            <legend>Вариант осетинского</legend>
+            <div class="language-variants">
+                <label><input type="radio" name="variant" value="iron" checked="@(Ui.Variant == "iron")" /> Иронский</label>
+                <label><input type="radio" name="variant" value="digor" checked="@(Ui.Variant == "digor")" /> Дигорский</label>
+                <label><input type="radio" name="variant" value="kudar" checked="@(Ui.Variant == "kudar")" /> Кударский</label>
+            </div>
+            <p id="variant-note">Для дигорского и кударского пока переведены отдельные слова. Остальные подписи останутся на русском.</p>
+        </fieldset>
+        <fieldset aria-describedby="hint-note">
+            <legend>Перевод подписей</legend>
+            <div class="language-modes">
+                <label><input type="radio" name="tooltips" value="off" checked="@(!Ui.ShowTooltips)" /> Выключен</label>
+                <label><input type="radio" name="tooltips" value="on" checked="@(Ui.ShowTooltips && !Ui.InlineTranslation)" /> Перевод в подсказках</label>
+                <label><input type="radio" name="tooltips" value="inline" checked="@Ui.InlineTranslation" /> Вместо текста</label>
+            </div>
+            <p id="hint-note">Наведите курсор или нажмите Tab. В режиме «Вместо текста» подпись временно сменит язык. На телефоне: «Язык» → «Перевести подпись», затем коснитесь текста.</p>
+        </fieldset>
+        <p>Выбор сохранится в этом браузере. Язык заданий и книг не изменится.</p>
+        <button type="submit" class="theme-button theme-button-primary" ui-text="Сохранить"></button>
+    </form>
+</section>
+@section Styles { <link rel="stylesheet" href="~/css/language-settings.css" asp-append-version="true" /> }

@@ -37,29 +37,52 @@ public sealed class VocabularyTopicService(VocabularyTopicCatalog catalog, IWord
 {
     public async Task<VocabularyTopicView[]> Topics(Guid? userId, CancellationToken ct)
     {
-        var rows = catalog.Topics.SelectMany(x => x.Words).Select(x => x.SourceRow).Distinct().ToArray();
-        var senses = await repository.TopicSenses(rows, ct);
-        var saved = userId is Guid owner ? (await repository.SavedSenseIds(owner, ct)).ToHashSet() : [];
-        var savedWords = userId is Guid uid ? (await repository.SavedWordIds(uid, ct)).ToHashSet() : [];
+        var saved = userId is Guid owner ? await SavedKeys(owner, catalog.Topics.SelectMany(t => t.Words).ToArray(), ct) : [];
         return catalog.Topics.Select(topic => new VocabularyTopicView(topic.Id, topic.Title,
-            topic.Words.Select(word =>
-            {
-                var sense = senses.FirstOrDefault(s => s.SourceRow == word.SourceRow && s.SourceColumn == word.SourceColumn && DictionaryService.Key(s.Ossetian) == DictionaryService.Key(word.Answer));
-                return new VocabularyTopicWord(word.Key, word.Answer, word.Clue, savedWords.Contains(word.Key) || sense is not null && saved.Contains(sense.Id));
-            }).ToArray()))
+            topic.Words.Select(word => new VocabularyTopicWord(word.Key, word.Answer, word.Clue, saved.Contains(word.Key))).ToArray()))
             .Where(x => x.Words.Length > 0).ToArray();
     }
+
+    // Темы и «Словесный круг» используют одну пару из CSV. До импорта словаря
+    // она узнаётся по ключу строки и столбца, после импорта также по значению.
+    internal async Task<HashSet<Guid>> SavedKeys(Guid userId, VocabularyTopicSourceWord[] selection, CancellationToken ct)
+    {
+        if (selection.Length == 0) return [];
+        var senses = await repository.TopicSenses(selection.Select(w => w.SourceRow).Distinct().ToArray(), ct);
+        var references = await repository.SavedTopicWords(userId, selection.Select(w => w.Key).ToArray(),
+            senses.Select(s => s.Id).ToArray(), ct);
+        var saved = references.Select(x => x.SenseId).ToHashSet();
+        var savedWords = references.Select(x => x.WordId).ToHashSet();
+        return selection.Where(word => savedWords.Contains(word.Key) ||
+            FindSense(senses, word) is { } sense && saved.Contains(sense.Id)).Select(word => word.Key).ToHashSet();
+    }
+
+    private static DictionarySense? FindSense(DictionarySense[] senses, VocabularyTopicSourceWord word) =>
+        senses.FirstOrDefault(s => s.SourceRow == word.SourceRow && s.SourceColumn == word.SourceColumn &&
+            DictionaryService.Key(s.Ossetian) == DictionaryService.Key(word.Answer));
 
     public async Task<int> Add(Guid userId, int topicId, Guid[] ids, CancellationToken ct)
     {
         if (ids.Length is 0 or > 64) throw new ArgumentException("Выберите слова из темы.");
         var topic = catalog.Topics.SingleOrDefault(x => x.Id == topicId);
         if (topic is null || ids.Any(id => !topic.Words.Any(x => x.Key == id))) throw new ArgumentException("Слова не принадлежат выбранной теме.");
-        var selected = topic.Words.Where(x => ids.Contains(x.Key)).ToArray();
+        return await AddSelection(userId, topic.Words.Where(x => ids.Contains(x.Key)).ToArray(), ct);
+    }
+
+    internal async Task<int> AddSelection(Guid userId, VocabularyTopicSourceWord[] selected, CancellationToken ct, Guid? requiredSense = null)
+    {
         var senses = await repository.TopicSenses(selected.Select(x => x.SourceRow).Distinct().ToArray(), ct);
         var words = selected.Select(source => {
-            var sense = senses.FirstOrDefault(s => s.SourceRow == source.SourceRow && s.SourceColumn == source.SourceColumn && DictionaryService.Key(s.Ossetian) == DictionaryService.Key(source.Answer));
-            return new WordEntry { Id = source.Key, Ossetian = source.Answer, Russian = source.Clue, Published = true, DictionarySenseId = sense?.Id };
+            var sense = FindSense(senses, source);
+            if (requiredSense is not null && sense?.Id != requiredSense)
+                throw new ArgumentException("Исходное значение слова изменилось.");
+            return new WordEntry
+            {
+                Id = source.Key,
+                Ossetian = requiredSense is null ? source.Answer : sense!.Ossetian,
+                Russian = requiredSense is null ? source.Clue : sense!.Russian,
+                Published = true, DictionarySenseId = sense?.Id, DictionaryNote = sense?.Note ?? ""
+            };
         }).ToArray();
         return await repository.AddTopicWords(userId, words, ct);
     }
@@ -78,7 +101,7 @@ public sealed class VocabularyTopicService(VocabularyTopicCatalog catalog, IWord
         var source = catalog.Topics.SingleOrDefault(x => x.Id == topicId)?.Words.FirstOrDefault(x => x.Key == id)
             ?? throw new ArgumentException("Слово не принадлежит выбранной теме.");
         var senses = await repository.TopicSenses([source.SourceRow], ct);
-        var sense = senses.FirstOrDefault(s => s.SourceColumn == source.SourceColumn && DictionaryService.Key(s.Ossetian) == DictionaryService.Key(source.Answer));
+        var sense = FindSense(senses, source);
         return await repository.EnsureTopicWord(new() { Id = id, Ossetian = source.Answer, Russian = source.Clue,
             Published = true, DictionarySenseId = sense?.Id }, ct);
     }

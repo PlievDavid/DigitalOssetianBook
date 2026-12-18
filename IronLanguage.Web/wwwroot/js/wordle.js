@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const ui = window.AdamText ?? String;
   const $ = id => document.getElementById(`wl-${id}`);
   const api = window.AdamApi;
   const input = $('input');
@@ -9,12 +10,17 @@
   syncInputMode(); phoneInput.addEventListener('change', syncInputMode);
   const keyboard = ['йцукенгшщзхъ', 'фывапролджэ', 'ӕячсмитьбю'];
   const markLabels = { correct: 'на своём месте', present: 'есть в другом месте', absent: 'нет в слове' };
+  const language = key => ui.lang?.(key) ?? 'ru';
+  const dateFormat = new Intl.DateTimeFormat(
+    document.documentElement.dataset.formatLocale === 'os' ? ['os', 'ru-RU'] : 'ru-RU',
+    { day: 'numeric', month: 'long', timeZone: 'UTC' });
   let state = null, busy = true, typed = '', pending = null;
   let savedDay = null, saving = false, loading = null;
   let noticeTimer = 0, shareTimer = 0, resultTimer = 0;
   const normalize = text => text.toLowerCase().replace(/æ/g, 'ӕ').replace(/\u0301/g, '').replace(/[^а-яёӕ]/gu, '').slice(0, 5);
   const errorText = error => error.status ? error.message : 'Не удалось связаться с сервером. Попробуйте ещё раз.';
-  function message(text, duration = 3000, detail = '') {
+  function message(text, duration = 3000, detail = '', lang = 'ru') {
+    $('notice-title').lang = lang;
     clearTimeout(noticeTimer);
     $('notice-title').textContent = text;
     $('notice-detail').textContent = detail; $('notice-detail').hidden = !detail;
@@ -87,9 +93,15 @@
       const row = state?.rows[r], letter = row ? row.word[c] : state && !state.finished && r === state.revision ? typed[c] || '' : '';
       const cell = $('board').children[r * 5 + c] || document.createElement('span');
       cell.className = 'wl-cell'; cell.textContent = letter.toUpperCase(); cell.onclick = null;
-      let description = `Попытка ${r + 1}, буква ${c + 1}: ${letter || 'пусто'}`;
+      // A single aria-label cannot declare a language for its individual fragments.
+      const mark = row?.marks[c];
+      const keys = ['Попытка', 'буква', !letter && 'пусто', mark && markLabels[mark]];
+      const translated = keys.every(key => !key || language(key) === 'os');
+      const label = translated ? ui : String;
+      cell.lang = translated ? 'os' : 'ru';
+      let description = `${label('Попытка')} ${r + 1}, ${label('буква')} ${c + 1}: ${letter || label('пусто')}`;
       if (row) {
-        const mark = row.marks[c]; cell.classList.add(`is-${mark}`); description += `, ${markLabels[mark]}`;
+        cell.classList.add(`is-${mark}`); description += `, ${label(markLabels[mark])}`;
         if ((ranks[letters[letter]] || 0) < ranks[mark]) letters[letter] = mark;
       } else if (state && !state.finished && r === state.revision) {
         cell.classList.add('is-current');
@@ -97,13 +109,19 @@
         cell.onclick = () => { if (!busy) input.focus(); };
       }
       cell.setAttribute('aria-label', description);
-      if (!cell.parentNode) $('board').append(cell);
+      if (!cell.parentNode) {
+        // Generic spans have no name in the accessibility tree.
+        cell.setAttribute('role', 'img');
+        $('board').append(cell);
+      }
     }
     for (const button of $('keyboard').querySelectorAll('[data-letter]')) {
       const letter = button.dataset.letter;
       button.className = 'wl-key';
       if (letters[letter]) button.classList.add(`is-${letters[letter]}`);
-      button.setAttribute('aria-label', `${letter.toUpperCase()}${letters[letter] ? `, ${markLabels[letters[letter]]}` : ''}`);
+      const mark = markLabels[letters[letter]];
+      button.lang = mark ? language(mark) : 'os';
+      button.setAttribute('aria-label', `${letter.toUpperCase()}${mark ? `, ${ui(mark)}` : ''}`);
     }
     input.value = typed;
     input.hidden = !!state?.finished;
@@ -111,19 +129,21 @@
     $('result').hidden = !state?.finished;
     $('save').hidden = !state?.finished || !window.AdamAuthenticated;
     $('save').disabled = saving || savedDay === state?.day;
-    $('save').textContent = savedDay === state?.day ? 'В словаре' : 'В мой словарь';
+    window.AdamExerciseUx.label(savedDay === state?.day ? 'В словаре' : 'В мой словарь', $('save'));
     if (state?.finished) {
-      $('result-title').textContent = state.won ? 'Слово угадано!' : 'Сегодня не получилось';
-      $('result-summary').textContent = `Попытки: ${state.revision} из 6`;
+      window.AdamExerciseUx.label(state.won ? 'Слово угадано!' : 'Сегодня не получилось', $('result-title'));
+      $('result-summary').textContent = `${ui('Попытки:')} ${state.revision}${ui(' из ')}6`;
       $('result-symbol').classList.toggle('is-complete', !state.won);
       $('result-symbol').querySelector('path').setAttribute('d', state.won ? 'm5 12 4 4L19 6' : 'M12 6v6l4 2');
       $('answer').textContent = state.answer.toUpperCase();
       $('translation').textContent = state.russian;
-      $('next').textContent = `Следующее слово — в ${new Date(state.nextDay).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+      $('next').textContent = `${ui('Следующее слово — в')} ${new Date(state.nextDay).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     }
-    if (state) {
-      $('date').textContent = new Date(`${state.day}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-      $('date').dateTime = state.day;
+    const date = $('date');
+    if (state && date.dateTime !== state.day) {
+      date.lang = dateFormat.resolvedOptions().locale.split('-')[0];
+      date.textContent = dateFormat.format(new Date(`${state.day}T12:00:00Z`));
+      date.dateTime = state.day;
     }
   }
   function updateTyped(value) {
@@ -156,7 +176,7 @@
   }
   async function submit() {
     if (busy || !state || state.finished) return;
-    if (typed.length !== 5) { message('Нужно пять букв.'); shakeRow(); return; }
+    if (typed.length !== 5) { message(ui('Нужно пять букв.'), 3000, '', language('Нужно пять букв.')); shakeRow(); return; }
     const wasInputFocused = document.activeElement === input;
     pending ??= { day: state.day, revision: state.revision, guess: typed };
     const previousRevision = state.revision;
@@ -171,7 +191,7 @@
       if (state.countedInStreak) document.dispatchEvent(new Event('adam-progress-changed'));
     } catch (error) {
       if (error.status === 400 && error.message === 'Этого слова нет в нашем словаре. Попытка не потрачена.')
-        message('Нет такого слова', 3000, 'Попытка не потрачена');
+        message(ui('Нет такого слова'), 3000, 'Попытка не потрачена', language('Нет такого слова'));
       else message(errorText(error));
       if (error.status === 400 || error.status === 422) shakeRow();
       if (error.status === 409) { await load(); message(error.message); }
@@ -179,20 +199,20 @@
   }
   keyboard.forEach((row, i) => {
     const container = document.createElement('div'); container.className = 'wl-key-row';
-    const addAction = (label, action) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key is-wide'; button.textContent = label; button.addEventListener('click', action); container.append(button); };
+    const addAction = (label, action) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key is-wide'; window.AdamExerciseUx.label(label, button); button.addEventListener('click', action); container.append(button); };
     if (i === 2) addAction('Ввод', submit);
     for (const letter of row) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'wl-key'; button.textContent = letter.toUpperCase(); button.dataset.letter = letter;
       button.addEventListener('click', () => type(letter)); container.append(button);
     }
-    if (i === 2) { addAction('⌫', backspace); container.lastChild.setAttribute('aria-label', 'Удалить букву'); }
+    if (i === 2) { addAction('⌫', backspace); container.lastChild.setAttribute('aria-label', ui('Удалить букву')); }
     $('keyboard').append(container);
   });
   input.addEventListener('input', event => { if (!event.isComposing) updateTyped(input.value); });
   input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !$('stats-dialog').open && !$('result').open && !$('notice').hidden) { message(''); return; }
-    if (busy || $('stats-dialog').open || $('result').open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.target === input || event.target.closest('input,textarea,select,a')) return;
+    if (busy || $('stats-dialog').open || $('result').open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.target === input || event.target.closest('input,textarea,select,a,summary,.ui-language')) return;
     if (event.key === 'Enter' && (event.target.tagName !== 'BUTTON' || event.target.matches('.wl-key[data-letter]'))) { event.preventDefault(); submit(); }
     else if (event.key === 'Backspace') { event.preventDefault(); backspace(); }
     else if (event.key.length === 1 && /^[а-яёӕæ]$/iu.test(event.key)) { event.preventDefault(); type(event.key); }
@@ -207,11 +227,11 @@
   $('save').addEventListener('click', async () => {
     if (saving || !state?.finished || !window.AdamAuthenticated || savedDay === state.day) return;
     const day = state.day;
-    saving = true; $('save').disabled = true; $('save-status').textContent = 'Сохраняем…';
+    saving = true; $('save').disabled = true; $('save-status').lang = language('Сохраняем…'); $('save-status').textContent = ui('Сохраняем…');
     try {
       await api('/wordle/vocabulary', { method: 'POST', body: JSON.stringify({ day }) });
-      savedDay = day; $('save-status').textContent = 'Слово добавлено в ваш словарь.';
-    } catch (error) { $('save-status').textContent = errorText(error); }
+      savedDay = day; $('save-status').textContent = ui('Слово добавлено в ваш словарь.');
+    } catch (error) { $('save-status').lang = 'ru'; $('save-status').textContent = errorText(error); }
     finally { saving = false; render(); }
   });
   function openResult() {
@@ -219,18 +239,18 @@
     $('result').showModal();
   }
   async function openStatistics() {
-    $('stats-dialog').showModal(); $('stats-content').hidden = true;
-    if (!window.AdamAuthenticated) { $('stats-status').textContent = 'Войдите в аккаунт, чтобы сохранять результаты и видеть статистику.'; return; }
-    $('stats-status').textContent = 'Загружаем статистику…';
+    $('stats-dialog').showModal(); $('stats-content').hidden = true; $('stats-status').lang = language('Загружаем статистику…');
+    if (!window.AdamAuthenticated) { $('stats-status').textContent = ui('Войдите в аккаунт, чтобы сохранять результаты и видеть статистику.'); return; }
+    $('stats-status').textContent = ui('Загружаем статистику…');
     try {
       const stats = await api('/wordle/statistics'); $('stats-metrics').replaceChildren();
-      for (const [label, value] of [['Завершено игр', stats.played], ['Побед', stats.won], ['Процент побед', `${stats.winRate}%`], ['Серия занятий', stats.streak]]) {
+      for (const [label, value] of [[ui('Завершено игр'), stats.played], [ui('Побед'), stats.won], [ui('Процент побед'), `${stats.winRate}%`], [ui('Серия занятий'), stats.streak]]) {
         const metric = document.createElement('div'); metric.className = 'wl-stat'; const number = document.createElement('strong'); number.textContent = value; const text = document.createElement('span'); text.textContent = label; metric.append(number, text); $('stats-metrics').append(metric);
       }
       $('distribution').replaceChildren(); const max = Math.max(1, ...stats.distribution);
       stats.distribution.forEach((count, i) => { const row = document.createElement('div'), label = document.createElement('span'), bar = document.createElement('span'); label.textContent = i + 1; bar.className = 'wl-bar'; bar.textContent = count; bar.style.width = `${Math.max(8, count / max * 85)}%`; row.setAttribute('aria-label', `${i + 1} попыток: ${count} побед`); row.append(label, bar); $('distribution').append(row); });
       $('stats-status').textContent = ''; $('stats-content').hidden = false;
-    } catch (error) { $('stats-status').textContent = errorText(error); }
+    } catch (error) { $('stats-status').lang = 'ru'; $('stats-status').textContent = errorText(error); }
   }
   $('statistics').addEventListener('click', () => openStatistics());
   $('result-close').addEventListener('click', () => $('result').close());
@@ -256,13 +276,13 @@
     $('share-status').textContent = '';
     const marks = { correct: '🟩', present: '🟨', absent: '⬜' };
     const link = new URL('/games/wordle', window.location.origin).href;
-    const text = `Адӕм · Пять букв ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
+    const text = `Адӕм · ${ui('Пять букв')} ${state.day} ${state.won ? state.revision : 'X'}/6\n${state.rows.map(row => row.marks.map(mark => marks[mark]).join('')).join('\n')}\n\n${link}`;
     try {
       await navigator.clipboard.writeText(text);
-      $('share').textContent = 'Скопировано';
-      shareTimer = setTimeout(() => { $('share').textContent = 'Поделиться'; }, 3000);
+      window.AdamExerciseUx.label('Скопировано', $('share'));
+      shareTimer = setTimeout(() => { window.AdamExerciseUx.label('Поделиться', $('share')); }, 3000);
     } catch {
-      $('share').textContent = 'Поделиться';
+      window.AdamExerciseUx.label('Поделиться', $('share'));
       $('share-status').textContent = 'Не удалось скопировать. Разрешите доступ к буферу обмена.';
     }
   });

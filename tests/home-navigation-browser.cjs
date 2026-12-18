@@ -7,7 +7,8 @@ const base = process.env.ADAM_TEST_URL;
 assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
 
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'msedge' });
   const output = path.resolve(__dirname, '../.run-local/home-navigation');
   fs.mkdirSync(output, { recursive: true });
   const routes = ['/audio-puzzles', '/video-puzzles', '/listening', '/dialogs', '/choice', '/translate', '/grammar', '/matching', '/picture', '/grouping'];
@@ -19,7 +20,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       const images = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('request', request => {
-        if (/kurt-tag-watercolor|\/green\/hero\.png/.test(request.url())) images.push(new URL(request.url()).pathname);
+        if (/\/home-hero\/|kurt-tag-watercolor|\/green\/hero\.png/.test(request.url())) images.push(new URL(request.url()).pathname);
       });
       const noOverflow = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const pressLink = async (link, route) => {
@@ -36,7 +37,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
       const image = hero.locator('.home-hero-art');
       assert(await image.evaluate(async img => { await img.decode(); return img.naturalWidth > 0 && img.fetchPriority === 'high'; }));
       assert.equal(images.length, 1);
-      assert(images[0].endsWith('-440.webp'), images[0]);
+      assert.equal(images[0], '/images/home-hero/green-light-440.webp');
       assert.equal(await hero.locator('.hero-actions').evaluate(el => getComputedStyle(el).animationName), 'home-arrive');
       if (width < 600) {
         const shortcuts = page.locator('#practice-formats .format-card');
@@ -125,6 +126,18 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
         await page.keyboard.press('Tab');
         assert(await form.locator('input').nth(1).evaluate(el => el === document.activeElement));
         assert.equal(await label.evaluate(el => getComputedStyle(el).fontSize), '12px');
+        if (width < 600) {
+          const controls = form.locator('input:not([type=hidden]), button, a');
+          const nav = await page.locator('.mobile-bottom-nav').boundingBox();
+          for (let i = 2; i < await controls.count(); i++) {
+            await page.keyboard.press('Tab');
+            const target = controls.nth(i);
+            assert(await target.evaluate(el => el === document.activeElement));
+            const rect = await target.boundingBox();
+            assert(rect.height >= 44 && rect.y >= 0 && rect.y + rect.height <= nav.y - 6,
+              `Focused control ${i} in ${route} must clear bottom navigation at ${width}px`);
+          }
+        }
         await noOverflow();
       }
       console.log(`${width}px @${dpr}x: layout, account forms and keyboard navigation passed`);

@@ -4,7 +4,7 @@ using IronLanguage.Db;
 
 namespace IronLanguage.Web.Services;
 
-public sealed record ListeningCard(Guid Id, string Question, string? AudioPath, string[] Options, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Multiple = false);
+public sealed record ListeningCard(Guid Id, string Question, string? AudioPath, string[] Options, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Multiple = false, IllustrationMedia[]? Illustrations = null);
 public sealed record ListeningAnswerResult(bool Correct, int CorrectOption, string CorrectAnswer, string Transcript, string Explanation, bool AlreadySubmitted, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? CorrectOptions = null);
 
 // Аудирование: одна запись, вопрос и варианты ответа. Правильный вариант хранится в снимке попытки,
@@ -111,7 +111,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
     }
 
     internal static ListeningCard Card(ExerciseAttempt attempt) =>
-        new(attempt.ExerciseId, attempt.RussianPrompt, attempt.AudioPath, ParseOptions(attempt.OptionsJson), CorrectIndices(attempt).Length > 1);
+        new(attempt.ExerciseId, attempt.RussianPrompt, attempt.AudioPath, ParseOptions(attempt.OptionsJson), CorrectIndices(attempt).Length > 1, IllustrationMedia.Parse(attempt.IllustrationsJson));
 
     public static ExerciseAttempt? CreateSnapshot(Exercise exercise, Guid userId, string kind = "listening")
     {
@@ -131,6 +131,7 @@ public sealed class ListeningService(ICatalogRepository catalog, IProgressReposi
         {
             ExerciseId = exercise.Id, ExerciseVersion = exercise.Version,
             RussianPrompt = exercise.RussianPrompt, AudioPath = exercise.AudioPath,
+            IllustrationsJson = exercise.IllustrationsJson,
             AlternativesJson = exercise.Kind == "choice" ? exercise.AlternativesJson : "[]",
             OptionsJson = exercise.OptionsJson, CorrectOption = exercise.CorrectOption, Transcript = exercise.Transcript,
             Explanation = exercise.Explanation, ExpectedAnswer = options[exercise.CorrectOption]

@@ -13,8 +13,12 @@ public sealed class ListeningApiController(ICatalogRepository catalog, Listening
     public async Task<IActionResult> Catalog(CancellationToken ct)
     {
         var items = await catalog.Exercises("listening", ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, Question = x.RussianPrompt, x.AudioPath, Author = authors.GetValueOrDefault(("listening", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var credit = credits.GetValueOrDefault(("listening", x.Id));
+            return new { x.Id, Question = x.RussianPrompt, x.AudioPath, credit.Author, credit.Dialect };
+        }));
     }
 
     [HttpPost("listening/{id:guid}/attempts")]
@@ -33,6 +37,7 @@ public sealed class ListeningApiController(ICatalogRepository catalog, Listening
         catch (GuestCapacityException error) { return StatusCode(503, new { error = error.Message }); }
     }
 
+    [TrackAchievements(AchievementSource.Exercises | AchievementSource.Activity)]
     [HttpPost("listening/attempts/{id:guid}/answer")]
     public async Task<IActionResult> Answer(Guid id, ListeningAnswerInput input, CancellationToken ct)
     {

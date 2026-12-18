@@ -16,7 +16,6 @@ public static class DialogueScript
     public const string DefaultColor = "#203F34";
 
     private static readonly Regex Latin = new("[A-Za-z]", RegexOptions.Compiled);
-    private static readonly string[] Dialects = ["Iron", "Dval"];
     private static readonly char[] EndPunctuation = ['.', ',', '?', '!'];
 
     public static bool HasLatin(string? value) => value is not null && Latin.IsMatch(value);
@@ -59,7 +58,7 @@ public static class DialogueScript
         if (title.Length == 0) errors.Add("Диалог: укажите название.");
         else if (title.Length > 200) errors.Add("Диалог: название длиннее 200 символов.");
         if (HasLatin(title)) errors.Add("Диалог: в названии есть латинские буквы.");
-        if (Array.IndexOf(Dialects, dialect) < 0) errors.Add("Диалог: выберите диалект.");
+        if (!ExerciseDialects.Valid(dialect)) errors.Add("Диалог: выберите вариант осетинского.");
         if (level is < 1 or > 5) errors.Add("Диалог: уровень должен быть от 1 до 5.");
 
         if (format is not ("chat" or "comic")) errors.Add("Диалог: выберите формат.");
@@ -88,7 +87,7 @@ public static class DialogueScript
                 errors.Add($"Комикс, реплика {turn.LineNumber}: добавьте 2–4 варианта и отметьте один верный.");
 
         var material = errors.Count == 0
-            ? new DialogueMaterial(title, dialect ?? "Iron", level, characters.ToArray(), lines.ToArray(), turns.ToArray(), player)
+            ? new DialogueMaterial(title, dialect ?? "", level, characters.ToArray(), lines.ToArray(), turns.ToArray(), player)
             : null;
         return (material, errors.ToArray());
     }
@@ -489,7 +488,7 @@ public sealed class DialogueService(ICatalogRepository catalog, IProgressReposit
         var turn = currentLine is null ? null : material.Turns.SingleOrDefault(x => x.LineNumber == currentLine.Number);
         return new DialogueSessionView(session.Id, session.DialogueId, session.DialogueVersion, session.DialogueTitle,
             finished, lines, turn is null ? null : TurnView(material, turn, state.TurnAttempts), Counters(session),
-            finished ? Summary(session) : null, [], ComicCast(material));
+            finished ? Summary(session) : null, [], ComicCast(material), material.Illustrations);
     }
 
     private static (int Index, DialogueLogEntry[] Consumed) Advance(DialogueMaterial material, int fromNumber)

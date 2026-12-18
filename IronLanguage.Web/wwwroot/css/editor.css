@@ -142,7 +142,7 @@
     .editor-listening-option > label:first-child { order: -1; flex: 1; font-weight: 600; }
     .editor-listening-option > .listening-remove { order: -1; }
     .editor-listening-option > .letter-field:not([hidden]) { display: contents; }
-    .editor-listening-option > input, .editor-listening-option > .letter-field > input { flex: 0 0 100%; }
+    .editor-listening-option > :is(input, textarea), .editor-listening-option > .letter-field > :is(input, textarea) { flex: 0 0 100%; }
     .editor-listening-option .letter-key { min-width: 44px; min-height: 44px; }
     .editor-listening-option .editor-correct-option { margin-inline-start: auto; }
 }
@@ -335,7 +335,14 @@
 .builder-portraits img { width: 100%; max-width: 68px; height: auto; }
 .builder-portraits input { position: absolute; top: 2px; left: 2px; }
 .builder-portraits label:has(input:checked) { border-color: var(--theme-green, #173f31); }
-.builder-portraits label:has(input:focus-visible) { outline: 2px solid #2474b8; outline-offset: 2px; }
+.editor-form .builder-portraits label:has(input:focus-visible) { outline: 2px solid var(--theme-green); outline-offset: 2px; }
+.editor-form .builder-portraits label:has(input:focus) input[type="radio"],
+.editor-form .builder-answer-row input[type="radio"]:focus:not(:focus-visible) { outline: none; }
+.editor-form .builder-dialog input[type="radio"] { border-radius: 50%; }
+.editor-form .builder-answer-row input[type="radio"]:focus-visible { outline: 2px solid var(--theme-green); outline-offset: 2px; }
+@media (forced-colors: active) {
+    .editor-form .builder-portraits label:has(input:focus-visible), .editor-form .builder-answer-row input[type="radio"]:focus-visible { outline-color: Highlight; }
+}
 .builder-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: white; flex-shrink: 0; }
 .builder-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .builder-small-button { min-height: 36px; padding: 6px 10px; border: 1px solid var(--theme-border, #dfe5ee); border-radius: 8px; color: var(--theme-green, #173f31); background: white; font: inherit; cursor: pointer; }
@@ -352,7 +359,7 @@
 .builder-dialog > label, .builder-dialog #student-settings > label, .builder-answer-row label { display: grid; gap: 8px; margin: 18px 0; font-size: 15px; font-weight: 600; }
 .builder-dialog .builder-heading > button { border: 0; background: transparent; font-size: 28px; color: inherit; cursor: pointer; min-width: 40px; min-height: 40px; }
 .builder-dialog .builder-checkbox { display: flex !important; align-items: center; }
-.editor-form .builder-dialog input:is([type="checkbox"], [type="radio"]) { box-sizing: border-box; width: 20px; min-width: 20px; max-width: 20px; height: 20px; min-height: 20px; padding: 0; margin: 0; accent-color: #173f31; flex-shrink: 0; }
+.editor-form .builder-dialog input:is([type="checkbox"], [type="radio"]) { box-sizing: border-box; width: 20px; min-width: 20px; max-width: 20px; height: 20px; min-height: 20px; padding: 0; margin: 0; accent-color: var(--theme-green); flex-shrink: 0; }
 .editor-form .builder-dialog input[type="color"] { width: 80px; height: 46px; padding: 4px; }
 .builder-answer-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: end; gap: 10px; min-width: 0; }
 .builder-answer-row:has(input[type="radio"]) { grid-template-columns: 20px minmax(0, 1fr) 36px; }
@@ -380,3 +387,23 @@
 .editor-reading-illustration img, .editor-interior-preview { display: block; width: 100%; max-width: 640px; max-height: 320px; object-fit: contain; border-radius: 12px; margin: 12px 0; }
 .editor-reading-art [hidden] { display: none; }
 .editor-reading-preview-line { min-height: 1.65em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+
+/* Редактор иллюстраций использует поля из блока «Объяснение», а не синие поля формы. */
+.editor-form .cs-theory-media .cv-actions { display: flex; align-items: center; gap: 10px; }
+.editor-form .cs-theory-media .cs-theory-media-item .cv-actions { gap: 4px; }
+.editor-form .cs-theory-media .cs-theory-media-item + .cs-theory-media-item { border-top: 1px solid var(--theme-border); }
+.editor-form .cs-theory-media .cs-action { padding-inline: 8px; }
+.editor-form .cs-theory-media .cs-icon { min-width: 44px; min-height: 44px; padding: 8px; }
+.editor-form .cs-theory-media .cs-icon:last-child { margin-inline-start: auto; color: var(--theme-error); }
+.editor-form .cs-theory-media [hidden] { display: none; }
+.editor-form .cs-theory-media .cv-field { display: grid; gap: 7px; min-width: 0; margin: 0; color: var(--theme-ink); }
+.editor-form .cs-theory-media .cv-field input,
+.editor-form .cs-theory-media .cv-field textarea,
+.editor-form .cs-theory-media .cv-field select {
+  width: 100%; min-height: 44px; padding: 10px 13px; border: 1px solid var(--theme-border);
+  border-radius: 10px; background: var(--theme-surface); color: var(--theme-ink);
+  font: 400 16px/1.5 var(--theme-font);
+}
+.editor-form .cs-theory-media .cv-field input:focus,
+.editor-form .cs-theory-media .cv-field textarea:focus,
+.editor-form .cs-theory-media .cv-field select:focus { outline: 2px solid var(--theme-green); outline-offset: 1px; }

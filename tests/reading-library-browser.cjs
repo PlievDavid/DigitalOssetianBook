@@ -42,11 +42,14 @@ const parts = books[0].chapterIds.map((id, i) => ({
       await cards.last().tap(); await story.waitFor();
       await fits();
       const bounds = await story.boundingBox(), shell = await page.locator('#reading-app').boundingBox();
-      assert(Math.abs(bounds.width - Math.min(980, shell.width)) < 1, 'Reader width at ' + width);
+      assert(Math.abs(bounds.width - shell.width) < 1, 'Reader width at ' + width);
       assert(Math.abs(bounds.x + bounds.width / 2 - shell.x - shell.width / 2) < 1, 'Reader center at ' + width);
       await next.tap();
       assert((await current.innerText()).includes('Часть 2'));
       assert(await page.locator('.reading-language').isHidden());
+      const flow = await page.locator('#reading-flow').boundingBox();
+      assert(flow.width <= Math.min(760, shell.width) + 1, 'Single-language line length at ' + width);
+      assert(Math.abs(flow.x + flow.width / 2 - shell.x - shell.width / 2) < 1, 'Single-language text centered at ' + width);
       await page.goBack(); await list.waitFor();
       assert.equal(new URL(page.url()).pathname, '/reading');
       assert(await cards.last().evaluate(el => document.activeElement === el && el.getBoundingClientRect().bottom > 0

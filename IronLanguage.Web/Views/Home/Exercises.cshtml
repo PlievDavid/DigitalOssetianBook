@@ -1,6 +1,6 @@
-@model IReadOnlyDictionary<string, int>?
+@model ExerciseCatalogModel
 @{
-    ViewData["Title"] = "Задания";
+    ViewData["UiTitle"] = "Задания";
 
     var groups = new (string Id, string Name, string Icon, (string Kind, string Path, string Title, string Description)[] Exercises)[]
     {
@@ -21,16 +21,17 @@
             ("grouping", "/grouping", "Разложи слова по группам", "Распределите слова по группам с общим признаком.")
         ])
     };
-    var countWidth = Math.Max(3, Model?.Values.DefaultIfEmpty().Max().ToString().Length ?? 0);
+    var countWidth = Math.Max(3, Model.Counts?.Values.DefaultIfEmpty().Max().ToString().Length ?? 0);
 }
 @functions {
-    private static string CountDescription(int? count)
+    private string CountDescription(int? count)
     {
-        if (count is not int value) return "Количество заданий недоступно";
+        if (count is not int value) return Ui["Количество заданий недоступно"];
         return $"{value} {CountNoun(value)}";
     }
 
-    private static string CountNoun(int value) =>
+    private string CountNoun(int value) =>
+        Ui.FormatLocale == "os" ? (value == 1 ? Ui["задание"] : Ui["заданий"]) :
         value % 100 is >= 11 and <= 14 ? "заданий" : (value % 10) switch
         {
             1 => "задание",
@@ -41,40 +42,110 @@
 
 <div class="exercises-shell" style="--exercise-count-digits: @countWidth">
     <header class="exercises-heading catalog-heading catalog-heading--compact">
-        <h1>Задания</h1>
-        <p>Тренируйте осетинский на коротких заданиях.</p>
+        <h1 ui-text="Задания"></h1>
+        <p ui-text="Тренируйте осетинский на коротких заданиях."></p>
     </header>
 
-    <div class="exercise-tracks">
-        @foreach (var group in groups)
-        {
-            <section class="exercise-category" aria-labelledby="category-@group.Id">
-                <div class="exercise-category-heading">
-                    @await Html.PartialAsync("_MaterialNavigationIcon", group.Icon)
-                    <h2 id="category-@group.Id">@group.Name</h2>
-                </div>
-                <ul class="exercise-catalog-list">
-                    @foreach (var exercise in group.Exercises)
+    <form action="/exercises" method="get" role="search" class="exercise-find">
+        <input name="q" type="search" maxlength="150" value="@Model.Query"
+               aria-label="Поиск по всем заданиям" placeholder="Название, автор или номер" />
+        <select name="dialect" aria-label="Вариант осетинского">
+            <option value="">Все варианты</option>
+            @foreach (var (code, name) in ExerciseDialectLabels.Names)
+            {
+                <option value="@code" selected="@(Model.Dialect == code)">@name</option>
+            }
+            <option value="none" selected="@(Model.Dialect == "none")">Не указан</option>
+        </select>
+        <button type="submit" class="button primary" ui-text="Найти"></button>
+    </form>
+
+    @if (Model.Searching)
+    {
+        var types = groups.SelectMany(g => g.Exercises).ToDictionary(e => e.Kind);
+        <section class="exercise-found" aria-labelledby="results-heading">
+            <div class="exercise-found-heading">
+                <h2 id="results-heading">@(Model is { Page: 1, Results.HasMore: false } ? $"Найдено: {Model.Results.Items.Length}" : "Результаты")</h2>
+                <a href="/exercises" ui-text="Сбросить"></a>
+            </div>
+            @if (Model.Results == null)
+            {
+                <p>Сейчас каталог недоступен. Попробуйте ещё раз.</p>
+            }
+            else
+            {
+                @if (Model.Results.Items.Length == 0)
+                {
+                    <p>Нет совпадений. Попробуйте другое слово или выберите «Все варианты».</p>
+                }
+                <ul class="exercise-hits">
+                    @foreach (var hit in Model.Results.Items)
                     {
-                        var count = Model?.GetValueOrDefault(exercise.Kind);
+                        var type = types[hit.Kind];
+                        var variant = ExerciseDialectLabels.Name(hit.Dialect);
                         <li>
-                            <a class="exercise-catalog-link" href="@exercise.Path" aria-describedby="exercise-count-@exercise.Kind">
-                                <span class="exercise-catalog-copy"><span class="exercise-catalog-title">@exercise.Title</span><span class="exercise-catalog-description">@exercise.Description</span></span>
-                                <span class="exercise-quantity" aria-hidden="true">
-                                    <span class="exercise-catalog-count">@(count?.ToString() ?? "—")</span>
-                                    @if (count.HasValue)
-                                    {
-                                        <span>@CountNoun(count.Value)</span>
-                                    }
-                                </span>
+                            <a href="@type.Path#exercise-@hit.Id" class="exercise-hit">
+                                <span class="exercise-hit-type"><span ui-text="@type.Title"></span>@(variant == null ? "" : " · " + variant)</span>
+                                <strong>@hit.Title</strong>
+                                @if (!string.IsNullOrWhiteSpace(hit.Detail) && hit.Detail != hit.Title)
+                                {
+                                    <span>@hit.Detail</span>
+                                }
+                                <small>@(string.IsNullOrWhiteSpace(hit.Author) ? "Автор не указан" : hit.Author) · № @(hit.Id.ToString("N")[..8].ToUpperInvariant())</small>
                             </a>
-                            <span hidden id="exercise-count-@exercise.Kind">@CountDescription(count)</span>
                         </li>
                     }
                 </ul>
-            </section>
-        }
-    </div>
+                @if (Model.Page > 1 || Model.Results.HasMore)
+                {
+                    <nav class="exercise-find-pages" aria-label="Страницы результатов">
+                        @if (Model.Page > 1)
+                        {
+                            <a href="@Url.Action("Exercises", new { q = Model.Query, dialect = Model.Dialect, page = Model.Page - 1 })" ui-text="Назад"></a>
+                        }
+                        <span>Стр. @Model.Page</span>
+                        @if (Model.Results.HasMore)
+                        {
+                            <a href="@Url.Action("Exercises", new { q = Model.Query, dialect = Model.Dialect, page = Model.Page + 1 })" ui-text="Дальше"></a>
+                        }
+                    </nav>
+                }
+            }
+        </section>
+    }
+    else
+    {
+        <div class="exercise-tracks">
+            @foreach (var group in groups)
+            {
+                <section class="exercise-category" aria-labelledby="category-@group.Id">
+                    <div class="exercise-category-heading">
+                        @await Html.PartialAsync("_MaterialNavigationIcon", group.Icon)
+                        <h2 id="category-@group.Id" ui-text="@group.Name"></h2>
+                    </div>
+                    <ul class="exercise-catalog-list">
+                        @foreach (var exercise in group.Exercises)
+                        {
+                            var count = Model.Counts?.GetValueOrDefault(exercise.Kind);
+                            <li>
+                                <a class="exercise-catalog-link" href="@exercise.Path" aria-describedby="exercise-count-@exercise.Kind">
+                                    <span class="exercise-catalog-copy"><span class="exercise-catalog-title" ui-text="@exercise.Title"></span><span class="exercise-catalog-description" ui-text="@exercise.Description"></span></span>
+                                    <span class="exercise-quantity" aria-hidden="true">
+                                        <span class="exercise-catalog-count">@(count?.ToString() ?? "—")</span>
+                                        @if (count.HasValue)
+                                        {
+                                            <span>@CountNoun(count.Value)</span>
+                                        }
+                                    </span>
+                                </a>
+                                <span hidden id="exercise-count-@exercise.Kind">@CountDescription(count)</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+    }
 </div>
 
 @section Styles { <link rel="stylesheet" href="~/css/exercise-catalog.css" asp-append-version="true" /> }

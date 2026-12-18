@@ -1,4 +1,5 @@
 // The same thread interaction and palette as the existing matching game, inside a review snapshot.
+  const ui = window.AdamText ?? String;
 (() => {
   const root=document.getElementById('review-pairs');if(!root)return;
   const board=document.getElementById('review-pairs-board'),check=document.getElementById('review-pairs-check'),status=document.getElementById('review-pairs-status');
@@ -43,7 +44,7 @@
     left.forEach((button,index)=>{button.classList.toggle('selected',chosen===index);button.setAttribute('aria-pressed',String(chosen===index));});
     check.disabled=done||links.size!==card.pairs.length;draw();
   }
-  function select(index){if(done)return;chosen=chosen===index?null:index;status.textContent=chosen===null?'Выбор отменён.':'Теперь выберите перевод справа.';update();}
+  function select(index){if(done)return;chosen=chosen===index?null:index;status.textContent=chosen===null?ui('Выбор отменён.'):'Теперь выберите перевод справа.';update();}
   function connect(target){
     if(done)return;if(chosen===null){status.textContent='Сначала выберите слово слева.';return;}
     for(const[index,value]of links)if(value===target)links.delete(index);
@@ -78,7 +79,7 @@
       threads = document.createElementNS(ns, 'g');
       svg.append(threads);
       const a=document.createElement('div'),b=document.createElement('div');a.className='game-column game-column-left';b.className='game-column game-column-right';
-      a.setAttribute('role','group');a.setAttribute('aria-label',value.direction.startsWith('Русский')?'Русские слова':'Осетинские слова');b.setAttribute('role','group');b.setAttribute('aria-label','Переводы');
+      a.setAttribute('role','group');a.setAttribute('aria-label',value.direction.startsWith('Русский')?'Русские слова':ui('Осетинские слова'));b.setAttribute('role','group');b.setAttribute('aria-label','Переводы');
       value.pairs.forEach((pair,index)=>{const button=tile(pair.prompt,index,'left');if(done){button.classList.toggle('matched',pair.correct===true);button.classList.toggle('is-wrong',pair.correct===false);}left.push(button);a.append(button);});
       value.options.forEach((option,index)=>{const button=tile(option,index,'right');if(done){const source=[...links].find(([,target])=>target===index)?.[0];if(source!==undefined){button.style.setProperty('--thread-color',color(source));button.classList.toggle('matched',value.pairs[source].correct===true);button.classList.toggle('is-wrong',value.pairs[source].correct===false);}}right.push(button);b.append(button);});
       board.append(svg,a,b);status.textContent='';check.hidden=done;update();
@@ -93,6 +94,6 @@
     indices(){return card?.pairs.map((_,index)=>links.get(index)??-1)??[];},
     focus(){left.find(x=>!x.disabled)?.focus();}
   };
-  root.addEventListener('keydown',event=>{if(event.key==='Escape'){cancel();chosen=null;update();status.textContent='Выбор отменён.';}});
+  root.addEventListener('keydown',event=>{if(event.key==='Escape'){cancel();chosen=null;update();status.textContent=ui('Выбор отменён.');}});
   new ResizeObserver(draw).observe(board);
 })();

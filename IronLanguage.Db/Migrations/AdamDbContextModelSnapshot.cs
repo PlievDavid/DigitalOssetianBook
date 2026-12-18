@@ -22,6 +22,8 @@ namespace IronLanguage.Db.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("AchievementNoticeIds");
+
             modelBuilder.Entity("IronLanguage.Db.Achievement", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -33,9 +35,36 @@ namespace IronLanguage.Db.Migrations
                     b.Property<DateTimeOffset>("AwardedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("NoticeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("UserId", "Code");
 
+                    b.HasIndex("NoticeId")
+                        .IsUnique()
+                        .HasFilter("\"NoticeId\" IS NOT NULL");
+
                     b.ToTable("Achievements");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.AchievementState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CountersJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Pending")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AchievementStates");
                 });
 
             modelBuilder.Entity("IronLanguage.Db.AdminAudit", b =>
@@ -202,12 +231,19 @@ namespace IronLanguage.Db.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Dialect")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("EditorId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("McpReviewNonce")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
 
                     b.Property<string>("PayloadJson")
                         .IsRequired()
@@ -301,6 +337,51 @@ namespace IronLanguage.Db.Migrations
                     b.ToTable("CourseBlockActivities");
                 });
 
+            modelBuilder.Entity("IronLanguage.Db.CourseBlockComment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("ReadByParentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CourseId", "BlockId", "MaterialId", "ParentId", "Id");
+
+                    b.ToTable("CourseBlockComments");
+                });
+
             modelBuilder.Entity("IronLanguage.Db.CourseEnrollment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -385,6 +466,9 @@ namespace IronLanguage.Db.Migrations
 
                     b.Property<bool>("Blocked")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Dialect")
+                        .HasColumnType("text");
 
                     b.Property<bool>("InCatalog")
                         .HasColumnType("boolean");
@@ -756,9 +840,23 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("IllustrationsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("McpCreatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("McpReviewNonce")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("McpReviewedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("OptionsJson")
                         .IsRequired()
@@ -792,7 +890,10 @@ namespace IronLanguage.Db.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Exercises");
+                    b.ToTable("Exercises", t =>
+                        {
+                            t.HasCheckConstraint("CK_Exercises_McpReview", "(\"McpCreatorId\" IS NULL AND \"McpReviewNonce\" IS NULL AND \"McpReviewedAt\" IS NULL) OR\n(\"McpCreatorId\" IS NOT NULL AND \"Kind\" IN ('translation', 'choice') AND\n    ((NOT \"Published\" AND \"McpReviewNonce\" IS NOT NULL AND \"McpReviewedAt\" IS NULL)\n     OR (\"Published\" AND \"McpReviewNonce\" IS NULL AND \"McpReviewedAt\" IS NOT NULL)))");
+                        });
                 });
 
             modelBuilder.Entity("IronLanguage.Db.ExerciseAttempt", b =>
@@ -836,6 +937,10 @@ namespace IronLanguage.Db.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("IllustrationsJson")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -1048,6 +1153,31 @@ namespace IronLanguage.Db.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Matchings");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.McpEditorKey", b =>
+                {
+                    b.Property<Guid>("EditorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("EditorId");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.ToTable("McpEditorKeys");
                 });
 
             modelBuilder.Entity("IronLanguage.Db.PictureMatching", b =>
@@ -1629,6 +1759,15 @@ namespace IronLanguage.Db.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("IronLanguage.Db.AchievementState", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithOne()
+                        .HasForeignKey("IronLanguage.Db.AchievementState", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("IronLanguage.Db.BookChapter", b =>
                 {
                     b.HasOne("IronLanguage.Db.Book", "Book")
@@ -1657,6 +1796,26 @@ namespace IronLanguage.Db.Migrations
 
             modelBuilder.Entity("IronLanguage.Db.CourseBlockActivity", b =>
                 {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.CourseBlockComment", b =>
+                {
+                    b.HasOne("IronLanguage.Db.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IronLanguage.Db.CourseBlockComment", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("IronLanguage.Db.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1762,6 +1921,15 @@ namespace IronLanguage.Db.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.McpEditorKey", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("EditorId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

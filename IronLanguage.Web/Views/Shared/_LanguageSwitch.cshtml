@@ -1,0 +1,25 @@
+@{
+    var current = Ui.IsOssetian ? "Осетинский" : "Русский";
+    var returnUrl = Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
+}
+<details class="ui-language" lang="ru">
+    <summary aria-label="Язык интерфейса: @current">
+        @await Html.PartialAsync("_NavIcon", "language")
+        <span class="language-wide">@current</span>
+        <span class="language-compact">Язык</span>
+    </summary>
+    <div class="language-options">
+        <button type="submit" form="ui-language-form" name="language" value="ru"
+                aria-pressed="@(!Ui.IsOssetian ? "true" : "false")">Русский</button>
+        <button type="submit" form="ui-language-form" name="language" value="os"
+                aria-pressed="@(Ui.IsOssetian ? "true" : "false")">Осетинский</button>
+        @if (Ui.ShowTooltips)
+        {
+            <button type="button" data-pick-translation hidden>Перевести подпись</button>
+        }
+        @if (!Context.Request.Path.StartsWithSegments("/language/settings"))
+        {
+            <a asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@returnUrl">Настройки языка</a>
+        }
+    </div>
+</details>
