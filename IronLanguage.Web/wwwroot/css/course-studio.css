@@ -443,3 +443,7 @@
     place-self: center end;
   }
 }
+@media (max-width: 359px) {
+  .green-theme .course-studio .cs-header .cv-actions { column-gap: 3px; }
+  .green-theme .course-studio .cs-header .cs-primary { padding-inline: 5px; }
+}
