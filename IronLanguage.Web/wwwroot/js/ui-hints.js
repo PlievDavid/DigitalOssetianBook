@@ -24,12 +24,45 @@
     });
   }
 
+  // Reuse the same verified labels and interaction rules as the tooltip.
+  // Change a text node only, never the control (focus, events) or its siblings.
+  let replacements = [];
+  function replaceLabels(items) {
+    for (const el of items) {
+      const node = el.firstChild;
+      if (node?.nodeType !== Node.TEXT_NODE || node.nextSibling) continue;
+      const key = el.dataset.uiKey;
+      const translation = ui.hint(key);
+      const { width, height } = el.getBoundingClientRect();
+      const inline = getComputedStyle(el).display === 'inline';
+      replacements.push({ el, node, key, translation, lang: el.lang });
+      el.style.setProperty('--ui-original-width', width + 'px');
+      if (!inline) el.style.setProperty('--ui-original-height', height + 'px');
+      el.classList.add(inline ? 'ui-swapped-inline' : 'ui-swapped');
+      el.lang = tip.lang;
+      node.data = translation;
+      if (el.matches('.nav-inner > a, .nav-menu-trigger') && el.scrollWidth > el.clientWidth)
+        el.classList.add('ui-swapped-tight');
+    }
+  }
+
   function cancelHide() {
     clearTimeout(leaveTimer);
     leaveTimer = undefined;
   }
 
   function hide() {
+    for (const { el, node, key, translation, lang } of replacements) {
+      el.classList.remove('ui-swapped', 'ui-swapped-inline', 'ui-swapped-tight');
+      el.style.removeProperty('--ui-original-width');
+      el.style.removeProperty('--ui-original-height');
+      // A player may already have rendered another label or a learner's answer.
+      if (el.firstChild !== node || el.dataset.uiKey !== key || node.data !== translation) continue;
+      if (lang) el.lang = lang;
+      else el.removeAttribute('lang');
+      node.data = ui(key);
+    }
+    replacements = [];
     cancelHide();
     hoverTarget = null;
     inlineHoverArea = null;
@@ -126,6 +159,7 @@
   // cursor. Wait for actual movement instead of reopening it on pointerover.
   document.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !prompt.hidden) return;
+    if (replacements.length && event.target === hoverTarget) return;
     const area = inlineHoverArea;
     if (tip.contains(event.target) || (area &&
         event.clientX >= area.left && event.clientX <= area.right &&
@@ -146,7 +180,9 @@
     leaveTimer ??= setTimeout(hide, 180);
   }
   document.addEventListener('pointerout', event => {
-    if (event.pointerType !== 'mouse' || tip.hidden) return;
+    if (event.pointerType !== 'mouse') return;
+    if (replacements.length) { hide(); return; }
+    if (tip.hidden) return;
     scheduleHide(); // Allow moving across the gap onto the hint.
   });
   document.addEventListener('pointerdown', event => {
