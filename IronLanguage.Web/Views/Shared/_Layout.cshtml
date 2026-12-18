@@ -105,6 +105,26 @@
                 } else { <a class="account-action" href="/account/login" ui-text="Войти"></a> }
             </div>
             <button class="mobile-menu-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" ui-aria-label="Открыть меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+            <details class="compact-site-menu">
+                <summary ui-aria-label="Открыть меню">
+                    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+                </summary>
+                <nav class="compact-site-links" ui-aria-label="Навигация">
+                    <a href="/courses" aria-current="@(normalizedPath == "/courses" ? "page" : isCourseSection ? "location" : null)" ui-text="Курсы"></a>
+                    <a href="/exercises" aria-current="@(isExercisesPage ? "page" : isExerciseSection ? "location" : null)" ui-text="Задания"></a>
+                    <a href="/reading" aria-current="@(normalizedPath == "/reading" ? "page" : isReadingSection ? "location" : null)" ui-text="Чтение"></a>
+                    <a href="/games" aria-current="@(normalizedPath == "/games" ? "page" : isGamesSection ? "location" : null)" ui-text="Игры"></a>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a href="/vocabulary" ui-text="Слова"></a>
+                    }
+                    @if (User.IsInRole("Editor"))
+                    {
+                        <a href="/courses/teaching" aria-current="@(normalizedPath == "/courses/teaching" ? "page" : isTeachingSection ? "location" : null)" ui-text="Преподавание"></a>
+                    }
+                    <a asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@(currentPath + Context.Request.QueryString)" ui-text="Настройки языка"></a>
+                </nav>
+            </details>
         </div>
     </header>
     <button class="menu-backdrop" type="button" ui-aria-label="Закрыть меню" tabindex="-1" hidden></button>

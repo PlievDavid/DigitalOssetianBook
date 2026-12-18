@@ -25,7 +25,41 @@
   });
   const course = main.querySelector("#courses-workspace");
   const courseSession = course && /^\/courses\/sessions\//.test(location.pathname);
-  if (!standalone.length && !courseSession) return;
+  const authorRoot = () => main.querySelector("[data-compact-author], #editor-form-app, .editor-preview-shell, #courses-workspace.course-studio, .cv-player[data-compact-course-preview]");
+  const maybeAuthor = authorRoot() || (course && /^\/author\/courses(?:\/|$)/.test(location.pathname));
+  if (!standalone.length && !courseSession && !maybeAuthor) return;
+
+  const menu = document.querySelector(".compact-site-menu");
+  const menuButton = menu?.querySelector("summary");
+  const closeMenu = (focus = false) => {
+    if (!menu?.open) return;
+    menu.open = false;
+    if (focus) menuButton?.focus();
+  };
+  menu?.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !menu.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu(true);
+  });
+  menu?.addEventListener("focusout", event => {
+    const next = event.relatedTarget;
+    // Keep the triggering link available for native focus restoration when
+    // an editor opens a modal to confirm leaving an unsaved form.
+    if (next && !menu.contains(next) && !next.closest?.("dialog[open]")) closeMenu();
+  });
+  menu?.addEventListener("click", event => {
+    const language = event.target.closest('a[href*="/language/settings"]');
+    if (language) {
+      const url = new URL(language.href);
+      url.searchParams.set("returnUrl", location.pathname + location.search + location.hash);
+      language.href = url.href;
+    }
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!event.composedPath().includes(menu) && !event.target.closest?.("dialog[open]")) closeMenu();
+  });
+
 
   let active, modeButton;
   const ui = window.AdamText ?? String;
@@ -60,7 +94,10 @@
     });
     return button;
   }
-  document.addEventListener("fullscreenchange", () => { if (modeButton) fullscreenLabel(modeButton); });
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement === document.documentElement) closeMenu();
+    if (modeButton) fullscreenLabel(modeButton);
+  });
 
   // Keep the original return/progress elements (including listeners and live regions).
   const bars = new WeakMap();
@@ -112,16 +149,20 @@
 
   function refresh() {
     const item = standalone.find(({ board }) => !board.hidden);
-    const lesson = courseSession && course.querySelector(".cv-player:has(> .cv-player-header.has-compact-nav):has(> .cv-exercise-block)");
-    const next = item?.board || lesson || null;
+    const lesson = courseSession && course.querySelector(".cv-player[data-compact-lesson]");
+    const author = authorRoot();
+    const next = item?.board || lesson || author || null;
     if (active !== next) {
       const leaving = active && !next;
       active = next;
-      document.body.classList.toggle("compact-practice", Boolean(next));
+      document.body.classList.toggle("compact-workspace", Boolean(next));
+      if (!next) closeMenu();
       if (leaving && document.fullscreenElement === document.documentElement) {
         document.exitFullscreen().catch(() => {});
       }
     }
+    document.body.classList.toggle("compact-practice", Boolean(item || lesson));
+    document.body.classList.toggle("compact-authoring", Boolean(author));
     for (const player of standalone) {
       const info = bars.get(player.board);
       info?.shell.classList.toggle("compact-in-play", player === item);
@@ -141,6 +182,17 @@
         }
         modeButton = lightbars.get(navigation);
       }
+    } else if (author) {
+      const controls = author.querySelector(".cs-context, [data-compact-author-controls], [data-compact-author-toolbar]")
+        ?? author.querySelector(".editor-page-heading, .editor-preview-heading, .cv-lesson-nav");
+      if (controls) {
+        if (!lightbars.has(controls)) {
+          const button = fullscreenControl();
+          lightbars.set(controls, button);
+          if (button) controls.append(button);
+        }
+        modeButton = lightbars.get(controls);
+      }
     }
     if (modeButton) fullscreenLabel(modeButton);
   }
@@ -153,7 +205,12 @@
   };
   const observer = new MutationObserver(invalidate);
   for (const { board } of standalone) observer.observe(board, { attributes: true, attributeFilter: ["hidden"] });
-  if (courseSession) observer.observe(course, { childList: true, subtree: true });
+  if (courseSession || (course && maybeAuthor)) {
+    observer.observe(course, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ["data-compact-lesson", "data-compact-course-preview", "data-compact-author", "class"]
+    });
+  }
   refresh();
 
   // Restore normal geometry before the existing scroll restoration.

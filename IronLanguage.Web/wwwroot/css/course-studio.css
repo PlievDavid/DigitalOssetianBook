@@ -354,3 +354,92 @@
 @media (max-width: 520px) {
   .cs-theory-media-item:not(:has(video)) { grid-template-areas: "preview name" "preview fields" "actions actions"; }
 }
+
+/* Course authoring uses the same density tokens as practice and material editors.
+   Preserve the two-pane reading order, popovers, and existing save/autosave UI. */
+.green-theme .courses-v2.course-studio {
+  --cs-author-gap: max(8px, var(--density-gap, 12px));
+  --cs-author-panel: max(12px, var(--density-panel, 16px));
+  padding-top: 0;
+}
+.green-theme .course-studio .cs-context {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--cs-author-gap);
+  padding: 0 0 4px;
+}
+.green-theme .course-studio .cs-context .cs-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.green-theme .course-studio .cs-header {
+  gap: 4px var(--cs-author-gap);
+  padding-block: 4px 8px;
+}
+.green-theme .courses-v2.course-studio .cs-course-title {
+  font-size: clamp(1.25rem, 2.3vw, 1.6rem);
+  margin: 0 0 4px;
+}
+.green-theme .course-studio .cs-header > div { min-width: 0; }
+.green-theme .course-studio .cs-header .cv-actions {
+  gap: 4px 6px;
+  flex-wrap: wrap;
+}
+.green-theme .course-studio .cs-header .cv-actions :is(button, a),
+.green-theme .course-studio .cs-save-bar button {
+  min-height: 44px;
+}
+.green-theme .course-studio .cs-workspace { min-height: 0; }
+.green-theme .course-studio .cs-program { padding-block: var(--cs-author-panel); }
+.green-theme .course-studio .cs-canvas { padding-block: var(--cs-author-panel); }
+.green-theme .course-studio .cs-workspace[data-tab="settings"] .cs-canvas {
+  padding-block: calc(1.5 * var(--cs-author-panel));
+}
+.green-theme .course-studio .cs-block {
+  margin-block-end: var(--cs-author-gap);
+  padding: var(--cs-author-panel);
+}
+.green-theme .course-studio .cs-block h3 { margin-block-end: .375rem; }
+.green-theme .course-studio .cs-save-bar {
+  padding-block: 4px max(4px, env(safe-area-inset-bottom));
+  background: var(--theme-surface);
+}
+.green-theme .course-studio :is(.cs-block, .cs-canvas) :is(audio, video) {
+  max-inline-size: 100%;
+}
+@media (min-width: 701px) and (min-height: 560px) {
+  .green-theme .course-studio .cs-header {
+    position: sticky;
+    top: var(--compact-workspace-header-offset, 0px);
+    z-index: 6;
+    background: var(--theme-bg);
+  }
+  html:has(.course-studio) { scroll-padding-block: 7rem 4.5rem; }
+}
+@media (max-width: 700px) and (min-height: 560px) {
+  .green-theme .course-studio .cs-workspace[data-tab="program"]:not([data-program="true"]) + .cs-save-bar {
+    position: sticky;
+    bottom: var(--compact-mobile-nav-offset, 0px);
+  }
+  .green-theme .course-studio:has(:is(input, textarea, select, [contenteditable="true"]):focus) .cs-save-bar {
+    position: static;
+  }
+}
+
+/* The optional fullscreen action shares the context row, not the author
+   action row: even at 320px, Save/Preview/Publish need not wrap around it. */
+@media (max-width: 700px) {
+  .green-theme .course-studio .cs-context:has(.compact-fullscreen) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: start;
+  }
+  .green-theme .course-studio .cs-context > :is(.cs-back, .cs-save-state) {
+    grid-column: 1;
+  }
+  .green-theme .course-studio .cs-context > .compact-fullscreen {
+    grid-area: 1 / 2 / span 2;
+    place-self: center end;
+  }
+}

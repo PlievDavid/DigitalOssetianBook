@@ -56,8 +56,23 @@ const tokens = ['Дӕ', 'бон', 'хорз'];
     for (const [width, height] of viewports) {
       await page.setViewportSize({ width, height });
       await open('/translate');
-      assert(await page.locator('.site-header').isHidden());
+      const header = page.locator('.site-header');
+      assert(await header.isVisible());
+      assert(await header.locator('.brand-mark').isVisible());
+      assert(await header.locator('.brand-copy strong').isVisible());
+      assert(await header.locator('.account-action').isVisible());
+      const headerBounds = await header.boundingBox();
+      assert(headerBounds.height >= 44 && headerBounds.height <= (width < 600 ? 48 : 56),
+        JSON.stringify({ width, headerBounds }));
       assert(await page.locator('.mobile-bottom-nav').isHidden());
+      const menu = header.locator('.compact-site-menu');
+      const toggle = menu.locator('summary');
+      await toggle.click();
+      assert(await menu.locator('a[href="/courses"]').isVisible());
+      assert(await menu.locator('a[href="/exercises"]').isVisible());
+      await page.keyboard.press('Escape');
+      assert(await menu.locator('a[href="/courses"]').isHidden());
+      assert(await toggle.evaluate(element => document.activeElement === element));
       assert.equal(await page.locator('.compact-play-bar h1').count(), 1);
       const result = await layout();
       assert(result.overflow <= 1, JSON.stringify({ width, height, result }));
@@ -67,13 +82,17 @@ const tokens = ['Дӕ', 'бон', 'хорз'];
       if (width === 1366 && await fullscreen.count()) {
         await fullscreen.click();
         await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
+        assert(await header.isHidden());
         await fullscreen.click();
         await page.waitForFunction(() => document.fullscreenElement === null);
+        assert(await header.isVisible());
       }
       await page.locator('#exercise-back').click();
       await page.locator('#exercise-list .exercise-card-open').first().waitFor();
       await page.locator('body:not(.compact-practice)').waitFor();
       if (width >= 600) assert(await page.locator('.site-header').isVisible());
+      else assert(await page.locator('.mobile-bottom-nav').isVisible());
+      assert(await page.locator('.compact-site-menu').isHidden());
     }
 
     // Wrong/correct feedback and reset are not lost by the compact shell.

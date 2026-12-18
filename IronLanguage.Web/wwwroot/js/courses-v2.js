@@ -871,12 +871,15 @@
       disposePlayer?.();
       disposePlayer = null;
       area.replaceChildren(); root.dataset.theme = state.theme || "sage";
+      area.toggleAttribute('data-compact-lesson', !state.preview);
+      area.toggleAttribute('data-compact-course-preview', Boolean(state.preview));
       const editorUrl = `/author/courses/${state.courseId}?lesson=${state.lessonId}`;
       const navigation = append(node('div', null, 'cv-lesson-nav'),
         link(state.preview ? '← В конструктор' : ui('← К программе курса'), state.preview ? editorUrl : `/courses/${state.courseId}`, 'back-link'));
       area.append(navigation);
       if (state.preview) area.append(node('p', 'Предпросмотр. Прогресс и очки не сохраняются.', 'cv-notice'));
-      else if (!window.AdamAuthenticated) area.append(labelNode('Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice', 'p'));
+      const guestNotice = !state.preview && !window.AdamAuthenticated ? labelNode('Гостевое занятие. Войдите, чтобы сохранять прогресс между посещениями.', 'cv-notice', 'p') : null;
+      if (guestNotice) guestNotice.classList.add('cv-player-guest');
       const header = node('section', null, 'cv-player-header');
       if (!state.preview) {
         const drawer = node('dialog', null, 'cv-course-drawer');
@@ -946,10 +949,11 @@
         b.disabled = !step.available; b.title = `${step.title}${step.completed ? ' — пройден' : step.available ? '' : ' — сначала завершите предыдущие шаги'}`;
         b.setAttribute('aria-label', `${ui('Шаг')} ${index + 1}: ${step.title}${step.completed ? ', пройден' : ''}`); if (index === state.viewStep) b.setAttribute('aria-current', 'step'); steps.append(b);
       });
-      const focused = !state.preview && state.block && !state.block.unavailable && state.block.kind !== "theory";
+      const focused = !state.preview;
       header.classList.toggle("has-compact-nav", Boolean(focused));
       layoutSteps(header, steps, focused ? navigation : null);
       area.append(header);
+      if (guestNotice) area.append(guestNotice);
       if (state.completed && !state.block) {
         const nextLesson = state.lessons.slice(state.lessons.findIndex(l => l.id === state.lessonId) + 1).find(l => l.available);
         const action = state.preview ? link('Вернуться в конструктор', editorUrl, 'button primary')
@@ -962,26 +966,48 @@
       }
       const b = state.block, card = append(node('section', null, 'cv-player-card'),
         b.kind === 'theory' ? node('h2', b.title) : window.AdamCourseExerciseHeading(b));
-      const next = labelButton('Продолжить', e => run(e.currentTarget, async () => {
-        const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
-        if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
-        await refresh(nextBlock, !nextBlock);
+      function focusDestination() {
         const destination = area.querySelector(':scope > .cv-player-card, :scope > .cv-empty');
         const heading = destination?.querySelector('h2');
         if (heading && destination !== card) {
           heading.tabIndex = -1;
           heading.focus({ preventScroll: true });
-          destination.scrollIntoView({ block: 'start', behavior: 'instant' });
+          if (state.preview) destination.scrollIntoView({ block: 'start', behavior: 'instant' });
+          else window.scrollTo({ top: 0, behavior: 'instant' });
         }
+      }
+      const next = labelButton('Продолжить', e => run(e.currentTarget, async () => {
+        const nextBlock = state.steps[state.viewStep + 1]?.id ?? null;
+        if (!state.steps[state.viewStep].completed) await post(`/course-sessions/${id}/next`, { blockId: b.id });
+        await refresh(nextBlock, !nextBlock);
+        focusDestination();
       }), 'button primary');
       if (b.unavailable) {
         card.append(node('p', 'Материал недоступен. Вы можете открыть другой блок урока.', 'cv-notice'));
         next.hidden = true;
       }
       else if (b.kind === 'theory') {
-        const body = append(node('div', null, 'cr-block-content'), window.AdamCourseRichText.render(b), renderTheoryGallery(b.theoryImages ?? (b.theoryMedia ? [b.theoryMedia] : []), node));
+        const text = window.AdamCourseRichText.render(b);
+        const media = renderTheoryGallery(b.theoryImages ?? (b.theoryMedia ? [b.theoryMedia] : []), node);
+        const body = append(node('div', null, 'cr-block-content'), text, media);
         body.dataset.alignment = b.alignment || '';
+        if (media && text.textContent.trim() && !['center', 'right'].includes(b.alignment)) {
+          body.classList.add('cv-theory-split');
+        }
+        card.classList.add('cv-theory-card');
         card.append(body);
+        const previousStep = state.steps[state.viewStep - 1];
+        const previous = !state.preview && previousStep?.available
+          ? labelButton('Назад', e => run(e.currentTarget, async () => {
+              await refresh(previousStep.id);
+              focusDestination();
+            }), 'button secondary')
+          : null;
+        const footer = actions(previous, next);
+        footer.classList.add('cv-theory-actions');
+        card.append(footer);
+        area.append(card);
+        return;
       }
       else {
         const host = node('div', null, 'cv-course-exercise');
