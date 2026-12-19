@@ -3,6 +3,7 @@
   const ui = window.AdamText;
   if (!ui?.hint) return;
   const tip = document.getElementById('ui-hint');
+  const phone = matchMedia('(max-width: 599px)');
   const prompt = document.querySelector('.ui-hint-prompt');
   const keySelector = '[data-ui-key]';
   const action = 'a, button, summary, label, input, select, textarea, [role=button]';
@@ -70,6 +71,7 @@
 
   function show(target) {
     hide();
+    if (phone.matches) return;
     const items = labels(target);
     if (!items.length) return;
     const anchor = items[0];
@@ -111,10 +113,20 @@
 
   // Keep the native tab stop for controls, including links containing several
   // translated labels. Only otherwise unreachable, static copy needs its own.
-  for (const item of document.querySelectorAll(keySelector)) {
-    if (!item.hasAttribute('tabindex') && !item.closest(action + ', [aria-hidden=true], [role=status], .words-sr'))
-      item.tabIndex = 0;
+  const staticLabels = [...document.querySelectorAll(keySelector)].filter(item =>
+    !item.hasAttribute('tabindex') && !item.closest(action + ', [aria-hidden=true], [role=status], .words-sr'));
+  function syncWidth() {
+    pick(false);
+    for (const item of staticLabels) {
+      if (phone.matches) item.removeAttribute('tabindex');
+      else item.tabIndex = 0;
+    }
+    for (const button of document.querySelectorAll('[data-pick-translation]')) {
+      button.hidden = phone.matches || !button.closest('details').open;
+    }
   }
+  syncWidth();
+  phone.addEventListener('change', syncWidth);
   document.addEventListener('focusin', event => {
     if (prompt.hidden && event.target.matches(':focus-visible')) show(event.target);
   });
@@ -161,7 +173,7 @@
   for (const button of document.querySelectorAll('[data-pick-translation]')) {
     const menu = button.closest('details');
     menu.addEventListener('toggle', () => {
-      if (menu.open) button.hidden = ![...document.querySelectorAll(keySelector)].some(el => labels(el).length);
+      if (menu.open) button.hidden = phone.matches || ![...document.querySelectorAll(keySelector)].some(el => labels(el).length);
     });
     button.addEventListener('click', () => {
       menu.open = false;
@@ -170,6 +182,7 @@
     });
   }
   document.addEventListener('click', event => {
+    if (phone.matches) return;
     const target = event.target;
     if (replacements.length) hide();
     if (!prompt.hidden) {

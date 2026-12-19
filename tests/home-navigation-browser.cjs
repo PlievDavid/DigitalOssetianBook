@@ -15,6 +15,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
   try {
     for (const [width, dpr] of [[320, 1], [390, 2], [516, 1], [768, 1], [1242, 1]]) {
       const page = await browser.newPage({ viewport: { width, height: 667 }, deviceScaleFactor: dpr });
+      await page.clock.setFixedTime(new Date('2026-07-15T12:00:00Z'));
       page.setDefaultTimeout(7000);
       const errors = [];
       const images = [];

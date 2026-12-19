@@ -16,6 +16,7 @@
     };
     document.addEventListener('fullscreenchange', () => {
       const active = Boolean(document.fullscreenElement);
+      fullscreen.querySelector('use').setAttribute('href', '/images/material-icons/games-rounded.svg#' + (active ? 'fullscreen_exit' : 'fullscreen'));
       fullscreen.setAttribute('aria-pressed', String(active));
       fullscreen.title = active ? 'Выйти из полноэкранного режима' : 'На весь экран';
       fullscreen.setAttribute('aria-label', fullscreen.title);
@@ -33,7 +34,7 @@
     [word.row + (word.down ? i : 0), word.col + (word.down ? 0 : i)]);
   const prompt = 'Соедините буквы или нажмите по одной';
   const introKey = 'adem:word-connect:intro-seen';
-  let introDismissed = false;
+  let introDismissed = false, feedbackTimer;
   try { introDismissed = localStorage.getItem(introKey) === '1'; } catch { /* Optional local hint memory. */ }
   function dismissIntro() {
     if (introDismissed) return;
@@ -280,6 +281,7 @@
     $('path').setAttribute('points', points.map(p => p.x + ',' + p.y).join(' '));
   }
   function paint(message, word) {
+    clearTimeout(feedbackTimer);
     const text = selected.map(id => level.letters[id]).join('');
     for (const tile of tiles) tile.button.setAttribute('aria-pressed', String(selected.includes(tile.id)));
     drawLine();
@@ -295,6 +297,12 @@
     if (word) {
       setMeaningLabel($('meaning'), word);
       $('meaning').onclick = () => showWords([word]);
+    }
+    if (!busy && !drag && (message || word)) {
+      feedbackTimer = setTimeout(() => {
+        $('note').hidden = $('meaning').hidden = true;
+        $('submit').hidden = !selected.length;
+      }, 5000);
     }
   }
   function tap(id) {
@@ -331,9 +339,7 @@
       } else paint(null, word);
     } catch {
       busy = false;
-      paint();
-      $('note').hidden = false;
-      $('note').textContent = 'Ошибка сети';
+      paint('Ошибка сети');
     }
   }
   $('submit').onclick = submit;

@@ -53,7 +53,7 @@ async function checkWordleLanguage(browser) {
           return [left, top, width, height].map(Math.round);
         });
       });
-      await toggle.focus();
+      if (width >= 600) await toggle.focus();
       const bounds = await geometry();
       assert(await page.locator('.wl-key.is-wide').evaluateAll(keys => keys.every(key => key.scrollWidth <= key.clientWidth)), 'Action key text fits');
       assert.equal(!!bounds[0], width >= 600, 'The phone layout omits the date by design');
@@ -63,6 +63,8 @@ async function checkWordleLanguage(browser) {
           [document.querySelector('#wl-keyboard').getBoundingClientRect().bottom,
             document.querySelector('.mobile-bottom-nav').getBoundingClientRect().top]);
         assert(keyboardBottom <= navTop, `Keyboard bottom ${keyboardBottom}, nav top ${navTop}: ${variant} / ${width}`);
+        assert.equal(await page.locator('.mobile-bottom-nav .ui-language').count(), 0);
+        continue;
       }
       await page.keyboard.press('Enter');
       await page.locator('.ui-language[open] button[value=os]:visible').waitFor();

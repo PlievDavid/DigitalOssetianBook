@@ -132,6 +132,8 @@ fs.mkdirSync(output, { recursive: true });
     };
     await expectSheepHint();
     await capture('next-hint-390');
+    await el('note').waitFor({ state: 'hidden', timeout: 6000 });
+    assert.deepEqual(await page.locator('.wc-hinted').allTextContents(), ['Ф']);
     const login = page.getByRole('link', { name: 'Войдите до начала игры, чтобы прогресс сохранялся в аккаунте.' });
     assert.equal(await login.getAttribute('href'), '/account/login?ReturnUrl=%2Fgames%2Fword-connect');
     await page.reload();
@@ -183,6 +185,13 @@ fs.mkdirSync(output, { recursive: true });
     assert.deepEqual(await page.locator('.wc-definitions dd').allTextContents(), ['беседа', 'молоко']);
     await capture('meaning-390', page);
     await el('close').click();
+    await open(24);
+    await screen(450, 686);
+    assert(await page.evaluate(() => {
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+      return bounds('#wc-stage').bottom <= bounds('.mobile-bottom-nav').top + 1 &&
+        bounds('#wc-grid').bottom < bounds('#wc-wheel').top && document.documentElement.scrollHeight <= innerHeight + 1;
+    }), 'The entire playing field should fit above the phone navigation');
     await screen(768, 1024);
     await open(57);
     await screen(1214, 686);

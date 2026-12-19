@@ -27,10 +27,14 @@ public sealed class SupportReply
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-public sealed record SupportRow(Guid Id, string Subject, DateTimeOffset CreatedAt, bool Answered);
+public sealed record SupportAuthor(Guid Id, string? Name)
+{
+    public string Label => string.IsNullOrWhiteSpace(Name) || Name.Contains('@') ? $"Пользователь {Id.ToString("N")[..8]}" : Name;
+}
+public sealed record SupportRow(Guid Id, string Subject, DateTimeOffset CreatedAt, bool Answered, SupportAuthor? Author = null);
 public sealed record SupportPage(List<SupportRow> Rows, int Page, int Pages);
 public sealed record SupportAnswer(string Message, DateTimeOffset CreatedAt);
-public sealed record SupportThread(Guid Id, string Subject, string Message, DateTimeOffset CreatedAt, List<SupportAnswer> Answers);
+public sealed record SupportThread(Guid Id, string Subject, string Message, DateTimeOffset CreatedAt, List<SupportAnswer> Answers, SupportAuthor? Author = null);
 public enum ReplyResult { Saved, Missing, Changed }
 
 public interface ISupportRepository
@@ -54,26 +58,30 @@ public sealed class EfSupportRepository(AdamDbContext db, TimeProvider clock) : 
         Details(OwnedBy(userId), id, ct);
 
     public Task<SupportPage> Inbox(int page, bool pending, CancellationToken ct) =>
-        List(pending ? db.SupportReports.Where(x => !x.Replies.Any()) : db.SupportReports, page, ct);
+        List(pending ? db.SupportReports.Where(x => !x.Replies.Any()) : db.SupportReports, page, ct, includeAuthor: true);
 
     public Task<SupportThread?> FindForAdmin(Guid id, CancellationToken ct) =>
-        Details(db.SupportReports, id, ct);
+        Details(db.SupportReports, id, ct, includeAuthor: true);
 
-    private static async Task<SupportPage> List(IQueryable<SupportReport> query, int page, CancellationToken ct)
+    private async Task<SupportPage> List(IQueryable<SupportReport> query, int page, CancellationToken ct, bool includeAuthor = false)
     {
         const int size = 25;
         var pages = Math.Max(1, (int)Math.Ceiling(await query.CountAsync(ct) / (double)size));
         page = Math.Clamp(page, 1, pages);
         var rows = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Skip((page - 1) * size).Take(size)
-            .Select(x => new SupportRow(x.Id, x.Subject, x.CreatedAt, x.Replies.Any())).ToListAsync(ct);
+            .Select(x => new SupportRow(x.Id, x.Subject, x.CreatedAt, x.Replies.Any(),
+                includeAuthor ? new SupportAuthor(x.UserId, db.Users.Where(u => u.Id == x.UserId).Select(u => u.PublicName).FirstOrDefault()) : null))
+            .ToListAsync(ct);
         return new(rows, page, pages);
     }
 
-    private static Task<SupportThread?> Details(IQueryable<SupportReport> query, Guid id, CancellationToken ct) =>
+    private Task<SupportThread?> Details(IQueryable<SupportReport> query, Guid id, CancellationToken ct, bool includeAuthor = false) =>
         query.Where(x => x.Id == id).Select(x => new SupportThread(x.Id, x.Subject, x.Message, x.CreatedAt,
             x.Replies.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
-                .Select(r => new SupportAnswer(r.Message, r.CreatedAt)).ToList())).SingleOrDefaultAsync(ct);
+                .Select(r => new SupportAnswer(r.Message, r.CreatedAt)).ToList(),
+            includeAuthor ? new SupportAuthor(x.UserId, db.Users.Where(u => u.Id == x.UserId).Select(u => u.PublicName).FirstOrDefault()) : null))
+            .SingleOrDefaultAsync(ct);
 
     public async Task<Guid?> Create(Guid userId, Guid requestId, string subject, string message, CancellationToken ct)
     {

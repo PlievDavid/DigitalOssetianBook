@@ -51,7 +51,7 @@
     const title = document.createElement(level);
     // The studio already labels the type in its toolbar. Lead with the actual comic title.
     if (comic && material?.title) title.textContent = material.title;
-    else title.append(blockIcon(block.kind), document.createTextNode(labels ? ui(labels[0]) : block.kind));
+    else title.textContent = labels ? ui(labels[0]) : block.kind;
     element.append(title);
     const authorTitle = (block.title || '').trim();
     if (authorTitle && !labels?.includes(authorTitle) && (!comic || authorTitle !== material?.title)) {

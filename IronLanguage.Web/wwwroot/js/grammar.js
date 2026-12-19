@@ -188,6 +188,7 @@
 
   function render() {
     $("grammar-title").textContent = session.title;
+    $("grammar-title").hidden = !!embedded?.authorTitle && embedded.authorTitle === session.title?.trim();
     window.AdamExerciseUx.illustration($("grammar-illustration"), session.illustrations, session.title, embedded, "grammar", session.sessionId);
     result.textContent = "";
     result.className = "exercise-feedback";

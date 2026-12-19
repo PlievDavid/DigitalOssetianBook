@@ -230,7 +230,7 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 .cv-tools .cv-search-control input { padding-inline-end:52px; }
 .cv-search-control input::-webkit-search-cancel-button { appearance:none; }
 .cv-search-clear { color:var(--theme-ink); font:inherit; cursor:pointer; }
-.cv-search-clear svg,.cv-content-tab svg { display:block; width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.cv-search-clear svg { display:block; width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .cv-search-clear { position:absolute; inset-inline-end:4px; top:50%; translate:0 -50%; display:grid; place-items:center; width:44px; height:44px; border:0; padding:0; border-radius:50%; background:transparent; color:var(--theme-green); transition:opacity 160ms ease,transform 200ms ease,background-color 140ms ease; }
 .cv-search-clear[inert] { opacity:0; transform:translateX(7px) scale(.85); pointer-events:none; }
 .cv-search-clear:hover { background:color-mix(in srgb,var(--theme-green) 10%,transparent); }
@@ -468,8 +468,7 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 .cv-player-top > .cv-button { flex-shrink:0; }
 .cv-content-tab { position:fixed; left:0; top:40%; z-index:45; display:flex; flex-direction:column; align-items:center; gap:6px; padding:16px 10px; border:1px solid var(--theme-border); border-left:0; border-radius:0 12px 12px 0; background:var(--theme-sage); color:var(--theme-green); box-shadow:0 2px 8px #173f3110; }
 .cv-content-tab span { writing-mode:vertical-rl; }
-.cv-content-tab svg { width:16px; height:16px; }
-.cv-content-tab:hover { background:#dce8d9; }
+.cv-content-tab:hover { background:var(--theme-panel); }
 .cv-drawer-collapse {
   flex:none; display:grid; place-items:center; width:var(--theme-touch-size); height:var(--theme-touch-size);
   padding:0; border:0; border-radius:50%; background:var(--theme-sage); color:var(--theme-green); cursor:pointer;
@@ -822,7 +821,7 @@ button.cv-material-lesson[aria-busy="true"] { cursor:wait; }
 }
 .cv-exercise-actions:not(:has(> :not([hidden]))) { display:none; }
 .cv-lesson-page .cv-exercise-actions > .button.secondary { border-radius:24px; padding-inline:20px; }
-.green-theme .cv-course-exercise :is(#exercise-play, #matching-play.game-play-area) {
+.green-theme .cv-course-exercise :is(#exercise-play, #matching-play.game-play-area, #grammar-play.game-play-area, #listening-play, #listening-app .listening-play-body) {
     max-width:none; padding:0; margin:0;
     border:0; background:transparent; overflow:visible;
 }
@@ -930,9 +929,20 @@ details[open] > .cv-program-module-summary::after { transform: rotate(90deg); }
 
 .course-exercise-heading { min-width:0; }
 .course-exercise-heading h2, .course-exercise-heading h3 { display:flex; align-items:flex-start; gap:10px; margin:0; overflow-wrap:anywhere; }
-.course-exercise-heading svg { width:1em; height:1em; flex:none; margin-top:.2em; fill:none; stroke:currentColor; stroke-width:1.8; }
-.course-exercise-heading .block-glyph { width:1em; height:1em; flex:none; display:grid; place-items:center; margin-top:.2em; font-size:1em; font-weight:600; line-height:1; }
 .course-exercise-heading p { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 .course-exercise-author-title { font-weight:600; }
 .course-exercise-description { color:var(--theme-muted); }
 .green-theme .cv-lesson-page .course-exercise-heading h2 { font-size:24px; line-height:1.4; }
+.cv-course-exercise :is(#matching-status, #grammar-status, #listening-status, .exercise-list):empty { display:none; }
+.green-theme .cv-course-exercise #grammar-app #grammar-title { margin:0 0 8px; }
+.green-theme .cv-course-exercise #grammar-app #grammar-instructions { margin:0; }
+.green-theme .cv-course-exercise #listening-question { margin:0; font-size:20px; line-height:1.35; }
+.green-theme .cv-course-exercise .listening-options { margin:16px 0 0; }
+@media (max-width:599px) {
+  .green-theme .cv-lesson-page .cv-player-card.cv-exercise-block { padding:16px 12px; gap:14px; }
+  .green-theme .cv-lesson-page .course-exercise-heading h2 { font-size:20px; line-height:1.25; }
+  .green-theme .cv-course-exercise #listening-question { font-size:18px; }
+  .green-theme .cv-course-exercise #grammar-app .grammar-sentence { margin-top:10px; padding:12px; }
+  .green-theme .cv-course-exercise #grammar-app .grammar-options { margin:12px 0 0; gap:8px; }
+  .green-theme .cv-course-exercise #grammar-app .grammar-option { min-height:46px; padding:9px 12px; }
+}

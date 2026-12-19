@@ -10,7 +10,10 @@
 <div class="account-layout profile-page">
     @await Html.PartialAsync("_AccountNavigation")
     <section class="profile-content" aria-labelledby="profile-title">
-        <h1 id="profile-title" ui-text="Профиль"></h1>
+        <div class="profile-heading">
+            <h1 id="profile-title" ui-text="Профиль"></h1>
+            <partial name="_NotificationBell" />
+        </div>
         <div class="profile-summary">
             <span class="profile-portrait" aria-hidden="true">@await Html.PartialAsync("_Avatar", new AvatarDisplayModel(Model, true))</span>
             <div class="profile-person">
@@ -53,6 +56,16 @@
                     @await Html.PartialAsync("_NavIcon", "language")
                     <span><strong>Настройки языка</strong><small>Язык интерфейса и вариант осетинского</small></span>
                 </a>
+                <button class="profile-row" id="install-app" type="button" aria-haspopup="dialog" aria-controls="install-help" lang="ru" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5M10 19h4M17 2v10m-4-4 4 4 4-4"/>
+                    </svg>
+                    <span><strong>Добавить на главный экран</strong><small>Открывать «Адӕм» с иконки</small></span>
+                </button>
+                <a class="profile-row" href="/support">
+                    @await Html.PartialAsync("_MaterialNavigationIcon", "chat")
+                    <span><strong ui-text="Сообщить о проблеме"></strong></span>
+                </a>
                 <a class="profile-row" href="/profile/avatar">
                     @await Html.PartialAsync("_NavIcon", "profile")
                     <span><strong ui-text="Мой аватар"></strong><small ui-text="Внешность персонажа"></small></span>
@@ -72,6 +85,13 @@
                     </a>
                 }
             </div>
+            <dialog id="install-help" lang="ru" aria-labelledby="install-title">
+                <h2 id="install-title">Добавить «Адӕм» на главный экран</h2>
+                <p><strong>На iPhone</strong> откройте сайт в Safari. Нажмите «Поделиться», затем «На экран Домой» и «Добавить».</p>
+                <p><strong>На Android</strong> откройте сайт в Chrome. В меню ⋮ выберите «Добавить на главный экран» или «Установить приложение».</p>
+                <p>Для занятий нужен интернет.</p>
+                <form method="dialog"><button class="button primary">Понятно</button></form>
+            </dialog>
             <form action="/profile/name" method="post" class="profile-public-name" id="profile-name-form" novalidate>
                 @Html.AntiForgeryToken()
                 <h2 id="profile-name-title" ui-text="Публичное имя"></h2>
@@ -99,4 +119,5 @@
 @section Scripts {
     <script src="~/js/progress.js" asp-append-version="true" defer></script>
     <script src="~/js/profile.js" asp-append-version="true" defer></script>
+    <script src="~/js/install.js" asp-append-version="true" defer></script>
 }

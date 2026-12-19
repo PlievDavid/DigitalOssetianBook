@@ -3,7 +3,12 @@
 
 <section class="support-thread" aria-label="Переписка">
     <article class="support-panel">
-        <header><strong>@(admin ? "Автор обращения" : "Вы")</strong>
+        <header>
+            @if (admin && Model.Author is { } author)
+            {
+                <a class="support-author" href="/admin/users/@author.Id">@author.Label</a>
+            }
+            else { <strong>@(admin ? "Автор обращения" : "Вы")</strong> }
             <time datetime="@Model.CreatedAt.ToString("O")">@Model.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy HH:mm") UTC</time>
         </header>
         <p>@Model.Message</p>

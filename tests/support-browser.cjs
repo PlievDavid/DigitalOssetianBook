@@ -21,7 +21,7 @@ module.exports = async function checkSupport(browser, base, fixture, check, out)
         await p.screenshot({ path: path.join(out, 'support-' + name + '.png'), fullPage: true });
     };
     try {
-        await page.goto(base);
+        await page.goto(base + '/account/login');
         const link = page.getByRole('link', { name: 'Сообщить о проблеме' });
         await link.scrollIntoViewIfNeeded();
         await link.focus();
@@ -62,7 +62,10 @@ module.exports = async function checkSupport(browser, base, fixture, check, out)
         await login(staff, fixture.admin);
         await staff.getByRole('link', { name: 'Обращения', exact: true }).click();
         await staff.getByRole('link', { name: 'Без ответа', exact: true }).click();
+        const author = await staff.locator('.support-list li').filter({ hasText: subject }).locator('.support-author').innerText();
+        check(author.trim().length > 0, 'Sender missing in inbox');
         await staff.locator('.support-list').getByText(subject).click();
+        check(await staff.locator('.support-thread .support-author[href^="/admin/users/"]').innerText() === author, 'Sender mismatch');
         check(await staff.locator('.support-thread p').textContent() === message, 'Admin cannot open report');
         const replyKey = await staff.locator('[name=RequestId]').inputValue();
         await staff.locator('#Message').fill('   ');
@@ -77,7 +80,7 @@ module.exports = async function checkSupport(browser, base, fixture, check, out)
         await staff.locator('.support-back').click();
         check(new URL(staff.url()).searchParams.get('pending') === 'true', 'Pending filter lost after reply');
         check(!await staff.locator('.support-list').getByText(subject).count(), 'Answered report still pending');
-        await page.goto(base);
+        await page.goto(base + '/profile');
         await link.tap();
         await page.locator('.support-list').getByText(subject).click();
         check(await page.locator('.support-answer p').textContent() === answer, 'Answer missing in the learner view');

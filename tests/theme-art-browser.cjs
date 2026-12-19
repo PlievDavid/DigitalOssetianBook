@@ -79,7 +79,8 @@ async function descriptionContrast(page) {
               blend: getComputedStyle(img).mixBlendMode, alt: img.getAttribute('alt') };
           });
           const size = width >= 600 && width <= 700 ? 880 : 440;
-          const src = `/images/home-hero/${palette}-${mode}-${size}.webp`;
+          const winter = palette === 'blue' && mode === 'light' ? '' : 'winter-';
+          const src = `/images/home-hero/${winter}${palette}-${mode}-${size}.webp`;
           assert.deepEqual(art, { src, priority: 'high', blend: 'normal', alt: '' }, key);
           assert.deepEqual(requests, [src], key + ': only one painting should be requested');
           const minimum = await descriptionContrast(page);
@@ -99,6 +100,7 @@ async function descriptionContrast(page) {
     // The already-open home page must follow changes in another tab, too.
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
     const home = await context.newPage();
+    await home.clock.setFixedTime(new Date('2026-07-15T12:00:00Z'));
     const settings = await context.newPage();
     await home.goto(base);
     await settings.goto(base + '/settings/appearance');

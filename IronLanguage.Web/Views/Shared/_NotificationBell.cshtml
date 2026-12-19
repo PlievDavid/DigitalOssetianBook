@@ -1,4 +1,3 @@
-@model bool
 @{
     var count = ViewData["NotificationCount"] as int?;
     var label = count > 99 ? "99+" : count?.ToString();
@@ -9,5 +8,4 @@
    aria-label="@(count > 0 ? $"{name}, непрочитанных: {label}" : name)" title="Уведомления">
     @await Html.PartialAsync("_NoticeIcon", "bell")
     <b hidden="@(count is not > 0)" aria-hidden="true">@label</b>
-    @if (Model) { <span>События</span> }
 </a>

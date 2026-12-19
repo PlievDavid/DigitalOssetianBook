@@ -211,7 +211,7 @@
   --theme-green-hover: var(--md-sys-color-primary-hover);
   --theme-green-active: var(--md-sys-color-primary-pressed);
   --theme-sage: var(--md-sys-color-primary-container);
-  --theme-focus: var(--md-sys-color-focus);
+  --theme-focus: var(--md-sys-color-primary);
   --theme-error: var(--md-sys-color-error);
   --theme-success: var(--md-sys-color-success);
   --theme-on-accent: var(--md-sys-color-on-primary);
@@ -274,6 +274,10 @@
   transform: rotate(45deg);
 }
 .appearance-modes input:checked + .appearance-option::after { margin-inline-start: 4px; }
+.green-theme :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible {
+  outline: 2px solid var(--theme-green);
+  outline-offset: 1px;
+}
 .appearance-page input:focus-visible + .appearance-option { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
 #appearance-status { min-height: 3em; font-size: 14px; line-height: 1.5; color: var(--theme-muted); margin: 0; }
 @media (hover: hover) {
@@ -585,11 +589,11 @@
     }
     & #game-restart { color: var(--theme-green); background: var(--theme-surface); }
     & .game-column .word-tile {
-      background: var(--theme-blue);
-      color: var(--md-sys-color-on-secondary-container);
-      border-color: var(--theme-outline);
+      background: var(--theme-panel);
+      color: var(--theme-ink);
+      border: 1px solid var(--theme-border);
     }
-    & .game-column-right .word-tile { background: var(--theme-sand); color: var(--md-sys-color-on-tertiary-container); }
+    & .game-column .word-tile:not(.matched)::after { background: var(--theme-surface); }
     & .game-column .word-tile:is(.selected, :hover:not(:disabled)) {
       background: var(--theme-selected);
       color: var(--theme-on-selected);
@@ -601,8 +605,35 @@
       color: var(--md-sys-color-on-success-container);
       border-color: var(--theme-success);
     }
+    & .game-column .word-tile.is-wrong:not(.matched) {
+      background: var(--md-sys-color-error-container);
+      color: var(--md-sys-color-on-error-container);
+      border-color: var(--theme-error);
+    }
   }
 }
+
+.green-theme :is(#listening-app, #grammar-app, #matching-app) .field-help,
+.green-theme #grammar-app #grammar-instructions { color: var(--theme-muted); }
+.green-theme #listening-app .listening-option {
+  color: var(--theme-ink); background: var(--theme-panel); border-color: var(--theme-border);
+  align-items: center; padding: 11px 14px;
+}
+.green-theme #listening-app .listening-option-number {
+  background: var(--theme-selected); color: var(--theme-on-selected);
+}
+.green-theme #listening-app .listening-option:is(.is-pending, :hover:not(:disabled)) {
+  border-color: var(--theme-green); background: var(--theme-selected); color: var(--theme-on-selected);
+}
+.green-theme #listening-app .listening-option.is-correct,
+.green-theme #listening-app .listening-option.is-correct .listening-option-number {
+  border-color: var(--theme-success); background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
+}
+.green-theme #listening-app .listening-option.is-wrong,
+.green-theme #listening-app .listening-option.is-wrong .listening-option-number {
+  border-color: var(--theme-error); background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container);
+}
+.green-theme #listening-app .listening-option:disabled:not(.is-correct, .is-wrong) { opacity: 1; color: var(--theme-muted); }
 
 /* Use the active palette's surface and outline for depth in both libraries. */
 :root[data-mode="dark"] {

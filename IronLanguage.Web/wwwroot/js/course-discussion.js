@@ -25,10 +25,10 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
   input.maxLength = 2000;
   input.required = true;
   input.dataset.ossetian = '';
-  const send = append(node('button', null, 'button primary'), symbol('send'), node('span', 'Отправить'));
+  const send = append(node('button', null, 'button primary'), node('span', 'Отправить'), symbol('send'));
   send.type = 'submit';
   const hint = node('small', '', 'cv-meta');
-  hint.id = 'cv-discussion-visibility';
+  hint.id = 'cv-discussion-warning';
   hint.setAttribute('role', 'status');
   input.setAttribute('aria-describedby', hint.id);
   const cancel = action('Отмена', 'close', () => compose(null));
@@ -83,8 +83,8 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     input.setAttribute('aria-label', replying ? 'Ответ на комментарий' : 'Ваше сообщение');
     input.placeholder = replying ? 'Напишите ответ…' : 'Напишите сообщение…';
     input.value = draft.texts.get(draft.parentId) ?? '';
-    hint.textContent = missingParent() ? 'Ответ не отправлен. Скопируйте текст перед отменой.'
-      : 'Имя и сообщение увидят все, кому доступен урок.';
+    hint.hidden = !missingParent();
+    hint.textContent = missingParent() ? 'Ответ не отправлен. Скопируйте текст перед отменой.' : '';
     hint.classList.toggle('cv-draft-warning', missingParent());
     for (const group of parents.values()) group.reply.disabled = missingParent();
     (active.slot ?? controls).append(form);
@@ -130,6 +130,7 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
     const body = append(node('div', null, parent ? 'cv-replies' : 'cv-comments'), list, more);
     const group = { parent, list, more, body, before: null };
     if (parent) {
+      body.prepend(more);
       group.slot = node('div', null, 'cv-reply-slot');
       group.reply = action('Ответить', 'reply', () => compose(group));
       group.toggle = action('', 'expand_more', () => request(async () => {
@@ -202,7 +203,15 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
       if (group === threads) parents.clear();
       group.list.replaceChildren();
     }
-    group.list.append(...page.comments.map(item => entry(item, group)));
+    // Keep the API's descending cursor. Replies read oldest first, including a pinned notification.
+    if (group.parent) {
+      const rows = page.comments.map(item => {
+        const row = entry(item, group);
+        row.dataset.replyId = item.id;
+        return row;
+      });
+      group.list.append(...[...group.list.children, ...rows].sort((a, b) => a.dataset.replyId - b.dataset.replyId));
+    } else group.list.append(...page.comments.map(item => entry(item, group)));
     group.before = page.comments.at(-1)?.id;
     group.more.hidden = !page.hasMore;
   }
@@ -247,7 +256,7 @@ export function blockDiscussion(sessionId, blockId, { api, post, node, append, l
           replies.parent.replyCount++;
           showReplies(replies, true);
           compose(null, true);
-          replies.list.firstElementChild?.scrollIntoView({ block: 'nearest' });
+          replies.list.lastElementChild?.scrollIntoView({ block: 'nearest' });
           status.textContent = 'Ответ отправлен.';
         } else {
           compose(null, true);

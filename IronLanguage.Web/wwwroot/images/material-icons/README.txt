@@ -1,3 +1,7 @@
+games-rounded.svg — Google Material Symbols Rounded, 24 px (backspace, lightbulb, shuffle, grid_view, menu_book, fullscreen, fullscreen_exit, arrow_back).
+Источник: https://github.com/google/material-design-icons/tree/master/symbols/web
+Контуры без изменений объединены в набор. Лицензия: Apache 2.0 (LICENSE.txt).
+
 Иконки навигации — Google Material Icons Rounded (24 px).
 Источник: https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7
 Лицензия: Apache 2.0 (LICENSE.txt).

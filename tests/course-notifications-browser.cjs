@@ -26,7 +26,9 @@ module.exports = async function checkNotifications({ browser, base, login, api, 
   const fit = async (page, width, height = 844) => {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
-    await bell(page).waitFor();
+    if (width >= 600) await bell(page).waitFor();
+    else check(!await page.locator('.mobile-bottom-nav .notice-bell, .mobile-bottom-nav .ui-language').count(),
+      'В нижней панели остались события или язык');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
       [...document.querySelectorAll('.notice-bell, .notice-actions button, .notice-filters a')].filter(e => e.offsetWidth).every(e => {
         const r = e.getBoundingClientRect();
@@ -72,6 +74,10 @@ module.exports = async function checkNotifications({ browser, base, login, api, 
       (await reader.request.post(url + '/read')).status() === 400 && (await reader.request.post(notices + '/read-all')).status() === 400 &&
       await count(reader) === 2, 'Права или CSRF уведомлений не проверяются');
     await reader.goto(base + '/my-courses');
+    await reader.locator('.mobile-bottom-nav a[href="/profile"]').tap();
+    await reader.locator('.profile-heading .notice-bell').waitFor();
+    check(await reader.locator('.profile-row[href="/support"]').isVisible() &&
+      !await reader.locator('.footer-support').isVisible(), 'Поддержка должна быть в профиле');
     await bell(reader).locator('b').filter({ hasText: '2' }).waitFor();
     await bell(reader).tap();
     await reader.locator('.notice-list').waitFor();

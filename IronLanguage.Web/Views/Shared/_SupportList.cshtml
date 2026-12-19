@@ -17,6 +17,10 @@ else
         <li>
             <a asp-action="Details" asp-route-id="@row.Id" asp-route-page="@(list.Page > 1 ? list.Page : (int?)null)" asp-route-pending="@filter">
                 <strong>@row.Subject</strong>
+                @if (Model.Admin && row.Author is { } author)
+                {
+                    <span class="support-author">@author.Label</span>
+                }
                 <span class="support-meta">
                     <span class="support-badge @(row.Answered ? "answered" : "")">@(row.Answered ? "Есть ответ" : "Без ответа")</span>
                     <time datetime="@row.CreatedAt.ToString("O")">@row.CreatedAt.UtcDateTime.ToString("dd.MM.yyyy HH:mm") UTC</time>

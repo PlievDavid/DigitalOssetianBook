@@ -8,9 +8,9 @@
     max-width: var(--lesson-width);
     margin-inline: auto;
     padding: 24px 32px;
-    border: 1px solid #e3e6d7;
+    border: 1px solid var(--theme-border);
     border-radius: 20px;
-    background: #fafaf5;
+    background: var(--theme-surface);
 }
 .green-theme #grammar-app .dialog-play-head { gap: 12px; flex-wrap: wrap; }
 .green-theme #grammar-app #grammar-title { font-size: 22px; margin: 22px 0 10px; }
@@ -21,7 +21,7 @@
     padding: 18px 20px;
     border: 1px solid var(--theme-border);
     border-radius: 14px;
-    background: #fff;
+    background: var(--theme-low);
     color: var(--theme-ink);
     font-size: 20px;
     line-height: 1.55;
@@ -33,14 +33,13 @@
     border-radius: 2px;
     cursor: pointer;
 }
-.green-theme #grammar-app .grammar-word:hover { background: #fff1be; }
-.green-theme #grammar-app .grammar-word.grammar-word-current { background: #fff0b4; }
+.green-theme #grammar-app .grammar-word:is(:hover, .grammar-word-current) { background: var(--theme-selected); color: var(--theme-on-selected); }
 .green-theme #grammar-app .grammar-word:focus-visible { outline: 2px solid var(--theme-green); outline-offset: 2px; }
 .green-theme #grammar-app .grammar-inserted {
     padding: 0 4px;
     border-radius: 4px;
-    background: #dcebdc;
-    color: var(--theme-green);
+    background: var(--md-sys-color-success-container);
+    color: var(--md-sys-color-on-success-container);
     font-weight: 650;
 }
 .green-theme #grammar-app.grammar-page .reader-popup {
@@ -82,11 +81,10 @@
 .green-theme #grammar-app .grammar-options .grammar-option {
     min-height: 52px;
     padding: 12px 16px;
-    border: 1px solid #cbdacb;
-    border-bottom-width: 3px;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: #f4f7f0;
-    color: var(--theme-green);
+    background: var(--theme-panel);
+    color: var(--theme-ink);
     font-size: 17px;
     font-weight: 600;
     line-height: 1.4;
@@ -95,8 +93,9 @@
     overflow-wrap: anywhere;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:hover:not(:disabled) {
-    border-color: #5d876a;
-    background: #e8f0e6;
+    border-color: var(--theme-green);
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
     box-shadow: 0 3px 10px #17382814;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:focus-visible {
@@ -109,15 +108,15 @@
 }
 .green-theme #grammar-app .grammar-options .grammar-option.is-correct {
     opacity: 1;
-    border-color: #8eb79a;
-    background: #dcebdc;
-    color: #2c6346;
+    border-color: var(--theme-success);
+    background: var(--md-sys-color-success-container);
+    color: var(--md-sys-color-on-success-container);
 }
 .green-theme #grammar-app .grammar-options .grammar-option.is-wrong {
-    opacity: .75;
-    border-color: #e0a99f;
-    background: #fdecea;
-    color: #8a2f24;
+    opacity: 1;
+    border-color: var(--theme-error);
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
 }
 .green-theme #grammar-app .grammar-options .grammar-option.shake {
     animation: exercise-shake .25s ease 2;
@@ -126,10 +125,10 @@
 .green-theme #grammar-app .grammar-rule {
     margin: 16px 0 0;
     padding: 12px 16px;
-    border-left: 3px solid #5d876a;
+    border-left: 3px solid var(--theme-green);
     border-radius: 0 10px 10px 0;
-    background: #edf3e9;
-    color: var(--theme-green);
+    background: var(--theme-selected);
+    color: var(--theme-on-selected);
     font-size: 15px;
     line-height: 1.55;
     overflow-wrap: anywhere;

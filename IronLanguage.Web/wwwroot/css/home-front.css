@@ -21,7 +21,7 @@ adam-home-art { display: contents; }
     content: "";
     --snow-tile: 376px;
     background: url("../images/green/home-snow.svg") right top / auto var(--snow-tile) repeat;
-    opacity: .6;
+    opacity: .4;
 }
 
 @media (max-width: 700px) {

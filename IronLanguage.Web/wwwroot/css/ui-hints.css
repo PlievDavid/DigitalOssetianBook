@@ -48,7 +48,7 @@
     background: transparent; color: inherit; border: 0; font: inherit; text-decoration: underline; cursor: pointer;
 }
 @media (max-width: 599px) {
-    .ui-hint-prompt { bottom: calc(80px + env(safe-area-inset-bottom)); }
+    .ui-hint, .ui-hint-prompt, .green-theme .ui-language [data-pick-translation] { display: none; }
 }
 .ui-hint.is-trigger { padding: 4px 10px; font-size: 14px; }
 .green-theme .ui-language .language-options [data-pick-translation] { color: var(--theme-green); font-weight: 600; }

@@ -814,6 +814,7 @@
         }));
       }
       const embedded = {
+        authorTitle: block.title?.trim(),
         illustrationBase: `/api/v1${sessionPath}/illustrations/${block.id}/`,
         preview: state.preview,
         load: () => block.practice ? practiceData(block.practice) : {
@@ -882,7 +883,7 @@
         let closing = false, mouseEntered = false, openedAt = 0;
         const closeDrawer = async () => { if (!drawer.open || closing) return; closing = true; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await drawer.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 180, easing: 'ease-in' }).finished; drawer.close(); closing = false; };
         const toggle = button(null, () => { mouseEntered = false; openedAt = performance.now(); drawer.showModal(); document.addEventListener('pointermove', trackDrawerMouse); toggle.setAttribute('aria-expanded', 'true'); }, 'cv-content-tab');
-        toggle.append(labelNode('Содержание'), icon('m9 5 7 7-7 7'));
+        toggle.append(labelNode('Содержание'));
         toggle.setAttribute('aria-haspopup', 'dialog'); toggle.setAttribute('aria-expanded', 'false');
         const close = append(button(null, closeDrawer, 'cv-drawer-collapse'), icon('M6 6l12 12M18 6 6 18'));
         close.setAttribute('aria-label', ui('Закрыть содержание'));

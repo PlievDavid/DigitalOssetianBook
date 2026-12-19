@@ -4,10 +4,13 @@
   const key = 'adam.appearance';
   const palettes = ['green', 'blue', 'terracotta'];
   const modes = ['light', 'dark'];
+  const month = new Date().getMonth();
+  const winter = month === 11 || month <= 1;
   let controls;
 
   function updateArt(image) {
-    const path = `/images/home-hero/${root.dataset.palette}-${root.dataset.mode}`;
+    const scene = `${root.dataset.palette}-${root.dataset.mode}`;
+    const path = '/images/home-hero/' + (winter && scene !== 'blue-light' ? 'winter-' : '') + scene;
     image.srcset = `${path}-440.webp 440w, ${path}-880.webp 880w`;
   }
 
@@ -35,6 +38,7 @@
   // speculatively fetching the default picture in a different theme.
   customElements.define('adam-home-art', class extends HTMLElement {
     connectedCallback() {
+      this.closest('.home-hero')?.classList.toggle('home-hero-winter', winter);
       if (this.querySelector('img')) return;
       const art = new Image(880, 1173);
       art.className = 'home-hero-art';

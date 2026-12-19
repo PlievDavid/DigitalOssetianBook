@@ -1,9 +1,4 @@
 (() => {
-    const month = new Date().getMonth();
-    if (month === 11 || month <= 1) {
-        document.querySelector('.home-hero')?.classList.add('home-hero-winter');
-    }
-
     if (!('IntersectionObserver' in window) || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
 
     const observer = new IntersectionObserver(entries => {

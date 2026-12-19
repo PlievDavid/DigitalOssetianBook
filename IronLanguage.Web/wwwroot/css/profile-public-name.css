@@ -29,6 +29,12 @@
 }
 
 .profile-content h1 { margin: 0 0 22px; font-size: 36px; line-height: 1.12; }
+.profile-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.profile-heading #profile-title { margin: 0; }
+.profile-heading .notice-bell { display: none; }
+@media (max-width: 599px) {
+    .profile-heading .notice-bell { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--theme-sage); color: var(--theme-green); }
+}
 .profile-content h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 650; }
 
 .profile-summary {
@@ -148,6 +154,14 @@
     text-align: start;
 }
 .profile-page [hidden] { display: none; }
+@media (min-width: 1024px) { .profile-page #install-app { display: none; } }
+.profile-page #install-help {
+    width: min(420px, 100% - 32px); padding: 22px; color: var(--theme-ink);
+    background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: 20px;
+}
+#install-help::backdrop { background: rgb(0 0 0 / 48%); }
+#install-help p { margin: 14px 0; line-height: 1.5; }
+#install-help form { text-align: end; }
 .profile-row + .profile-row:not([hidden]) { border-top: 1px solid var(--profile-line); }
 .profile-row:first-child,
 .profile-row[hidden] + .profile-row { border-start-start-radius: 19px; border-start-end-radius: 19px; border-top: 0; }
@@ -267,7 +281,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .profile-content > :is(h1, .profile-summary, .profile-results, .profile-settings, .progress-summary, .progress-awards) {
+    .profile-content > :is(h1, .profile-heading, .profile-summary, .profile-results, .profile-settings, .progress-summary, .progress-awards) {
         animation: profile-enter 260ms cubic-bezier(.2, 0, 0, 1) both;
     }
     .profile-content > .profile-summary { animation-delay: 35ms; }

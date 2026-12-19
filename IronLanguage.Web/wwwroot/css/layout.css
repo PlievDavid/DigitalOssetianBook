@@ -60,7 +60,8 @@
     margin-inline: auto;
 }
 
-/* The phone has no top bar. Keep the same language action in the bottom navigation. */
+/* На телефоне настройки находятся в профиле. У гостя остаётся выбор языка внизу страницы. */
+.green-theme .phone-support { display: none; }
 .ui-language { position: relative; margin: 0; }
 .ui-language summary {
     list-style: none; display: flex; align-items: center; justify-content: center;
@@ -71,7 +72,7 @@
 .ui-language summary::-webkit-details-marker { display: none; }
 .ui-language summary:is(:hover, :focus-visible), .ui-language[open] summary { background: var(--theme-sage); }
 .site-header .ui-language svg { width: 20px; height: 20px; }
-.site-header .language-compact, .mobile-bottom-nav .language-wide { display: none; }
+.language-compact, .site-footer .ui-language { display: none; }
 .language-options {
     position: absolute; z-index: 1; inset: calc(100% + 6px) 0 auto auto;
     width: min(212px, calc(100vw - 32px)); padding: 6px; border-radius: 14px;
@@ -118,9 +119,10 @@
     html:lang(os) .green-theme .home-shell .home-formats .format-grid {
         grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 1fr) minmax(0, 1fr);
     }
-    .mobile-bottom-nav .ui-language summary {
-        flex-direction: column; min-height: 52px; gap: 3px; padding: 4px;
-        border-radius: 12px; color: var(--theme-muted); font: 400 11px/14px var(--theme-font);
-    }
-    .mobile-bottom-nav .language-options { top: auto; bottom: calc(100% + 10px); }
+    .green-theme .phone-support { display: block; }
+    .green-theme .site-footer .footer-inner { display: none; }
+    .green-theme .site-footer:not(:has(.ui-language)), .green-theme.wc-page .site-footer { display: none; }
+    .site-footer .ui-language { display: block; width: fit-content; margin: 0 16px 8px auto; }
+    .site-footer .ui-language svg { width: 20px; height: 20px; }
+    .site-footer .language-options { top: auto; bottom: calc(100% + 6px); }
 }
