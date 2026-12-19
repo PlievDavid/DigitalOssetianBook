@@ -7,7 +7,7 @@
   const prompt = document.querySelector('.ui-hint-prompt');
   const keySelector = '[data-ui-key]';
   const action = 'a, button, summary, label, input, select, textarea, [role=button]';
-  let described, leaveTimer;
+  let described, leaveTimer, hoverTarget, inlineHoverArea;
 
   // A hint belongs to a renderer-supplied key, not to any text that happens
   // to look like it. A player can replace a label with an answer in place.
@@ -23,6 +23,11 @@
       return ui.hint(key) && item.textContent === ui(key) && item.offsetWidth > 1 &&
         !item.closest('[aria-hidden=true], [hidden], [inert]');
     });
+  }
+
+  function cancelHide() {
+    clearTimeout(leaveTimer);
+    leaveTimer = undefined;
   }
 
   // Reuse the same verified labels and interaction rules as the tooltip.
@@ -59,7 +64,9 @@
       node.data = ui(key);
     }
     replacements = [];
-    clearTimeout(leaveTimer);
+    cancelHide();
+    hoverTarget = null;
+    inlineHoverArea = null;
     tip.hidden = true;
     if (!described) return;
     const remaining = (described.getAttribute('aria-describedby') || '').split(/\s+/)
@@ -69,43 +76,72 @@
     described = null;
   }
 
-  function show(target) {
-    hide();
-    if (phone.matches) return;
-    const items = labels(target);
-    if (!items.length) return;
-    const anchor = items[0];
-    const container = target.closest('dialog[open]') ?? document.body;
-    if (tip.parentNode !== container) container.append(tip);
-    if (tip.dataset.inline) return replaceLabels(items);
-    // A card can have a title and a description. Translate the hovered label
-    // or just its first visible label when the whole control receives focus.
-    tip.textContent = ui.hint(anchor.dataset.uiKey);
+  // ui-text is often on a full-width heading or a flex link. Its element
+  // box can be hundreds of pixels wider than the caption itself.
+  function position(anchor, control) {
     const range = document.createRange();
     range.selectNodeContents(anchor);
     const text = range.getBoundingClientRect();
-    const rect = anchor.getBoundingClientRect();
-    const trigger = anchor.matches('.nav-menu-trigger');
-    tip.classList.toggle('is-trigger', trigger);
-    const bounds = text.width ? text : rect;
-    const center = bounds.left + bounds.width / 2;
-    const viewport = document.documentElement.clientWidth;
-    // Wrap near the edge before shifting the bubble away from its phrase.
-    tip.style.setProperty('--tip-space', (2 * Math.min(center, viewport - center) - 24) + 'px');
-    tip.hidden = false;
+    const center = text.left + text.width / 2;
+    const nav = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+    const inBar = anchor.closest('.mobile-bottom-nav');
+    const inMenu = anchor.closest('.nav-menu');
+    const menuLink = anchor.matches('.nav-menu-panel a');
+    // Keep the arrow below a padded button, not on its background. A heading
+    // inside a whole clickable card still belongs to the heading, not the card.
+    const isButton = control?.matches('button, summary, .theme-button');
+    const nested = control && anchor !== control && !isButton;
+    let box = control ? text : anchor.getBoundingClientRect();
+    if (inBar) box = nav;
+    else if (control && !inMenu && !nested) box = control.getBoundingClientRect();
+    tip.classList.toggle('is-inline', menuLink || !!nested);
+    const view = window.visualViewport;
+    const x = view?.offsetLeft ?? 0, y = view?.offsetTop ?? 0;
+    const right = Math.min(document.documentElement.clientWidth, x + (view?.width ?? innerWidth));
+    const bottom = Math.min(y + (view?.height ?? innerHeight), nav?.height && !inBar ? nav.top : innerHeight);
+    const margin = 12, gap = inMenu ? 1 : 8;
+    tip.style.maxWidth = Math.min(320, right - x - margin * 2) + 'px';
     const { width, height } = tip.getBoundingClientRect();
-    const left = Math.max(12, Math.min(center - width / 2, viewport - width - 12));
-    // A desktop menu opens immediately below its trigger. Leave its links free.
-    const gap = trigger ? 7 : 10;
-    const spaceBelow = innerHeight - rect.bottom;
-    const below = trigger ? rect.top < height + gap :
-      spaceBelow >= height + gap + 4 || spaceBelow > rect.top;
-    tip.classList.toggle('is-below', below);
+    const start = center - width / 2;
+    const aligned = menuLink ? Math.max(anchor.getBoundingClientRect().left, start) : start;
+    const left = Math.max(x + margin, Math.min(aligned, right - width - margin));
+    const under = bottom - box.bottom - gap;
+    const above = box.top - y - gap;
+    const flip = under < height && above > under;
+    const top = flip ? box.top - gap - height : box.bottom + gap;
+    tip.classList.toggle('is-above', flip);
     tip.style.left = Math.round(left) + 'px';
-    const top = below ? rect.bottom + gap : rect.top - height - gap;
-    tip.style.top = Math.max(0, Math.min(Math.round(top), innerHeight - height)) + 'px';
+    tip.style.top = Math.max(y, Math.min(Math.round(top), bottom - height)) + 'px';
     tip.style.setProperty('--tip-x', Math.min(width - 13, Math.max(13, center - left)) + 'px');
+    return text;
+  }
+
+  function show(target, hover = false) {
+    hide();
+    if (phone.matches) return;
+    const items = labels(target);
+    // On a card, hover translates the chosen line. Do not combine unrelated
+    // captions when the pointer crosses the space between them.
+    if (!items.length || (hover && items.length > 1)) return;
+    const anchor = items[0];
     const control = target.closest(action);
+    // Keep a dropdown open while the pointer crosses its translation.
+    const container = anchor.closest('dialog[open], .nav-menu') ?? document.body;
+    if (tip.parentNode !== container) container.append(tip);
+    if (tip.dataset.inline) return replaceLabels([anchor]);
+    tip.textContent = ui.hint(anchor.dataset.uiKey);
+    tip.hidden = false;
+    const caption = position(anchor, control);
+    if (hover && tip.classList.contains('is-inline')) {
+      // The inline bubble is pointer-transparent so links underneath still
+      // work. Keep its visual area and the gap from the caption hoverable.
+      const bubble = tip.getBoundingClientRect();
+      inlineHoverArea = {
+        left: bubble.left, right: bubble.right,
+        top: Math.min(bubble.top, caption.bottom),
+        bottom: Math.max(bubble.bottom, caption.top)
+      };
+    }
     described = control?.control ?? control ?? anchor;
     const ids = described.getAttribute('aria-describedby');
     described.setAttribute('aria-describedby', ids ? ids + ' ' + tip.id : tip.id);
@@ -133,31 +169,33 @@
   document.addEventListener('focusout', hide);
   // A dismissed bubble may uncover a different label directly under a stationary
   // cursor. Wait for actual movement instead of reopening it on pointerover.
-  let hoverTarget;
   document.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !prompt.hidden) return;
-    if (replacements.length && event.target === hoverTarget) return;
-    if (event.target === hoverTarget && !tip.hidden) { clearTimeout(leaveTimer); return; }
-    if (event.target.closest(keySelector + ', ' + action)) {
-      hoverTarget = event.target;
-      return show(event.target);
+    if (phone.matches || (replacements.length && event.target === hoverTarget)) return;
+    const area = inlineHoverArea;
+    if (tip.contains(event.target) || (area &&
+        event.clientX >= area.left && event.clientX <= area.right &&
+        event.clientY >= area.top && event.clientY <= area.bottom)) {
+      cancelHide();
+      return;
     }
-    // Let the pointer cross the bubble onto another label or control beneath it.
-    if (!tip.hidden) {
-      const box = tip.getBoundingClientRect();
-      if (event.clientX >= box.left && event.clientX <= box.right &&
-          event.clientY >= box.top && event.clientY <= box.bottom) {
-        clearTimeout(leaveTimer);
-        leaveTimer = null;
-      } else if (!leaveTimer) leaveTimer = setTimeout(hide, 180);
+    if (event.target === hoverTarget && !tip.hidden) { cancelHide(); return; }
+    if (event.target.closest(keySelector + ', ' + action)) {
+      show(event.target, true);
+      hoverTarget = event.target;
+    } else if (!tip.hidden && area) {
+      // Leaving a transparent bubble need not cause a DOM pointerout.
+      scheduleHide();
     }
   });
+  function scheduleHide() {
+    leaveTimer ??= setTimeout(hide, 180);
+  }
   document.addEventListener('pointerout', event => {
     if (event.pointerType !== 'mouse') return;
     if (replacements.length) return hide();
     if (tip.hidden) return;
-    clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(hide, 180); // Allow moving across the gap onto the hint.
+    scheduleHide(); // Allow moving across the gap onto the hint.
   });
   document.addEventListener('pointerdown', event => {
     if (!tip.contains(event.target)) hide();
@@ -202,5 +240,7 @@
   }, true);
   document.addEventListener('scroll', hide, true);
   window.addEventListener('resize', hide);
+  window.visualViewport?.addEventListener('resize', hide);
+  window.visualViewport?.addEventListener('scroll', hide);
   window.addEventListener('pagehide', () => pick(false));
 })();
