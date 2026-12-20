@@ -179,7 +179,12 @@
 }
 
 /* Reader: a compact row for navigation and type, with chapter names only when requested. */
-#reading-app .reading-story { max-width:980px; }
+/* The controls align with the library; only prose needs a line-length limit. */
+#reading-app:not([data-language="both"]) .reading-flow {
+    max-width:min(65ch, var(--lesson-width));
+    margin-inline:auto;
+}
+#reading-app[data-language="both"] .reading-line-pair > div { max-width:65ch; }
 #reading-app .reading-controls { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 #reading-app .reading-back { color:var(--theme-green); font-weight:550; }
 #reading-next {
@@ -258,6 +263,12 @@
 #reading-app .reading-column-headings { font-size:14px; color:var(--theme-muted); }
 #reading-app:not([data-language="both"]) .reading-column-headings { display:none; }
 #reading-app .reading-flow { line-height:1.72; }
+#reading-app .reading-word-panel { overflow-wrap:anywhere; }
+#reading-app .reading-word-panel.is-above {
+    top:max(var(--space-4),env(safe-area-inset-top),var(--reading-hint-y));
+    bottom:auto;
+}
+#reading-app #reading-word-close { min-width:var(--theme-touch-size); min-height:var(--theme-touch-size); }
 #reading-app .reading-line-translation { color:var(--theme-muted); }
 #reading-app .reading-illustration { margin-block:24px; }
 @media (max-width:700px) {

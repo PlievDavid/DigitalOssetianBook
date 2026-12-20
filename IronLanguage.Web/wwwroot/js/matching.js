@@ -1,4 +1,6 @@
 (window.AdamExercisePlayers ??= {}).matching = function (root, embedded) {
+  const ui = window.AdamText ?? String;
+  const ux = window.AdamExerciseUx;
   const $ = id => root.querySelector("#" + id);
   const status = $("matching-status");
   const list = $("matching-list");
@@ -74,7 +76,7 @@
   }
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || busy || !session) return;
-    cancelDrag(); selectedLeft = null; renderBoard(); result.textContent = 'Выбор отменён.';
+    cancelDrag(); selectedLeft = null; renderBoard(); result.replaceChildren(ux.label('Выбор отменён.'));
   });
   const resize = new ResizeObserver(drawThreads);
   resize.observe(board);
@@ -94,10 +96,10 @@
       for (const item of items) {
         list.append(window.AdamExerciseUx.card(item, item.title, () => start(item.id)));
       }
-      window.AdamExerciseUx.catalog(status, items.length ? "" : "Пока нет опубликованных заданий.");
+      window.AdamExerciseUx.catalog(status, items.length ? "" : ui('Пока нет опубликованных заданий.'));
     } catch (error) {
       console.error(error);
-      window.AdamExerciseUx.catalog(status, "Не удалось загрузить задания.", load);
+      window.AdamExerciseUx.catalog(status, ui('Не удалось загрузить задания.'), load);
     }
   }
 
@@ -122,6 +124,7 @@
 
   function render() {
     $("matching-title").textContent = session.title;
+    window.AdamExerciseUx.illustration($("matching-illustration"), session.illustrations, session.title, embedded, "matching", session.sessionId);
     updateCounters();
     result.textContent = "";
     summaryBox.hidden = !session.finished;
@@ -168,7 +171,7 @@
   async function check(leftIndex, rightIndex) {
     if (busy || !session || session.finished) return;
     busy = true; renderBoard();
-    result.textContent = "Проверяем…";
+    result.replaceChildren(ux.label('Проверяем…'));
     let outcome;
     const gen = generation;
     const sid = session.sessionId;
@@ -187,7 +190,7 @@
         connections.set(leftIndex, rightIndex);
         session.matched = response.matched;
         session.finished = response.finished;
-        result.textContent = "Верно!";
+        result.replaceChildren(ux.label('Верно!'));
         selectedLeft = null;
         leftColumn.querySelectorAll(".is-selected").forEach(node => node.classList.remove("is-selected"));
       } else {
@@ -255,22 +258,22 @@
     text.textContent = `Все пары найдены: ${session.total} из ${session.total}.`;
     if (embedded) {
       summaryBox.append(text);
-      if (embedded.preview) summaryBox.append(button("Пройти заново", async () => {
+      if (embedded.preview) summaryBox.append(button(ui('Пройти заново'), async () => {
         await start();
         leftColumn.querySelector("button:enabled")?.focus({ preventScroll: true });
       }));
       return;
     }
     summaryBox.append(text,
-      button("Пройти заново", () => start(session.materialId), "button primary"),
-      button("К списку", back, "button secondary"));
+      button(ui('Пройти заново'), () => start(session.materialId), "button primary"),
+      button(ui('К списку'), back, "button secondary"));
   }
 
   function renderWords() {
     wordsBox.replaceChildren();
     if (!session.words || !session.words.length) return;
     const heading = document.createElement("h2");
-    heading.textContent = "Связанные слова";
+    heading.textContent = ui('Связанные слова');
     wordsBox.append(heading);
     for (const word of session.words) {
       const card = document.createElement("article"); card.className = "exercise-entry";
@@ -279,10 +282,10 @@
       const translation = document.createElement("p"); translation.textContent = word.russian;
       copy.append(title, translation);
       if (AdamAuthenticated) {
-        const save = button("В мой словарь", async () => {
+        const save = button(ui('В мой словарь'), async () => {
           try {
             await AdamApi(`/vocabulary/${word.id}`, { method: "POST" });
-            save.textContent = "Сохранено"; save.disabled = true;
+            save.textContent = ui('Сохранено'); save.disabled = true;
           } catch (error) { status.textContent = error.message; }
         }, "book-text-button");
       AdamSavedWordButton(save, `/vocabulary/${word.id}`);

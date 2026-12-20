@@ -6,23 +6,24 @@
         <div class="exercise-play-body listening-play-body">
             @if (ViewData["LessonListeningPath"] is null && ViewData["EmbeddedExercise"] is null)
             {
-                <a id="listening-back" class="back-link" href="@(choice ? "/choice" : "/listening")">@(choice ? "← К выбору ответа" : "← К аудированию")</a>
+                <a id="listening-back" class="back-link" href="@(choice ? "/choice" : "/listening")">@(choice ? Ui["← К выбору ответа"] : Ui["← К аудированию"])</a>
             }
+            <div id="listening-illustration" class="exercise-illustration" hidden></div>
             <h2 id="listening-question"></h2>
             @if (!choice)
             {
-            <audio id="listening-audio" controls preload="metadata" aria-label="Запись для аудирования"></audio>
-            <div id="listening-audio-error" class="form-error" hidden>Запись недоступна. <button id="listening-audio-retry" class="button secondary" type="button">Загрузить запись снова</button></div>
+            <audio id="listening-audio" controls preload="metadata" ui-aria-label="Запись для аудирования"></audio>
+            <div id="listening-audio-error" class="form-error" hidden><span ui-text="Запись недоступна."></span> <button id="listening-audio-retry" class="button secondary" type="button" ui-text="Загрузить запись снова"></button></div>
             <p class="field-help">Запись можно прослушивать сколько угодно раз. Когда запись загрузится, выберите ответ.</p>
             }
-            <div id="listening-options" class="listening-options" role="group" aria-label="Варианты ответа"></div>
+            <div id="listening-options" class="listening-options" role="group" ui-aria-label="Варианты ответа"></div>
             @if (choice)
             {
-                <button id="choice-submit" class="button primary" type="button" hidden>Проверить ответ</button>
+                <button id="choice-submit" class="button primary" type="button" hidden ui-text="Проверить ответ"></button>
             }
             <div id="listening-result" tabindex="-1" role="status" aria-live="polite"></div>
             <section id="listening-transcript-block" class="listening-transcript" hidden>
-                <h3>@(choice ? "Текст" : "Текст записи")</h3>
+                <h3>@(choice ? "Текст" : Ui["Текст записи"])</h3>
                 <p id="listening-transcript"></p>
             </section>
             <p id="listening-explanation" class="listening-explanation" hidden></p>

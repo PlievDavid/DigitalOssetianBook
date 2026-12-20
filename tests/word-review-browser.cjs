@@ -40,10 +40,27 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
    await page.locator('.words-home-links a[href="/vocabulary/all"]').focus();await page.keyboard.press('Enter');await wordsIdle();
    assert.equal(await page.locator('#words-plan').innerText(),schedule);
    assert.equal(await page.locator('#words-plan-link').getAttribute('href'),'/word-practice');
+   assert(await page.locator('#words-counts, .words-row').evaluateAll(nodes =>
+     nodes.every(el => el.scrollWidth <= el.clientWidth + 1)), 'Tabs and actions fit at ' + width);
    assert.equal(await page.locator('.words-row').count(),30);assert.equal(await page.locator('.words-tab').count(),3);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
-  await page.goto(`${base}/vocabulary?sort=recent`);await wordsIdle();await page.evaluate(()=>window.__navigationProbe='stable');
+  const recall = page.locator('#words-recall');
+  const translations = page.locator('.words-row-translation');
+  const answers = await translations.allTextContents();
+  assert(answers.every(Boolean));
+  await recall.press('Enter');
+  const covers = page.locator('.words-reveal');
+  assert.equal(await covers.count(), answers.length);
+  assert.equal(await covers.first().getAttribute('aria-expanded'), 'false');
+  await covers.first().press('Space');
+  assert.equal(await covers.first().innerText(), answers[0]);
+  assert.equal(await page.locator('.words-reveal[aria-expanded=true]').count(), 1);
+  await covers.first().press('Enter');
+  assert.equal(await covers.first().getAttribute('aria-expanded'), 'false');
+  await recall.click();
+  assert.deepEqual(await translations.allTextContents(), answers);
+  await page.goto(base + '/vocabulary?sort=recent');await wordsIdle();await page.evaluate(()=>window.__navigationProbe='stable');
   await page.locator('.words-tab').filter({hasText:'Выучено'}).click();await wordsIdle();assert.equal(await page.evaluate(()=>window.__navigationProbe),'stable');
   await page.goBack();await wordsIdle();assert.match(await page.locator('.words-tab[aria-current=page]').innerText(),/Все/);assert.equal(await page.evaluate(()=>window.__navigationProbe),'stable');
   await page.locator('.words-page-link').filter({hasText:'Далее'}).click();await wordsIdle();assert.equal(new URL(page.url()).searchParams.get('page'),'2');assert.equal(await page.evaluate(()=>window.__navigationProbe),'stable');
@@ -51,9 +68,13 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert.equal(new URL(page.url()).searchParams.get('sort'),'alphabet');assert.equal(await page.evaluate(()=>window.__navigationProbe),'stable');
   assert.equal(await page.evaluate(()=>AdamWordText('ТÆМǼН')),'тӕмӕн');
   await page.locator('.words-delete').first().click();assert(await page.locator('#words-remove-dialog').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('.words-menu').count(),0);
-  await page.goto(`${base}/vocabulary?status=learning`);await wordsIdle();await page.setViewportSize({width:818,height:668});await page.screenshot({path:path.join(out,'learning-tablet.png')});
+  await page.goto(base + '/vocabulary?status=learning&sort=recent');await wordsIdle();await page.setViewportSize({width:818,height:668});await page.screenshot({path:path.join(out,'learning-tablet.png')});
   await page.locator('#words-search input[name=search]').fill('неттакогослова');await page.locator('.words-search-submit').click();await wordsIdle();assert.match(await page.locator('.words-empty h2').innerText(),/Ничего не найдено/);assert.equal(await page.locator('#words-pagination').textContent(),'');
-  await page.goto(`${base}/word-practice`);await idle();assert.equal(await page.locator('#review-points').count(),0);
+  await page.locator('.words-empty a').click();await wordsIdle();
+  assert.equal(new URL(page.url()).searchParams.get('sort'), 'recent');
+  assert.equal(new URL(page.url()).searchParams.get('status'), 'learning');
+  assert.equal(await page.locator('#words-query').inputValue(), '');
+  await page.goto(base + '/word-practice');await idle();assert.equal(await page.locator('#review-points').count(),0);
   assert.equal((await page.request.post(`${base}/api/v1/word-review/sessions`,{data:{mode:'due'}})).status(),400);
   const guest=await browser.newContext();assert.equal((await guest.request.get(`${base}/api/v1/word-review/session`)).status(),401);await guest.close();
   // Two pages saw the same lesson. Starting on one must not let the other
@@ -133,10 +154,15 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert(Math.abs(await checkTop()-choiceTop)<1);
   assert(await page.locator('#review-feedback').isVisible());
   assert.match(await page.locator('#review-feedback').innerText(),/Ошибка.*Повтори перевод на русский.*\d\d:\d\d/);
+  const schedule = page.locator('#review-schedule');
+  await schedule.locator('summary').press('Enter');
+  assert.match(await schedule.innerText(),/4 часа.*12 часов/);
+  assert(await page.locator('#review-pairs-schedule').isHidden());
   assert.equal(await wrongTile.getAttribute('data-outcome'),'incorrect');
   assert.equal(normalize((await page.locator('#review-options [data-outcome=correct] span').first().textContent())),normalize(correct));
   await page.reload();await idle();await page.locator('#review-resume').click();await idle();
   assert.equal(await wrongTile.getAttribute('data-outcome'),'incorrect');
+  assert(await schedule.isVisible() && !await schedule.evaluate(el=>el.open));
   await page.screenshot({path:path.join(out,'choice-feedback.png'),fullPage:true});
   await page.locator('#review-settings-open').click();await idle();assert.equal(await page.locator('input[name=format]').count(),0);await page.keyboard.press('Escape');
   const round=await api('/word-review/sessions',{mode:'due'});assert.equal(round.card.kind,'pairs');assert(round.card.pairs.every(x=>x.expected===null));
@@ -149,6 +175,7 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   await page.reload();await idle();await page.locator('#review-resume').click();await idle();assert(await page.locator('#review-pairs').isVisible());
   await page.setViewportSize({width:320,height:568});
   await page.evaluate(()=>scrollTo(0,0));
+  assert(await schedule.isHidden());
   const buttons = await page.locator('#review-pairs-check, #review-skip').evaluateAll(nodes=>nodes.map(x=>x.getBoundingClientRect().bottom));
   const nav = await page.locator('.mobile-bottom-nav').boundingBox();
   assert(buttons.every(bottom=>bottom<=nav.y), 'Both matching actions fit a short phone before scrolling');
@@ -254,6 +281,19 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   assert.equal(await page.locator('#topic-position').textContent(),`1 из ${topic.words.length-previous}`);
   assert.equal(await page.locator('#topic-translation').textContent(),'');
   const topicFlip = page.locator('#topic-flip');
+  await topicFlip.evaluate(button => {
+    const inner = button.querySelector('.topic-card-inner');
+    const card = button.getBoundingClientRect();
+    const turn = inner.animate([{transform:'rotateY(0)'},{transform:'rotateY(180deg)'}], {duration:100,fill:'both'});
+    turn.pause();
+    for (const t of [20, 40, 60, 80]) {
+      turn.currentTime = t;
+      const frame = inner.getBoundingClientRect();
+      if (frame.top < card.top - 1 || frame.bottom > card.bottom + 1)
+        throw new Error('Переворот карточки перекрывает соседние элементы');
+    }
+    turn.cancel();
+  });
   await topicFlip.press('Space');
   assert.equal(await topicFlip.getAttribute('aria-pressed'), 'true');
   if (!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
@@ -263,7 +303,13 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
     });
   }
   assert.equal(normalize(await page.locator('#topic-translation').textContent()),normalize(known.russian));
+  assert.equal(normalize(await page.locator('#topic-original').textContent()), normalize(known.ossetian));
+  assert.equal(await topicFlip.getAttribute('aria-describedby'), 'topic-original topic-translation');
   await page.screenshot({path:path.join(out,'topic-mobile.png'),fullPage:true});
+  await topicFlip.press('Space');
+  assert(await page.locator('#topic-known').isHidden());
+  assert(await page.locator('#topic-reveal').isVisible());
+  await page.locator('#topic-reveal').click();
   await page.locator('#topic-known').click();
   await page.locator('#topic-reveal').click();
   assert.equal(await page.locator('#topic-progress').evaluate(bar => bar.max), topic.words.length - previous);
@@ -277,6 +323,15 @@ const normalize=value=>value.normalize('NFD').replace(/\u0301/g,'').replace(/æ/
   await page.goto(`${base}/vocabulary`);
   assert.equal(Number(await page.locator('.words-week-total').textContent()),masteredBefore+1);
   await page.locator('.words-home-links a[href="/vocabulary/all"]').click();await wordsIdle();const before=await page.locator('.words-row').first().getAttribute('data-word-id');await page.locator('.words-delete').first().click();await page.locator('#words-remove-confirm').click();await wordsIdle();await page.waitForFunction(()=>document.getElementById('words-status').textContent.includes('\u0443\u0434\u0430\u043b\u0435\u043d\u043e'),null,{polling:100});assert.notEqual(await page.locator('.words-row').first().getAttribute('data-word-id'),before);
+  let unexpectedDeletes = 0;
+  page.on('request', request => { if (request.method() === 'DELETE') unexpectedDeletes++; });
+  const retained = await page.locator('.words-row').first().getAttribute('data-word-id');
+  await page.locator('.words-delete').first().click();
+  await page.keyboard.press('Escape');
+  await page.locator('#words-remove-dialog').waitFor({state:'hidden'});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(unexpectedDeletes, 0);
+  assert.equal(await page.locator('.words-row').first().getAttribute('data-word-id'), retained);
   assert.deepEqual(errors,[]);console.log('Review UX passed: 4 widths, protected starts across tabs, all three modes, local schedule, empty queue, AJAX filters/sort/pages/history, initial diagnosis, smooth flip midpoints, known/unknown branching, integrated pairs with mouse and keyboard, typed checks, no score counters, themes, CSRF and guest route.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

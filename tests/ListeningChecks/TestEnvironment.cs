@@ -5,9 +5,10 @@ using Microsoft.Extensions.FileProviders;
 
 sealed class MemoryCatalog : ICatalogRepository
 {
+    public Task<CatalogResults> FindExercises(string query, string? dialect, int page, CancellationToken ct) => throw new NotSupportedException();
     public Task<Dictionary<string, int>> ExerciseCounts(CancellationToken ct = default) => throw new NotSupportedException();
-    public Task<Dictionary<(string Kind, Guid Id), string>> ExerciseAuthors(Guid[] ids, CancellationToken ct = default) =>
-        Task.FromResult(new Dictionary<(string Kind, Guid Id), string>());
+    public Task<Dictionary<(string Kind, Guid Id), ExerciseAttribution>> ExerciseAttributions(Guid[] ids, CancellationToken ct = default) =>
+        Task.FromResult(new Dictionary<(string Kind, Guid Id), ExerciseAttribution>());
     public List<Exercise> ExercisesList = [];
     public Task<List<Exercise>> Exercises(string? kind = null, CancellationToken ct = default) =>
         Task.FromResult(ExercisesList.Where(x => x.Published && (kind == null || x.Kind == kind)).ToList());

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using IronLanguage.Db;
 using IronLanguage.Web.Models;
 using IronLanguage.Web.Services;
@@ -14,13 +13,12 @@ public sealed class DialogsApiController(ICatalogRepository catalog, DialogueSer
     public async Task<IActionResult> Dialogs(CancellationToken ct)
     {
         var items = await catalog.Dialogues(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
         return Ok(items.Select(x =>
         {
-            using var script = JsonDocument.Parse(x.ScriptJson);
-            var comic = script.RootElement.TryGetProperty("player", out var player) && player.ValueKind == JsonValueKind.Object;
-            return new { x.Id, x.Title, x.Dialect, x.Level, x.Version, Comic = comic,
-                Author = authors.GetValueOrDefault(("dialogue", x.Id)) };
+            var heading = ExerciseHeading.Read("dialogue", x.ScriptJson);
+            return new { x.Id, x.Title, x.Dialect, x.Level, x.Version, heading.Comic, heading.Detail,
+                Author = credits.GetValueOrDefault(("dialogue", x.Id)).Author };
         }));
     }
 

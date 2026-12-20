@@ -28,11 +28,14 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       assert.equal(await page.locator('#builder-pairs article').count(), 0);
       await page.locator('#add-pair').click(); await page.locator('#add-pair').click();
       assert.equal(await page.locator('#builder-pairs article').count(), 2);
-      assert(await page.locator('#builder-pairs article input').first().evaluate(input => input === document.activeElement));
+      assert(await page.locator('#builder-pairs article').last().locator('input').first().evaluate(input => input === document.activeElement), 'The newly added pair should receive focus.');
       await page.locator('#builder-pairs article input').nth(0).fill('Салам');
       await page.locator('#builder-pairs article input').nth(1).fill('Привет');
       await page.locator('#builder-pairs article input').nth(2).fill('Нувард дзүуд?');
       await page.locator('#builder-pairs article input').nth(3).fill('Как дела?');
+      // Only the Ossetian left column is checked; Russian answers and distractors are not.
+      assert.equal(await page.locator('#builder-pairs article input').nth(0).getAttribute('data-spellcheck'), null);
+      assert.equal(await page.locator('#builder-pairs article input').nth(1).getAttribute('data-spellcheck'), 'off');
       // letter-keys must work inside pair inputs
       await page.locator('#add-distractor').click();
       await page.locator('#builder-distractors input').fill('Фэн');
@@ -42,6 +45,7 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       await page.locator('#builder-distractors input').fill('До свидания');
       assert.equal(await page.locator('#PairsText').inputValue(), 'Салам | Привет\nНувард дзүуд? | Как дела?');
       assert.equal(await page.locator('#DistractorsText').inputValue(), 'До свидания');
+      assert.equal(await page.locator('#builder-distractors input').getAttribute('data-spellcheck'), 'off');
       // Delete must be disabled below two pairs: with two remaining after delete of the third.
       await page.locator('#add-pair').click();
       await page.locator('#builder-pairs article input').nth(4).fill('Махуыр');
@@ -51,8 +55,8 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       assert(await page.getByRole('button', { name: 'Удалить пару 1', exact: true }).isDisabled());
       assert(await page.getByRole('button', { name: 'Удалить пару 2', exact: true }).isDisabled());
       await page.locator('#add-pair').click();
-      await page.locator('#builder-pairs article input').nth(2).fill('Махуыр');
-      await page.locator('#builder-pairs article input').nth(3).fill('Спасибо');
+      await page.locator('#builder-pairs article input').nth(4).fill('Махуыр');
+      await page.locator('#builder-pairs article input').nth(5).fill('Спасибо');
       // Reorder
       await page.getByRole('button', { name: 'Опустить пару 1', exact: true }).click();
       assert.match(await page.locator('#PairsText').inputValue(), /^Нувард дзүуд\? \| Как дела\?\nСалам \| Привет/);
@@ -70,10 +74,11 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const pairRow = page.locator('.builder-pair-row').first();
       const boxes = await pairRow.evaluate(row => [...row.children].map(child => {
-        const rect = child.getBoundingClientRect(); return { x: rect.x, right: rect.right, width: rect.width, height: rect.height };
+        const rect = child.getBoundingClientRect(); return { x: rect.x, y: rect.y, right: rect.right, width: rect.width, height: rect.height };
       }));
       if (width <= 599) {
-        assert(boxes[1].x >= boxes[0].x && boxes[1].y > boxes[0].y, 'Pair row must stack vertically on narrow screens');
+        assert.equal(boxes[1].width, 0, 'Separator must be hidden on narrow screens');
+        assert(boxes[2].x >= boxes[0].x && boxes[2].y > boxes[0].y, 'Pair fields must stack vertically on narrow screens');
       } else {
         assert(boxes[0].right <= boxes[1].x && boxes[1].right <= boxes[2].x, 'Pair controls overlap');
         assert(boxes[0].width >= 140 && boxes[2].width >= 140, `Pair inputs too narrow at ${width}`);
@@ -112,6 +117,6 @@ const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
       }
     }
     assert.deepEqual(errors, []);
-    console.log('Matching builder: four widths, letter keys, reorder, delete guard, malformed input preservation and recovery, responsive pair row, text 200% passed.');
+    console.log('Matching builder: four widths, letter keys, reorder, delete guard, spellcheck opt-out, malformed input preservation and recovery, responsive pair row, text 200% passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

@@ -1,11 +1,17 @@
 <Solution>
   <Project Path="IronLanguage.Db/IronLanguage.Db.csproj" />
   <Project Path="IronLanguage.Web/IronLanguage.Web.csproj" />
+  <Project Path="IronLanguage.Tests/IronLanguage.Tests.csproj" />
   <Folder Name="/tests/">
     <Project Path="tests/AchievementChecks/AchievementChecks.csproj" />
     <Project Path="tests/AdminChecks/AdminChecks.csproj" />
     <Project Path="tests/CourseVersionChecks/CourseVersionChecks.csproj" />
     <Project Path="tests/CurriculumChecks/CurriculumChecks.csproj" />
     <Project Path="tests/GroupingChecks/GroupingChecks.csproj" />
+    <Project Path="tests/SpellcheckChecks/SpellcheckChecks.csproj" />
+    <Project Path="tests/StartupMigrationChecks/StartupMigrationChecks.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SpellcheckDictionary/SpellcheckDictionary.csproj" />
   </Folder>
 </Solution>

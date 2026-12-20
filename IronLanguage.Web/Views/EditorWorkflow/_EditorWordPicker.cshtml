@@ -9,7 +9,7 @@
         <label class="editor-auto-link"><input asp-for="AutoLinkWords" /> Подбирать слова из фразы автоматически</label>
         <p class="field-help">При сохранении также добавятся однозначные совпадения из словаря чтения.</p>
     }
-    <input id="word-search" type="search" placeholder="Найти слово или перевод" aria-label="Найти слово или перевод" aria-describedby="word-picker-help" autocomplete="off" data-ossetian />
+    <input id="word-search" type="search" placeholder="Найти слово или перевод" aria-label="Найти слово или перевод" aria-describedby="word-picker-help" autocomplete="off" data-ossetian data-spellcheck="off" />
     <p id="word-search-status" class="field-help" role="status" hidden></p>
     <div id="word-results" class="editor-word-results"></div>
     <div id="selected-words" class="editor-selected-words"></div>

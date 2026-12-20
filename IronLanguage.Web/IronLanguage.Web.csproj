@@ -5,19 +5,45 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseAppHost>false</UseAppHost>
+    <SpellcheckDictionaryDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'spellcheck-dictionary'))</SpellcheckDictionaryDirectory>
+    <SpellcheckInstallerProject>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'tools', 'SpellcheckDictionary', 'SpellcheckDictionary.csproj'))</SpellcheckInstallerProject>
     <UserSecretsId>adam-ironlanguage-web-41f99485-63c0-4685-b9e5-93e07b9a36ad</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../tests/video-clips.json" LogicalName="Adam.VideoProbeSamples" />
     <Content Remove="Resources\Achievements\catalog.json" />
     <EmbeddedResource Include="Resources\Achievements\catalog.json" />
     <Content Update="Data\word-connect\levels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\crosswords\levels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\vocabulary\topic-additions.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Data\wordle\words.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(SpellcheckDictionaryDirectory)os.aff;$(SpellcheckDictionaryDirectory)os.dic"
+             Link="Data/spelling/%(Filename)%(Extension)"
+             TargetPath="Data/spelling/%(Filename)%(Extension)"
+             CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <Content Include="Data\spelling\MPL-2.0.txt;Data\spelling\README.md"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Data\spelling\project-words.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="WeCantSpell.Hunspell" Version="7.0.1" />
+    <EmbeddedResource Include="Resources\Interface.os*.json" WithCulture="false" LogicalName="IronLanguage.Web.%(Filename)%(Extension)" />
+    <ProjectReference Include="$(SpellcheckInstallerProject)" ReferenceOutputAssembly="false"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed" />
+    <Compile Include="../tools/SpellcheckDictionary/PinnedSpellcheckDictionary.cs"
+             Link="Services/PinnedSpellcheckDictionary.cs" />
     <ProjectReference Include="..\IronLanguage.Db\IronLanguage.Db.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" PrivateAssets="all" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <Content Include="Data\ossetian-russian-dictionary.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <Target Name="ProvisionOssetianSpellcheckDictionary"
+          BeforeTargets="GetCopyToOutputDirectoryItems;_ComputeCopyToPublishDirectoryItems"
+          DependsOnTargets="ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_SpellcheckPackageArgument Condition="'$(SpellcheckDictionaryXpi)' != ''"> &quot;$(SpellcheckDictionaryXpi)&quot;</_SpellcheckPackageArgument>
+    </PropertyGroup>
+    <Exec Command="dotnet run --no-build --no-restore --project &quot;$(SpellcheckInstallerProject)&quot; --configuration &quot;$(Configuration)&quot; -- &quot;$(SpellcheckDictionaryDirectory).&quot;$(_SpellcheckPackageArgument)" />
+  </Target>
 </Project>

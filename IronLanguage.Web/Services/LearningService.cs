@@ -4,7 +4,7 @@ using IronLanguage.Db;
 namespace IronLanguage.Web.Services;
 
 public sealed record ExerciseWord(Guid Id, string Ossetian, string Russian);
-public sealed record ExerciseCard(Guid Id, string Kind, string RussianPrompt, string? AudioPath, string[] Tokens, ExerciseWord[] Words, string[][] Steps);
+public sealed record ExerciseCard(Guid Id, string Kind, string RussianPrompt, string? AudioPath, string[] Tokens, ExerciseWord[] Words, string[][] Steps, IllustrationMedia[]? Illustrations = null);
 public sealed record AnswerResult(bool Correct, string ExpectedAnswer, string Explanation, bool AlreadySubmitted);
 public sealed record ProgressSummary(int Points, int Streak, string[] Achievements);
 
@@ -15,7 +15,8 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         UserId = userId, ExerciseId = exercise.Id, ExerciseVersion = exercise.Version,
         ExpectedAnswer = exercise.OssetianAnswer, AlternativesJson = exercise.AlternativesJson,
         TokensJson = AttemptTokens(exercise), DistractorsJson = exercise.DistractorsJson, WordIdsJson = exercise.WordIdsJson,
-        RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath
+        RussianPrompt = exercise.RussianPrompt, Explanation = exercise.Explanation, AudioPath = exercise.AudioPath,
+        IllustrationsJson = exercise.IllustrationsJson
     };
 
     public Task<ExerciseCard> SnapshotCard(string kind, ExerciseAttempt attempt, CancellationToken ct, string? tokensJson = null) =>
@@ -72,7 +73,8 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         if (exercise.Kind == "video")
             mediaPath = attempt is null ? null : $"/api/v1/attempts/{attempt.Id}/video";
         return new ExerciseCard(exercise.Id, exercise.Kind, attempt?.RussianPrompt is { Length: > 0 } ? attempt.RussianPrompt : exercise.RussianPrompt,
-            mediaPath, tokens, words.ToArray(), BuildSteps(exercise, attempt, tokens));
+            mediaPath, tokens, words.ToArray(), BuildSteps(exercise, attempt, tokens),
+            IllustrationMedia.Parse(attempt is null ? exercise.IllustrationsJson : attempt.IllustrationsJson));
     }
 
     // Для аудио- и видеопазлов: на каждый шаг — три варианта (правильное слово и два отвлекающих), порядок перемешивается.

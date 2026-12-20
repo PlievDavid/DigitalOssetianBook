@@ -198,10 +198,10 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
     }));
 
     [HttpGet("api/v1/author/course-materials"), Authorize(Roles = "Editor")]
-    public async Task<IActionResult> Materials(CancellationToken ct, string? kind, string? q, bool own = true, int page = 1)
+    public async Task<IActionResult> Materials(CancellationToken ct, string? kind, string? q, bool own = true, int page = 1, string? dialect = null)
     {
-        if (page is < 1 or > 10_000 || q?.Length > 150) return BadRequest();
-        var result = await materials.Search(User.UserId()!.Value, kind, q, own, page, ct);
+        if (page is < 1 or > 10_000 || q?.Length > 150 || (dialect != "none" && !ExerciseDialects.Valid(dialect))) return BadRequest();
+        var result = await materials.Search(User.UserId()!.Value, kind, q, own, page, ct, dialect);
         return Json(result with { Items = result.Items.Select(item => item.Kind == "video"
             ? item with { AudioPath = $"/api/v1/author/video-puzzles/{item.Id}" } : item).ToArray() });
     }
@@ -297,6 +297,16 @@ public sealed class CoursesController(ICourseRepository courses, ICourseLearning
             await learning.TheoryMedia(id, block, User.UserId(), guests.Owner(HttpContext), ct, index) is not { } media)
             return NotFound();
         return StreamTheoryMedia(media.Owner, media.File);
+    }
+
+    [HttpGet("api/v1/course-sessions/{id:guid}/illustrations/{block:guid}/{file}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> LessonIllustration(Guid id, Guid block, string file, CancellationToken ct)
+    {
+        if (!CanAccessSession(id) ||
+            await learning.IllustrationOwner(id, block, file, User.UserId(), guests.Owner(HttpContext), ct) is not Guid owner)
+            return NotFound();
+        return StreamTheoryMedia(owner, file);
     }
 
     private IActionResult StreamTheoryMedia(Guid owner, string file)

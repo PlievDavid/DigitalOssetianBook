@@ -1,6 +1,7 @@
 window.AdamCourseStudio = async function (ui) {
   'use strict';
   const { root, api, post, node, append, link, button, actions, field, confirm, run, showError, notice, message, setDirty } = ui;
+  const { withHelp } = await import('/js/course-field-help.js');
   const { cropCoursePhoto } = await import('/js/course-cover-crop.js');
   await import('/js/course-rich-text.js'); await window.AdamCourseRichText.load();
   const { authorTheoryMedia, editTheoryMedia } = await import('/js/course-theory-media.js');
@@ -12,7 +13,7 @@ window.AdamCourseStudio = async function (ui) {
   const materials = new Map((course.materials ?? []).map(material => [material.id, material]));
   const exerciseTypes = { word: 'Слово', translation: 'Собери фразу', listening: 'Аудирование', choice: 'Выбор варианта ответа', audio: 'Аудиопазл', video: 'Видеопазл',
     matching: 'Соотнесение', picture: 'Картинка и слово', grammar: 'Форма слова', grouping: 'Группировка слов', dialogue: 'Диалог' };
-  const libraryTypes = { comic: 'Комикс', ...exerciseTypes };
+  const libraryTypes = { ...exerciseTypes, dialogue: 'Диалоги и комиксы', comic: 'Комикс' };
   const typeLabel = item => item.comic ? libraryTypes.comic : exerciseTypes[item.kind];
   let draft = JSON.parse(course.draftJson), stamp = course.draftStamp, changed = 0, saved = 0, saving, timer, conflict = false;
   const firstLessonId = () => draft.modules.find(m => m.lessons.length)?.lessons[0].id;
@@ -160,7 +161,7 @@ window.AdamCourseStudio = async function (ui) {
   function newModule() {
     let name = 'Новый модуль';
     const dialog = modal('Добавить модуль', (d, close) => {
-      d.append(requiredField('Название модуля', name, v => name = v, { max: 150 }), node('p', 'Объедините в модуль уроки одной темы.', 'cs-help'), action('Продолжить', () => {
+      d.append(withHelp(requiredField('Название модуля', name, v => name = v, { max: 150 }), 'module'), action('Продолжить', () => {
         if (!name.trim()) return;
         mutate(() => {
           const lesson = { id: uuid(), title: 'Первый урок', blocks: [] };
@@ -179,7 +180,7 @@ window.AdamCourseStudio = async function (ui) {
     let name = module.title;
     modal('Настройки модуля', (d, close) => {
       const commitName = () => { if (!name.trim()) return; mutate(() => module.title = name.trim()); close(); };
-      d.append(requiredField('Название модуля', name, v => name = v, { max: 150 }), action('Сохранить название', commitName, null, 'cs-primary'));
+      d.append(withHelp(requiredField('Название модуля', name, v => name = v, { max: 150 }), 'module'), action('Сохранить название', commitName, null, 'cs-primary'));
       d.append(node('hr'), actions(action('Переместить выше', () => { mutate(() => ordered(draft.modules, module, -1)); close(); }), action('Переместить ниже', () => { mutate(() => ordered(draft.modules, module, 1)); close(); })));
       d.append(action('Удалить модуль', async () => {
         close(); if (await confirm('Удалить модуль?', 'Все его уроки будут удалены из черновика. Опубликованная версия сохранится.', 'Удалить')) mutate(() => {
@@ -233,8 +234,8 @@ window.AdamCourseStudio = async function (ui) {
     modal('Настройки урока', (d, close) => {
       let name = lesson.title;
       d.append(action('Сохранить в библиотеку', async () => { close(); await saveToLibrary(lesson); }));
-      d.append(requiredField('Название урока', name, v => name = v, { max: 150 }), action('Сохранить название', () => { if (!name.trim()) return; mutate(() => lesson.title = name.trim()); close(); }, null, 'cs-primary'));
-      if (draft.modules.length > 1) d.append(field('Модуль', module.id, value => { const destination = draft.modules.find(m => m.id === value); mutate(() => { module.lessons = module.lessons.filter(l => l.id !== lesson.id); destination.lessons.push(lesson); }); close(); }, { values: draft.modules.map(m => ({ label: m.title, value: m.id })) }));
+      d.append(withHelp(requiredField('Название урока', name, v => name = v, { max: 150 }), 'lesson'), action('Сохранить название', () => { if (!name.trim()) return; mutate(() => lesson.title = name.trim()); close(); }, null, 'cs-primary'));
+      if (draft.modules.length > 1) d.append(withHelp(field('Модуль', module.id, value => { const destination = draft.modules.find(m => m.id === value); mutate(() => { module.lessons = module.lessons.filter(l => l.id !== lesson.id); destination.lessons.push(lesson); }); close(); }, { values: draft.modules.map(m => ({ label: m.title, value: m.id })) }), 'move'));
       d.append(node('hr'), actions(action('Выше', () => { mutate(() => ordered(module.lessons, lesson, -1)); close(); }), action('Ниже', () => { mutate(() => ordered(module.lessons, lesson, 1)); close(); }), action('Дублировать', () => {
         duplicateLesson(module, lesson); close();
       })));
@@ -257,7 +258,7 @@ window.AdamCourseStudio = async function (ui) {
     audio: 'Собрать фразу по записи', video: 'Собрать фразу по видео',
     matching: 'Соединить слова в пары',
     picture: 'Подобрать подпись к картинке', grammar: 'Вставить слово в нужной форме',
-    grouping: 'Распределить слова по группам', dialogue: 'Ответить на реплики'
+    grouping: 'Распределить слова по группам', dialogue: 'Чат или комикс с персонажами'
   };
   function blockMenu(lesson, block) {
     modal('Действия с блоком', (d, close) => {
@@ -364,10 +365,9 @@ window.AdamCourseStudio = async function (ui) {
           canvas.querySelector('.cs-block-edit input')?.focus();
         };
         const b = button('', () => { close(); if (kind === 'theory') add(); else chooseMaterial(kind, add, true); }, 'cs-block-choice');
-        b.append(blockIcon(kind === 'comic' ? 'dialogue' : kind), append(node('span'), node('strong', label), node('small', exerciseActions[kind] ?? description))); return b;
+        b.append(blockIcon(kind), append(node('span'), node('strong', label), node('small', exerciseActions[kind] ?? description))); return b;
       };
       d.append(choice('Объяснение', 'Правило, пример или короткая инструкция', 'theory'));
-      d.append(choice('Комикс', 'Создайте сцену с героями или выберите готовую', 'comic'));
       Object.entries(exerciseTypes).forEach(([kind, label]) => {
         d.append(choice(label, 'Упражнение из библиотеки', kind));
         if (kind !== 'translation' || course.archived || course.blockReason) return;
@@ -383,37 +383,50 @@ window.AdamCourseStudio = async function (ui) {
   function chooseMaterial(kind, select, canChangeType = false, block = null) {
     modal('Библиотека упражнений', (dialog, close) => {
       preparePicker(dialog, 'cs-material-picker');
-      let own = true, query = '', page = 1, request = 0, timer;
+      let own = true, query = '', dialect = '', page = 1, request = 0, timer;
+      const { dialects, dialectOptions, shortNumber } = window.AdamExerciseUx;
+      const variety = field('Вариант осетинского', '', value => {
+        dialect = value; page = 1; clearTimeout(timer); load();
+      }, { values: dialectOptions });
       const list = node('div', null, 'cs-material-results');
       const feedback = node('p', 'Загружаем упражнения…', 'cs-help');
       feedback.setAttribute('role', 'status');
       const ownButton = action('Мои материалы', () => changeScope(true));
-      const sharedButton = action('Доступные мне', () => changeScope(false));
+      const sharedButton = action('Другие авторы', () => changeScope(false));
+      const scopeHint = node('p', null, 'cs-help cs-scope-hint');
+      scopeHint.id = 'cs-scope-hint';
       const search = field('Найти упражнение', '', value => {
         query = value; clear.hidden = !value; page = 1; request++;
         clearTimeout(timer); timer = setTimeout(load, 300);
       });
       const input = search.querySelector('input');
-      input.placeholder = 'Название или номер задания';
+      input.placeholder = 'Название, автор или номер';
+      input.setAttribute('aria-describedby', scopeHint.id);
+      input.maxLength = 150;
       function changeScope(value) { own = value; page = 1; clearTimeout(timer); load(); }
       const clear = iconButton('Очистить поиск', () => {
         input.value = ''; clear.hidden = true; query = ''; page = 1;
         clearTimeout(timer); load(); input.focus();
       }, 'close');
       clear.hidden = true;
-      const create = action('Создать упражнение', e => run(e.currentTarget, async () => {
-        if (!kind) return;
+      const createButton = (label, format) => action(label, e => run(e.currentTarget, async () => {
         const query = new URLSearchParams({ courseId: id, lessonId: selectedLesson });
         if (block) query.set('blockId', block.id);
-        if (kind === 'comic') query.set('format', 'comic');
-        const path = kind === 'comic' ? 'dialogue' : kind;
+        if (format === 'comic') query.set('format', 'comic');
+        const path = format === 'comic' ? 'dialogue' : format;
         try { await save(); }
         catch (error) { feedback.textContent = error.message; return; }
         if (dialog.open) location.href = '/editor/new/' + path + '?' + query;
       }), null, 'cs-primary');
+      const create = node('div', null, 'cs-material-create');
       const setCreateLabel = () => {
         create.hidden = !kind;
-        create.replaceChildren(node('span', kind === 'comic' ? 'Создать комикс' : 'Создать упражнение'));
+        // A single dialogue library contains both formats; preserve the comic quick start.
+        if (kind === 'dialogue') {
+          create.replaceChildren(createButton('Создать чат', 'dialogue'), createButton('Создать комикс', 'comic'));
+        } else {
+          create.replaceChildren(createButton(kind === 'comic' ? 'Создать комикс' : 'Создать упражнение', kind));
+        }
       };
       setCreateLabel();
       const type = canChangeType ? field('Тип упражнения', kind, value => {
@@ -422,28 +435,34 @@ window.AdamCourseStudio = async function (ui) {
         setCreateLabel();
         clearTimeout(timer);
         load();
-      }, { values: [{ value: '', label: 'Все типы' }, ...Object.entries(libraryTypes).map(([value, label]) => ({ value, label }))] })
+      }, { values: [{ value: '', label: 'Все типы' }, ...Object.entries(libraryTypes).map(([value, label]) => ({ value, label: value === 'comic' ? 'Только комиксы' : label }))] })
         : node('p', libraryTypes[kind], 'cs-help');
       const scopes = actions(ownButton, sharedButton);
       scopes.classList.add('cs-material-scopes');
-      dialog.append(type, create, scopes, append(node('div', null, 'cs-material-search'), search, clear), feedback, list);
+      dialog.append(type, create, scopes, scopeHint, append(node('div', null, 'cs-material-search'), search, clear), variety, feedback, list);
       async function load() {
         const currentRequest = ++request;
         ownButton.setAttribute('aria-pressed', String(own));
         sharedButton.setAttribute('aria-pressed', String(!own));
+        const byNumber = /^[№#]?\s*[\da-f]{8}(?:(?:-[\da-f]{4}){3}-[\da-f]{12})?$/i.test(query.trim());
+        scopeHint.textContent = byNumber ? 'По номеру ищем сразу в обоих разделах.'
+          : own ? 'Ваши опубликованные упражнения. Черновики видны только в редакторе.'
+          : 'Упражнения, которые другие авторы разрешили добавлять в курсы.';
         list.replaceChildren();
         feedback.textContent = 'Загружаем упражнения…';
         try {
-          const result = await api('/author/course-materials?' + new URLSearchParams({ kind, own, q: query, page }));
+          const result = await api('/author/course-materials?' + new URLSearchParams({ kind, own, q: query, page, dialect }));
           if (!dialog.open || request !== currentRequest) return;
-          const byNumber = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(query.trim());
           feedback.textContent = result.items.length
-            ? (byNumber ? 'Найдено по номеру в ваших и доступных материалах.' : page > 1 || result.hasMore ? `Страница ${page}` : '')
+            ? (page > 1 || result.hasMore ? `Страница ${page}` : '')
             : 'Нет подходящих опубликованных упражнений.';
           result.items.forEach(item => {
-            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', `${typeLabel(item)} · ${item.author}`, 'cs-help'));
+            const entry = append(node('article', null, 'cs-material-item'), node('strong', item.title), node('p', [typeLabel(item), dialects[item.dialect], item.author, shortNumber(item.id)].filter(Boolean).join(' · '), 'cs-help'));
+            const hasDetail = item.kind !== 'word' && item.fragment && item.fragment !== item.title;
+            if (hasDetail) entry.append(node('p', item.fragment, 'cs-material-detail'));
             const preview = node('details');
-            preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${typeLabel(item)}`), node('p', item.fragment));
+            preview.append(node('summary', 'Предпросмотр'), node('p', `Тип задания: ${typeLabel(item)}`));
+            if (!hasDetail) preview.append(node('p', item.fragment));
             if (item.answers.length) preview.append(node('strong', 'Правильные ответы'), append(node('ul'), ...item.answers.map(answer => node('li', answer))));
             if (item.audioPath) {
               const media = node(item.kind === 'video' ? 'video' : 'audio');
@@ -556,7 +575,7 @@ window.AdamCourseStudio = async function (ui) {
       (text, richText) => { draft[key] = text; draft[rich] = richText; dirty(); onEdit?.(); }, settingNames.get(key));
     const input = correctionTarget(key, editor.querySelector('[role="textbox"]'));
     if (key === 'description') markRequired(editor.querySelector('.cr-label'), input);
-    return editor;
+    return withHelp(editor, key);
   }
   function preview(e) {
     const { lesson } = current();
@@ -583,7 +602,7 @@ window.AdamCourseStudio = async function (ui) {
         input.removeAttribute('aria-invalid');
       });
       const input = editor.querySelector('[role="textbox"]');
-      input.setAttribute('aria-describedby', error.id);
+      input.setAttribute('aria-describedby', [error.id, input.getAttribute('aria-describedby')].filter(Boolean).join(' '));
       const next = action('Сохранить и посмотреть', event => {
         if (!valid()) {
           error.textContent = instruction;
@@ -683,7 +702,7 @@ window.AdamCourseStudio = async function (ui) {
         })), correctionTarget(lesson.id, link('Обновить из библиотеки', '/courses/teaching?library=1', 'cs-action')),
         action('Сделать независимой копией', () => mutate(() => { lesson.libraryVersionId = null; }))));
       lesson.blocks.forEach(block => canvas.append(append(node('article', null, 'cs-block'),
-        block.kind === 'theory' ? node('h3', block.title) : window.AdamCourseExerciseHeading(block, 'h3'),
+        block.kind === 'theory' ? node('h3', block.title) : window.AdamCourseExerciseHeading(block, 'h3', materials.get(block.materialId)),
         block.kind === 'theory' ? theoryContent(block) : null)));
       return;
     }
@@ -691,7 +710,7 @@ window.AdamCourseStudio = async function (ui) {
     lessonTitle.addEventListener('input', () => { lesson.title = lessonTitle.value; dirty(); const active = sidebar.querySelector('.cs-lesson[aria-current="true"] span:last-child'); if (active) active.textContent = lesson.title; });
     const lessonLabel = node('span', 'Название урока');
     markRequired(lessonLabel, lessonTitle);
-    const lessonName = append(node('label', null, 'cv-field cs-lesson-name'), lessonLabel, lessonTitle);
+    const lessonName = withHelp(append(node('label', null, 'cv-field cs-lesson-name'), lessonLabel, lessonTitle), 'lesson', { inputFirst: true });
     canvas.append(append(node('header', null, 'cs-lesson-heading'), append(node('div'), node('p', `${module.title} / Урок ${module.lessons.indexOf(lesson) + 1} из ${module.lessons.length}`, 'cs-breadcrumb'), lessonName, node('p', lesson.blocks.length ? `Блоков: ${lesson.blocks.length} · Изменения сохраняются автоматически` : 'Автосохранение включено', 'cs-help')), iconButton('Настройки урока', () => lessonSettings(module, lesson))));
     if (!lesson.blocks.length) canvas.append(append(node('div', null, 'cs-lesson-empty'),
       node('h2', 'Первый блок урока'), node('p', 'Начните с объяснения или сразу дайте задание.')));
@@ -702,12 +721,12 @@ window.AdamCourseStudio = async function (ui) {
       card.append(append(node('div', null, 'cs-block-head'), append(node('span', null, 'cs-block-type'), blockIcon(b.kind), node('span', b.kind === 'theory' ? 'Объяснение' : typeLabel(material ?? b)), node('small', editing ? `Блок ${bi + 1}` : String(bi + 1))), actions(editing ? null : action('Редактировать', () => { selectedBlock = b.id; drawLesson(); canvas.querySelector('.cs-block-edit input')?.focus(); }), iconButton('Действия с блоком ' + (bi + 1), () => blockMenu(lesson, b)))));
       if (editing) {
         const done = action('Готово', () => { selectedBlock = null; drawLesson(); save().catch(showError); }, 'check', 'cs-done');
-        card.append(requiredField('Заголовок блока', b.title, v => { b.title = v; dirty(); }, { max: 150 }));
+        card.append(withHelp(requiredField('Заголовок блока', b.title, v => { b.title = v; dirty(); }, { max: 150 }), 'block'));
         if (b.kind === 'theory') {
-          card.append(field('Выравнивание содержимого блока', b.alignment || '', value => {
+          card.append(withHelp(field('Выравнивание содержимого блока', b.alignment || '', value => {
             b.alignment = value || null;
             dirty();
-          }, { values: [{ value: '', label: 'По левому краю' }, { value: 'center', label: 'По центру' }, { value: 'right', label: 'По правому краю' }] }));
+          }, { values: [{ value: '', label: 'По левому краю' }, { value: 'center', label: 'По центру' }, { value: 'right', label: 'По правому краю' }] }), 'alignment'));
           const attachment = editTheoryMedia(id, theoryAttachments(b), items => {
             b.theoryMedia = items.length === 1 ? items[0] : null;
             b.theoryImages = items.length > 1 ? items : null;
@@ -728,9 +747,9 @@ window.AdamCourseStudio = async function (ui) {
           } else correctionTarget(b.id, editor.querySelector('[role="textbox"]'));
           card.append(editor, attachment.section);
         } else {
-          card.append(field('Описание задания (необязательно)', b.text, value => { b.text = value; dirty(); }, { multiline: true, max: 20000 }));
+          card.append(withHelp(field('Описание задания (необязательно)', b.text, value => { b.text = value; dirty(); }, { multiline: true, max: 20000 }), 'task'));
           card.append(node('p', material?.title ?? (b.materialId ? 'Сведения об упражнении недоступны' : 'Выберите упражнение'), 'cs-block-body'),
-            material ? node('p', material.author, 'cs-help') : null,
+            material ? node('p', [window.AdamExerciseUx.dialects[material.dialect], material.author, window.AdamExerciseUx.shortNumber(b.materialId)].filter(Boolean).join(' · '), 'cs-help') : null,
             actions(correctionTarget(b.id, action(b.materialId ? 'Заменить' : 'Выбрать упражнение',
               () => chooseMaterial(material?.comic ? 'comic' : b.kind, item => mutate(() => { b.materialId = item.id; }), false, b))),
               material?.own ? action(material.comic ? 'Изменить комикс' : 'Открыть оригинал', e => run(e.currentTarget, async () => {
@@ -750,10 +769,11 @@ window.AdamCourseStudio = async function (ui) {
           if (material?.comic && material.own) card.append(node('p',
             'Правки откроются в черновике. Чтобы обновить урок для учеников, опубликуйте комикс и курс.', 'cs-help'));
         }
+        if (b.kind === 'theory') withHelp(card.querySelector('.cr-editor'), 'theory');
         card.append(done);
       } else {
-        append(card, b.kind === 'theory' ? node('h3', b.title) : window.AdamCourseExerciseHeading(b, 'h3'),
-          b.kind === 'theory' ? theoryContent(b) : node('p', materials.get(b.materialId)?.title ?? (b.materialId ? 'Упражнение выбрано' : 'Выберите упражнение'), 'cs-block-body'));
+        append(card, b.kind === 'theory' ? node('h3', b.title) : window.AdamCourseExerciseHeading(b, 'h3', material),
+          b.kind === 'theory' ? theoryContent(b) : material?.comic ? null : node('p', material?.title ?? (b.materialId ? 'Упражнение выбрано' : 'Выберите упражнение'), 'cs-block-body'));
       }
       canvas.append(card);
     });
@@ -785,7 +805,8 @@ window.AdamCourseStudio = async function (ui) {
         prompt.value = ''; prompt.disabled = true;
         input.prepend(prompt); prompt.selected = true;
       }
-      return wrapper;
+      const helpKey = key === 'title' ? 'course' : key === 'authorName' ? 'author' : key;
+      return withHelp(wrapper, helpKey);
     }
     form.append(settingField('title', draft.title, v => { draft.title = v; title.textContent = v || 'Новый курс'; dirty(); }, { max: 150 }),
       settingEditor('description'), settingEditor('outcomes'),
@@ -795,8 +816,8 @@ window.AdamCourseStudio = async function (ui) {
     const { level = 'Начальный', theme = 'sage' } = draft;
     const options = node('div', null, 'cs-settings-options');
     options.append(settingField('level', level, v => { draft.level = v; dirty(); }, { values: ['Начальный', 'Средний', 'Продвинутый'] }),
-      field('Порядок уроков', draft.sequential ? 'sequential' : 'free', v => { draft.sequential = v === 'sequential'; dirty(); },
-        { values: [{ value: 'free', label: 'Любой урок' }, { value: 'sequential', label: 'Строго по порядку' }] }));
+      withHelp(field('Порядок уроков', draft.sequential ? 'sequential' : 'free', v => { draft.sequential = v === 'sequential'; dirty(); },
+        { values: [{ value: 'free', label: 'Любой урок' }, { value: 'sequential', label: 'Строго по порядку' }] }), 'order'));
     form.append(options);
     canvas.dataset.theme = theme || 'sage';
     const cover = node('section', null, 'cs-cover-settings'); cover.append(node('h3', 'Главное фото курса'));

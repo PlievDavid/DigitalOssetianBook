@@ -13,8 +13,13 @@ public sealed class GroupingApiController(ICatalogRepository catalog, GroupingSe
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var items = await catalog.Groupings(ct);
-        var authors = await catalog.ExerciseAuthors(items.Select(x => x.Id).ToArray(), ct);
-        return Ok(items.Select(x => new { x.Id, x.Title, x.Version, Author = authors.GetValueOrDefault(("grouping", x.Id)) }));
+        var credits = await catalog.ExerciseAttributions(items.Select(x => x.Id).ToArray(), ct);
+        return Ok(items.Select(x =>
+        {
+            var credit = credits.GetValueOrDefault(("grouping", x.Id));
+            return new { x.Id, x.Title, x.Version, credit.Author, credit.Dialect,
+                ExerciseHeading.Read("grouping", x.ScriptJson).Detail };
+        }));
     }
 
     [HttpPost("groupings/{id:guid}/sessions")]

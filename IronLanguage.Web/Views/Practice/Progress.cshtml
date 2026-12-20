@@ -1,31 +1,61 @@
-@{ ViewData["Title"] = "Мои результаты"; }
+@model AchievementPage
+@{
+    ViewData["UiTitle"] = "Мои результаты";
+    var opened = Model.Items.Where(item => item.IsUnlocked)
+        .OrderByDescending(item => item.UnlockedAt).Take(3).ToArray();
+}
 <div class="account-layout profile-page">
     @await Html.PartialAsync("_AccountNavigation")
     <section class="profile-content" id="progress-app" aria-labelledby="results-title">
-        <a class="progress-back" href="/profile">К профилю</a>
-        <h1 id="results-title" tabindex="-1">Мои результаты</h1>
-        <section class="progress-summary" aria-label="Очки и серия занятий">
+        <a class="progress-back" href="/profile" ui-text="К профилю"></a>
+        <h1 id="results-title" tabindex="-1" ui-text="Мои результаты"></h1>
+        <section class="progress-summary" ui-aria-label="Очки и серия занятий">
             @await Html.PartialAsync("_ProgressStats")
             <div class="progress-feedback">
                 <p id="progress-status" role="status"></p>
-                <button id="progress-retry" type="button" hidden>Повторить</button>
+                <button id="progress-retry" type="button" hidden ui-text="Повторить"></button>
             </div>
         </section>
-        <section class="progress-awards" id="progress-awards" aria-labelledby="progress-awards-title" hidden>
+        <section class="progress-awards" id="progress-awards" aria-labelledby="progress-awards-title">
             <div class="profile-results-heading">
-                <h2 id="progress-awards-title">За регулярность</h2>
-                <a href="/achievements">Все достижения</a>
+                <h2 id="progress-awards-title" ui-text="Достижения"></h2>
+                <a href="/achievements" ui-text="Все достижения"></a>
             </div>
-            <ul id="progress-achievements" class="progress-award-list" hidden></ul>
-            <p class="progress-empty" id="progress-empty" hidden>Здесь появятся награды за дни занятий.</p>
-            <template id="progress-award-template">
-                <li class="progress-award">
-                    <span class="progress-award-icon">@await Html.PartialAsync("_NavIcon", "progress")</span>
-                    <div><strong></strong><span>Получена</span></div>
-                </li>
-            </template>
+            <div class="achievements" lang="ru">
+                @if (Model.TotalCount > 0)
+                {
+                    @await Html.PartialAsync("~/Views/Achievements/_Overview.cshtml", (Model, true))
+                }
+                else
+                {
+                    <p>В коллекции пока нет достижений.</p>
+                }
+                @if (opened.Length > 0)
+                {
+                    <ul class="achievement-list" aria-label="Открытые достижения">
+                        @foreach (var item in opened)
+                        {
+                            <li>
+                                <a class="achievement-card" data-state="open" href="/achievements#achievement-@item.Id">
+                                    <div class="achievement-name">
+                                        <svg class="achievement-badge" viewBox="0 0 64 68" aria-hidden="true">
+                                            <use href="#award-medal"/>
+                                            <use href="#award-@item.Category" x="17" y="12" width="30" height="30"/>
+                                        </svg>
+                                        <strong>@item.Title</strong>
+                                    </div>
+                                    <p>@item.Hint</p>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
         </section>
     </section>
 </div>
-@section Styles { <link rel="stylesheet" href="~/css/profile-public-name.css" asp-append-version="true" /> }
+@section Styles {
+    <link rel="stylesheet" href="~/css/achievements.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/profile-public-name.css" asp-append-version="true" />
+}
 @section Scripts { <script src="~/js/progress.js" asp-append-version="true" defer></script> }

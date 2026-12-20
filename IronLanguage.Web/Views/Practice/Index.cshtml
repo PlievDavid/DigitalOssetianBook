@@ -1,4 +1,4 @@
 @model string
-@{ ViewData["Title"] = Model switch { "audio" => "Аудиопазлы", "video" => "Видеопазлы", _ => "Собери фразу" }; }
+@{ ViewData["UiTitle"] = Model switch { "audio" => "Аудиопазлы", "video" => "Видеопазлы", _ => "Собери фразу" }; }
 <partial name="_ExercisePlayer" model="Model" />
 @section Scripts { <script src="~/js/practice.js" asp-append-version="true" defer></script> }

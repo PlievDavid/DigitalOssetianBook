@@ -23,13 +23,19 @@
     var practiceStart = Model.RevisionId is Guid practiceRevision
         ? $"/editor/preview/revisions/{practiceRevision}/sessions"
         : $"/editor/preview/{Model.Kind}/{Model.ContentId}/sessions";
+    var fromMcp = ViewData["FromMcp"] is true;
+    var reviewNonce = ViewData["McpReviewNonce"] as Guid?;
     var publishAction = Model.RevisionId is Guid revisionId && !Model.Published ? $"/editor/revisions/{revisionId}/publish" : $"/editor/publish/{Model.Kind}/{Model.ContentId}";
 }
 <section class="feature-shell editor-preview-shell">
     <header class="editor-page-heading editor-preview-heading">
         <a class="back-link" href="@(courseReturn ?? "/editor")">← @(courseReturn is null ? "К материалам" : "В конструктор курса")</a>
         <h1>Предпросмотр</h1>
-        <span class="editor-status">@title · версия @Model.Version · @(Model.Published ? "опубликовано" : "черновик")</span>
+        @if (ExerciseDialectLabels.Name(Model.Dialogue?.Dialect ?? Model.Dialect) is { } dialect)
+        {
+            <span class="exercise-dialect">@dialect</span>
+        }
+        <span class="editor-status">@title · версия @Model.Version · @(Model.Published ? "опубликовано" : "черновик")@(fromMcp ? " · Создано через MCP" : "")</span>
     </header>
     @if (Model.Error is not null) { <p class="form-error" role="alert">@Model.Error</p> }
     <div class="@(Model.Matching is not null || Model.Exercise is not null || practicePartial is not null ? "editor-interactive-preview" : "editor-learner-preview")">
@@ -97,13 +103,46 @@
         <div class="editor-preview-actions">
             @if (!Model.Published)
             {
-                <form method="post" action="@(publishAction + returnQuery)" class="editor-publish-form" autocomplete="off">
+                @if (fromMcp)
+                {
+                    <aside class="mcp-review" aria-labelledby="mcp-review-title">
+                        <h2 id="mcp-review-title">Проверьте черновик от ИИ</h2>
+                        <p>Пройдите задание как ученик и сверьте ответы с источником. Если нашли ошибку, нажмите «Изменить».</p>
+                        <details>
+                            <summary>Сверить ответы</summary>
+                            @if (Model.Exercise is { } phrase)
+                            {
+                                <p>@phrase.RussianPrompt</p>
+                                <strong lang="os">@phrase.OssetianAnswer</strong>
+                                @if (phrase.Explanation.Length > 0) { <p>@phrase.Explanation</p> }
+                            }
+                            else if (Model.Listening is { } choice)
+                            {
+                                <p>@choice.Question</p>
+                                @foreach (var index in choice.CorrectOptions ?? [choice.CorrectOption])
+                                {
+                                    <p><strong>@(index + 1). @choice.Options[index]</strong></p>
+                                }
+                                @if (choice.Explanation.Length > 0) { <p>@choice.Explanation</p> }
+                            }
+                        </details>
+                    </aside>
+                }
+                <form method="post" action="@(publishAction + returnQuery)" class="editor-publish-form @(fromMcp ? "mcp-confirmation" : "")" autocomplete="off">
                     @Html.AntiForgeryToken()
                     @if (Model.Kind == "video" && Model.RevisionId is null)
                     {
                         <p>После публикации видео будет доступно в общем каталоге и другим преподавателям для их курсов. Доступ можно изменить после публикации.</p>
                     }
-                    <label><input type="checkbox" id="editor-review-confirmation" name="confirmReviewed" value="true" checked required autocomplete="off" /> Я проверил текст, перевод и права на публикацию</label>
+                    @if (fromMcp)
+                    {
+                        <input type="hidden" name="mcpReviewNonce" value="@reviewNonce" />
+                        <label><input type="checkbox" id="editor-review-confirmation" name="confirmReviewed" value="true" required autocomplete="off" /> Я лично проверил задание, ответы и права на публикацию</label>
+                    }
+                    else
+                    {
+                        <label><input type="checkbox" id="editor-review-confirmation" name="confirmReviewed" value="true" checked required autocomplete="off" /> Я проверил текст, перевод и права на публикацию</label>
+                    }
                     @if (DialogueScript.NeedsChoices(Model.Dialogue))
                     {
                         <p class="field-help">@DialogueScript.UpgradeMessage</p>
@@ -147,6 +186,7 @@
     }
 </section>
 @section Styles {
+    @if (fromMcp) { <link rel="stylesheet" href="~/css/mcp-drafts.css" asp-append-version="true" /> }
     @if (practiceStyle is not null) { <link rel="stylesheet" href="~/css/@(practiceStyle).css" asp-append-version="true" /> }
     @if (Model.Grouping is not null) { <link rel="stylesheet" href="~/css/game.css" asp-append-version="true" /> }
     @if (Model.Book is not null) { <link rel="stylesheet" href="~/css/book-cover.css" asp-append-version="true" /> }

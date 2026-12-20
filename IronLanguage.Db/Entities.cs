@@ -48,6 +48,11 @@ public sealed class DictionaryForm
 
 public sealed class Exercise
 {
+    // Null on ordinary materials. The review nonce only leaves the server in the owner's preview form.
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? McpCreatorId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? McpReviewNonce { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public DateTimeOffset? McpReviewedAt { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Kind { get; set; } = ""; // audio, video, translation, listening, choice
     public string RussianPrompt { get; set; } = "";
@@ -61,6 +66,7 @@ public sealed class Exercise
     public string WordIdsJson { get; set; } = "[]";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; } // Для video — только имя файла в закрытом каталоге автора.
+    public string IllustrationsJson { get; set; } = "[]"; // необязательные иллюстрации перед заданием
     public bool Published { get; set; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
@@ -124,6 +130,7 @@ public sealed class ExerciseAttempt
     public string RussianPrompt { get; set; } = "";
     public string Explanation { get; set; } = "";
     public string? AudioPath { get; set; }
+    public string IllustrationsJson { get; set; } = "[]";
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
     public string DraftIndicesJson { get; set; } = "[]";
     public DateTimeOffset? CompletedAt { get; set; }
@@ -133,11 +140,13 @@ public sealed class ExerciseAttempt
 
 public sealed class ContentRevision
 {
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? McpReviewNonce { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Kind { get; set; } = "";
     public Guid ContentId { get; set; }
     public int Version { get; set; }
     public int BaseVersion { get; set; }
+    public string? Dialect { get; set; }
     public string PayloadJson { get; set; } = "{}";
     public bool Published { get; set; }
     public Guid EditorId { get; set; }

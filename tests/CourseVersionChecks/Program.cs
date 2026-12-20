@@ -12,6 +12,26 @@ using Microsoft.AspNetCore.Identity;
 
 var count = 0;
 void Check(bool value, string message) { if (!value) throw new Exception(message); count++; }
+foreach (var code in new[] { "", "Iron", "Dval", "Kudar" })
+{
+    var dialogue = DialogueScript.Parse("Буквы", code, 1, "Собеседник", "Собеседник: Ӕ\nУченик:", "2 | free | ӕ | | 2 | нет");
+    Check(dialogue.Material?.Dialect == code, "Диалог потерял вариант осетинского: " + code);
+}
+Check(!ExerciseDialects.Valid("unknown"), "Неизвестный вариант разрешён");
+Check(ExerciseHeading.Read("matching", """{"pairs":[{"left":"Семья","right":"Ключ"}],"distractors":["Подсказка"]}""")
+    .Detail == "Найдите пары: Семья", "Парное задание раскрыло соответствие");
+Check(ExerciseHeading.Read("grouping", """{"groups":["Семья","Школа"],"words":[{"text":"Ответ","group":0}]}""")
+    .Detail == "Группы: Семья, Школа", "Карточка группы включает слова с ответами");
+Check(ExerciseHeading.Read("picture", """{"mode":"free","word":"Секрет","caption":"Ответ"}""").Detail ==
+    "Напишите слово по картинке", "Карточка раскрыла подпись к картинке");
+Check(ExerciseHeading.Read("dialogue", """{"characters":[{"name":"Алан"}],"player":{"name":"Мадина"},"turns":[{"answer":"Ответ"}]}""") is
+    { Detail: "Комикс: Алан, Мадина", Comic: true }, "Карточка диалога раскрыла ответ или потеряла вид");
+Check(ExerciseHeading.Read("grammar", """{"prompt":"Ӕз ___ иронау.","blank":"___","correct":"дзурын"}""").Detail ==
+    "Ӕз … иронау.", "В задании на форму нет пропуска");
+Check(ExerciseHeading.Grammar("Не выдавать полное предложение", "___") == "Вставьте пропущенную форму" &&
+    ExerciseHeading.Read("matching", "{").Detail == null, "Повреждённая карточка раскрыла условие");
+Check(ExerciseHeading.Grouping([new string('ӕ', 100), "Школа"]) is { Length: 80 } compactTitle && compactTitle.EndsWith('…'),
+    "Автоматическое название выходит за границу");
 var draft = new CourseDraft("Проверка Ӕ/ӕ", "Описание", [new(Guid.NewGuid(), "Модуль", [new(Guid.NewGuid(), "Урок", [new(Guid.NewGuid(), "theory", "Теория", "Текст")])])]);
 CourseAuthoringService.Validate(draft, true);
 var describedExercise = new CourseDraftBlock(Guid.NewGuid(), "audio", "Авторское название", "Описание Ӕ")
@@ -63,6 +83,12 @@ Check(Fingerprint(publishedExercise) == Fingerprint(publishedExercise with { Ric
 Check(Fingerprint(block) != Fingerprint(block with { RichText = formatting }),
     "Изменение форматирования теории должно сбрасывать зачёт");
 var photo = new CourseTheoryMedia(new string('a', 32) + ".png", "Подпись", "Описание");
+IllustrationMedia[] gallery = [new(new string('f', 32) + ".webp", "Утро", "Первый вид", "center"), new(new string('e', 32) + ".webp", "Вечер", "Второй вид", "right")];
+var galleryJson = IllustrationMedia.Serialize(gallery);
+var originalPrint = Fingerprint(publishedExercise);
+publishedExercise.PublishedExercise!.IllustrationsJson = galleryJson;
+Check(Fingerprint(publishedExercise) != originalPrint, "Замена изображений не обновляет зачёт задания");
+publishedExercise.PublishedExercise.IllustrationsJson = "[]";
 var otherPhoto = new CourseTheoryMedia(new string('b', 32) + ".jpg", Alt: "Второе изображение");
 var video = new CourseTheoryMedia(new string('c', 32) + ".mp4");
 Check(CourseTheoryMediaStore.IsPuzzleVideo(video.File) && CourseTheoryMediaStore.IsPuzzleVideo(new string('d', 32) + ".webm"),
@@ -163,6 +189,7 @@ await control.OpenAsync();
 await using (var command = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"", control)) await command.ExecuteNonQueryAsync();
 Process? site = null;
 string? browserAudioFile = null;
+string? dialectAudioFile = null;
 DirectoryInfo? browserTheoryMedia = null;
 try
 {
@@ -190,6 +217,12 @@ try
         LessonId = Guid.NewGuid(), AttemptIdsJson = JsonSerializer.Serialize<Guid?[]>([linkedPractice.Id, null]) };
     db.AddRange(linkedPractice, orphanPractice, legacySession);
     await db.SaveChangesAsync();
+    await migrator.MigrateAsync("20261206074224_PersonalVocabularyWords");
+    var legacyMaterialId = Guid.NewGuid();
+    await db.Database.ExecuteSqlInterpolatedAsync($"""
+        INSERT INTO "CourseMaterialAccesses" ("Kind", "MaterialId", "OwnerId", "InCatalog", "Shared", "Blocked")
+        VALUES ('word', {legacyMaterialId}, {legacyOwner.Id}, false, false, false)
+        """);
     await migrator.MigrateAsync("20261214163528_CourseBlockDiscussions");
     var sent = DateTimeOffset.UtcNow.AddHours(-2);
     await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -209,6 +242,8 @@ try
         """);
     await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"CourseRatings\" (\"CourseId\", \"UserId\", \"Score\") VALUES ({legacyCourse.Id}, {legacyOwner.Id}, 4)");
     await migrator.MigrateAsync();
+    Check(await db.CourseMaterialAccesses.AnyAsync(x => x.MaterialId == legacyMaterialId && x.Dialect == null && !x.Shared && !x.InCatalog),
+        "Миграция автоматически назначила вариант или открыла старое задание");
     var migrated = await db.CourseBlockComments.AsNoTracking().ToDictionaryAsync(c => c.Text, c => c.MaterialId);
     Check(migrated["До замены"] == describedExercise.MaterialId && migrated["После замены"] == replacementId,
         "Миграция перепутала старый и новый материалы одного блока");
@@ -331,25 +366,36 @@ try
     Check((await Task.WhenAll(PublishAgain(), PublishAgain())).All(id => id == second.Id), "Гонка создала лишнюю публикацию");
     var catalog = new EfCatalogRepository(db);
     var startingCount = (await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio");
-    var publicExercise = new Exercise { Kind = "audio", RussianPrompt = "Проверка счётчика" };
+    var publicExercise = new Exercise { Kind = "audio", RussianPrompt = "Проверка счётчика",
+        Transcript = "скрытая расшифровка", OssetianAnswer = "тайный ответ" };
+    async Task<bool> ListedAudio() => (await catalog.FindExercises(publicExercise.Id.ToString(), "", 1, ct)).Items.Any();
     db.Exercises.Add(publicExercise);
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Черновик попал в счётчик");
+    Check(!await ListedAudio(), "Черновик попал в поиск");
     publicExercise.Published = true;
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount + 1, "Публикация не попала в счётчик");
+    Check(await ListedAudio(), "Публикация не попала в поиск");
+    Check((await catalog.FindExercises("скрытая расшифровка", null, 1, ct)).Items.Length == 0 &&
+        (await catalog.FindExercises("тайный ответ", null, 1, ct)).Items.Length == 0, "Поиск раскрыл расшифровку или ответ");
+    Check((await catalog.FindExercises("ПРОВЕРКА СЧЁТЧИКА", "none", 1, ct)).Items is [{ Dialect: null }] &&
+        (await catalog.FindExercises("Проверка счётчика", "Iron", 1, ct)).Items.Length == 0, "Изначально неизвестный диалект присвоен старой записи");
     var exerciseAccess = new CourseMaterialAccess { Kind = "audio", MaterialId = publicExercise.Id, OwnerId = owner.Id, InCatalog = false };
     db.CourseMaterialAccesses.Add(exerciseAccess);
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Скрытый материал попал в счётчик");
+    Check(!await ListedAudio(), "Скрытый материал попал в поиск");
     exerciseAccess.InCatalog = true;
     exerciseAccess.Blocked = true;
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Заблокированный материал попал в счётчик");
+    Check(!await ListedAudio(), "Заблокированный материал попал в поиск");
     exerciseAccess.Blocked = false;
     publicExercise.Archived = true;
     await db.SaveChangesAsync(ct);
     Check((await catalog.ExerciseCounts(ct)).GetValueOrDefault("audio") == startingCount, "Архивный материал попал в счётчик");
+    Check(!await ListedAudio(), "Архивный материал попал в поиск");
     var progress = new EfProgressRepository(db);
     using var guests = new GuestLearningStore();
     var learning = new LearningService(catalog, progress, guests);
@@ -367,6 +413,7 @@ try
     Check(await lessons.Advance(learner.Id, unordered.Id, 2, 3, null, ct), "Повтор просмотра не идемпотентен");
     await db.CourseLessonSessions.Where(s => s.Id == unordered.Id).ExecuteDeleteAsync(ct);
     var audioExercise = new Exercise { Kind = "listening", Published = true, RussianPrompt = "Тестовый вопрос", AudioPath = $"/media/{Guid.NewGuid():N}.wav", OptionsJson = "[\"Вариант 1\",\"Вариант 2\",\"Вариант 3\",\"Вариант 4\"]", CorrectOption = 2 };
+    audioExercise.IllustrationsJson = galleryJson;
     db.Exercises.Add(audioExercise); await db.SaveChangesAsync(ct);
     db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = audioExercise.Kind, MaterialId = audioExercise.Id, OwnerId = owner.Id });
     await db.SaveChangesAsync(ct);
@@ -429,6 +476,14 @@ try
     var audioSession = (await runner.Start(audioCourse.Id, audioLesson.Id, learner.Id, Guid.NewGuid(), ct))!;
     Check(!await runner.Advance(audioSession.Id, audioBlock.Id, learner.Id, Guid.Empty, ct), "Аудирование зачтено без ответа");
     var failedAttempt = JsonSerializer.Deserialize<Guid?[]>(audioSession.AttemptIdsJson)![0]!.Value;
+    var imagesRunner = new CourseLearningService(repo, lessons, progress, learning, guests, materialAccess, catalog);
+    var listeningCard = JsonSerializer.SerializeToElement(await imagesRunner.State(audioSession.Id, learner.Id, Guid.Empty, ct), CourseAuthoringService.JsonOptions);
+    Check(listeningCard.GetProperty("block").GetProperty("card").GetProperty("illustrations").GetArrayLength() == 2 &&
+        await db.Attempts.AnyAsync(a => a.Id == failedAttempt && a.IllustrationsJson == galleryJson, ct), "Потеряны фото в аудировании");
+    Check(await imagesRunner.IllustrationOwner(audioSession.Id, audioBlock.Id, gallery[0].File, learner.Id, Guid.Empty, ct) == owner.Id &&
+        await imagesRunner.IllustrationOwner(audioSession.Id, audioBlock.Id, gallery[0].File, other.Id, Guid.Empty, ct) == null &&
+        await imagesRunner.IllustrationOwner(audioSession.Id, audioBlock.Id, otherPhoto.File, learner.Id, Guid.Empty, ct) == null,
+        "Курс не ограничивает изображение текущим пользователем и снимком");
     Check(await learning.Answer(learner.Id, failedAttempt, [2], ct) is null, "Упражнение курса доступно через общий API ответов");
     Check(!(await runner.Answer(audioSession.Id, audioBlock.Id, [0], learner.Id, Guid.Empty, ct))!.Correct, "Неверный ответ принят");
     Check(!await runner.Advance(audioSession.Id, audioBlock.Id, learner.Id, Guid.Empty, ct), "Неверный ответ завершил блок");
@@ -454,7 +509,11 @@ try
     var materialEditor = new EfEditorRepository(db);
     var clipFile = Guid.NewGuid().ToString("N") + ".webm";
     var puzzle = new ExerciseMaterial("video", "Проверка", "Ӕ Б", ["Ӕ", "Б"], [], "", [], clipFile, [["В", "Г"], ["Д", "Е"]]);
+    puzzle = puzzle with { Illustrations = gallery };
     var puzzleId = await materialEditor.Create("video", JsonSerializer.Serialize(puzzle, CourseAuthoringService.JsonOptions), ct, owner.Id);
+    var videoSnapshot = LearningService.CreateSnapshot(await db.Exercises.AsNoTracking().SingleAsync(e => e.Id == puzzleId, ct), learner.Id);
+    Check((await learning.SnapshotCard("video", videoSnapshot, ct)).Illustrations!.SequenceEqual(gallery),
+        "Видеопазл потерял галерею при создании попытки");
     var clipReferenced = false;
     await foreach (var document in repo.MediaReferenceDocuments().WithCancellation(ct))
         if (document.Contains(clipFile)) clipReferenced = true;
@@ -543,7 +602,17 @@ try
     };
     foreach (var (kind, payload) in kinds)
     {
-        var material = await materialEditor.Create(kind, JsonSerializer.Serialize(payload, CourseAuthoringService.JsonOptions), ct, owner.Id);
+        object illustrated = payload switch
+        {
+            ExerciseMaterial e => e with { Illustrations = gallery },
+            ListeningMaterial l => l with { Illustrations = gallery },
+            MatchingMaterial m => m with { Illustrations = gallery },
+            GroupingMaterial g => g with { Illustrations = gallery },
+            GrammarMaterial g => g with { Illustrations = gallery },
+            DialogueMaterial d => d with { Illustrations = gallery },
+            _ => payload
+        };
+        var material = await materialEditor.Create(kind, JsonSerializer.Serialize(illustrated, CourseAuthoringService.JsonOptions), ct, owner.Id);
         Check(await materialEditor.PublishDraft(kind, material, owner.Id, ct), "Не опубликована тестовая версия " + kind);
         var choice = (await materialAccess.Search(owner.Id, kind, null, true, 1, ct)).Items.Single(x => x.Id == material);
         Check(choice.Answers.SequenceEqual(previewAnswers[kind]), "Неверный ответ в предпросмотре: " + kind);
@@ -558,6 +627,21 @@ try
     {
         Check(!await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct), "Блок зачтён без ответа: " + exercise.Kind);
         var exerciseState = JsonSerializer.SerializeToElement(await runner.State(practiceSession.Id, learner.Id, guestOwner, ct, exercise.Id), CourseAuthoringService.JsonOptions).GetProperty("block");
+        if (exercise.Kind is not ("word" or "picture"))
+        {
+            var isCard = exercise.Kind is "choice" or "translation" or "audio";
+            var view = isCard ? exerciseState.GetProperty("card") : exerciseState.GetProperty("practice").GetProperty("board");
+            Check(view.GetProperty("illustrations").Deserialize<IllustrationMedia[]>(CourseAuthoringService.JsonOptions)!.SequenceEqual(gallery),
+                "Карточка потеряла изображения, подписи или порядок: " + exercise.Kind);
+            Check(await imagesRunner.IllustrationOwner(practiceSession.Id, exercise.Id, gallery[1].File, learner.Id, guestOwner, ct) == owner.Id,
+                "Недоступно второе фото: " + exercise.Kind);
+            if (isCard)
+            {
+                var attemptId = exerciseState.GetProperty("attemptId").GetGuid();
+                Check(await db.Attempts.AnyAsync(a => a.Id == attemptId && a.IllustrationsJson == galleryJson, ct),
+                    "Попытка не сохранила фото: " + exercise.Kind);
+            }
+        }
         if (exercise.Kind == "audio")
         {
             var deck = exerciseState.GetProperty("card").GetProperty("tokens").EnumerateArray().Select(x => x.GetString()).ToArray();
@@ -634,6 +718,28 @@ try
             await runner.PracticeAnswer(practiceSession.Id, input, learner.Id, guestOwner, ct);
         }
         Check(await runner.Advance(practiceSession.Id, exercise.Id, learner.Id, guestOwner, ct), "Успешный ответ не зачёл " + exercise.Kind);
+    }
+    // Distinct names referenced ONLY by a saved attempt and ONLY by a published course version.
+    await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+    {
+        var folder = Directory.CreateTempSubdirectory("adam-exercise-cleanup-");
+        try
+        {
+            string Reference()
+            {
+                var file = Path.Combine(folder.FullName, Guid.NewGuid().ToString("N") + ".png");
+                File.WriteAllBytes(file, [1]);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-2));
+                return Path.GetFileName(file);
+            }
+            var savedAttempt = IllustrationMedia.Serialize([new(Reference())]);
+            var savedVersion = JsonSerializer.Serialize(new { illustrations = new[] { new IllustrationMedia(Reference()) } });
+            await db.Attempts.Where(a => a.Id == failedAttempt).ExecuteUpdateAsync(s => s.SetProperty(a => a.IllustrationsJson, savedAttempt), ct);
+            await db.CourseVersions.Where(v => v.Id == practiceSession.VersionId).ExecuteUpdateAsync(s => s.SetProperty(v => v.SnapshotJson, savedVersion), ct);
+            Check(await CourseMediaCleanup.Run(repo, [folder.FullName], false, ct) == 0, "Очистка потеряла ссылку попытки или версии");
+        }
+        finally { folder.Delete(recursive: true); }
+        await transaction.RollbackAsync(ct);
     }
     var analytics = new CourseAnalytics(repo, lessons);
     Check(await analytics.Report(practiceCourse.Id, other.Id, null, 30, 1, ct) is null, "Чужой автор видит отчёт");
@@ -989,7 +1095,7 @@ try
         var previewDialogue = await materialEditor.Create("dialogue",
             JsonSerializer.Serialize(kinds.Single(test => test.Kind == "dialogue").Payload, CourseAuthoringService.JsonOptions), ct, owner.Id);
         var previewGrouping = await materialEditor.Create("grouping",
-            JsonSerializer.Serialize(groupingPayload, CourseAuthoringService.JsonOptions), ct, owner.Id);
+            JsonSerializer.Serialize(groupingPayload with { Illustrations = gallery }, CourseAuthoringService.JsonOptions), ct, owner.Id);
         var legacySettings = await repo.Create(owner.Id, JsonSerializer.Serialize(draft with
         {
             Title = "Осетинский с нуля", Description = "", Level = "Старый уровень",
@@ -1023,6 +1129,30 @@ try
             writer.Write((short)2); writer.Write((short)16); writer.Write("data"u8); writer.Write(1600);
             writer.Write(new byte[1600]);
         }
+        // The existing audio is private. Give these published examples a separate synthetic recording.
+        var publicRecording = Path.Combine(mediaFolder, $"{Guid.NewGuid():N}.wav");
+        File.Copy(browserAudioFile, publicRecording);
+        dialectAudioFile = publicRecording;
+        var dialogueTemplate = (DialogueMaterial)kinds.Single(x => x.Kind == "dialogue").Payload;
+        foreach (var (kind, code, title) in new[]
+        {
+            ("listening", "Dval", "Первая буква"), ("listening", "Dval", "Повторите звук"),
+            ("listening", "Kudar", "Выберите букву"),
+            ("dialogue", "Kudar", "Учебный диалог"), ("dialogue", "Dval", "Короткий диалог")
+        })
+        {
+            object material = kind == "listening"
+                ? new ListeningMaterial(title, ["А", "Ӕ"], 1, "Скрытая расшифровка", "", "/media/" + Path.GetFileName(publicRecording))
+                : dialogueTemplate with { Title = title, Dialect = code };
+            var id = await materialEditor.Create(kind, JsonSerializer.Serialize(material, CourseAuthoringService.JsonOptions), ct, owner.Id, code);
+            Check(await materialEditor.PublishDraft(kind, id, owner.Id, ct), "Не опубликовано задание для проверки фильтра: " + kind);
+        }
+
+        // Author text deliberately matches translated interface keys.
+        var feedback = new ListeningMaterial("Проверка подписи", ["Чтение", "Книга", "Игры"], 2,
+            "Слово", "ПЕРЕВОД", "/media/" + Path.GetFileName(publicRecording));
+        var feedbackId = await materialEditor.Create("listening", JsonSerializer.Serialize(feedback, CourseAuthoringService.JsonOptions), ct, owner.Id);
+        Check(await materialEditor.PublishDraft("listening", feedbackId, owner.Id, ct), "Не опубликовано задание для проверки языка");
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); listener.Start();
         var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
         var url = $"http://127.0.0.1:{port}";
@@ -1031,13 +1161,21 @@ try
             .GetCustomAttributes(typeof(System.Reflection.AssemblyConfigurationAttribute), false)
             .OfType<System.Reflection.AssemblyConfigurationAttribute>().Single().Configuration;
         start.ArgumentList.Add(Path.Combine(webRoot, "bin", configuration, "net10.0", "IronLanguage.Web.dll"));
+        await VideoProbeChecks.Run(webRoot, start.ArgumentList[0], Check);
         start.Environment["ConnectionStrings__Adam"] = isolated; start.Environment["ASPNETCORE_URLS"] = url; start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+        // This fixture already migrated its own schema. Do not inherit a developer's approval for another Search Path.
+        start.Environment["Database__AutoMigrate"] = "false";
         start.Environment["DataProtection__KeysDirectory"] = Path.GetFullPath(".run-local/course-v2-checks/keys");
         browserTheoryMedia = Directory.CreateTempSubdirectory("adam-course-theory-");
         start.Environment["CourseTheoryMedia__Root"] = browserTheoryMedia.FullName;
         // A pre-validation draft and revision can both still reference an old, video-only clip.
         using var clips = JsonDocument.Parse(await File.ReadAllTextAsync("tests/video-clips.json", ct));
         var ownerMedia = browserTheoryMedia.CreateSubdirectory(owner.Id.ToString("N"));
+        foreach (var image in gallery)
+        {
+            var sourceImage = Path.Combine(webRoot, "wwwroot", "images", "home-hero", image == gallery[0] ? "green-light-440.webp" : "blue-dark-440.webp");
+            File.Copy(sourceImage, Path.Combine(ownerMedia.FullName, image.File));
+        }
         await File.WriteAllBytesAsync(Path.Combine(ownerMedia.FullName, clipFile), clips.RootElement.GetProperty("videoOnlyWebm").GetBytesFromBase64(), ct);
         var silentJson = JsonSerializer.Serialize(puzzle with { RussianPrompt = "Запись без звука" }, CourseAuthoringService.JsonOptions);
         var silentDraft = await materialEditor.Create("video", silentJson, ct, owner.Id);
@@ -1076,12 +1214,33 @@ try
         Check(await db.Words.AnyAsync(word => !word.Published && word.Ossetian == "ЧИНЫГ" && word.Russian == "книга", ct),
             "Новое слово должно храниться в авторском регистре");
     }
+    // Keep these additional materials out of the browser fixtures.
+    var listeningPayload = new ListeningMaterial("Вопрос", ["А", "Б", "В", "Г"], 0, "Текст", "", "/media/test.mp3");
+    foreach (var (kind, payload) in kinds.Append(("listening", (object)listeningPayload)))
+    {
+        var tagged = payload is DialogueMaterial dialogue ? dialogue with { Dialect = "Dval" } : payload;
+        var json = JsonSerializer.Serialize(tagged, CourseAuthoringService.JsonOptions);
+        var id = await materialEditor.Create(kind, json, ct, owner.Id, "Dval");
+        Check(await materialEditor.UpdateDraft(kind, id, json, ct) && await materialEditor.PublishDraft(kind, id, owner.Id, ct),
+            "Старая форма не смогла сохранить задание: " + kind);
+        var result = await materialAccess.Search(owner.Id, kind, id.ToString(), true, 1, ct, "Dval");
+        Check(result.Items.SingleOrDefault()?.Dialect == "Dval" &&
+            (await materialAccess.Selected(owner.Id, [id], ct)).Single().Dialect == "Dval", "Потерян вариант для курса: " + kind);
+        Check((await materialAccess.Search(owner.Id, kind, id.ToString(), true, 1, ct, "none")).Items.Length == 0,
+            "Размеченное задание попало в «Не указан»: " + kind);
+        var copyId = (await materialEditor.StartRevision(kind, id, owner.Id, ct))!.Value;
+        Check(await materialEditor.UpdateRevision(copyId, json, ct)
+            && ExerciseDialects.ForRevision((await materialEditor.Revision(copyId, ct))!) == "Dval"
+            && ExerciseDialects.ForRevision((await materialEditor.History(kind, id, ct)).Single()) == "Dval",
+            "Новая версия или история потеряла вариант: " + kind);
+    }
     Console.WriteLine($"Проверок пройдено: {count}. Изолированная схема будет удалена.");
 }
 finally
 {
     if (site is { HasExited: false }) { site.Kill(entireProcessTree: true); await site.WaitForExitAsync(); }
     if (browserAudioFile is not null) File.Delete(browserAudioFile);
+    if (dialectAudioFile is not null) File.Delete(dialectAudioFile);
     if (browserTheoryMedia is not null)
     {
         foreach (var folder in browserTheoryMedia.EnumerateDirectories())

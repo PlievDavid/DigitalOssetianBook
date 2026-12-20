@@ -49,6 +49,8 @@
     plan.textContent = describe(data);
     link.href = data.total ? '/word-practice' : '/vocabulary/available';
     link.textContent = data.total ? 'К занятию' : 'Выбрать тему';
+    const summary = document.getElementById('words-summary');
+    if (summary) summary.textContent = data.total ? words(data.total) + ' в словаре' : 'Добавь первое слово';
     plan.dataset.loaded = 'true';
   }
   async function refresh() {

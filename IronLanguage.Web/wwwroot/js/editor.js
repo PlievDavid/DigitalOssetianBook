@@ -5,10 +5,16 @@
     let active = location.hash === '#editor-archived' ? 'archived' : 'drafts';
     const search = document.getElementById('editor-search');
     const sort = document.getElementById('editor-sort');
+    const dialect = document.getElementById('editor-dialect-filter');
     const panels = ['drafts', 'published', 'archived'].map(group => document.getElementById(`editor-${group}`));
-    panels.forEach(panel => panel.querySelectorAll('.editor-item').forEach((item, index) => { item.dataset.originalOrder = index; }));
+    panels.forEach(panel => panel.querySelectorAll('.editor-item').forEach((item, index) => {
+      item.dataset.originalOrder = index;
+      const title = item.querySelector('h3');
+      item.dataset.search = window.AdamExerciseUx.normalize([title.textContent, title.dataset.materialId,
+        item.querySelector('.editor-task-details')?.textContent].join(' '));
+    }));
     const refresh = () => {
-      const query = search.value.trim().toLocaleLowerCase('ru');
+      const query = window.AdamExerciseUx.normalize(search.value).replace(/^[№#]\s*/, '');
       tabs.forEach(tab => { const selected = tab.dataset.editorTab === active; tab.classList.toggle('is-active', selected); tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; });
       panels.forEach(panel => {
         panel.hidden = panel.id !== `editor-${active}`;
@@ -22,7 +28,9 @@
         });
         let visible = 0;
         items.forEach(item => {
-          item.hidden = (filter.value !== 'all' && item.dataset.kind !== filter.value) || !item.querySelector('h3').textContent.toLocaleLowerCase('ru').includes(query);
+          item.hidden = (filter.value !== 'all' && item.dataset.kind !== filter.value)
+            || (dialect?.value && item.dataset.dialect !== dialect.value)
+            || !item.dataset.search.includes(query);
           if (!item.hidden) visible++;
           panel.insertBefore(item, panel.querySelector('.editor-empty'));
         });
@@ -39,6 +47,7 @@
       else return;
       event.preventDefault(); active = tabs[next].dataset.editorTab; refresh(); tabs[next].focus();
     }));
+    dialect?.addEventListener('change', refresh);
     filter.addEventListener('change', refresh); search.addEventListener('input', refresh); sort.addEventListener('change', refresh); refresh();
     document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', event => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
@@ -52,6 +61,39 @@
   const byId = new Map(words.map(word => [word.id, word]));
   const fixAe = text => text.replaceAll('æ', 'ӕ').replaceAll('Æ', 'Ӕ');
   const wordKey = text => fixAe(text.trim()).toLocaleLowerCase('ru').replace(/\u0301/g, '').normalize('NFC');
+
+  // Preview only. Never write to the author's input, even when changing the cast
+  // or reordering rows. The server computes the title again at save time.
+  const titleHint = document.getElementById('exercise-title-hint');
+  if (titleHint) {
+    const value = id => document.getElementById(id)?.value?.trim() ?? '';
+    const names = (id, firstColumn) => value(id).split(/\r?\n/).map(row =>
+      (firstColumn ? row.split('|', 1)[0] : row).trim()).filter(Boolean);
+    const list = (prefix, values) => values.length ? prefix + ': ' + values.slice(0, 3).join(', ') +
+      (values.length > 3 ? '…' : '') : '';
+    function suggestion() {
+      if (kind === 'grouping') return list('Группы', names('GroupingGroupsText'));
+      if (kind === 'matching') return list('Найдите пары', names('PairsText', true));
+      if (kind === 'picture') return value('picture-mode') === 'free'
+        ? 'Напишите слово по картинке' : 'Выберите слово по картинке';
+      if (kind === 'dialogue') {
+        const comic = value('DialogueFormat') === 'comic';
+        const cast = names('CharactersText', true);
+        if (comic) cast.push(...names('ComicPlayerText', true));
+        return list(comic ? 'Комикс' : 'Диалог', cast);
+      }
+      const marker = value('GrammarBlank'), parts = value('GrammarPrompt').split(marker);
+      return marker && parts.length === 2 && parts.some(Boolean) ? parts.join('…') : '';
+    }
+    function previewTitle() {
+      let text = fixAe(suggestion()).replace(/\s+/g, ' ').trim();
+      if (text.length > 80) text = text.slice(0, 79).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '…';
+      titleHint.textContent = text ? 'Если оставить пустым: «' + text + '»' : 'Можно оставить пустым. Подберём название по заданию.';
+    }
+    // Builders synchronously update the hidden question fields on these events.
+    for (const event of ['input', 'change', 'click']) formRoot.addEventListener(event, previewTitle);
+    document.addEventListener('DOMContentLoaded', previewTitle);
+  }
 
   const markRequired = () => {
     formRoot.querySelectorAll('label').forEach(label => {
@@ -84,7 +126,7 @@
     const syncOptions = () => {
       [...rows.children].forEach((row, index) => {
         const position = index + 1;
-        const input = row.querySelector('input:not([type=radio]):not([type=checkbox])');
+        const input = row.querySelector('[data-ossetian]');
         const label = row.firstElementChild;
         const radio = row.querySelector('input[type=radio], input[type=checkbox]');
         const remove = row.querySelector('.listening-remove');
@@ -107,7 +149,7 @@
       const row = template.content.firstElementChild.cloneNode(true);
       rows.append(row);
       syncOptions();
-      row.querySelector('input').focus();
+      row.querySelector('[data-ossetian]').focus();
     });
     rows.addEventListener('click', event => {
       const button = event.target.closest('.listening-remove');
@@ -116,7 +158,7 @@
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
       syncOptions();
-      next?.querySelector('input')?.focus();
+      next?.querySelector('[data-ossetian]')?.focus();
     });
     syncOptions();
   }
@@ -459,7 +501,7 @@
         const titleHeading = document.createElement('span');
         titleHeading.append(titleLabel.textContent, required);
         titleLabel.replaceChildren(titleHeading);
-        const title = document.createElement('input'); title.value = chapter.title || ''; title.required = true; title.dataset.ossetian = '';
+        const title = document.createElement('input'); title.value = chapter.title || ''; title.required = true; title.dataset.ossetian = ''; title.dataset.spellcheck = 'off';
         title.addEventListener('input', () => { chapter.title = title.value; sync(); }); titleLabel.append(title);
         const textLabel = document.createElement('label'); textLabel.textContent = 'Текст главы';
         const textarea = document.createElement('textarea'); textarea.rows = 8; textarea.required = true; textarea.dataset.ossetian = '';
@@ -486,5 +528,38 @@
     document.getElementById('add-chapter').addEventListener('click', () => { chapters.push(blank()); render(); });
     formRoot.querySelector('form').addEventListener('submit', sync);
     render();
+  }
+
+  const illustrationRoot = document.getElementById('editor-illustration-media');
+  if (illustrationRoot) {
+    const form = formRoot.querySelector('form');
+    const hidden = document.getElementById('ExerciseIllustrationsJson');
+    if (!form || !hidden) return;
+    let initial = [];
+    try {
+      const parsed = JSON.parse(hidden.value || '[]');
+      if (Array.isArray(parsed)) initial = parsed.filter(item => item?.file);
+    } catch { /* Leave server validation messages visible; the editor can replace the invalid value. */ }
+    let uploading = false;
+    form.addEventListener('submit', event => {
+      if (!uploading) return;
+      event.preventDefault();
+      form.setAttribute('aria-busy', 'true');
+    });
+    import('/js/course-theory-media.js').then(({ editExerciseMedia }) => {
+      const editor = editExerciseMedia(initial, items => {
+        hidden.value = JSON.stringify(items);
+      }, busy => {
+        uploading = busy;
+        form.toggleAttribute('data-busy', busy);
+        const save = form.querySelector('.editor-form-actions button[type=submit]');
+        if (save) save.disabled = busy;
+        if (busy) form.setAttribute('aria-busy', 'true');
+        else form.removeAttribute('aria-busy');
+      });
+      illustrationRoot.append(editor.section);
+    }).catch(() => {
+      illustrationRoot.textContent = 'Не удалось открыть редактор изображений. Обновите страницу.';
+    });
   }
 })();

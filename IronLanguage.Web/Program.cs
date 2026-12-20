@@ -6,15 +6,26 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using IronLanguage.Db;
 using IronLanguage.Web.Services;
+using IronLanguage.Web.Services.Mcp;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 
+if (args is ["--video-probe-check"])
+{
+    Environment.ExitCode = await VideoPuzzleProbe.CheckAsync(builder.Environment, builder.Configuration);
+    return;
+}
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-var connection = builder.Configuration.GetConnectionString("Adam")
-    ?? throw new InvalidOperationException("Set ConnectionStrings:Adam to a PostgreSQL connection string.");
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<UiText>();
+var connection = builder.Configuration.GetConnectionString("Adam");
+if (string.IsNullOrWhiteSpace(connection) && !args.Contains("migration-check", StringComparer.OrdinalIgnoreCase)
+    && !args.Contains("dictionary-check", StringComparer.OrdinalIgnoreCase))
+    throw new InvalidOperationException("Задайте ConnectionStrings__Adam или ConnectionStrings:Adam в User Secrets.");
 builder.Services.AddDbContext<AdamDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IAdminRepository, EfAdminRepository>();
 builder.Services.AddScoped<ISupportRepository, EfSupportRepository>();
@@ -56,6 +67,10 @@ builder.Services.AddScoped<ListeningService>();
 builder.Services.AddSingleton<GuestLearningStore>();
 builder.Services.AddKeyedSingleton<GuestLearningStore>("editor-preview", (_, _) => new GuestLearningStore());
 builder.Services.AddScoped<EditorPracticePreviews>();
+builder.Services.AddSingleton(services => new OssetianSpellChecker(
+    services.GetRequiredService<IWebHostEnvironment>(),
+    services.GetRequiredService<ILogger<OssetianSpellChecker>>(),
+    requireVerifiedDictionary: true));
 builder.Services.AddScoped<DialogueService>();
 builder.Services.AddScoped<MatchingService>();
 builder.Services.AddScoped<PictureService>();
@@ -114,7 +129,15 @@ var keysPath = builder.Configuration["DataProtection:KeysDirectory"] ?? Path.Com
 Directory.CreateDirectory(keysPath);
 builder.Services.AddDataProtection().SetApplicationName("Adam").PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
+builder.AddDraftMcp();
 var app = builder.Build();
+
+if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
+{
+    if (args.Length != 1) throw new ArgumentException("Использование: --migrate-only без других аргументов.");
+    await StartupMigrations.RunAsync(app, connection, MigrationMode.MigrateOnly);
+    return;
+}
 
 if (args.FirstOrDefault() == "course-media-cleanup")
 {
@@ -144,7 +167,7 @@ if (args.FirstOrDefault() == "admin-grant")
 if (args.Contains("reading-seed", StringComparer.OrdinalIgnoreCase))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AdamDbContext>().Database.MigrateAsync();
+    await StartupMigrations.RunAsync(app, connection, MigrationMode.RequireCurrent);
     var result = await scope.ServiceProvider.GetRequiredService<ReadingSeedService>().PublishSeeds(CancellationToken.None);
     Console.WriteLine($"Сиды чтения: добавлено {result.Added}, обновлено {result.Updated}, без изменений {result.Unchanged}.");
     return;
@@ -155,7 +178,7 @@ if (args.Contains("reading-import", StringComparer.OrdinalIgnoreCase))
     if (!args.Contains("--replace-library", StringComparer.Ordinal))
         throw new InvalidOperationException("Укажите --replace-library: старые опубликованные книги будут перемещены в архив.");
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AdamDbContext>().Database.MigrateAsync();
+    await StartupMigrations.RunAsync(app, connection, MigrationMode.RequireCurrent);
     var result = await scope.ServiceProvider.GetRequiredService<ReadingSeedService>().Import(CancellationToken.None);
     Console.WriteLine($"Чтение: добавлено {result.Added}, перенесено в архив {result.Archived}. Черновые переводы доступны только редактору.");
     return;
@@ -183,7 +206,7 @@ if (args.Contains("dictionary-import", StringComparer.OrdinalIgnoreCase))
 {
     using var scope = app.Services.CreateScope();
     var source = Path.Combine(app.Environment.ContentRootPath, "Data", "ossetian-russian-dictionary.csv");
-    await scope.ServiceProvider.GetRequiredService<AdamDbContext>().Database.MigrateAsync();
+    await StartupMigrations.RunAsync(app, connection, MigrationMode.RequireCurrent);
     var count = await scope.ServiceProvider.GetRequiredService<DictionaryService>()
         .ImportAndRebuild(source, CancellationToken.None);
     Console.WriteLine($"Imported {count} dictionary meanings and rebuilt book matches.");
@@ -200,7 +223,7 @@ if (args.Contains("dialogue-check", StringComparer.OrdinalIgnoreCase)
         using var scope = app.Services.CreateScope();
         var source = Path.Combine(app.Environment.ContentRootPath, "Data", "dialogues", "dialogues.json");
         var seeds = DialogueSeedService.Read(source);
-        if (!dryRun) await scope.ServiceProvider.GetRequiredService<AdamDbContext>().Database.MigrateAsync();
+        if (!dryRun) await StartupMigrations.RunAsync(app, connection, MigrationMode.RequireCurrent);
         var results = await scope.ServiceProvider.GetRequiredService<DialogueSeedService>()
             .ImportAsync(seeds, editorEmail, dryRun, CancellationToken.None);
         foreach (var result in results)
@@ -227,7 +250,7 @@ if (args.Contains("exercise-check", StringComparer.OrdinalIgnoreCase)
         using var scope = app.Services.CreateScope();
         var source = Path.Combine(app.Environment.ContentRootPath, "Data", "exercises", "exercises.json");
         var seeds = ExerciseSeedService.Read(source);
-        if (!dryRun) await scope.ServiceProvider.GetRequiredService<AdamDbContext>().Database.MigrateAsync();
+        if (!dryRun) await StartupMigrations.RunAsync(app, connection, MigrationMode.RequireCurrent);
         var results = await scope.ServiceProvider.GetRequiredService<ExerciseSeedService>()
             .ImportAsync(seeds, editorEmail, dryRun, CancellationToken.None);
         foreach (var result in results)
@@ -244,6 +267,10 @@ if (args.Contains("exercise-check", StringComparer.OrdinalIgnoreCase)
     return;
 }
 
+// Only the web host reaches this point. Keep CLI imports and admin commands independent.
+app.Services.GetRequiredService<OssetianSpellChecker>().EnsureDictionaryReady();
+await StartupMigrations.RunAsync(app, connection, MigrationMode.Startup);
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -252,11 +279,13 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseDraftMcp();
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthentication();
 
 app.UseAuthorization();
+if (app.Services.GetRequiredService<McpEndpoint>().Origin is not null) app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     await next();
@@ -269,6 +298,12 @@ app.Use(async (context, next) =>
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value;
+    // Never serve uploads left behind by a pre-release build of the exercise editor.
+    if (context.Request.Path.StartsWithSegments("/media/illustrations"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
     var extension = Path.GetExtension(path)?.ToLowerInvariant();
     if (path is not null && (path.StartsWith("/media/pictures/", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWith("/media/", StringComparison.OrdinalIgnoreCase) && extension is ".mp3" or ".ogg" or ".wav"))

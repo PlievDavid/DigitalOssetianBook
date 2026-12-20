@@ -32,7 +32,7 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
         'Описание перекрыто или расположено после обложки: ' + viewport.width);
       await button(phone, 'Добавить модуль').tap();
       const dialog = phone.getByRole('dialog');
-      check(await focused(dialog.getByLabel('Название модуля')), 'Фокус не на названии модуля');
+      check(await focused(dialog.getByLabel('Название модуля', { exact: true })), 'Фокус не на названии модуля');
       await button(dialog, 'Продолжить').tap();
       const add = button(phone, 'Добавить блок');
       await add.waitFor();
@@ -85,6 +85,10 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
   const preview = button(page, 'Предпросмотр');
   await preview.click();
   const next = button(page, 'Сохранить и посмотреть');
+  check(await description.evaluate(el => {
+    const ids = el.getAttribute('aria-describedby')?.split(' ') ?? [];
+    return ids.includes('cs-preview-error') && ids.some(id => document.getElementById(id)?.matches('[role=tooltip]'));
+  }), 'Предпросмотр должен связывать описание и с подсказкой, и с ошибкой');
   await description.fill('   ');
   await next.click();
   const warning = page.getByRole('dialog').getByRole('alert');
@@ -107,6 +111,10 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
     'После завершения предпросмотра потеряно выделение или фокус второго урока');
   await page.keyboard.press('Tab');
   check(await focused(page.locator('.cs-lesson-title')), 'Tab не переводит фокус к названию урока');
+  await page.keyboard.press('Tab');
+  check(await focused(button(heading, 'Подсказка: Название урока')) && await heading.getByRole('tooltip').isVisible(),
+    'Подсказка к названию урока недоступна с клавиатуры');
+  await page.keyboard.press('Escape');
   const saved = (await api(page, course)).data;
   check(!saved.publishedVersionId && JSON.parse(saved.draftJson).description === 'Первые слова при знакомстве',
     'Описание не сохранено в черновике или предпросмотр опубликовал курс');
@@ -117,4 +125,79 @@ module.exports = async function checkCourseStudio({ api, base, page, check, auth
   await page.locator('.cs-lesson').last().click();
   check(await preview.isEnabled() && await page.locator('.cs-lesson-title').inputValue() === second.title,
     'Нельзя продолжить работу после возврата к удалённому уроку');
+
+  const longLesson = lesson('Говорим по-осетински');
+  longLesson.blocks = Array.from({ length: 32 }, (_, i) => ({
+    id: uuid(), title: 'Пример ' + (i + 1), kind: 'theory', text: 'Прочитайте пример.'
+  }));
+  const eightSteps = lesson('У двери магазина');
+  eightSteps.blocks = longLesson.blocks.slice(0, 8).map(block => ({ ...block, id: uuid() }));
+  const created = await api(page, '/author/courses', 'POST', {
+    title: 'Первые фразы', description: 'Проверка длинного урока',
+    modules: [{ id: uuid(), title: 'Начинаем разговор', lessons: [longLesson, eightSteps] }]
+  });
+  check(created.status === 201, 'Не создан курс с длинным уроком');
+  const path = '/courses/' + created.data.id;
+  check((await api(page, '/author' + path + '/publish', 'POST', { stamp: 0, reviewed: true })).status === 200,
+    'Не опубликован курс с длинным уроком');
+  const session = await api(page, path + '/lessons/' + longLesson.id + '/sessions', 'POST', {});
+  const phone = await browser.newPage({ storageState, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  try {
+    await phone.goto(base + '/author' + path);
+    const toolbar = phone.locator('.cs-block-head').first();
+    await toolbar.waitFor();
+    await phone.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390, 768, 1440]) {
+      await phone.setViewportSize({ width, height: 820 });
+      check(await toolbar.evaluate(row => {
+        const [edit, more] = [...row.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+        return edit.top === more.top && more.right <= row.getBoundingClientRect().right + 1
+          && edit.height >= 44 && more.width >= 44 && more.height >= 44 && document.documentElement.scrollWidth <= innerWidth;
+      }), 'Действия блока не вмещаются в одну строку: ' + width);
+      if (width > 700) check(await phone.locator('.cs-save-bar').evaluate(bar =>
+        bar.getBoundingClientRect().left >= document.querySelector('.cs-program').getBoundingClientRect().right - 1),
+        'Сохранение перекрывает колонку модулей: ' + width);
+    }
+    await phone.setViewportSize({ width: 320, height: 680 });
+    await phone.goto(base + '/courses/sessions/' + session.data.id);
+    const picker = phone.locator('.cv-step-picker > summary');
+    await picker.waitFor();
+    check(await reachable(picker) && await reachable(button(phone, 'Продолжить')) &&
+      await phone.locator('.cv-content-tab').evaluate(el => el.getBoundingClientRect().bottom <=
+        document.querySelector('.cv-player-header').getBoundingClientRect().top), 'Навигация вытеснила или перекрыла урок');
+    await picker.press('Enter');
+    check(await phone.locator('.cv-step:visible').count() === 32, 'Доступны не все шаги урока');
+    await phone.locator('.cv-step').last().tap();
+    await phone.getByRole('heading', { name: 'Пример 32', exact: true }).waitFor();
+    check(await focused(picker) && !(await phone.locator('.cv-steps').isVisible()), 'После выбора потерян фокус или раскрыта сетка');
+    const contents = button(phone, 'Содержание');
+    await contents.tap();
+    const close = button(phone, 'Закрыть содержание');
+    check(await reachable(close) && await close.evaluate(b => b.offsetWidth >= 44 && b.offsetHeight >= 44),
+      'Не видна кнопка закрытия программы');
+    await close.tap();
+    await phone.locator('.cv-course-drawer').waitFor({ state: 'hidden' });
+    check(await focused(contents), 'Закрытие содержания не вернуло фокус');
+
+    const medium = await api(page, path + '/lessons/' + eightSteps.id + '/sessions', 'POST', {});
+    await phone.goto(base + '/courses/sessions/' + medium.data.id);
+    await picker.waitFor();
+    const header = phone.locator('.cv-player-header');
+    check(await header.evaluate(el => el.offsetHeight < 120) && await reachable(button(phone, 'Продолжить')),
+      'Восемь шагов вытесняют урок на телефоне');
+    await picker.press('Enter');
+    check(await phone.locator('.cv-step:visible').count() === 8, 'Скрыты шаги короткого урока');
+    await phone.locator('.cv-step').last().press('Enter');
+    await phone.getByRole('heading', { name: 'Пример 8', exact: true }).waitFor();
+    check(await focused(picker), 'После выбора потерян фокус на списке');
+    await phone.setViewportSize({ width: 1440, height: 900 });
+    const current = phone.locator('.cv-step[aria-current="step"]');
+    await current.waitFor();
+    check(await focused(current) && await current.textContent() === '8' &&
+      await header.evaluate(el => el.offsetHeight < 90) && await phone.locator('.cv-step:visible').count() === 8,
+      'На широком экране кнопки не помещаются в строку или потерялся текущий шаг');
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await picker.waitFor();
+    check(await focused(picker), 'При повороте телефона потерян фокус');
+  } finally { await phone.close(); }
 };

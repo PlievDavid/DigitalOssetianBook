@@ -1,4 +1,5 @@
 (() => {
+  const ui = window.AdamText ?? String;
   const root = document.getElementById('reading-app');
   if (!root) return;
   const element = id => document.getElementById(id);
@@ -13,6 +14,7 @@
 
   function closeWord(restoreFocus = false) {
     panel.hidden = true;
+    panel.classList.remove('is-above');
     activeWord?.classList.remove('is-current');
     if (restoreFocus && activeWord?.isConnected) activeWord.focus({ preventScroll: true });
     activeWord = null;
@@ -110,6 +112,23 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushPosition(); });
   window.addEventListener('pagehide', flushPosition);
 
+  // Keep the selected line and its neighbours visible without moving the bookmark.
+  function placeWordPanel() {
+    if (!activeWord || panel.hidden) return;
+    const word = activeWord.getBoundingClientRect();
+    const bottom = bottomNav?.getBoundingClientRect().top || window.innerHeight;
+    const above = word.top > bottom - word.bottom && word.top < bottom;
+    if (above) {
+      const line = parseFloat(getComputedStyle(activeWord).lineHeight);
+      panel.style.setProperty('--reading-hint-y', Math.floor(word.top - line - panel.offsetHeight) + 'px');
+    }
+    panel.classList.toggle('is-above', above);
+  }
+
+  window.addEventListener('scroll', placeWordPanel, { passive: true });
+  window.addEventListener('resize', placeWordPanel);
+  new ResizeObserver(placeWordPanel).observe(panel);
+
   function showWord(token, target) {
     closeWord();
     activeWord = target;
@@ -117,17 +136,18 @@
     element('reading-word-title').textContent = token.text;
     const definition = element('reading-word-definition');
     definition.replaceChildren();
-    const appendMeaning = (heading, note, path, audioPath) => {
+    const appendMeaning = (heading, note, path, audioPath, suggestion) => {
       const entry = document.createElement('section');
+      if (suggestion) entry.dataset.suggestion = suggestion;
       const title = document.createElement('strong'); title.textContent = heading; entry.append(title);
       if (note) { const text = document.createElement('p'); text.textContent = note; entry.append(text); }
       if (audioPath) { const audio = document.createElement('audio'); audio.controls = true; audio.src = audioPath; entry.append(audio); }
       if (AdamAuthenticated) {
-        const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; save.textContent = 'В мой словарь';
+        const save = document.createElement('button'); save.type = 'button'; save.className = 'button secondary'; window.AdamExerciseUx.label('В мой словарь', save);
         AdamSavedWordButton(save, path);
         save.onclick = async () => {
           save.disabled = true;
-          try { await AdamApi(path, { method: 'POST' }); save.textContent = 'Сохранено'; }
+          try { await AdamApi(path, { method: 'POST' }); window.AdamExerciseUx.label('Сохранено', save); }
           catch (error) { status.textContent = error.message; save.disabled = false; }
         };
         entry.append(save);
@@ -142,25 +162,28 @@
       if (!meaning) continue;
       const heading = !match.approximate && key(meaning.ossetian) === key(token.text)
         ? meaning.russianHeadword
-        : `${match.approximate ? 'Возможно: ' : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
-      appendMeaning(heading, meaning.note, `/vocabulary/dictionary/${meaning.id}`);
+        : `${match.approximate ? ui('Возможно: ') : ''}${meaning.ossetian} — ${meaning.russianHeadword}`;
+      appendMeaning(heading, meaning.note, `/vocabulary/dictionary/${meaning.id}`, null, match.approximate ? meaning.ossetian : null);
     }
-    if (!definition.childElementCount) definition.textContent = 'Перевод пока не найден в словаре.';
+    if (!definition.childElementCount) definition.textContent = ui('Перевод пока не найден в словаре.');
     else if (definition.childElementCount > 1) {
       const entries = [...definition.children];
       definition.replaceChildren();
       entries.forEach((entry, index) => {
         const details = document.createElement('details'); details.className = 'reading-meaning'; details.open = index === 0;
+        if (entry.dataset.suggestion) details.dataset.suggestion = entry.dataset.suggestion;
         const summary = document.createElement('summary'); summary.append(entry.firstElementChild);
         details.append(summary, ...entry.childNodes);
         details.addEventListener('toggle', () => {
-          if (details.open) [...definition.children].forEach(other => { if (other !== details) other.open = false; });
+          if (details.open) definition.querySelectorAll('details[open]').forEach(other => { if (other !== details) other.open = false; });
         });
         definition.append(details);
       });
+      window.AdamExerciseUx.compactSuggestions(definition);
     }
     panel.hidden = false;
     panel.scrollTop = 0;
+    placeWordPanel();
   }
 
   function makeLines() {
@@ -172,7 +195,7 @@
         const word = document.createElement('span'); word.textContent = part; word.dataset.tokenIndex = index;
         if (/[\p{L}\p{M}]/u.test(part)) {
           word.className = 'reading-word'; word.tabIndex = 0;
-          word.setAttribute('role', 'button'); word.setAttribute('aria-label', 'Словарная подсказка: ' + part);
+          word.setAttribute('role', 'button'); word.setAttribute('aria-label', ui('Словарная подсказка: ') + part);
           word.onclick = () => showWord(token, word);
           word.onkeydown = event => {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); word.click(); }
@@ -241,7 +264,7 @@
 
   async function openBook(item, card) {
     const request = ++generation;
-    status.textContent = 'Открываем произведение…';
+    status.textContent = ui('Открываем произведение…');
     try {
       const loaded = await AdamApi(`/books/${item.id}`);
       if (!loaded.chapters?.length) throw new Error('В этой книге пока нет глав.');
@@ -280,11 +303,15 @@
   }
 
   async function load() {
-    status.textContent = 'Загружаем произведения…';
+    status.textContent = ui('Загружаем произведения…');
     try {
       [catalog, words] = await Promise.all([AdamApi('/books'), AdamApi('/words').catch(() => [])]);
       grid.replaceChildren();
       library?.load(catalog);
+      const countLabel = ui('Произведений:');
+      if (!library || countLabel !== 'Произведений:') {
+        element('reading-count').textContent = catalog.length ? ''.concat(countLabel, ' ', catalog.length) : '';
+      }
       for (const item of catalog) {
         const card = document.createElement('button'); card.type = 'button'; card.className = 'reading-card'; card.dataset.bookId = item.id;
         card.append(library ? library.cover(item) : AdamBookCover.create(item));
@@ -295,7 +322,9 @@
         card.onclick = () => openBook(item, card);
         grid.append(card);
       }
-      status.textContent = catalog.length ? '' : 'Здесь появятся книги, когда их опубликуют.';
+      const emptyKey = 'Произведения пока не опубликованы.';
+      const emptyText = ui(emptyKey);
+      status.textContent = catalog.length ? '' : emptyText === emptyKey ? 'Здесь появятся книги, когда их опубликуют.' : emptyText;
       const initial = catalog.find(item => '#' + item.id === location.hash);
       if (initial) await openBook(initial, [...grid.children].find(card => card.dataset.bookId === initial.id));
     } catch (error) { status.textContent = error.message; }

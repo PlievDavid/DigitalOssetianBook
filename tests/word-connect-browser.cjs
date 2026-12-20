@@ -115,6 +115,12 @@ fs.mkdirSync(output, { recursive: true });
     await capture('inline-390');
     await el('meaning').tap();
     assert.equal(await page.locator('.wc-definitions dd').textContent(), 'лист');
+    assert.equal(await page.locator('.wc-definitions .wc-save').count(), 0);
+    assert.equal(await page.locator('.wc-definitions .wc-login').getAttribute('href'), '/account/login?ReturnUrl=%2Fgames%2Fword-connect%231');
+    assert.equal(await page.evaluate(async () => {
+      try { await window.AdamApi('/word-connect/1/1/vocabulary/1', { method: 'POST' }); }
+      catch (error) { return error.status; }
+    }), 401, 'Guests can play but cannot write to vocabulary');
     await el('close').tap();
 
     // Подсказка должна следовать за разгадкой, даже если страницу не обновляли.

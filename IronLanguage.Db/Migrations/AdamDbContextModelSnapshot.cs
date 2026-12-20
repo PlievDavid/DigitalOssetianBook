@@ -231,12 +231,19 @@ namespace IronLanguage.Db.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Dialect")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("EditorId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("McpReviewNonce")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
 
                     b.Property<string>("PayloadJson")
                         .IsRequired()
@@ -459,6 +466,9 @@ namespace IronLanguage.Db.Migrations
 
                     b.Property<bool>("Blocked")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Dialect")
+                        .HasColumnType("text");
 
                     b.Property<bool>("InCatalog")
                         .HasColumnType("boolean");
@@ -830,9 +840,23 @@ namespace IronLanguage.Db.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("IllustrationsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("McpCreatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("McpReviewNonce")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("McpReviewedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("OptionsJson")
                         .IsRequired()
@@ -866,7 +890,10 @@ namespace IronLanguage.Db.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Exercises");
+                    b.ToTable("Exercises", t =>
+                        {
+                            t.HasCheckConstraint("CK_Exercises_McpReview", "(\"McpCreatorId\" IS NULL AND \"McpReviewNonce\" IS NULL AND \"McpReviewedAt\" IS NULL) OR\n(\"McpCreatorId\" IS NOT NULL AND \"Kind\" IN ('translation', 'choice') AND\n    ((NOT \"Published\" AND \"McpReviewNonce\" IS NOT NULL AND \"McpReviewedAt\" IS NULL)\n     OR (\"Published\" AND \"McpReviewNonce\" IS NULL AND \"McpReviewedAt\" IS NOT NULL)))");
+                        });
                 });
 
             modelBuilder.Entity("IronLanguage.Db.ExerciseAttempt", b =>
@@ -910,6 +937,10 @@ namespace IronLanguage.Db.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("IllustrationsJson")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -1122,6 +1153,31 @@ namespace IronLanguage.Db.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Matchings");
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.McpEditorKey", b =>
+                {
+                    b.Property<Guid>("EditorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("EditorId");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.ToTable("McpEditorKeys");
                 });
 
             modelBuilder.Entity("IronLanguage.Db.PictureMatching", b =>
@@ -1865,6 +1921,15 @@ namespace IronLanguage.Db.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IronLanguage.Db.McpEditorKey", b =>
+                {
+                    b.HasOne("IronLanguage.Db.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("EditorId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

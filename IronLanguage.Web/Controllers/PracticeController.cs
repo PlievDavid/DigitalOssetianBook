@@ -61,5 +61,10 @@ public sealed class PracticeController : Controller
     public IActionResult Game() => View();
 
     [Authorize, HttpGet("progress")]
-    public IActionResult Progress() => View();
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Progress([FromServices] AchievementService achievements, CancellationToken ct)
+    {
+        if (User.UserId() is not Guid owner) return Challenge();
+        return View(await achievements.Page(owner, ct));
+    }
 }
