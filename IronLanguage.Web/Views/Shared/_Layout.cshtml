@@ -122,6 +122,10 @@
                     {
                         <a href="/courses/teaching" aria-current="@(normalizedPath == "/courses/teaching" ? "page" : isTeachingSection ? "location" : null)" ui-text="Преподавание"></a>
                     }
+                    @if (Ui.ShowTooltips)
+                    {
+                        <button type="button" lang="ru" data-pick-translation hidden>Перевести подпись</button>
+                    }
                     <a asp-controller="Language" asp-action="Settings" asp-route-returnUrl="@(currentPath + Context.Request.QueryString)" ui-text="Настройки языка"></a>
                 </nav>
             </details>

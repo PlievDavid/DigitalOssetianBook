@@ -21,7 +21,7 @@ const tokens = ['Дӕ', 'бон', 'хорз'];
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/api/v1/**', route => {
+    const mockExerciseApi = route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/v1/catalog') return route.fulfill({ json: { exercises } });
       if (path === '/api/v1/exercises/compact-translate/attempts') {
@@ -38,7 +38,8 @@ const tokens = ['Дӕ', 'бон', 'хорз'];
           expectedAnswer: tokens.join(' ') } });
       }
       return route.continue();
-    });
+    };
+    await page.route('**/api/v1/**', mockExerciseApi);
     const open = async url => {
       await page.goto(base + url);
       const card = page.locator('#exercise-list .exercise-card-open').first();
@@ -125,8 +126,43 @@ const tokens = ['Дӕ', 'бон', 'хорз'];
       assert.equal(columns.split(' ').length, width > 890 ? 2 : 1);
       assert((await layout()).overflow <= 1);
     }
+    // On touch, tapping a link normally activates it. Compact mode hides the
+    // regular language menus: its explicit picker must still translate the
+    // back link without leaving the exercise, in either display mode.
+    for (const [width, mode, language] of [[320, 'on', 'ru'], [390, 'inline', 'os'], [390, 'off', 'ru']]) {
+      const touch = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+      try {
+        await touch.addCookies([
+          { name: 'Adam.UiTooltips', value: mode, url: base },
+          { name: 'Adam.UiLanguage', value: language, url: base }
+        ]);
+        const phone = await touch.newPage();
+        phone.on('pageerror', error => errors.push(error.message));
+        await phone.route('**/api/v1/**', mockExerciseApi);
+        await phone.goto(base + '/translate');
+        await phone.locator('#exercise-list .exercise-card-open').first().tap();
+        const back = phone.locator('.compact-play-bar #exercise-back');
+        await back.waitFor();
+        const menu = phone.locator('.compact-site-menu');
+        await menu.locator('summary').tap();
+        const picker = menu.locator('[data-pick-translation]');
+        if (mode === 'off') {
+          assert.equal(await picker.count(), 0, 'disabled preferences must not add a menu item');
+          continue;
+        }
+        await picker.tap();
+        await phone.locator('.ui-hint-prompt').waitFor();
+        await back.tap();
+        const caption = mode === 'inline' ? back : phone.getByRole('tooltip');
+        await caption.waitFor();
+        assert.equal(await caption.innerText(), language === 'ru' ? '← Номхыгъдмӕ' : '← К списку');
+        assert(await back.isVisible(), 'translated tap must not navigate');
+        await back.tap();
+        await phone.locator('body:not(.compact-practice)').waitFor();
+      } finally { await touch.close(); }
+    }
     assert.deepEqual(errors, []);
-    console.log('Compact exercise shell passed: eight viewports, return and fullscreen, feedback and reset, video grid desktop/mobile.');
+    console.log('Compact exercise shell passed: eight viewports, return and fullscreen, feedback and reset, video grid desktop/mobile, and opt-in touch translation.');
   } finally {
     await browser.close();
   }

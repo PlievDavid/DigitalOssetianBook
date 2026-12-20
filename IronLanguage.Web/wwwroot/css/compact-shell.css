@@ -363,7 +363,7 @@ body.green-theme.compact-workspace { --compact-header-size: 52px; padding-block-
 .compact-site-menu summary::-webkit-details-marker { display: none; }
 .compact-site-menu[open] summary,
 .compact-site-menu summary:hover,
-.compact-site-links a:hover { background: var(--theme-selected); }
+.compact-site-links :is(a, button):hover { background: var(--theme-selected); }
 .compact-site-links {
   position: absolute;
   inset: calc(100% + 3px) 0 auto auto;
@@ -378,7 +378,7 @@ body.green-theme.compact-workspace { --compact-header-size: 52px; padding-block-
   background: var(--theme-surface);
   box-shadow: var(--theme-menu-shadow);
 }
-.compact-site-links a {
+.compact-site-links :is(a, button) {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -388,8 +388,16 @@ body.green-theme.compact-workspace { --compact-header-size: 52px; padding-block-
   text-decoration: none;
   color: var(--theme-ink);
 }
+.compact-site-links button {
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .compact-site-links a[aria-current] { font-weight: 650; color: var(--theme-green); }
-.compact-site-menu :is(summary, a):focus-visible {
+.compact-site-menu :is(summary, a, button):focus-visible {
   outline: 2px solid var(--theme-focus);
   outline-offset: -2px;
 }
