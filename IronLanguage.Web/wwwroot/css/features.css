@@ -34,7 +34,7 @@
 .reader-meaning { padding-top: 6px; border-top: 1px solid #dfe6f0; }
 .reader-word { color: #3056be; cursor: pointer; border-bottom: 1px dotted; }
 .reader-current { background: #fff0bc; }
-.reader-word:focus-visible { outline: 2px solid #405dca; outline-offset: 2px; }
+.reader-word:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .reader-popup { display: grid; justify-items: start; gap: 8px; max-width: 500px; margin: 16px 0 22px; padding: 16px 18px; border: 1px solid #dfe6f0; border-radius: 10px; background: #f8faff; }
 .reader-popup h3, .reader-popup p { margin: 0; }
 .reader-popup audio { max-width: 100%; }
@@ -121,7 +121,7 @@
 .game-column-right .word-tile::after { left: -7px; }
 .game-word { touch-action: pan-y; cursor: grab; }
 .game-word:active { cursor: grabbing; }
-.game-shell .game-column .word-tile:focus-visible { outline: 3px solid #286aab; outline-offset: 4px; }
+.game-shell .game-column .word-tile:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4px; }
 .game-shell .game-column .word-tile.matched::after { background: #357348; border-color: #357348; }
 .game-shell .game-board > div { gap: 10px; }
 .game-shell .word-tile { min-height: 52px; padding: 11px 14px; border-color: #cfd8e7; border-radius: 8px; background: #fff; color: #17233c; font-size: 16px; }
@@ -188,7 +188,7 @@
 .auth-shell .stack-form { gap: 18px; }
 .auth-shell .stack-form label { gap: 8px; font-size: 14px; font-weight: 600; color: #24334c; }
 .auth-shell .stack-form input { min-height: 46px; border-radius: 7px; background: #fff; font-size: 16px; }
-.auth-shell .stack-form input:focus { outline: 2px solid #405dca; outline-offset: 1px; }
+.auth-shell .stack-form input:focus { outline: 2px solid var(--theme-focus); outline-offset: 1px; }
 .auth-shell .button { width: 100%; min-height: 48px; border-radius: 8px; margin-top: 4px; font-size: 15px; }
 .auth-shell > p.auth-switch { margin: 22px 0 0; font-size: 14px; }
 .auth-switch a { color: #3056be; font-weight: 600; }
@@ -263,7 +263,7 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
 .book-page .reader-word { color: inherit; border-bottom: 0; cursor: pointer; border-radius: 2px; }
 .book-page .reader-word:hover { background: #fff1be; }
 .book-page .reader-current { background: #fff0b4; }
-.book-page .reader-word:focus-visible { outline: 2px solid #2474b8; outline-offset: 2px; }
+.book-page .reader-word:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .book-page .reader-popup, .dialog-page .reader-popup { position: fixed; z-index: 40; right: clamp(18px, 5vw, 90px); bottom: 24px; display: grid; gap: 0; justify-items: stretch; width: min(420px, calc(100vw - 36px)); max-height: min(65vh, 610px); overflow: auto; margin: 0; padding: 0 20px 12px; border: 1px solid #dbe5e9; border-radius: 12px; background: #fff; box-shadow: 0 20px 60px #102b4140; }
 .reader-popup-header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 17px 0 13px; border-bottom: 1px solid #e8edf1; background: #fff; }
 .reader-popup-header strong { font-size: 20px; }
@@ -360,7 +360,7 @@ body.is-reading-book .site-header, body.is-reading-book .site-footer { display: 
 .dialog-word { color: inherit; border-radius: 2px; cursor: pointer; }
 .dialog-word:hover { background: #fff1be; }
 .dialog-word.dialog-current { background: #fff0b4; }
-.dialog-word:focus-visible { outline: 2px solid #2474b8; outline-offset: 2px; }
+.dialog-word:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .dialog-hint { margin-top: 12px; padding: 10px 14px; border: 1px dashed #DEE4D9; border-radius: 10px; background: #EDF1E7; color: #203F34; line-height: 1.5; }
 .dialog-hint-diff { background: #DCECAF; border-radius: 4px; padding: 0 3px; }
 #dialog-composer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }

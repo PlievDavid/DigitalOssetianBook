@@ -35,7 +35,7 @@
 }
 .green-theme #grammar-app .grammar-word:hover { background: #fff1be; }
 .green-theme #grammar-app .grammar-word.grammar-word-current { background: #fff0b4; }
-.green-theme #grammar-app .grammar-word:focus-visible { outline: 2px solid var(--theme-green); outline-offset: 2px; }
+.green-theme #grammar-app .grammar-word:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .green-theme #grammar-app .grammar-inserted {
     padding: 0 4px;
     border-radius: 4px;
@@ -100,7 +100,7 @@
     box-shadow: 0 3px 10px #17382814;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:focus-visible {
-    outline: 3px solid var(--theme-green);
+    outline: 3px solid var(--theme-focus);
     outline-offset: 3px;
 }
 .green-theme #grammar-app .grammar-options .grammar-option:disabled {

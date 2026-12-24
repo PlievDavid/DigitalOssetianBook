@@ -34,7 +34,7 @@
 .green-theme .cw-cell { position: relative; aspect-ratio: 1; min-width: 0; border: 1px solid #bdd0ad; border-bottom-width: 3px; border-radius: 5px; background: white; color: #244e39; }
 .cw-cell small { position: absolute; top: 2px; left: 3px; font-size: 9px; line-height: 1; pointer-events: none; }
 .green-theme .cw-cell-input { display: block; width: 100%; height: 100%; min-width: 0; padding: 7px 0 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font-family: inherit; font-size: clamp(16px, 2vw, 23px); font-weight: 600; text-align: center; text-transform: uppercase; caret-color: transparent; }
-.green-theme #crosswords-app .cw-cell:focus-within { outline: none; box-shadow: inset 0 0 0 2px #477559; border-color: #477559; }
+.green-theme #crosswords-app .cw-cell:focus-within { outline: none; box-shadow: inset 0 0 0 2px var(--theme-focus); border-color: var(--theme-focus); }
 .green-theme #crosswords-app .cw-cell-input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 .cw-grid, .cw-cell-input { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .cw-cell-input::selection { background: transparent; color: inherit; }
@@ -55,7 +55,10 @@
 .green-theme .cw-clue.is-solved { background: #edf3e9; border-color: #b9cdb5; }
 .green-theme .cw-clue.is-selected.is-solved { border-color: #709578; }
 .cw-clue.is-solved::after { content: ' ✓'; font-weight: 700; }
-#crosswords-app :is(button,input,a,[tabindex]):focus-visible { outline: 3px solid #286aab; outline-offset: 3px; }
+#crosswords-app :is(button,input,a,[tabindex]):focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+@media (forced-colors: active) {
+    .green-theme #crosswords-app .cw-cell:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 #crosswords-app button:disabled, #cw-check[aria-disabled="true"] { cursor: default; opacity: .7; }
 #crosswords-app .button { width: auto; min-height: 42px; font-size: 14px; }
 @media (max-width: 850px) { .cw-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cw-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); } }

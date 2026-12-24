@@ -281,9 +281,9 @@
     background: linear-gradient(var(--auth-panel-surface) 50%, var(--theme-surface) 50%);
 }
 .green-theme .auth-panel .auth-control input:focus {
-    border-color: var(--theme-green); outline: 1px solid var(--theme-green); outline-offset: -2px;
+    border-color: var(--theme-focus); outline: 2px solid var(--theme-focus); outline-offset: -2px;
 }
-.green-theme .auth-panel .auth-control input:focus + label { color: var(--theme-green); }
+.green-theme .auth-panel .auth-control input:focus + label { color: var(--theme-focus); }
 .green-theme .auth-panel .auth-control input:-webkit-autofill {
     box-shadow: 0 0 0 100px var(--theme-surface) inset;
     -webkit-text-fill-color: var(--theme-ink);

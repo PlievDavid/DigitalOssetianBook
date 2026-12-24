@@ -24,8 +24,8 @@
 .reading-preview .reading-card img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; margin: 0 0 10px; }
 .reading-preview .reading-card strong { font-family: var(--theme-heading-font); font-size: clamp(18px, 1.9vw, 24px); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .reading-preview .reading-card > span:not(.book-cover) { margin-top: 6px; color: #526273; font-size: 14px; }
-.reading-preview :is(button, a, summary, .reading-word):focus-visible { outline: 3px solid #286aab; outline-offset: 4px; }
-#reading-app .reading-card:focus-visible { outline: 2px solid var(--theme-green); outline-offset: 3px; }
+.reading-preview :is(button, a, summary, .reading-word):focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4px; }
+#reading-app .reading-card:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 3px; }
 .reading-story { width: min(100%, 980px); margin: 0 auto; }
 #reading-app .reading-story { width: 100%; }
 #reading-app .reading-story-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

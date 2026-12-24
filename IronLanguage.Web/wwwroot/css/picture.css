@@ -76,7 +76,7 @@
     box-shadow: 0 3px 10px #8a6d1f14;
 }
 .green-theme #picture-app .picture-options .picture-option:focus-visible {
-    outline: 3px solid #8a6d1f;
+    outline: 3px solid var(--theme-focus);
     outline-offset: 3px;
 }
 .green-theme #picture-app .picture-options .picture-option:disabled {
@@ -126,7 +126,7 @@
     font-size: 18px;
 }
 .green-theme #picture-app .picture-free-form input:focus-visible {
-    outline: 3px solid #8a6d1f;
+    outline: 3px solid var(--theme-focus);
     outline-offset: 2px;
 }
 .green-theme #picture-app .picture-free-form input:disabled {

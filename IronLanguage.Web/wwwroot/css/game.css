@@ -31,9 +31,9 @@
 .green-theme :is(#game-app, #matching-app, #review-pairs) .game-board > div { gap: 12px; }
 .green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile { min-height: 58px; padding: 13px 16px; border: 1px solid #bdcddd; border-bottom-width: 3px; border-radius: 12px; background: #edf3f8; color: #294b64; font-size: 17px; font-weight: 600; line-height: 1.4; transition: background-color .15s, border-color .15s, box-shadow .15s; }
 .green-theme :is(#game-app, #matching-app, #review-pairs) .game-column-right .word-tile { border-color: #dfcca7; background: #fff0cd; color: #68491c; }
-.green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile:hover:not(:disabled) { border-color: #799ab3; background: #e1ecf5; box-shadow: 0 3px 10px #294b6410; }
-.green-theme :is(#game-app, #matching-app, #review-pairs) .game-column-right .word-tile:hover:not(:disabled) { border-color: #aa7e38; background: #ffe8b3; }
-.green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile.selected { border-color: #286aab; background: #e4f0ff; color: #184d7b; box-shadow: 0 0 0 3px #286aab18; }
+.green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile:hover:not(:disabled, .selected) { border-color: #799ab3; background: #e1ecf5; box-shadow: 0 3px 10px #294b6410; }
+.green-theme :is(#game-app, #matching-app, #review-pairs) .game-column-right .word-tile:hover:not(:disabled, .selected) { border-color: #aa7e38; background: #ffe8b3; }
+.green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile.selected { border-color: var(--theme-green); background: var(--theme-selected, var(--theme-sage)); color: var(--theme-on-selected, var(--theme-green)); box-shadow: inset 0 0 0 1px var(--theme-green); }
 .green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile:disabled { opacity: .7; }
 .green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile.matched { opacity: 1; color: #2c6346; background: #dcebdc; border-color: #8eb79a; }
 .green-theme :is(#game-app, #matching-app, #review-pairs) .game-column .word-tile::after { width: 11px; height: 11px; border-color: var(--thread-color, currentColor); background: #fafaf5; }

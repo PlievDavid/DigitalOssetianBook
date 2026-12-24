@@ -2,6 +2,7 @@
   "name": "adam-browser-checks",
   "private": true,
   "scripts": {
+    "test:focus-interaction": "node tests/focus-interaction-browser.cjs",
     "test:mcp-drafts": "node tests/mcp-drafts-browser.cjs",
     "test:dialogue-builder": "node tests/dialogue-builder-browser.cjs",
     "test:interface-language": "node tests/interface-language-browser.cjs",
