@@ -22,7 +22,7 @@
     var words = (await Catalog.Words(Context.RequestAborted)).Concat(selectedWords).DistinctBy(x => x.Id)
         .Select(x => new { id = x.Id, ossetian = x.Ossetian, russian = x.Russian }).ToArray();
 }
-<section class="feature-shell editor-form-shell" id="editor-form-app" data-kind="@Model.Kind">
+<section class="feature-shell editor-form-shell" id="editor-form-app" data-compact-author data-kind="@Model.Kind">
     <header class="editor-page-heading">
         <a class="back-link" href="@(courseReturn ?? "/editor")">← @(courseReturn is null ? "К материалам" : "В конструктор курса")</a>
         <h1>
@@ -37,6 +37,7 @@
             }
         </h1>
         <p>Сохраните заполненный материал как черновик. Перед публикацией вы сможете проверить его в предпросмотре.</p>
+        <div data-compact-author-controls></div>
     </header>
     <form method="post" action="@action" enctype="multipart/form-data" class="editor-form">
         @Html.AntiForgeryToken()
@@ -327,6 +328,7 @@
     {
         <link rel="stylesheet" href="~/css/course-studio.css" asp-append-version="true" />
     }
+    <link rel="stylesheet" href="~/css/compact-author.css" asp-append-version="true" />
 }
 @section Scripts { <script src="~/js/letter-keys.js" asp-append-version="true" defer></script><script src="~/js/ossetian-spellcheck.js" asp-append-version="true" defer></script><script src="~/js/editor.js" asp-append-version="true" defer></script>
     @if (Model.Kind == "choice") { <script src="~/js/editor-choice-exit.js" asp-append-version="true" defer></script> }

@@ -37,7 +37,7 @@ assert(base && ['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Set
         assert.deepEqual(await page.locator('.mobile-bottom-nav a span').allTextContents(), ['Главная', 'Курсы', 'Профиль']);
         assert.equal(await page.locator('.mobile-bottom-nav .is-current').getAttribute('href'), '/');
         assert.equal(await page.locator('.mobile-bottom-nav [aria-current="page"]').count(), 0);
-        const back = page.locator('#main-content > .feature-shell > .back-link');
+        const back = page.locator('#main-content .feature-shell .back-link[href="/games"]:visible');
         assert(await back.isVisible());
         await back.focus(); await page.keyboard.press('Enter');
         await page.waitForURL(base + '/games');

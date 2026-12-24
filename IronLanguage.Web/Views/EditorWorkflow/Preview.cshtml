@@ -27,7 +27,7 @@
     var reviewNonce = ViewData["McpReviewNonce"] as Guid?;
     var publishAction = Model.RevisionId is Guid revisionId && !Model.Published ? $"/editor/revisions/{revisionId}/publish" : $"/editor/publish/{Model.Kind}/{Model.ContentId}";
 }
-<section class="feature-shell editor-preview-shell">
+<section class="feature-shell editor-preview-shell" data-compact-author>
     <header class="editor-page-heading editor-preview-heading">
         <a class="back-link" href="@(courseReturn ?? "/editor")">← @(courseReturn is null ? "К материалам" : "В конструктор курса")</a>
         <h1>Предпросмотр</h1>
@@ -36,6 +36,12 @@
             <span class="exercise-dialect">@dialect</span>
         }
         <span class="editor-status">@title · версия @Model.Version · @(Model.Published ? "опубликовано" : "черновик")@(fromMcp ? " · Создано через MCP" : "")</span>
+        <div data-compact-author-controls>
+            @if (!Model.Historical)
+            {
+                <a class="button secondary" href="#editor-preview-management">Действия</a>
+            }
+        </div>
     </header>
     @if (Model.Error is not null) { <p class="form-error" role="alert">@Model.Error</p> }
     <div class="@(Model.Matching is not null || Model.Exercise is not null || practicePartial is not null ? "editor-interactive-preview" : "editor-learner-preview")">
@@ -100,7 +106,7 @@
     </div>
     @if (!Model.Historical)
     {
-        <div class="editor-preview-actions">
+        <div class="editor-preview-actions" id="editor-preview-management">
             @if (!Model.Published)
             {
                 @if (fromMcp)
@@ -195,6 +201,7 @@
         <link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
         <link rel="stylesheet" href="~/css/matching.css" asp-append-version="true" />
     }
+    <link rel="stylesheet" href="~/css/compact-author.css" asp-append-version="true" />
 }
 @section Scripts {
     @if (practiceScript is not null)

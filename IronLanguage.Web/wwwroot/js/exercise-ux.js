@@ -121,6 +121,7 @@
     lastOpened.delete(list);
     list.inert = true;
     list.hidden = false;
+    document.dispatchEvent(new Event("adam:restore-practice-layout"));
     if (previous) window.scrollTo({ top: previous.scroll, behavior: "instant" });
     try { await load(); }
     finally { list.inert = false; }
