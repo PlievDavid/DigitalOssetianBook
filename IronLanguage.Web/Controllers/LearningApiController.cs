@@ -92,7 +92,21 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     }
 
     [HttpGet("words")]
-    public async Task<IActionResult> Words(CancellationToken ct) => Ok((await catalog.Words(ct)).Select(x => new { x.Id, x.Ossetian, x.Russian, x.Example, x.AudioPath }));
+    public async Task<IActionResult> Words(CancellationToken ct)
+    {
+        var words = await catalog.Words(ct);
+        return Ok(words.GroupBy(x => VocabularyWords.Normalize(x.Ossetian) is { Length: > 0 } key ? key : "word:" + x.Id)
+            .Select(group =>
+            {
+                var first = group.First();
+                return new
+                {
+                    first.Id, Ossetian = group.Select(x => x.Ossetian).OrderBy(x => x.Length).First(),
+                    Russian = VocabularyWords.Combine(group.Select(x => x.Russian)),
+                    first.Example, first.AudioPath
+                };
+            }));
+    }
 
     [Authorize, HttpGet("vocabulary/saved-ids")]
     public async Task<IActionResult> SavedVocabularyIds([FromServices] IWordReviewRepository review, CancellationToken ct)
@@ -126,8 +140,11 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     {
         var word = await catalog.Word(id, ct);
         if (word is null) return NotFound();
-        var correct = LearningService.IsWordAnswerCorrect(word, input.Translation);
-        return await progress.ReviewWord(User.UserId()!.Value, id, correct, ct) ? Ok(new { correct, expected = word.Russian }) : NotFound();
+        var translations = await catalog.WordTranslations(id, ct);
+        var expected = VocabularyWords.Combine(translations.Length > 0 ? translations : [word.Russian]);
+        var variants = translations.Length > 0 ? translations.Append(expected).ToArray() : [word.Russian];
+        var correct = LearningService.IsWordAnswerCorrect(variants, word.DictionarySenseId is not null, input.Translation);
+        return await progress.ReviewWord(User.UserId()!.Value, id, correct, ct) ? Ok(new { correct, expected }) : NotFound();
     }
 
     [HttpPost("words/{id:guid}/review")]
@@ -135,7 +152,14 @@ public sealed class LearningApiController(ICatalogRepository catalog, IProgressR
     {
         var word = await catalog.Word(id, ct);
         if (word is null) return NotFound();
-        return Ok(new { correct = LearningService.IsWordAnswerCorrect(word, input.Translation), expected = word.Russian });
+        var translations = await catalog.WordTranslations(id, ct);
+        var expected = VocabularyWords.Combine(translations.Length > 0 ? translations : [word.Russian]);
+        var variants = translations.Length > 0 ? translations.Append(expected).ToArray() : [word.Russian];
+        return Ok(new
+        {
+            correct = LearningService.IsWordAnswerCorrect(variants, word.DictionarySenseId is not null, input.Translation),
+            expected
+        });
     }
 
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

@@ -7,7 +7,8 @@ namespace IronLanguage.Web.Services;
 public sealed record ReviewCardSnapshot(Guid WordId, bool Reverse, string Prompt, string[] Answers, string Kind,
     string[] Options, int Stage, DateTimeOffset? DueAt, bool NewWord, string PracticeKind = "input", string[]? PracticeOptions = null,
     ReviewCardSnapshot? Opposite = null, bool InitialPractice = false, ReviewCardSnapshot[]? Pairs = null);
-public sealed record ReviewAnswerResult(bool Correct, string Expected, DateTimeOffset NextDue, string? Answer = null);
+public sealed record ReviewAnswerResult(bool Correct, string Expected, DateTimeOffset NextDue, string? Answer = null,
+    string[]? CorrectOptions = null);
 public sealed record ReviewPairView(Guid WordId, string Prompt, string? Expected, bool? Correct);
 public sealed record ReviewPairBatch(int[] Submission, ReviewAnswerResult?[] Results);
 public sealed record ReviewCardView(Guid WordId, string Direction, string Prompt, string Kind, string[] Options, string? Translation, ReviewPairView[]? Pairs = null, int[]? PairIndices = null, string? Reason = null);
@@ -24,9 +25,7 @@ public static class WordReviewRules
     private const int SessionCardLimit = 100;
     public static readonly TimeSpan[] Intervals = [TimeSpan.FromHours(4), TimeSpan.FromHours(12), TimeSpan.FromDays(1),
         TimeSpan.FromDays(6), TimeSpan.FromDays(12), TimeSpan.FromDays(48), TimeSpan.FromDays(96)];
-    public static string Normalize(string text) => string.Join(' ', text.Normalize(NormalizationForm.FormD)
-        .Replace("\u0301", "").Replace("\u0341", "").Replace('æ', 'ӕ').Replace('Æ', 'Ӕ')
-        .Normalize(NormalizationForm.FormC).ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    public static string Normalize(string text) => VocabularyWords.Normalize(text);
 
     public static void Apply(WordReviewState state, bool correct, bool choice, DateTimeOffset now)
     {
@@ -165,7 +164,7 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
             reason = opposite ? "opposite" : item.InitialPractice ? "initial-practice" : null;
         }
         var card=item is null?null:new ReviewCardView(item.WordId,item.Reverse?"Русский → осетинский":"Осетинский → русский",item.Prompt,item.Kind,item.Options,
-            item.Kind=="cards" && session.Revealed || item.Kind!="pairs" && result is not null ? item.Answers[0] : null,pairs,submission,reason);
+            item.Kind=="cards" && session.Revealed || item.Kind!="pairs" && result is not null ? VocabularyWords.Combine(item.Answers) : null,pairs,submission,reason);
         var seenWords = cards.Take(session.Index + (result is null ? 0 : 1)).SelectMany(Words).Distinct().Count();
         var totalWords = cards.SelectMany(Words).Distinct().Count();
         return new(session.Id, session.Index, cards.Length, session.Mode, session.Revealed, card, result,
@@ -244,12 +243,12 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
     {
         var settings = await repository.Settings(userId, ct);
         var sources = await repository.Sources(userId, ct);
-        var pool = sources.Select(x => x.Saved.Word).ToArray();
+        var pool = sources.SelectMany(x => x.Meanings is { Length: > 0 } ? x.Meanings : [x.Saved.Word]).ToArray();
         var candidates = new List<(DateTimeOffset Due, ReviewCardSnapshot Card)>();
         var forwardAnswers = pool.Where(x => !string.IsNullOrWhiteSpace(x.Ossetian) && !string.IsNullOrWhiteSpace(x.Russian))
-            .GroupBy(x => WordReviewRules.Normalize(x.Ossetian)).ToDictionary(x => x.Key, x => x.Select(w => w.Russian).Distinct().ToArray());
+            .GroupBy(x => WordReviewRules.Normalize(x.Ossetian)).ToDictionary(x => x.Key, x => x.Select(w => w.Russian).DistinctBy(WordReviewRules.Normalize).ToArray());
         var backwardAnswers = pool.Where(x => !string.IsNullOrWhiteSpace(x.Ossetian) && !string.IsNullOrWhiteSpace(x.Russian))
-            .GroupBy(x => WordReviewRules.Normalize(x.Russian)).ToDictionary(x => x.Key, x => x.Select(w => w.Ossetian).Distinct().ToArray());
+            .GroupBy(x => WordReviewRules.Normalize(x.Russian)).ToDictionary(x => x.Key, x => x.Select(w => w.Ossetian).DistinctBy(WordReviewRules.Normalize).ToArray());
         var forwardOptions = forwardAnswers.Values.SelectMany(x => x).DistinctBy(WordReviewRules.Normalize).ToArray();
         var backwardOptions = backwardAnswers.Values.SelectMany(x => x).DistinctBy(WordReviewRules.Normalize).ToArray();
         static bool Fresh(ReviewSource source) => (source.Forward is null || source.Forward.Stage < 0 && source.Forward.DueAt is null) &&
@@ -260,23 +259,23 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
             var backward = source.Backward?.DueAt ?? source.Saved.AddedAt;
             return forward < backward ? forward : backward;
         }
-        // Different dictionary senses can have the same spelling. Select at most one
-        // eligible sense per spelling for this session, while retaining all confirmed
-        // translations in the answer pool above.
+        // Sources are already grouped by normalized spelling; all confirmed meanings
+        // of a word are in the answer pools above.
         var eligibleSources = sources.Where(source =>
                 !string.IsNullOrWhiteSpace(source.Saved.Word.Ossetian) && !string.IsNullOrWhiteSpace(source.Saved.Word.Russian) &&
                 (mode != "new" || Fresh(source)) && (mode != "due" || !Fresh(source)) &&
                 (Fresh(source) || source.Forward?.DueAt is null || source.Forward.DueAt <= now ||
                     source.Backward?.DueAt is null || source.Backward.DueAt <= now))
             .OrderBy(Fresh).ThenBy(FirstDue)
-            .ThenBy(x => x.Saved.AddedAt).ThenBy(x => x.Saved.WordId)
-            .DistinctBy(x => WordReviewRules.Normalize(x.Saved.Word.Ossetian));
+            .ThenBy(x => x.Saved.AddedAt).ThenBy(x => x.Saved.WordId);
         foreach(var source in eligibleSources)
         {
             var word=source.Saved.Word;var fresh=Fresh(source);
+            var meanings=source.Meanings is { Length: > 0 } ? source.Meanings : [word];
             ReviewCardSnapshot Practice(bool reverse,WordReviewState? state)
             {
-                var answers=(reverse ? backwardAnswers : forwardAnswers)[WordReviewRules.Normalize(reverse ? word.Russian : word.Ossetian)];
+                var prompt=reverse?meanings[0].Russian:word.Ossetian;
+                var answers=(reverse ? backwardAnswers : forwardAnswers)[WordReviewRules.Normalize(prompt)];
                 var kind=!settings.DirectInput&&(state?.ChoiceDays??0)<3&&(state?.Stage??-1)<3?"choice":"input";string[] options=[];
                 if(kind=="choice")
                 {
@@ -286,9 +285,9 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
                     var start = Random.Shared.Next(optionsPool.Length);
                     var distractors = Enumerable.Range(0, optionsPool.Length).Select(i => optionsPool[(start + i) % optionsPool.Length])
                         .Where(x => !correct.Contains(WordReviewRules.Normalize(x))).Take(3).ToArray();
-                    if(distractors.Length==0)kind="input";else options=distractors.Append(answers[0]).OrderBy(_=>Random.Shared.Next()).ToArray();
+                    if(distractors.Length==0)kind="input";else options=distractors.Concat(answers).OrderBy(_=>Random.Shared.Next()).ToArray();
                 }
-                return new(word.Id,reverse,reverse?word.Russian:word.Ossetian,answers,kind,options,state?.Stage??-1,state?.DueAt,fresh);
+                return new(word.Id,reverse,prompt,answers,kind,options,state?.Stage??-1,state?.DueAt,fresh);
             }
             if (fresh)
             {
@@ -344,7 +343,7 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
                 var correct = pair.Answers.Any(x => WordReviewRules.Normalize(x) == WordReviewRules.Normalize(round.Options[choices[i]]));
                 WordReviewRules.Apply(state!, correct, true, now); saved!.ReviewedAt = now;
                 if (correct) current.Correct++; else current.Errors++;
-                batch.Results[i] = new(correct, pair.Answers[0], state!.DueAt!.Value); awards[i] = correct;
+                batch.Results[i] = new(correct, VocabularyWords.Combine(pair.Answers), state!.DueAt!.Value); awards[i] = correct;
             }
             current.ResultJson = JsonSerializer.Serialize(batch, Json);
             return awards;
@@ -429,7 +428,8 @@ public sealed class WordReviewService(IWordReviewRepository repository, TimeProv
                 Store(current,Cards(current).Where((x,i)=>i<=current.Index||!Words(x).Contains(item.WordId)));
             }
             if(correct)current.Correct++;else current.Errors++;saved.ReviewedAt=now;
-            current.ResultJson=JsonSerializer.Serialize(new ReviewAnswerResult(correct,item.Answers[0],state.DueAt!.Value,command.Answer),Json);
+            current.ResultJson=JsonSerializer.Serialize(new ReviewAnswerResult(correct,VocabularyWords.Combine(item.Answers),state.DueAt!.Value,command.Answer,
+                item.Kind=="choice"?item.Answers:null),Json);
             return new ReviewWrite(correct,MarkKnown:item.Kind=="cards");
         },ct);
         return session is null?null:View(session);

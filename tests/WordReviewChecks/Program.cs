@@ -79,6 +79,33 @@ var duplicateCards = JsonSerializer.Deserialize<ReviewCardSnapshot[]>(duplicateM
     new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 Check(duplicateSession.Total == 1 && duplicateCards[0].Answers.Length == 2,
     "A session introduces one spelling once and accepts its confirmed translations");
+foreach (var (ossetian, russian) in new[] { ("чиныг", "книга"), ("карк", "курица"), ("гогыз", "индюк") })
+{
+    var word = new WordEntry { Ossetian = ossetian, Russian = russian, Published = true };
+    duplicateMemory.Words.Add(new(new SavedWord { UserId = duplicateOwner, WordId = word.Id, Word = word }, null, null));
+}
+duplicateSession = await duplicateService.Start(duplicateOwner, "new", default);
+await duplicateService.Command(duplicateOwner, duplicateSession.Id, new(0, "reveal"), default);
+duplicateSession = (await duplicateService.Command(duplicateOwner, duplicateSession.Id, new(0, "answer", Known: false), default))!;
+for (var i = 0; i < 3; i++)
+{
+    await duplicateService.Command(duplicateOwner, duplicateSession.Id, new(duplicateSession.Index, "reveal"), default);
+    duplicateSession = (await duplicateService.Command(duplicateOwner, duplicateSession.Id, new(duplicateSession.Index, "answer", Known: true), default))!;
+    duplicateSession = (await duplicateService.Command(duplicateOwner, duplicateSession.Id, new(duplicateSession.Index, "next"), default))!;
+}
+Check(duplicateSession.Card is { Kind: "choice" } && duplicateSession.Card.Options.Contains("но") && duplicateSession.Card.Options.Contains("однако"),
+    "Choice options offer every confirmed translation of one word");
+duplicateSession = (await duplicateService.Command(duplicateOwner, duplicateSession.Id,
+    new(duplicateSession.Index, "answer", Answer: "однако"), default))!;
+Check(duplicateSession.Result is { Correct: true, Expected: "но; однако" } &&
+    duplicateSession.Result.CorrectOptions is ["но", "однако"],
+    "Any confirmed translation is accepted and the result shows all meanings");
+var repeatedMeaning = (await duplicateService.Command(duplicateOwner, duplicateSession.Id,
+    new(duplicateSession.Index, "answer", Answer: "но"), default))!;
+Check(repeatedMeaning.Points == duplicateSession.Points && repeatedMeaning.Correct == duplicateSession.Correct,
+    "A second meaning of the same word cannot award points twice");
+Check(VocabularyWords.Combine(["но́", "но", "однако", "однако"]) == "но́; однако",
+    "Combining translations removes duplicates while preserving stress variants");
 var topicService = new VocabularyTopicService(new VocabularyTopicCatalog(new TestEnvironment()), memory, memoryClock);
 var controller = new WordReviewController(memory, memoryService, memoryClock, topicService) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 await controller.Available("  ФÆЛǼ   ", 1, default);
@@ -113,7 +140,7 @@ Check(single.Card is null && memory.States.Count==stateCount && single.Correct==
 memoryClock.Now = memoryClock.Now.AddDays(8);
 Check(await memoryService.Current(memoryOwner,default) is null, "Snapshot expires after seven days");
 await memory.SaveSettings(new() { UserId=memoryOwner },default);
-foreach(var pair in new[] { ("чиныг","книга"),("карк","курица"),("гогыз","индюк"),("кӕсаг","рыба") }) {
+foreach(var pair in new[] { ("бал","яблоко"),("карк","курица"),("гогыз","индюк"),("кӕсаг","рыба") }) {
     var word=new WordEntry {Ossetian=pair.Item1,Russian=pair.Item2,Published=true};
     memory.Words.Add(new(new SavedWord {UserId=memoryOwner,WordId=word.Id,Word=word},null,null));
 }
@@ -309,13 +336,39 @@ try {
         var parallel=await Task.WhenAll(sa.Command(owners[1],pairSession.Id,new(pairSession.Index,"answer",PairIndices:pairMapping),default),sb.Command(owners[1],pairSession.Id,new(pairSession.Index,"answer",PairIndices:pairMapping),default));
         Check(parallel.All(x=>x!.Result?.Correct==true&&x.Points==pairMapping.Length),"Concurrent matching batches award each word once");
     }
-    var extra = Enumerable.Range(0,1000).Select(i => new WordEntry { Ossetian=entries[i % entries.Length].Ossetian,
+    var extra = Enumerable.Range(0,1000).Select(i => new WordEntry { Ossetian=$"{entries[i % entries.Length].Ossetian} {i}",
         Russian=entries[i % entries.Length].Russian,Published=true }).ToArray();
     extraIds.AddRange(extra.Select(x => x.Id));
     db.Words.AddRange(extra); db.SavedWords.AddRange(extra.Select(x => new SavedWord { UserId=owners[0],WordId=x.Id }));
     await db.SaveChangesAsync(); db.ChangeTracker.Clear();
     var large = await repo.Page(owners[0],"","all","due",35,30,default);
     Check(large.Total == 1035 && large.Pages == 35 && large.Items.Length == 15, "Thousand-word dictionary remains paginated on server");
+    var dictionary = new DictionaryService(db);
+    var catalog = new EfCatalogRepository(db);
+    var progress = new EfProgressRepository(db);
+    var meanings = await db.DictionarySenses.AsNoTracking()
+        .Where(x => x.Active && x.Ossetian == "фæлǽ" && (x.Russian == "но" || x.Russian == "одна́ко"))
+        .OrderBy(x => x.Russian).Select(x => x.Id).ToArrayAsync();
+    if (meanings.Length == 2)
+    {
+        var meaningWord = await dictionary.EnsureSavedWord(meanings[0], default);
+        var sameWord = await dictionary.EnsureSavedWord(meanings[1], default);
+        Check(meaningWord is not null && meaningWord == sameWord, "Two meanings of one word reuse a single dictionary card");
+        extraIds.Add(meaningWord!.Value);
+        await progress.AddWord(owners[0], meaningWord.Value, default);
+        await progress.AddWord(owners[0], sameWord!.Value, default);
+        Check((await repo.Counts(owners[0], clock.Now, default)).Total == 1036, "Saving both meanings adds one word to the personal dictionary");
+        var meaningPage = await repo.Page(owners[0], "однако", "all", "alphabet", 1, 30, default);
+        Check(meaningPage.Total == 1 && meaningPage.Items[0].Russian.Contains("но") && meaningPage.Items[0].Russian.Contains("одна́ко"),
+            "Both meanings appear in the combined vocabulary row and search");
+        var savedMeanings = await repo.SavedSenseIds(owners[0], default);
+        Check(savedMeanings.Contains(meanings[0]) && savedMeanings.Contains(meanings[1]), "Both meanings are shown as saved in the dictionary popup");
+        var accepted = await catalog.WordTranslations(meaningWord.Value, default);
+        Check(accepted.Contains("но") && accepted.Contains("одна́ко"), "Server accepts every confirmed translation of the word");
+        Check(await progress.RemoveWord(owners[0], meaningWord.Value, default) &&
+            !await db.SavedWords.AnyAsync(x => x.UserId == owners[0] && x.WordId == sameWord!.Value),
+            "Removing the word deletes its saved meanings together");
+    }
     if (args.Contains("--browser")) {
         await repo.SaveSettings(new() { UserId=owners[0] },default);
         clock.Now = DateTimeOffset.UtcNow;

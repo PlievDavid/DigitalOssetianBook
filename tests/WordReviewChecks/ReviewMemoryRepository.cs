@@ -12,7 +12,34 @@ internal sealed class ReviewMemoryRepository : IWordReviewRepository
     public Task<ReviewCounts> Counts(Guid userId, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
     public Task<VocabularyPage> Page(Guid userId, string search, string status, string sort, int page, int size, CancellationToken ct) => throw new NotSupportedException();
     public Task<VocabularyPage> Available(Guid? userId, string search, int page, CancellationToken ct) { LastAvailableSearch = search; return Task.FromResult(new VocabularyPage([], 0, 1, 1)); }
-    public Task<List<ReviewSource>> Sources(Guid userId, CancellationToken ct) => Task.FromResult(Words.Where(x => x.Saved.UserId == userId).Select(x => x with { Forward = States.GetValueOrDefault((userId,x.Saved.WordId,false)), Backward = States.GetValueOrDefault((userId,x.Saved.WordId,true)) }).ToList());
+    public Task<List<ReviewSource>> Sources(Guid userId, CancellationToken ct) => Task.FromResult(Words
+        .Where(x => x.Saved.UserId == userId)
+        .Select(x => x with { Forward = States.GetValueOrDefault((userId,x.Saved.WordId,false)), Backward = States.GetValueOrDefault((userId,x.Saved.WordId,true)) })
+        .GroupBy(x => VocabularyWords.Normalize(x.Saved.Word.Ossetian) is { Length: > 0 } key ? key : "word:" + x.Saved.WordId)
+        .Select(group =>
+        {
+            var meanings = group.Select(x => x.Saved.Word).ToArray();
+            var representative = group.First();
+            var saved = representative.Saved;
+            var word = saved.Word;
+            return representative with
+            {
+                Saved = new SavedWord
+                {
+                    UserId = saved.UserId, WordId = saved.WordId, AddedAt = saved.AddedAt,
+                    ReviewedAt = saved.ReviewedAt, Errors = saved.Errors,
+                    Word = new WordEntry
+                    {
+                        Id = word.Id, Ossetian = word.Ossetian, Russian = VocabularyWords.Combine(meanings.Select(x => x.Russian)),
+                        Example = word.Example, ExampleRussian = word.ExampleRussian,
+                        PersonalOwnerId = word.PersonalOwnerId, AudioPath = word.AudioPath,
+                        Published = word.Published, Archived = word.Archived, Version = word.Version,
+                        DictionarySenseId = word.DictionarySenseId, DictionaryNote = word.DictionaryNote
+                    }
+                },
+                Meanings = meanings
+            };
+        }).ToList());
     public Task<WordReviewSettings> Settings(Guid userId, CancellationToken ct) => Task.FromResult(Preferences.GetValueOrDefault(userId) ?? new() { UserId = userId });
     public Task SaveSettings(WordReviewSettings settings, CancellationToken ct) { Preferences[settings.UserId] = settings; return Task.CompletedTask; }
     public Task<WordReviewSession?> Session(Guid userId, CancellationToken ct) => Task.FromResult(Sessions.TryGetValue(userId, out var s) ? System.Text.Json.JsonSerializer.Deserialize<WordReviewSession>(System.Text.Json.JsonSerializer.Serialize(s)) : null);

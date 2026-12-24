@@ -53,6 +53,8 @@ public interface ICatalogRepository
     Task<Exercise?> Exercise(Guid id, bool includeDraft = false, CancellationToken ct = default);
     Task<List<WordEntry>> Words(CancellationToken ct = default);
     Task<WordEntry?> Word(Guid id, CancellationToken ct = default);
+    // All confirmed translations for the same Ossetian spelling, used to accept every meaning of a word.
+    Task<string[]> WordTranslations(Guid id, CancellationToken ct = default);
     Task<List<WordEntry>> WordsByIds(Guid[] ids, CancellationToken ct = default);
     Task<List<Book>> Books(CancellationToken ct = default);
     Task<Book?> Book(Guid id, CancellationToken ct = default);
@@ -166,6 +168,18 @@ public sealed class EfCatalogRepository(AdamDbContext db) : ICatalogRepository
         db.Words.AsNoTracking().Where(x => x.Published && !x.Archived && x.DictionarySenseId == null).OrderBy(x => x.Ossetian).ToListAsync(ct);
     public Task<WordEntry?> Word(Guid id, CancellationToken ct = default) =>
         db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Published && !x.Archived, ct);
+
+    public async Task<string[]> WordTranslations(Guid id, CancellationToken ct = default)
+    {
+        var word = await Word(id, ct);
+        if (word is null) return [];
+        var key = VocabularyWords.Normalize(word.Ossetian);
+        if (key.Length == 0) return [word.Russian];
+        var words = await db.Words.AsNoTracking().Where(x => x.Published && !x.Archived)
+            .Select(x => new { x.Ossetian, x.Russian }).ToListAsync(ct);
+        return words.Where(x => VocabularyWords.Normalize(x.Ossetian) == key)
+            .Select(x => x.Russian).Where(x => !string.IsNullOrWhiteSpace(x)).DistinctBy(VocabularyWords.Normalize).ToArray();
+    }
 
     public async Task<List<WordEntry>> WordsByIds(Guid[] ids, CancellationToken ct = default)
     {
@@ -290,9 +304,32 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
     private Task AwardDailyAsync(Guid userId, DateOnly day, DateTimeOffset now, CancellationToken ct) =>
         DailyActivityWriter.Record(db, userId, day, now, 10, ct);
 
-    public Task<List<SavedWord>> SavedWords(Guid userId, CancellationToken ct = default) =>
-        db.SavedWords.AsNoTracking().Include(x => x.Word).Where(x => x.UserId == userId && (x.Word.Published || x.Word.PersonalOwnerId == userId))
+    public async Task<List<SavedWord>> SavedWords(Guid userId, CancellationToken ct = default)
+    {
+        var saved = await db.SavedWords.AsNoTracking().Include(x => x.Word)
+            .Where(x => x.UserId == userId && (x.Word.Published || x.Word.PersonalOwnerId == userId))
             .OrderByDescending(x => x.Errors).ThenBy(x => x.ReviewedAt).ThenBy(x => x.AddedAt).ToListAsync(ct);
+        // Several dictionary meanings of one spelling are shown as one word with all translations.
+        return saved.GroupBy(x => VocabularyWords.Normalize(x.Word.Ossetian) is { Length: > 0 } key ? key : "word:" + x.WordId)
+            .Select(group =>
+            {
+                var first = group.First();
+                var word = first.Word;
+                return new SavedWord
+                {
+                    UserId = first.UserId, WordId = first.WordId, AddedAt = first.AddedAt,
+                    ReviewedAt = group.Max(x => x.ReviewedAt), Errors = group.Max(x => x.Errors),
+                    Word = new WordEntry
+                    {
+                        Id = word.Id, Ossetian = word.Ossetian, Russian = VocabularyWords.Combine(group.Select(x => x.Word.Russian)),
+                        Example = word.Example, ExampleRussian = word.ExampleRussian,
+                        PersonalOwnerId = word.PersonalOwnerId, AudioPath = word.AudioPath,
+                        Published = word.Published, Archived = word.Archived, Version = word.Version,
+                        DictionarySenseId = word.DictionarySenseId, DictionaryNote = word.DictionaryNote
+                    }
+                };
+            }).ToList();
+    }
     public async Task<bool> AddWord(Guid userId, Guid wordId, CancellationToken ct = default)
     {
         if (!await db.Words.AnyAsync(x => x.Id == wordId && x.Published, ct)) return false;
@@ -303,7 +340,18 @@ public sealed class EfProgressRepository(AdamDbContext db) : IProgressRepository
     public async Task<bool> RemoveWord(Guid userId, Guid wordId, CancellationToken ct = default)
     {
         if (await db.Words.Where(x => x.Id == wordId && x.PersonalOwnerId == userId).ExecuteDeleteAsync(ct) > 0) return true;
-        return await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId).ExecuteDeleteAsync(ct) > 0;
+        var spelling = await db.Words.AsNoTracking().Where(x => x.Id == wordId).Select(x => x.Ossetian).SingleOrDefaultAsync(ct);
+        if (spelling is null) return false;
+        var key = VocabularyWords.Normalize(spelling);
+        var saved = await db.SavedWords.AsNoTracking().Where(x => x.UserId == userId)
+            .Select(x => new { x.WordId, x.Word.Ossetian }).ToListAsync(ct);
+        var matching = key.Length == 0
+            ? saved.Where(x => x.WordId == wordId).Select(x => x.WordId).ToArray()
+            : saved.Where(x => VocabularyWords.Normalize(x.Ossetian) == key).Select(x => x.WordId).ToArray();
+        if (matching.Length == 0) return false;
+        var removed = await db.SavedWords.Where(x => x.UserId == userId && matching.Contains(x.WordId)).ExecuteDeleteAsync(ct);
+        await db.Words.Where(x => x.PersonalOwnerId == userId && matching.Contains(x.Id)).ExecuteDeleteAsync(ct);
+        return removed > 0;
     }
     public async Task<bool> ReviewWord(Guid userId, Guid wordId, bool correct, CancellationToken ct = default) =>
         await db.SavedWords.Where(x => x.UserId == userId && x.WordId == wordId)

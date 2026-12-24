@@ -180,11 +180,13 @@ public sealed class LearningService(ICatalogRepository catalog, IProgressReposit
         return await progress.SaveDraft(userId, attemptId, JsonSerializer.Serialize(tokenIndices), ct);
     }
 
-    public static bool IsWordAnswerCorrect(WordEntry word, string translation)
+    public static bool IsWordAnswerCorrect(WordEntry word, string translation) =>
+        IsWordAnswerCorrect([word.Russian], word.DictionarySenseId is not null, translation);
+
+    public static bool IsWordAnswerCorrect(IReadOnlyList<string> expected, bool stripAccents, string translation)
     {
-        var answer = word.DictionarySenseId is null ? translation : translation.Replace("\u0301", "");
-        var expected = word.DictionarySenseId is null ? word.Russian : word.Russian.Replace("\u0301", "");
-        return Normalize(answer) == Normalize(expected);
+        var answer = stripAccents ? translation.Replace("\u0301", "") : translation;
+        return expected.Any(value => Normalize(answer) == Normalize(stripAccents ? value.Replace("\u0301", "") : value));
     }
 
     public static ProgressSummary Summarize(List<DailyActivity> activities, List<Achievement> achievements)

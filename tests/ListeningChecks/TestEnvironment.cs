@@ -16,6 +16,7 @@ sealed class MemoryCatalog : ICatalogRepository
         Task.FromResult(ExercisesList.FirstOrDefault(x => x.Id == id && (x.Published || includeDraft)));
     public Task<List<WordEntry>> Words(CancellationToken ct = default) => Task.FromResult(new List<WordEntry>());
     public Task<WordEntry?> Word(Guid id, CancellationToken ct = default) => Task.FromResult<WordEntry?>(null);
+    public Task<string[]> WordTranslations(Guid id, CancellationToken ct = default) => Task.FromResult(Array.Empty<string>());
     public Task<List<WordEntry>> WordsByIds(Guid[] ids, CancellationToken ct = default) => Task.FromResult(new List<WordEntry>());
     public Task<List<Grammar>> Grammars(CancellationToken ct = default) => Task.FromResult(new List<Grammar>());
     public Task<Grammar?> Grammar(Guid id, CancellationToken ct = default) => Task.FromResult<Grammar?>(null);
