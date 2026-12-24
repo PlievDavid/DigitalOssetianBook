@@ -63,10 +63,20 @@ public sealed class DictionaryService(AdamDbContext db)
     {
         var sense = await db.DictionarySenses.AsNoTracking().SingleOrDefaultAsync(x => x.Id == senseId && x.Active, ct);
         if (sense is null) return null;
+        var key = VocabularyWords.Normalize(sense.Ossetian);
+        if (key.Length == 0) return null;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await SharedVocabularyWriteLock.Take(db, [senseId], ct);
+        await SharedVocabularyWriteLock.TakeSpelling(db, [key], ct);
         var existing = await db.Words.AsNoTracking().SingleOrDefaultAsync(x => x.DictionarySenseId == senseId, ct);
         if (existing is not null) return existing.Id;
+        // Different meanings of the same Ossetian word reuse one published card:
+        // all confirmed translations stay available to the learner and in training.
+        var candidates = await db.Words.AsNoTracking()
+            .Where(x => x.Published && !x.Archived && x.DictionarySenseId != null)
+            .Select(x => new { x.Id, x.Ossetian }).ToListAsync(ct);
+        var sameSpelling = candidates.FirstOrDefault(x => VocabularyWords.Normalize(x.Ossetian) == key);
+        if (sameSpelling is not null) return sameSpelling.Id;
         var word = new WordEntry
         {
             Ossetian = sense.Ossetian, Russian = sense.Russian, DictionaryNote = sense.Note,

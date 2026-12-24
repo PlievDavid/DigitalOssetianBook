@@ -251,7 +251,10 @@
         mark.className = 'review-option-mark'; mark.setAttribute('aria-hidden', 'true');
         if (done) {
           input.checked = text === session.result.answer;
-          if (text === (session.result.correct ? session.result.answer ?? session.result.expected : session.result.expected)) {
+          const correctAnswers = session.result.correct
+            ? [session.result.answer ?? session.result.expected]
+            : (session.result.correctOptions ?? [session.result.expected]);
+          if (correctAnswers.includes(text)) {
             label.dataset.outcome = 'correct'; mark.textContent = '✓';
           } else if (input.checked) {
             label.dataset.outcome = 'incorrect'; mark.textContent = '×';

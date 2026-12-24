@@ -27,11 +27,20 @@ public static class SharedVocabularyWriteLock
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({"shared-vocabulary:" + identity}, 0))", ct);
     }
+
+    public static async Task TakeSpelling(AdamDbContext db, IEnumerable<string> spellings, CancellationToken ct)
+    {
+        foreach (var spelling in spellings.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({"shared-vocabulary-spelling:" + spelling}, 0))", ct);
+    }
 }
 public sealed record VocabularyPage(VocabularyItem[] Items, int Total, int Page, int Pages);
 public sealed record ReviewCounts(int Total, int New, int Learning, int Mastered, int Due, int PointsToday, DateTimeOffset? NextDue, DateTimeOffset ServerNow);
 public sealed record MasteryDay(DateOnly Day, int Count);
-public sealed record ReviewSource(SavedWord Saved, WordReviewState? Forward, WordReviewState? Backward);
+// One representative SavedWord per normalized Ossetian spelling, with every confirmed meaning in Meanings.
+public sealed record ReviewSource(SavedWord Saved, WordReviewState? Forward, WordReviewState? Backward,
+    WordEntry[]? Meanings = null);
 public sealed record ReviewWrite(bool Award, bool MarkKnown = false, bool Introduce = false)
 {
     public static implicit operator ReviewWrite(bool award) => new(award);
@@ -64,36 +73,100 @@ public interface IWordReviewRepository
 
 public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewRepository
 {
-    private IQueryable<VocabularyItem> Items(Guid userId) =>
-        from saved in db.SavedWords.AsNoTracking()
-        where saved.UserId == userId && !saved.Word.Archived && (saved.Word.Published || saved.Word.PersonalOwnerId == userId)
-        join forward in db.WordReviewStates.Where(x => !x.Reverse) on new { saved.UserId, saved.WordId } equals new { forward.UserId, forward.WordId } into fs
-        from f in fs.DefaultIfEmpty()
-        join backward in db.WordReviewStates.Where(x => x.Reverse) on new { saved.UserId, saved.WordId } equals new { backward.UserId, backward.WordId } into bs
-        from b in bs.DefaultIfEmpty()
-        let fresh = (f == null || f.Stage < 0 && f.DueAt == null) && (b == null || b.Stage < 0 && b.DueAt == null)
-        // A missing direction on an introduced word is due immediately, even in older records.
-        let forwardDue = f == null ? saved.AddedAt : f.DueAt ?? saved.AddedAt
-        let backwardDue = b == null ? saved.AddedAt : b.DueAt ?? saved.AddedAt
-        select new VocabularyItem
+    private static bool Fresh(ReviewSource source) =>
+        (source.Forward is null || source.Forward.Stage < 0 && source.Forward.DueAt is null) &&
+        (source.Backward is null || source.Backward.Stage < 0 && source.Backward.DueAt is null);
+
+    private static DateTimeOffset FirstDue(ReviewSource source)
+    {
+        var forward = source.Forward?.DueAt ?? source.Saved.AddedAt;
+        var backward = source.Backward?.DueAt ?? source.Saved.AddedAt;
+        return forward < backward ? forward : backward;
+    }
+
+    private static IEnumerable<IGrouping<string, ReviewSource>> GroupSources(IEnumerable<ReviewSource> sources) =>
+        sources.GroupBy(source => VocabularyWords.Normalize(source.Saved.Word.Ossetian) is { Length: > 0 } key
+            ? key : "word:" + source.Saved.WordId);
+
+    private static ReviewSource Representative(IGrouping<string, ReviewSource> group) =>
+        group.OrderBy(Fresh).ThenBy(FirstDue).ThenBy(x => x.Saved.AddedAt).ThenBy(x => x.Saved.WordId).First();
+
+    private static string CombinedRussian(IEnumerable<ReviewSource> group) =>
+        VocabularyWords.Combine(group.SelectMany(x => x.Meanings ?? [x.Saved.Word]).Select(x => x.Russian));
+
+    private static ReviewSource WithMeanings(ReviewSource representative, IGrouping<string, ReviewSource> group)
+    {
+        var meanings = group.SelectMany(x => x.Meanings ?? [x.Saved.Word]).ToArray();
+        var saved = representative.Saved;
+        var word = saved.Word;
+        return representative with
         {
-            WordId = saved.WordId, Ossetian = saved.Word.Ossetian, Russian = saved.Word.Russian, Example = saved.Word.Example,
-            AudioPath = saved.Word.AudioPath, DictionaryNote = saved.Word.DictionaryNote, AddedAt = saved.AddedAt,
-            Errors = saved.Errors + (f == null ? 0 : f.Errors) + (b == null ? 0 : b.Errors),
-            Status = f != null && b != null && f.Mastered && b.Mastered ? "mastered" :
-                "learning",
-            Fresh = fresh,
-            DueAt = fresh ? null : forwardDue < backwardDue ? forwardDue : backwardDue
+            Saved = new SavedWord
+            {
+                UserId = saved.UserId, WordId = saved.WordId, AddedAt = saved.AddedAt,
+                ReviewedAt = saved.ReviewedAt, Errors = saved.Errors,
+                Word = new WordEntry
+                {
+                    Id = word.Id, Ossetian = word.Ossetian, Russian = CombinedRussian(group),
+                    Example = word.Example, ExampleRussian = word.ExampleRussian,
+                    PersonalOwnerId = word.PersonalOwnerId, AudioPath = word.AudioPath,
+                    Published = word.Published, Archived = word.Archived, Version = word.Version,
+                    DictionarySenseId = word.DictionarySenseId, DictionaryNote = word.DictionaryNote
+                }
+            },
+            Meanings = meanings
         };
+    }
+
+    private async Task<List<ReviewSource>> LoadSources(Guid userId, CancellationToken ct)
+    {
+        var words = await db.SavedWords.AsNoTracking().Include(x => x.Word)
+            .Where(x => x.UserId == userId && !x.Word.Archived && (x.Word.Published || x.Word.PersonalOwnerId == userId))
+            .OrderBy(x => x.AddedAt).ThenBy(x => x.WordId).ToListAsync(ct);
+        var states = await db.WordReviewStates.AsNoTracking().Where(x => x.UserId == userId).ToListAsync(ct);
+        var byKey = states.ToDictionary(x => (x.WordId, x.Reverse));
+        return words.Select(x => new ReviewSource(x, byKey.GetValueOrDefault((x.WordId, false)),
+            byKey.GetValueOrDefault((x.WordId, true)), [x.Word])).ToList();
+    }
+
+    private async Task<List<VocabularyItem>> Items(Guid userId, CancellationToken ct)
+    {
+        var groups = GroupSources(await LoadSources(userId, ct));
+        var items = new List<VocabularyItem>();
+        foreach (var group in groups)
+        {
+            var groupSources = group.ToArray();
+            var representative = Representative(group);
+            var words = groupSources.SelectMany(x => x.Meanings ?? [x.Saved.Word]).ToArray();
+            var fresh = Fresh(representative);
+            // A missing direction on an introduced word is due immediately, even in older records.
+            var forwardDue = representative.Forward == null ? representative.Saved.AddedAt : representative.Forward.DueAt ?? representative.Saved.AddedAt;
+            var backwardDue = representative.Backward == null ? representative.Saved.AddedAt : representative.Backward.DueAt ?? representative.Saved.AddedAt;
+            items.Add(new VocabularyItem
+            {
+                WordId = representative.Saved.WordId, Ossetian = representative.Saved.Word.Ossetian,
+                Russian = VocabularyWords.Combine(words.Select(x => x.Russian)),
+                Example = words.Select(x => x.Example).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "",
+                AudioPath = words.Select(x => x.AudioPath).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                DictionaryNote = words.Select(x => x.DictionaryNote).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "",
+                AddedAt = groupSources.Min(x => x.Saved.AddedAt),
+                Errors = groupSources.Sum(x => x.Saved.Errors + (x.Forward?.Errors ?? 0) + (x.Backward?.Errors ?? 0)),
+                Status = representative.Forward is { Mastered: true } && representative.Backward is { Mastered: true } ? "mastered" : "learning",
+                Fresh = fresh,
+                DueAt = fresh ? null : forwardDue < backwardDue ? forwardDue : backwardDue
+            });
+        }
+        return items;
+    }
 
     public async Task<ReviewCounts> Counts(Guid userId, DateTimeOffset now, CancellationToken ct)
     {
-        var items = Items(userId);
-        var total = await items.CountAsync(ct);
-        var fresh = await items.CountAsync(x => x.Fresh, ct);
-        var mastered = await items.CountAsync(x => x.Status == "mastered", ct);
-        var due = await items.CountAsync(x => x.DueAt <= now, ct);
-        var next = await items.Where(x => x.DueAt > now).MinAsync(x => x.DueAt, ct);
+        var items = await Items(userId, ct);
+        var total = items.Count;
+        var fresh = items.Count(x => x.Fresh);
+        var mastered = items.Count(x => x.Status == "mastered");
+        var due = items.Count(x => x.DueAt <= now);
+        var next = items.Where(x => x.DueAt > now).Min(x => x.DueAt);
         var day = DateOnly.FromDateTime(now.UtcDateTime);
         var points = await db.WordReviewRewards.CountAsync(x => x.UserId == userId && x.Day == day, ct);
         return new(total, fresh, total - mastered, mastered, due, points, next, now);
@@ -112,53 +185,55 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
 
     public async Task<VocabularyPage> Available(Guid? userId, string search, int page, CancellationToken ct)
     {
-        var query = db.Words.AsNoTracking().Where(x => x.Published && !x.Archived &&
-            (userId == null || !db.SavedWords.Any(s => s.UserId == userId && s.WordId == x.Id)));
-        if (search.Length > 0)
-        {
-            var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            query = query.Where(x => EF.Functions.ILike(x.Ossetian, pattern) || EF.Functions.ILike(x.Russian, pattern));
-        }
-        var total = await query.CountAsync(ct);
+        var query = db.Words.AsNoTracking().Where(x => x.Published && !x.Archived);
+        var words = await query.OrderBy(x => x.Ossetian).ThenBy(x => x.Id).ToListAsync(ct);
+        var savedKeys = userId is Guid owner
+            ? (await db.SavedWords.AsNoTracking().Where(x => x.UserId == owner).Select(x => x.Word.Ossetian).ToListAsync(ct))
+                .Select(VocabularyWords.Normalize).ToHashSet()
+            : new HashSet<string>();
+        var groups = words.GroupBy(x => VocabularyWords.Normalize(x.Ossetian) is { Length: > 0 } key ? key : "word:" + x.Id)
+            .Select(group => group.ToArray())
+            .Where(group => !savedKeys.Contains(VocabularyWords.Normalize(group[0].Ossetian)))
+            .Select(group => new VocabularyItem
+            {
+                WordId = group[0].Id, Ossetian = group[0].Ossetian,
+                Russian = VocabularyWords.Combine(group.Select(x => x.Russian)),
+                Example = group.Select(x => x.Example).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "",
+                AudioPath = group.Select(x => x.AudioPath).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                DictionaryNote = group.Select(x => x.DictionaryNote).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "",
+                Status = "available"
+            })
+            .Where(x => search.Length == 0 || VocabularyWords.Normalize(x.Ossetian).Contains(search) ||
+                VocabularyWords.Normalize(x.Russian).Contains(search))
+            .OrderBy(x => x.Ossetian).ThenBy(x => x.WordId).ToArray();
+        var total = groups.Length;
         var pages = Math.Max(1, (int)Math.Ceiling(total / 30d));
         page = Math.Clamp(page, 1, pages);
-        var words = await query.OrderBy(x => x.Ossetian).ThenBy(x => x.Id).Skip((page - 1) * 30).Take(30).ToArrayAsync(ct);
-        return new(words.Select(x => new VocabularyItem { WordId = x.Id, Ossetian = x.Ossetian, Russian = x.Russian,
-            Example = x.Example, AudioPath = x.AudioPath, DictionaryNote = x.DictionaryNote, Status = "available" }).ToArray(), total, page, pages);
+        return new(groups.Skip((page - 1) * 30).Take(30).ToArray(), total, page, pages);
     }
 
     public async Task<VocabularyPage> Page(Guid userId, string search, string status, string sort, int page, int size, CancellationToken ct)
     {
-        var query = Items(userId);
+        var items = await Items(userId, ct);
         if (search.Length > 0)
-        {
-            // Escape LIKE wildcards: user input is literal text, never a pattern or SQL.
-            var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            query = query.Where(x => EF.Functions.ILike(x.Ossetian, pattern) || EF.Functions.ILike(x.Russian, pattern));
-        }
-        if (status != "all") query = query.Where(x => x.Status == status);
-        var total = await query.CountAsync(ct);
+            items = items.Where(x => VocabularyWords.Normalize(x.Ossetian).Contains(search) ||
+                VocabularyWords.Normalize(x.Russian).Contains(search)).ToList();
+        if (status != "all") items = items.Where(x => x.Status == status).ToList();
+        var total = items.Count;
         var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
         page = Math.Clamp(page, 1, pages);
-        IOrderedQueryable<VocabularyItem> ordered = sort switch
+        IOrderedEnumerable<VocabularyItem> ordered = sort switch
         {
-            "recent" => query.OrderByDescending(x => x.AddedAt),
-            "alphabet" => query.OrderBy(x => x.Ossetian),
-            "errors" => query.OrderByDescending(x => x.Errors).ThenBy(x => x.DueAt == null).ThenBy(x => x.DueAt),
-            _ => query.OrderBy(x => x.DueAt == null).ThenBy(x => x.DueAt)
+            "recent" => items.OrderByDescending(x => x.AddedAt),
+            "alphabet" => items.OrderBy(x => x.Ossetian),
+            "errors" => items.OrderByDescending(x => x.Errors).ThenBy(x => x.DueAt == null).ThenBy(x => x.DueAt),
+            _ => items.OrderBy(x => x.DueAt == null).ThenBy(x => x.DueAt)
         };
-        var results = await ordered.ThenBy(x => x.WordId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
-        return new(results, total, page, pages);
+        return new(ordered.ThenBy(x => x.WordId).Skip((page - 1) * size).Take(size).ToArray(), total, page, pages);
     }
 
-    public async Task<List<ReviewSource>> Sources(Guid userId, CancellationToken ct)
-    {
-        var words = await db.SavedWords.AsNoTracking().Include(x => x.Word)
-            .Where(x => x.UserId == userId && !x.Word.Archived && (x.Word.Published || x.Word.PersonalOwnerId == userId)).OrderBy(x => x.AddedAt).ThenBy(x => x.WordId).ToListAsync(ct);
-        var states = await db.WordReviewStates.AsNoTracking().Where(x => x.UserId == userId).ToListAsync(ct);
-        var byKey = states.ToDictionary(x => (x.WordId, x.Reverse));
-        return words.Select(x => new ReviewSource(x, byKey.GetValueOrDefault((x.WordId, false)), byKey.GetValueOrDefault((x.WordId, true)))).ToList();
-    }
+    public async Task<List<ReviewSource>> Sources(Guid userId, CancellationToken ct) =>
+        GroupSources(await LoadSources(userId, ct)).Select(group => WithMeanings(Representative(group), group)).ToList();
 
     public async Task<WordReviewSettings> Settings(Guid userId, CancellationToken ct) =>
         await db.WordReviewSettings.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct) ?? new() { UserId = userId };
@@ -324,14 +399,33 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
     public Task<DictionarySense[]> TopicSenses(int[] rows, CancellationToken ct) =>
         db.DictionarySenses.AsNoTracking().Where(x => x.Active && rows.Contains(x.SourceRow)).ToArrayAsync(ct);
 
-    public Task<SavedTopicReference[]> SavedTopicWords(Guid userId, Guid[] wordIds, Guid[] senseIds, CancellationToken ct) =>
-        db.SavedWords.Where(x => x.UserId == userId && x.Word.Published && !x.Word.Archived &&
-                (wordIds.Contains(x.WordId) || x.Word.DictionarySenseId != null && senseIds.Contains(x.Word.DictionarySenseId.Value)))
-            .Select(x => new SavedTopicReference(x.WordId, x.Word.DictionarySenseId)).ToArrayAsync(ct);
+    public async Task<SavedTopicReference[]> SavedTopicWords(Guid userId, Guid[] wordIds, Guid[] senseIds, CancellationToken ct)
+    {
+        var saved = await db.SavedWords.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Word.Published && !x.Word.Archived)
+            .Select(x => new { x.WordId, SenseId = x.Word.DictionarySenseId, x.Word.Ossetian }).ToListAsync(ct);
+        var keys = saved.Where(x => x.SenseId is not null).Select(x => VocabularyWords.Normalize(x.Ossetian)).ToHashSet();
+        var matchingSenseIds = keys.Count == 0 ? new HashSet<Guid>() :
+            (await db.DictionarySenses.AsNoTracking().Where(x => x.Active && senseIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.Ossetian }).ToListAsync(ct))
+            .Where(x => keys.Contains(VocabularyWords.Normalize(x.Ossetian))).Select(x => x.Id).ToHashSet();
+        return saved.Where(x => wordIds.Contains(x.WordId) ||
+                x.SenseId is Guid sense && (senseIds.Contains(sense) || matchingSenseIds.Contains(sense)))
+            .Select(x => new SavedTopicReference(x.WordId, x.SenseId)).ToArray();
+    }
 
-    public Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct) =>
-        db.SavedWords.Where(x => x.UserId == userId && x.Word.DictionarySenseId != null)
-            .Select(x => x.Word.DictionarySenseId!.Value).ToArrayAsync(ct);
+    public async Task<Guid[]> SavedSenseIds(Guid userId, CancellationToken ct)
+    {
+        var spellings = await db.SavedWords.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Word.DictionarySenseId != null)
+            .Select(x => x.Word.Ossetian).ToListAsync(ct);
+        var keys = spellings.Select(VocabularyWords.Normalize).ToHashSet();
+        if (keys.Count == 0) return [];
+        var senses = await db.DictionarySenses.AsNoTracking().Where(x => x.Active)
+            .Select(x => new { x.Id, x.Ossetian }).ToListAsync(ct);
+        return senses.Where(x => keys.Contains(VocabularyWords.Normalize(x.Ossetian)))
+            .Select(x => x.Id).Distinct().ToArray();
+    }
 
     public Task<Guid[]> SavedWordIds(Guid userId, CancellationToken ct) =>
         db.SavedWords.Where(x => x.UserId == userId).Select(x => x.WordId).ToArrayAsync(ct);
@@ -380,19 +474,26 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Lock(userId, ct);
         await SharedVocabularyWriteLock.Take(db, words.SelectMany(Identities), ct);
+        await SharedVocabularyWriteLock.TakeSpelling(db, words.Select(x => VocabularyWords.Normalize(x.Ossetian)), ct);
         var existing = (await SharedCandidates(words, ct)).ToList();
         var ids = existing.Select(x => x.Id).ToArray();
         var savedIds = (await db.SavedWords.Where(x => x.UserId == userId && ids.Contains(x.WordId))
             .Select(x => x.WordId).ToArrayAsync(ct)).ToHashSet();
+        var savedSpellings = (await db.SavedWords.AsNoTracking().Where(x => x.UserId == userId)
+            .Select(x => x.Word.Ossetian).ToListAsync(ct)).Select(VocabularyWords.Normalize).ToHashSet();
         var toSave = new HashSet<Guid>();
         foreach (var word in words)
         {
             var matches = existing.Where(x => MatchesSource(x, word)).ToArray();
             var resolved = ResolveSharedWord(word, matches);
             if (!existing.Contains(resolved)) existing.Add(resolved);
+            var spelling = VocabularyWords.Normalize(word.Ossetian);
+            // Several meanings of the same spelling are one word in the learner's vocabulary.
+            if (spelling.Length == 0 || savedSpellings.Contains(spelling)) continue;
             // If both historical IDs already exist, do not generate a second card for this user.
             if (!matches.Any(x => x.Published && !x.Archived && savedIds.Contains(x.Id)))
                 toSave.Add(resolved.Id);
+            savedSpellings.Add(spelling);
         }
         await db.SaveChangesAsync(ct);
         var added = 0;
@@ -410,6 +511,7 @@ public sealed class EfWordReviewRepository(AdamDbContext db) : IWordReviewReposi
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await SharedVocabularyWriteLock.Take(db, Identities(word), ct);
+        await SharedVocabularyWriteLock.TakeSpelling(db, [VocabularyWords.Normalize(word.Ossetian)], ct);
         var existing = await SharedCandidates([word], ct);
         var resolved = ResolveSharedWord(word, existing.Where(x => MatchesSource(x, word)).ToArray());
         await db.SaveChangesAsync(ct);

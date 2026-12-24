@@ -297,6 +297,14 @@ sealed class MemoryCatalog : ICatalogRepository
     public Task<Grammar?> Grammar(Guid id, CancellationToken ct = default) => Task.FromResult<Grammar?>(null);
     public Task<WordEntry?> Word(Guid id, CancellationToken ct = default) =>
         Task.FromResult(WordsList.FirstOrDefault(x => x.Id == id && x.Published && !x.Archived));
+    public Task<string[]> WordTranslations(Guid id, CancellationToken ct = default)
+    {
+        var word = WordsList.FirstOrDefault(x => x.Id == id && x.Published && !x.Archived);
+        if (word is null) return Task.FromResult(Array.Empty<string>());
+        var key = VocabularyWords.Normalize(word.Ossetian);
+        return Task.FromResult(WordsList.Where(x => x.Published && !x.Archived && VocabularyWords.Normalize(x.Ossetian) == key)
+            .Select(x => x.Russian).DistinctBy(VocabularyWords.Normalize).ToArray());
+    }
     public Task<List<Book>> Books(CancellationToken ct = default) => Task.FromResult(new List<Book>());
     public Task<Book?> Book(Guid id, CancellationToken ct = default) => Task.FromResult<Book?>(null);
     public Task<List<Dialogue>> Dialogues(CancellationToken ct = default) => Task.FromResult(new List<Dialogue>());
