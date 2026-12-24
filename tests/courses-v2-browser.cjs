@@ -1280,6 +1280,9 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.locator('#courses-workspace [role=alert]').filter({ hasText: blockReason }).waitFor();
     check(await publishButton.isDisabled(), 'Открытый редактор не отреагировал на блокировку');
+    check((await api(page, mediaAuthorUrl + '/lessons/' + mediaLesson.id + '/phrase-batch', 'POST',
+      { stamp: withAudio.data.draftStamp, text: 'Ӕз цӕуын | Я иду', confirm: true })).status === 404,
+      'Автор может добавить список заданий в заблокированный курс');
     check((await api(page, mediaAuthorUrl + '/publish', 'POST', { stamp: withAudio.data.draftStamp, reviewed: true })).data.error.includes(blockReason), 'Сервер скрыл причину при попытке публикации');
     await page.goto(base + '/courses/teaching');
     await page.locator('.cv-author-row').filter({ hasText: mediaDraft.title }).getByText('Причина: ' + blockReason).waitFor();
@@ -1294,6 +1297,153 @@ const fixture = JSON.parse(process.env.ADAM_COURSE_FIXTURE);
     check(await publishButton.isEnabled(), 'После снятия блокировки нельзя опубликовать курс');
     await admin.close();
 
+    {
+      const exerciseLesson = { id: uuid(), title: 'Первые фразы', blocks: [] };
+      const batchCourse = (await api(page, '/author/courses', 'POST', {
+        title: 'Осетинский язык', description: 'Собираем предложения из слов.',
+        modules: [{ id: uuid(), title: 'Начальный уровень', lessons: [exerciseLesson] }]
+      })).data;
+      const courseUrl = '/author/courses/' + batchCourse.id;
+      const endpoint = courseUrl + '/lessons/' + exerciseLesson.id + '/phrase-batch';
+      const text = 'Ӕз дзурын иронау | Я говорю по-осетински\nӔз цӕуын\tЯ иду';
+      const data = { stamp: batchCourse.draftStamp, text, confirm: true };
+      check((await author.request.post(base + '/api/v1' + endpoint, { data })).status() === 400, 'Список принят без CSRF');
+      check((await api(colleaguePage, endpoint, 'POST', data)).status === 404, 'Другой автор может добавить список');
+      check((await api(student, endpoint, 'POST', data)).status === 403, 'Ученик может добавить список');
+      check((await api(page, endpoint, 'POST', { ...data, text: text + '\nошибка' })).status === 400,
+        'Подтверждение обошло проверку строк на сервере');
+      const studio = await author.newPage();
+      studio.on('pageerror', e => errors.push(e.message));
+      await studio.setViewportSize({ width: 390, height: 844 });
+      await studio.goto(base + courseUrl);
+      await studio.getByRole('button', { name: 'Добавить блок', exact: true }).press('Enter');
+      const picker = studio.getByRole('dialog', { name: 'Добавить блок', exact: true });
+      check(await picker.getByRole('button', { name: /^Диалог / }).count() === 1
+        && await picker.getByRole('button', { name: /^Комикс(?: |$)/ }).count() === 0,
+        'Пакетное добавление вернуло дублирующий выбор комикса');
+      await picker.getByRole('button', { name: /Добавить список фраз/ }).press('Enter');
+      const panel = studio.getByRole('dialog', { name: 'Список фраз', exact: true });
+      const input = panel.getByLabel('Фразы и переводы', { exact: true });
+      const preview = panel.getByRole('button', { name: 'Проверить список' });
+      const apply = panel.getByRole('button', { name: 'Добавить в урок' });
+      await input.fill('Ӕз дзурын иронау | Я говорю по-осетински\nошибка');
+      await preview.click();
+      await panel.getByText(/Строка 2:/).waitFor();
+      check(await apply.isDisabled(), 'Список с ошибкой можно сохранить');
+      await panel.screenshot({ path: path.join(out, 'phrase-list-error.png') });
+      await input.fill(text.slice(1));
+      await input.press('Control+Home');
+      await panel.getByRole('button', { name: 'Вставить букву Ӕ', exact: true }).click();
+      check(await input.inputValue() === text, 'Не удалось вставить заглавную Ӕ в список');
+      await preview.press('Enter');
+      await panel.getByText('Заданий к добавлению: 2.').waitFor();
+      check(await panel.locator('li').count() === 2 && await apply.isEnabled(), 'В списке нет двух отдельных заданий');
+      const before = (await api(studio, courseUrl)).data;
+      check(before.draftStamp === data.stamp && before.materials.length === 0, 'Проверка записала упражнения в урок');
+      await input.fill(text.replace('\t', ' | '));
+      check(await apply.isDisabled() && await panel.locator('li').count() === 0, 'После правки остался предыдущий просмотр');
+      await preview.click();
+      await panel.getByText('Заданий к добавлению: 2.').waitFor();
+      for (const width of [320, 390, 1264]) {
+        await studio.setViewportSize({ width, height: width < 600 ? 844 : 960 });
+        check(await panel.evaluate(d => d.scrollWidth <= d.clientWidth + 1), 'Список выходит за пределы окна: ' + width);
+        if (width === 390) check(await panel.evaluate(d => d.scrollHeight <= d.clientHeight + 1), 'Подтверждение скрыто на телефоне');
+        if (width !== 320) await panel.screenshot({ path: path.join(out, 'phrase-list-' + width + '.png') });
+      }
+      await apply.click();
+      await studio.getByText('Задания добавлены в черновик урока: 2.').waitFor();
+      check((await api(studio, endpoint, 'POST', data)).status === 409, 'Повтор подтверждения создал ещё один список');
+      await studio.setViewportSize({ width: 1264, height: 1180 });
+      await studio.reload();
+      const cards = studio.locator('.cs-canvas .cs-block');
+      await cards.nth(1).waitFor();
+      check(await cards.count() === 2 && (await cards.locator('.cs-block-body').allTextContents()).join('|') === 'Я говорю по-осетински|Я иду',
+        'После перезагрузки задания объединены или перепутаны');
+      await studio.locator('.cs-canvas').screenshot({ path: path.join(out, 'phrase-list-result.png') });
+      await studio.getByRole('button', { name: 'Предпросмотр', exact: true }).click();
+      for (const word of ['Ӕз', 'дзурын', 'иронау'])
+        await studio.locator('#exercise-tiles').getByRole('button', { name: word, exact: true }).click();
+      await studio.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+      await studio.locator('#exercise-result.is-correct').waitFor();
+      await studio.getByRole('button', { name: 'Продолжить', exact: true }).click();
+      for (const word of ['Ӕз', 'цӕуын'])
+        await studio.locator('#exercise-tiles').getByRole('button', { name: word, exact: true }).click();
+      await studio.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+      await studio.locator('#exercise-result.is-correct').waitFor();
+      check(true, 'Каждую фразу можно отдельно пройти в уроке');
+
+      // Размер следующего PATCH: как в редакторе, с обёрткой {stamp, draft}, а не длина JSON из БД.
+      const saved = (await api(page, courseUrl)).data;
+      const draft = JSON.parse(saved.draftJson);
+      const lesson = draft.modules[0].lessons[0];
+      const sample = lesson.blocks.slice();
+      let stamp = saved.draftStamp;
+      const patch = async () => {
+        const response = await api(page, courseUrl + '/draft', 'PATCH', { stamp, draft });
+        check(response.status === 200, 'Обычное сохранение рядом с лимитом: ' + response.status);
+        stamp = response.data.draftStamp;
+      };
+      // При первом подтверждении версия перейдёт с 9 на 10: дополнительный байт тоже нужен.
+      while (stamp < 8) await patch();
+      draft.description = 'Ӕӕ «Текст» "кавычки" \\ <>&+\n\t🙂\u2028';
+      const padding = Array.from({ length: 25 }, () => ({
+        ...sample[0], id: uuid(), kind: 'theory', materialId: null, text: 'Ӕ'.repeat(20_000)
+      }));
+      draft.modules[0].lessons.push({ ...lesson, id: uuid(), title: 'Теория', blocks: padding });
+      for (const target of [1_000_001, 1_000_000, 999_999]) {
+        padding.at(-1).text = '';
+        // Два уже созданных блока имеют те же поля и длины UUID, что и будущие.
+        lesson.blocks.push(...sample);
+        const remaining = target - Buffer.byteLength(JSON.stringify({ stamp: stamp + 2, draft }));
+        padding.at(-1).text = 'ӕ'.repeat(Math.floor(remaining / 2)) + 'x'.repeat(remaining % 2);
+        lesson.blocks.splice(-sample.length);
+        await patch();
+        const review = await api(page, endpoint, 'POST', { stamp, text });
+        const result = await api(page, endpoint, 'POST', { stamp, text, confirm: true });
+        if (target > 1_000_000) {
+          check(review.status === 400 && result.status === 400 && result.data.error.includes('автосохранения'),
+            'Импорт на один байт сверх лимита не отклонён до записи');
+          await studio.setViewportSize({ width: 320, height: 568 });
+          await studio.goto(base + courseUrl);
+          await studio.getByRole('button', { name: 'Добавить блок', exact: true }).click();
+          await studio.getByRole('button', { name: /Добавить список фраз/ }).click();
+          const source = text.replace('\t', ' | ');
+          await input.fill(source);
+          await preview.press('Enter');
+          const error = panel.getByRole('status').filter({ hasText: 'автосохранения' });
+          await error.waitFor();
+          for (const [width, height] of [[320, 568], [390, 844]]) {
+            await studio.setViewportSize({ width, height });
+            check(await error.evaluate(e => {
+              const d = e.closest('dialog'), field = d.querySelector('textarea');
+              const rect = e.getBoundingClientRect(), box = d.getBoundingClientRect();
+              return document.activeElement === e && field.getAttribute('aria-describedby') === e.id &&
+                field.getAttribute('aria-invalid') === 'true' && rect.top >= box.top && rect.bottom <= box.bottom &&
+                d.scrollWidth <= d.clientWidth + 1;
+            }), 'Ошибка размера недоступна на ширине ' + width);
+            check(await input.inputValue() === source && await apply.isDisabled(), 'Ввод потерян или подтверждение активно');
+            await panel.screenshot({ path: path.join(out, 'phrase-limit-' + width + '.png') });
+          }
+          await input.fill(source.split('\n')[0]);
+          await preview.click();
+          await panel.getByText('Заданий к добавлению: 1.').waitFor();
+          check(await apply.isEnabled() && !await input.getAttribute('aria-invalid'), 'Нельзя исправить список после ошибки размера');
+          await panel.getByRole('button', { name: 'Закрыть' }).click();
+          const unchanged = (await api(page, courseUrl)).data;
+          check(unchanged.draftStamp === stamp && unchanged.materials.length === sample.length &&
+            JSON.stringify(JSON.parse(unchanged.draftJson)) === JSON.stringify(draft), 'Часть большого пакета сохранилась');
+          continue;
+        }
+        check(review.status === 200 && result.status === 200, 'Допустимый пакет отклонён: ' + target);
+        lesson.blocks.push(...result.data.blocks);
+        stamp = result.data.draftStamp;
+        draft.title = draft.title === 'Осетинский язык' ? 'Осетинский Язык' : 'Осетинский язык';
+        const request = page.waitForRequest(r => r.method() === 'PATCH' && r.url().endsWith(courseUrl + '/draft'));
+        await patch();
+        check((await request).postDataBuffer().length === target, 'Размер PATCH в браузере отличается от ожидаемого');
+      }
+      await studio.close();
+    }
     const deleteBody = { stamp: withAudio.data.draftStamp };
     check((await api(colleaguePage, mediaAuthorUrl, 'DELETE', deleteBody)).status === 404, 'Другой преподаватель может удалить курс');
     await colleague.close();

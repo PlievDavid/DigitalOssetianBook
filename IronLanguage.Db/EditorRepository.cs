@@ -406,6 +406,17 @@ public sealed class EfEditorRepository(AdamDbContext db) : IEditorRepository
         return true;
     }
 
+    internal static void AddCoursePhrase(AdamDbContext db, Guid owner, Guid id, ExerciseMaterial phrase)
+    {
+        var exercise = new Exercise { Id = id, Kind = "translation", Published = true };
+        Apply(exercise, phrase);
+        db.Exercises.Add(exercise);
+        db.CourseMaterialAccesses.Add(new CourseMaterialAccess { Kind = exercise.Kind, MaterialId = id,
+            OwnerId = owner, InCatalog = false, Shared = false });
+        db.ContentRevisions.Add(new ContentRevision { Kind = exercise.Kind, ContentId = id, Version = 1, BaseVersion = 0,
+            PayloadJson = Capture(exercise), Published = true, EditorId = owner, PublishedAt = DateTimeOffset.UtcNow });
+    }
+
     public Task<ContentRevision?> Revision(Guid id, CancellationToken ct = default) =>
         db.ContentRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
 

@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using IronLanguage.Db;
 using IronLanguage.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -7,7 +9,7 @@ namespace IronLanguage.Web.Controllers;
 
 [ApiController, Authorize(Roles = "Editor"), AutoValidateAntiforgeryToken]
 [Route("api/v1/author/courses")]
-[RequestSizeLimit(1_000_000)]
+[RequestSizeLimit(CoursesAuthoringApiController.SaveInput.RequestLimit)]
 public sealed class CoursesAuthoringApiController(ICourseRepository courses, CourseAuthoringService authoring, ICourseLearningRepository publications,
     CourseAnalytics analytics, ICourseMaterialRepository materials) : ControllerBase
 {
@@ -35,7 +37,33 @@ public sealed class CoursesAuthoringApiController(ICourseRepository courses, Cou
             course.DraftStamp, course.DraftJson, course.CreatedAt, materials = selected.Where(m => references[m.Id].Contains(m.Kind)) });
     }
 
-    public sealed record SaveInput(long Stamp, CourseDraft Draft);
+    public sealed record SaveInput(long Stamp, CourseDraft Draft)
+    {
+        public const int RequestLimit = 1_000_000;
+
+        public bool FitsAutosave()
+        {
+            // Следующий PATCH — JSON.stringify({ stamp, draft }), не DraftJson из БД.
+            // System.Text.Json экранирует ещё и кириллицу, HTML-символы, эмодзи и т. д.
+            var body = JsonSerializer.SerializeToUtf8Bytes(this, CourseAuthoringService.JsonOptions);
+            var bytes = body.Length;
+            var reader = new Utf8JsonReader(body);
+            while (bytes > RequestLimit && reader.Read())
+            {
+                if (reader.TokenType != JsonTokenType.String || !reader.ValueIsEscaped) continue;
+                var text = reader.GetString()!;
+                bytes += Encoding.UTF8.GetByteCount(text) - reader.ValueSpan.Length;
+                foreach (var c in text)
+                    bytes += c switch
+                    {
+                        '"' or '\\' or '\b' or '\f' or '\n' or '\r' or '\t' => 1,
+                        < ' ' => 5, // \u00XX
+                        _ => 0
+                    };
+            }
+            return bytes <= RequestLimit;
+        }
+    }
     public sealed record DeleteInput(long Stamp);
 
     [HttpDelete("{id:guid}")]
@@ -60,6 +88,34 @@ public sealed class CoursesAuthoringApiController(ICourseRepository courses, Cou
         {
             var course = await authoring.Save(id, User.UserId()!.Value, input.Stamp, input.Draft, ct);
             return course is null ? Conflict(new { error = "Черновик изменился. Загрузите актуальную версию." }) : Ok(course);
+        }
+        catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
+    }
+
+    public sealed record PhraseBatchInput(long? Stamp, string? Text, bool Confirm = false);
+
+    [HttpPost("{id:guid}/lessons/{lesson:guid}/phrase-batch")]
+    public async Task<IActionResult> PhraseBatch(Guid id, Guid lesson, PhraseBatchInput input, CancellationToken ct)
+    {
+        var owner = User.UserId()!.Value;
+        if (await courses.Owned(id, owner, ct) is not { Archived: false, BlockReason: null } course)
+            return NotFound(new { error = "Курс недоступен для редактирования." });
+        var conflict = new { error = "Черновик изменился. Скопируйте список фраз и обновите страницу." };
+        if (course.DraftStamp != input.Stamp) return Conflict(conflict);
+        try
+        {
+            var batch = CoursePhraseBatch.Prepare(course, lesson, input.Text);
+            var next = new SaveInput(course.DraftStamp + 1, batch.Draft);
+            if (!next.FitsAutosave())
+                return BadRequest(new { error = "Курс превысит лимит автосохранения. Уменьшите список фраз или сократите текст уроков." });
+
+            if (!input.Confirm)
+                return Ok(batch.Materials.Select(m => new { m.Phrase.OssetianAnswer, m.Phrase.RussianPrompt }));
+
+            var draft = JsonSerializer.Serialize(next.Draft, CourseAuthoringService.JsonOptions);
+            if (!await courses.SavePhraseBatch(id, owner, course.DraftStamp, draft, batch.Materials, ct))
+                return Conflict(conflict);
+            return Ok(new { draftStamp = next.Stamp, batch.Blocks });
         }
         catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
     }

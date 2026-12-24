@@ -5,6 +5,7 @@ window.AdamCourseStudio = async function (ui) {
   const { cropCoursePhoto } = await import('/js/course-cover-crop.js');
   await import('/js/course-rich-text.js'); await window.AdamCourseRichText.load();
   const { authorTheoryMedia, editTheoryMedia } = await import('/js/course-theory-media.js');
+  await import('/js/letter-keys.js');
   const theoryAttachments = block => block.theoryImages ?? (block.theoryMedia ? [block.theoryMedia] : []);
   const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/css/course-studio.css'; document.head.append(style);
   const id = location.pathname.split('/').pop();
@@ -100,7 +101,10 @@ window.AdamCourseStudio = async function (ui) {
   }
   function modal(titleText, build) {
     const before = document.activeElement, d = node('dialog', null, 'cs-dialog');
-    const close = () => { d.close(); d.remove(); before?.isConnected && before.focus(); };
+    const close = () => {
+      if (d.getAttribute('aria-busy') === 'true') return;
+      d.close(); d.remove(); before?.isConnected && before.focus();
+    };
     const head = append(node('div', null, 'cs-dialog-head'), node('h2', titleText), action('Закрыть', close));
     d.setAttribute('aria-label', titleText);
     d.append(head); build(d, close); document.body.append(d); d.showModal();
@@ -272,6 +276,84 @@ window.AdamCourseStudio = async function (ui) {
     });
     canvas.querySelector('.cs-block-edit input')?.focus();
   }
+  function addPhraseBatch(lesson) {
+    const dialog = modal('Список фраз', (d, close) => {
+      d.classList.add('cs-phrase-batch');
+      const endpoint = '/author/courses/' + id + '/lessons/' + lesson.id + '/phrase-batch';
+      const status = node('p', '', 'cs-batch-status');
+      status.id = 'cs-batch-status';
+      status.setAttribute('role', 'status');
+      status.tabIndex = -1;
+      const list = node('ol', null, 'cs-batch-preview');
+      let reviewed;
+      const label = requiredField('Фразы и переводы', '', reset, { multiline: true });
+      const input = label.querySelector('textarea');
+      input.dataset.ossetian = '';
+      input.rows = 4;
+      input.placeholder = 'Ӕз дзурын иронау | Я говорю по-осетински';
+      const preview = action('Проверить список', () => submit(false), 'check');
+      const apply = action('Добавить в урок', () => submit(true), 'plus', 'cs-primary');
+      apply.disabled = true;
+
+      function reset() {
+        reviewed = null;
+        list.replaceChildren();
+        status.textContent = '';
+        status.classList.remove('cs-form-error');
+        input.removeAttribute('aria-describedby');
+        input.removeAttribute('aria-invalid');
+        apply.disabled = true;
+      }
+      function busy(value) {
+        d.setAttribute('aria-busy', String(value));
+        input.disabled = preview.disabled = d.querySelector('.cs-dialog-head button').disabled = value;
+        apply.disabled = value || !reviewed;
+      }
+      async function submit(confirm) {
+        if (confirm && (!reviewed || reviewed.text !== input.value)) return;
+        if (!confirm) reset();
+        const text = input.value;
+        busy(true);
+        status.textContent = confirm ? 'Добавляем задания…' : 'Проверяем список…';
+        try {
+          const result = await post(endpoint, { stamp, text, confirm });
+          if (!confirm) {
+            reviewed = { text, rows: result };
+            list.append(...result.map(item => append(node('li'), node('strong', item.ossetianAnswer), node('span', item.russianPrompt))));
+            status.textContent = 'Заданий к добавлению: ' + result.length + '.';
+            return;
+          }
+          result.blocks.forEach((block, index) => materials.set(block.materialId, {
+            id: block.materialId, title: reviewed.rows[index].russianPrompt, kind: block.kind, author: 'Ваш материал', own: true
+          }));
+          const first = lesson.blocks.length;
+          lesson.blocks.push(...result.blocks);
+          stamp = result.draftStamp;
+          selectedBlock = null;
+          busy(false);
+          close();
+          draw();
+          canvas.querySelectorAll('.cs-block')[first]?.querySelector('button')?.focus();
+          notice('Задания добавлены в черновик урока: ' + result.blocks.length + '.');
+        } catch (error) {
+          reset();
+          status.classList.add('cs-form-error');
+          status.textContent = error.message;
+          input.setAttribute('aria-describedby', status.id);
+          if (error.status === 400) input.setAttribute('aria-invalid', 'true');
+        } finally {
+          if (d.open) { busy(false); status.focus({ preventScroll: !!reviewed }); }
+        }
+      }
+
+      d.append(node('p', 'Каждая строка станет заданием «Собери фразу». Вставьте до 30 строк «осетинская фраза | русский перевод» или два столбца из таблицы.', 'cs-help'),
+        label, status, list,
+        node('p', 'Задания сохранятся в черновике урока и не попадут в общий каталог.', 'cs-help'),
+        actions(preview, apply));
+    });
+    queueMicrotask(() => dialog.querySelector('textarea').focus());
+  }
+
   function addBlock(lesson) {
     modal('Добавить блок', (d, close) => {
       preparePicker(d, 'cs-block-picker');
@@ -286,7 +368,16 @@ window.AdamCourseStudio = async function (ui) {
         b.append(blockIcon(kind), append(node('span'), node('strong', label), node('small', exerciseActions[kind] ?? description))); return b;
       };
       d.append(choice('Объяснение', 'Правило, пример или короткая инструкция', 'theory'));
-      Object.entries(exerciseTypes).forEach(([kind, label]) => d.append(choice(label, 'Упражнение из библиотеки', kind)));
+      Object.entries(exerciseTypes).forEach(([kind, label]) => {
+        d.append(choice(label, 'Упражнение из библиотеки', kind));
+        if (kind !== 'translation' || course.archived || course.blockReason) return;
+        const batch = button('', e => run(e.currentTarget, async () => {
+          try { await save(); } catch (error) { close(); throw error; }
+          if (d.open) { close(); addPhraseBatch(lesson); }
+        }), 'cs-block-choice');
+        batch.append(icon('plus'), append(node('span'), node('strong', 'Добавить список фраз'), node('small', 'Сразу несколько заданий с переводом')));
+        d.append(batch);
+      });
     });
   }
   function chooseMaterial(kind, select, canChangeType = false, block = null) {
